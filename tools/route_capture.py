@@ -9477,23 +9477,35 @@ def k01_beat_plateau(r: Route) -> dict:
 
 
 def k01_beat_fight_probe(r: Route) -> dict:
-    # Exploration: toward 00190F20's quad round the plane's west side, logging the creatures.
+    # Exploration: the block 2086 (top about 710, west face x 754..765) by a ledge climb, east onto
+    # the ridge (attribute-5 floors of normal y 0.72..0.75), south along it, west onto the panel
+    # 1531 and down into 00190F20's quad; the creatures logged.
     use_sixteenth_sampler(r, owners=A14_OWNERS)
     next_long_frames(r)
-    for x, z in [(690, 960), (703, 900), (705, 935), (760, 938), (788, 930), (795, 868), (828, 852), (829, 805), (812, 800), (790, 815), (781, 820)]:
-        for _ in range(400):
-            row = r.rows[-1]
-            if math.hypot(row["pos"][0] - x, row["pos"][2] - z) <= 2.5 or row["hp"] <= 0 or row["area4"][:2] != "0e":
-                break
-            r.stick_toward(x, z, 1.0)
-            r.step(1)
-            if r.frame_index % 15 == 0:
-                print(f"f{r.frame_index} pos={[round(v) for v in row['pos']]} hp={row['hp']} m={row['m1F0']}"
-                      f" A={l18_owner_hp(row, 'predA')} {[round(v) for v in row['predA']['pos']]} {row['predA']['h'][8:12]}"
-                      f" B={l18_owner_hp(row, 'predB')} {[round(v) for v in row['predB']['pos']]} {row['predB']['h'][8:12]}",
-                      flush=True)
+
+    def log(tag):
+        row = r.rows[-1]
+        print(f"{tag}: f{r.frame_index} pos={[round(v, 1) for v in row['pos']]} hp={row['hp']} m={row['m1F0']}"
+              f" area={row['area4']} A={[round(v) for v in row['predA']['pos']]}"
+              f" B={[round(v) for v in row['predB']['pos']]}", flush=True)
+
+    for pt in [(700, 990), (740, 965), (749, 962)]:
+        sixteenth_run(r, [pt], tol=2.5, limit=400, soft=True)
+        log(str(pt))
+    try:
+        l19_climb(r, 752.5, 962.0, math.pi / 2)
+    except (TimeoutError, RuntimeError) as ex:
+        print("climb failed", ex, flush=True)
+    log("block")
+    for pt in [(790, 958), (806, 958), (816, 930), (822, 900), (830, 870), (834, 840), (830, 810), (826, 796),
+               (814, 796), (800, 805), (790, 813), (781, 820)]:
+        sixteenth_run(r, [pt], tol=2.5, limit=300, soft=True)
+        log(str(pt))
+        if r.rows[-1]["area4"][:2] != "0e" or r.rows[-1]["hp"] <= 0:
+            break
     r.set_pad(0)
     r.step(200)
+    log("end")
     raise RuntimeError("probe end: " + summary(r.rows[-1]))
 
 
