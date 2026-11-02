@@ -1311,6 +1311,29 @@ seal [21] -> door [22] -> AREA01 sub 1 entry 3) from the seventeenth level's a07
   attribute-0x05 slope; the climb face (attribute 0x33) needs item 0x19 (0015D4C0, NM:
   D_00810C7D), AREA14's g[1].
 
+## 8j. Measured (AREA14, lane CAP3)
+
+The port's `docs/EIGHTEENTH_LEVEL_ROUTE.md` section 7d played beats `k01_03` .. `k01_05` on from
+k01_02 (AREA14 entry 0; set `levels-recordings-20261102-1`). No area edge was crossed. Measured and
+read:
+
+- **Item 0x19** (g[1] on the bench, y 448.5) is reached from the valley by the crate 1791 (y 404)
+  and the hang climb onto the block 1453 (y 431.6), then the ramp 1002. With it, 0015D4C0 case 0x33
+  (NM) mounts the attribute-0x33 face; 00168050 (state 0xE, C) climbs it patch by patch (001806E0,
+  00180850, 001809B0, 00178080, C): the path is 1618 / 1479 -> 1475 -> 1473 -> 1470 -> 1472, the
+  side jump onto the y-602 shelf, a ledge climb to y 618.7, the 0x33 floor 1481, 1468 -> 1466 ->
+  1465 and the climb-over onto the top (y 678.9).
+- **Scripts on the way:** [0] (0x8238E0) script 0x826C10 (flag 0x3D = 0xFF, CC3 0x16) on the
+  plateau below the face; [2] (0x823B30) script 0x826FC0 at the climb-over (flag 0x3E = 0xFF,
+  item 0x0F, CC3 0x17). Both as the section-6 table reads them.
+- **Health** falls by 2 about every 240 frames at infection 100 outside scripts; g[4] and g[6]
+  (item 0x1E, g[6] inside a 001551B0 box) were used.
+- **AREA14 -> AREA18 not reached.** 00190F20's quad D_0024A4B0 lies over the plane's cargo ramp
+  (attribute 4) under a player-only panel (attribute 0x50) with no floor beneath; the pit round
+  the ramp is walled (attribute 4) on the west and north-east, the plane's body is boxed by
+  player-only walls, and the ridge east of it was not climbable on foot. Two 00141D20 creatures
+  (+0x34 300 each) roam there and hit for 20. Open.
+
 ## 9. Open
 
 1. AREA15 sub 1's event, the return to AREA15 sub 0, the truck [46] and
@@ -1321,7 +1344,9 @@ seal [21] -> door [22] -> AREA01 sub 1 entry 3) from the seventeenth level's a07
    FIFTEENTH_LEVEL_ROUTE.md section 7). Section 7 step 7 is derived, not
    played; the eighteenth level (section 8i) found that it needs item 0x24
    first and that from AREA04 sub 1's hall the ways to AREA19 are not yet
-   known (the platform [68]'s ride, or the sub-1 conveyor's mound). The conditions of AREA14's
+   known (the platform [68]'s ride, or the sub-1 conveyor's mound). From the constructed start
+   k01, AREA14 is played to its plateau (section 8j); the way into 00190F20's quad (AREA18) is
+   not found. The conditions of AREA14's
    [6] (the owner of script 0x828120), AREA17's counter 0x5D (written by
    boot 0016BC40, not read) and AREA21's ending were read only as far as
    the tables show.

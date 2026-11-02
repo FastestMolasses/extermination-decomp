@@ -9443,18 +9443,95 @@ def k01_beat_face_probe(r: Route) -> dict:
     raise RuntimeError("probe end: " + summary(r.rows[-1]))
 
 
+def l19_log_run(r: Route, points, tol: float = 2.5, limit: int = 400) -> None:
+    """sixteenth_run point by point, printing each arrival (exploration)."""
+    for pt in points:
+        sixteenth_run(r, [pt], tol=tol, limit=limit)
+        row = r.rows[-1]
+        print(f"at {pt}: f{r.frame_index} pos=({row['pos'][0]:.1f}, {row['pos'][1]:.1f}, {row['pos'][2]:.1f})"
+              f" hp={row['hp']} m={row['m1F0']}", flush=True)
+
+
+AREA14_PLATEAU = [(470, 1240), (468, 1150), (492, 1122), (517, 1080), (526, 1040), (538, 990), (540, 958)]
+A14_OWNERS = {"predA": 0x7A96E0, "predB": 0x7A99D0}   # 00141D20 (cls 2 model 6, +0x34 300); k01_04 nodes
+
+
+def k01_beat_plateau(r: Route) -> dict:
+    # AREA14's top: north along the plateau's west wall (attribute 0, x 450..512 diagonal, y up
+    # to 953), the box (001551B0) over g[6] broken with the light melee, g[6] (item 0x1E) taken,
+    # east along z 1015 to (650, 1015), short of the two 00141D20 creatures by the plane; item
+    # 0x1E used there.
+    use_sixteenth_sampler(r, owners=A14_OWNERS)
+    next_long_frames(r)
+    a13_settle(r, 3)
+    sixteenth_run(r, AREA14_PLATEAU, tol=2.5, limit=400)
+    r.set_pad(0)
+    r.step(4)
+    a13_face(r, math.atan2(546.1 - r.rows[-1]["pos"][0], 946.6 - r.rows[-1]["pos"][2]), tol=0.12)
+    sixteenth_melee_until(r, 0x7ABD10)       # the box (001551B0) over g[6]
+    r.step(40)
+    a19e_take(r, 546.7, 946.4, (541.0, 951.0))
+    sixteenth_run(r, [(560, 1020), (600, 1018), (650, 1015)], tol=2.5, limit=400)
+    sixteenth_heal_30(r)
+    return {"what": "AREA14: the plateau, the box, g[6] (item 0x1E) used at (650, 1015)", "hp_end": a01_hp(r)}
+
+
+def k01_beat_fight_probe(r: Route) -> dict:
+    # Exploration: toward 00190F20's quad round the plane's west side, logging the creatures.
+    use_sixteenth_sampler(r, owners=A14_OWNERS)
+    next_long_frames(r)
+    for x, z in [(690, 960), (703, 900), (705, 935), (760, 938), (788, 930), (795, 868), (828, 852), (829, 805), (812, 800), (790, 815), (781, 820)]:
+        for _ in range(400):
+            row = r.rows[-1]
+            if math.hypot(row["pos"][0] - x, row["pos"][2] - z) <= 2.5 or row["hp"] <= 0 or row["area4"][:2] != "0e":
+                break
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+            if r.frame_index % 15 == 0:
+                print(f"f{r.frame_index} pos={[round(v) for v in row['pos']]} hp={row['hp']} m={row['m1F0']}"
+                      f" A={l18_owner_hp(row, 'predA')} {[round(v) for v in row['predA']['pos']]} {row['predA']['h'][8:12]}"
+                      f" B={l18_owner_hp(row, 'predB')} {[round(v) for v in row['predB']['pos']]} {row['predB']['h'][8:12]}",
+                      flush=True)
+    r.set_pad(0)
+    r.step(200)
+    raise RuntimeError("probe end: " + summary(r.rows[-1]))
+
+
+def k01_beat_plateau_probe(r: Route) -> dict:
+    # Exploration: the top plateau north and east toward 00190F20's quad (AREA18).
+    use_sixteenth_sampler(r)
+    next_long_frames(r)
+    a13_settle(r, 3)
+    l19_log_run(r, [(470, 1240), (468, 1150), (492, 1122), (517, 1080), (526, 1040), (538, 990), (540, 958)])
+    r.set_pad(0)
+    r.step(4)
+    a13_face(r, math.atan2(546.1 - r.rows[-1]["pos"][0], 946.6 - r.rows[-1]["pos"][2]), tol=0.12)
+    sixteenth_melee_until(r, 0x7ABD10)       # the box (001551B0) over g[6]
+    r.step(40)
+    a19e_take(r, 546.7, 946.4, (541.0, 951.0))
+    print("g6", summary(r.rows[-1]), r.rows[-1]["inv64"], flush=True)
+    l19_log_run(r, [(560, 1020), (600, 1018), (650, 1015), (700, 975), (720, 930), (725, 880), (740, 840),
+                    (770, 820)])
+    r.set_pad(0)
+    r.step(300)
+    raise RuntimeError("probe end: " + summary(r.rows[-1]))
+
+
 K01_BEATS: list[tuple] = [
     ("k01_s2_face", "k01_03_item19", k01_beat_face_probe),
+    ("k01_s3_plateau", "k01_04_face", k01_beat_plateau_probe),
+    ("k01_s4_fight", "k01_05_plateau", k01_beat_fight_probe),
     ("k01_00_load", "a02c_01_door22", k01_beat_load),
     ("k01_01_slab", "k01_00_load", k01_beat_slab),
     ("k01_02_item26", "k01_01_slab", k01_beat_item26),
     ("k01_03_item19", "k01_02_item26", k01_beat_item19),
     ("k01_04_face", "k01_03_item19", k01_beat_face),
+    ("k01_05_plateau", "k01_04_face", k01_beat_plateau),
 ]
 EIGHTEENTH_BEATS: list[tuple] = A04E_BEATS + A02C_BEATS + A01W_BEATS + K00_BEATS + K01_BEATS
 SIXTEENTH_GROUPS = SIXTEENTH_GROUPS + EIGHTEENTH_GROUPS
 SIXTEENTH_BEATS: list[tuple] = A03B_BEATS + A08_BEATS + A03C_BEATS + A04C_BEATS + A07_BEATS + SEVENTEENTH_BEATS + EIGHTEENTH_BEATS
-SIXTEENTH_SIDE_BEATS: set[str] = {"k01_s2_face", "a04e_s0_console", "a04e_s1_hoist", "a01w_s0_bridge", "k00_s0_loadtest", "k00_s1_reader"}
+SIXTEENTH_SIDE_BEATS: set[str] = {"k01_s4_fight", "k01_s2_face", "k01_s3_plateau", "a04e_s0_console", "a04e_s1_hoist", "a01w_s0_bridge", "k00_s0_loadtest", "k00_s1_reader"}
 
 
 def sixteenth_selected(spec: str) -> list[tuple]:
