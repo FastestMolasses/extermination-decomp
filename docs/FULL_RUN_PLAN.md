@@ -3,7 +3,8 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status: a plan and a tool design. Nothing here is recorded yet.** A later lane records it
+**Status: a plan and a tool design. Nothing here is recorded yet.** Revised 2026-11-02 (same
+day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
 needs, the code facts behind each gate, where our captures already walked it, the 15 dog tags
@@ -41,7 +42,15 @@ DECODED" section 5).
    card, and on into the second playthrough far enough to show the bonus items (section 5).
 6. **Deaths are not part of the kept run.** A death, a missed jump or a soft lock is a failed
    try of that segment; the segment is retried from the previous take's end state (section
-   8.4). Every try is kept as a recording.
+   8.4), or the chain forks from an earlier kept take (section 3.6). The continuous chain only
+   has to be continuous, not first-try. Recordings that do not end up in the chain (failed
+   tries, abandoned branches) are deleted (section 8.3); only the kept chain stays.
+7. **Survival first** (user, 2026-11-02): the earlier recordings took too much damage and did
+   not answer threats; section 3 is the plan for that, and every stretch has a floor and a
+   fallback (3.6).
+8. **Pauses and headless takes** (user, 2026-11-02): the run pauses at take boundaries so the
+   emulator can serve other lanes, and any take can be played hidden with the same gameplay
+   (section 8.7).
 
 Evidence marks per stretch: **played** (a route beat of the port's `*_LEVEL_ROUTE.md` walked
 it; its paths are reusable as waypoints), **played: constructed** (walked only from a
@@ -293,8 +302,7 @@ callback 0x825C40 requests AREA17 entry 0. Unplayed: code.
 the boss group 0x8263C0 (00133E30 at (340.45, 220, 269)); the guide: grenade launcher, keep
 moving, shoot the cores. At its death 0x824280 (C: the effects 0x8000005C and the purple pool
 0x80000004, then group 0x826500) drops **Roger's knife, C64 0x2C**, at (340.0, 221.5, 269.0)
-(identification: the guide says the knife and dog tags drop from Roger; the code drops item 0x2C
-where the boss stood). **Dog tags 14 and 15** lie on the roof from the arrival (section 4). Then
+(the catalog's line 0x2C is Roger's knife; the code drops it where the boss stood). **Dog tags 14 and 15** lie on the roof from the arrival (section 4). Then
 [33] / [34] (the Major's lift; 0x824700 takes C64 0x28, gives C64 0x2B, the guide's program disk,
 and CC3 0x19, and drops C64 0x18, the pulley harness, at (511.5, 220.3, 316.5)); the cable ride
 (0016BC40, BM: state 22, entered with C64 0x18 on a floor of attribute 0x20 under a cable of
@@ -346,33 +354,177 @@ the doors [27] / [33] (0x826E60) and [30] (0x826BB0, which writes the lock bytes
 run's own card, then on into the second playthrough to first control and the status screen's
 ITEM page. Unplayed: code (section 5 says which parts were read).
 
-## 3. Health, ammunition, battery and infection
+## 3. Survivability
 
-- **Healing items** (C64): 0x1E (+30 health, measured 45 -> 75 a02c_00), 0x1F (health to 100,
-  a03b_03), 0x20 (used at an MTS bed: infection to 0; FOURTH a02_s0, FIFTEENTH the bed [16]),
-  0x21, 0x22 (health 100 and infection 0, ELEVENTH a13c_04). Take every 0x1E..0x22 pickup on the
-  line (WORLD_GRAPH section 6 "Pickups" per area; e.g. AREA00 s0 has five 0x1E / 0x21, AREA04
-  0x1E x2 per sub, AREA06 three 0x20, AREA14 two 0x1E and two 0x21, AREA17 0x1E and 0x1F,
-  AREA20 three 0x1F, AREA21 0x1E, 0x1F, 0x20). Keep two in the bag before every boss (S09, S26,
-  S30, S35) and use the HEALING page when health falls under 50 outside a fight.
-- **Infection**: bites raise it (+10, +15); at 100 health is capped at 60 and drains 2 per
-  about 240 frames in play (SIXTEENTH section 4; CURIOSITIES entry 10). Reset it at the beds
-  (AREA02 s0 bed [0] in S05; AREA15 bed [16] in S13 and S22) and with C64 0x22. Arrive at AREA13
-  (S10), AREA14 (S27) and AREA21 (S35) at infection 0 if possible.
-- **The cold**: AREA13 outdoors drains health without C64 0x1A (0015D100 returns early while
-  D_00810C7E != 0; TENTH). Take [4]'s scene (door [17] from the east) before any long outdoor
-  stretch.
-- **Battery charge** (D_00810CB2, half-units): rechargers are 00159210 model 0x2C (AREA02 s1 [4],
-  AREA07 s0 [20], AREA08 s3 [8], AREA13 [60], AREA15 s0 [26], AREA16 s1 [6], AREA18 [21], AREA21
-  [38]). Pack capacities: 0x1B 12, 0x1C 0x24, 0x1D larger (the guide: 24 slots). Every save costs
-  4 (SAVE_GAME.md: save mode's Yes takes 4 off D_00810CB2). The panel [24] (AREA19) needs 32;
-  AREA16's panel [2] needs the 24-gauge pack (guide). Recharge before S14, S23, S33 and S34.
-- **Ammunition**: SPR4 magazines (C64 0x10; the reserve is capacity x 30); the shotgun from
-  storage's door-[45] room for S09; the guide's grenade launcher (AREA00 sub 2, S26) for the
-  Section A boss and Roger; missiles for Origin. Take every 0x10..0x16 pickup on the line.
-- **Saves**: optional, at the save points the line passes (they are play, not loads), never
-  loaded. Two are worth their charge: one before S20's scouting is replaced by real play, and
-  one before S35. The completion save of S36 is required.
+The user watched our earlier route recordings: the player took a lot of damage, did not
+respond to threats and often failed to run past enemies. Those beats were steered to a target
+with no threat model. In this run survival is planned per stretch, the driver watches threats
+every frame (section 8.2), and a stretch that ends weak is redone from an earlier take (3.5).
+
+Evidence marks as elsewhere: **C** code (byte-matched / NEARMISS C, or a port translation
+checked by an original-instruction oracle), **M** measured in a route capture, **s-era** an old
+static decode not re-checked, **guide** the walkthrough (a lead), **L** a label or inference.
+Damage is in health points (0..100).
+
+### 3.1 The rules of engagement (every stretch)
+
+1. **Never stand still near a threat.** The driver reads the live actor list every frame
+   (D_00275BC0's chain over the pool at 0x7A5640, stride 0x2F0, as record_level_routes'
+   `live_owners`), matches each actor's behaviour to table 3.2, and when one is inside its
+   attack range and the player is not already doing something about it, it acts: run on, turn
+   and fire, or melee. Waiting for a script or a door with an enemy in range is a planning bug.
+2. **Run past by default; fight only what blocks the line or chases.** Most creatures need
+   line of sight and a short range (0013D2D0 attacks only inside 20 and calms after the player is
+   beyond 70 for 180 frames; 0012E3A0 inside 50 in a 45-degree cone): pass them at more than their
+   attack range, never stop inside it, and use the 60 frames of protection after a hit (+0x20E,
+   C) to keep moving rather than turn back.
+3. **Aim modes** (C/M; CURIOSITIES 40, port AIM_FIRE.md): hold R1 to lock the nearest target in
+   sight and fire with Circle (Square fires the shotgun in that stance); R2 is first person, for
+   weak points (cores, x5 spots) with the zoom scope; light melee is Circle unarmed or holstered.
+   Pistol 5 per round (25 on a x5 spot), range 260; shotgun 42 / 35 / 25 by distance (under 20,
+   under 50, beyond) but one pellet per shell lands; knife 3 by its node (15 measured on the
+   storage creature); grenades and missiles 20 per hit (s-era); flame 10 with the burn bit
+   (s-era).
+4. **Break grabs** by rocking the left stick (M: bugs on the back, flyers' holds).
+5. **Infection is the slow killer.** Bites add +10 (bugs, the storage creature's spit), other
+   attacks +15 (M). At 100 the infected latch caps health at 60 and starts a drain (2 per about
+   240 frames measured in SIXTEENTH, 3 per about 170 in EIGHTH: the two disagree). Keep infection
+   at or under 70 when a long stretch starts; cure at a bed (0x00159620 with an MTS vaccine:
+   health 100 and infection 0, M) or with booster shot B (health 100, infection 0, M).
+6. **Health floors.** Use a recovery unit when health is under 50 outside a fight, and at once
+   at 35 or under (the heartbeat starts there, C). Enter a boss stretch at 100 with at least
+   three healing items; enter any other combat stretch at 70 or more.
+7. **Falls**: the code costs 5 only for drops of 50 or more (C), but a 15-unit drop in AREA02 cost
+   10 on every try (M, not read): prefer ladders and ledge drops to jumps down where a beat
+   measured a cost.
+
+### 3.2 Enemies and hazards on the route
+
+Names in quotes are the guide's, attached to our behaviours only as leads (L). HP is +0x34 at
+the start; the clear byte D_0081070A (section 5) raises HP and damage in a second playthrough
+(the values after the slash).
+
+| Behaviour (where) | What it is | HP | Its attacks | Policy for the run |
+|---|---|---|---|---|
+| 0012A5D0, 00128C10 (crates, nests: AREA00..22) | small bugs (the guide's "Hydras"?, L) | 15 (30 after flag 0x30) (C, s-era) | bite +10 infection, no health; on the back -10 health (M); 00128C10 leaps (C) | light melee when in front, else run on; never open crates for nothing (bugs come out); shake off grabs |
+| 0013D2D0 (AREA03 x11, AREA16 x5, AREA06 x2, AREA04) | a leaping creature ("Watch Dog"?, L) | 60 (100 with bit 7; hard 100 / 200) (C) | leap -20 (C/M); second attack -10 and +15 infection (M); wakes on a hit or 90 frames of sight (180 ahead, 80 elsewhere, \|dy\| <= 18) (C) | pass at more than 20 without stopping; if it blocks a doorway: shotgun at under 20 (a 25 hit stuns it ~24 frames), or 12 pistol rounds from range; it respawns on a revisit (M) |
+| 0012E3A0 (the storage boss; AREA07 x4, AREA08 x4, AREA16 x2, AREA19 x5) | a large creature (the storage boss is the guide's "mutant Human") | boss 200; AREA07 80, AREA19 100 / 180 (M) | bite inside 24: -20 / -25; spit +10 infection; attacks inside 50, 45-degree cone, line of sight (C) | outside the boss fight: run past (it did not follow into the hall, M); the boss: section 3.3 |
+| 00147390 (AREA01, 02, 04, 06, 18, 20) | a ranged creature (the guide's "Gunner"?, L) | 180 (M) | a probe with reach 200: -15 (variant -10); bites 18..25 (C); measured -10 / -5 from a distance (M) | break line of sight; close in behind cover and use the shotgun at under 20; the guide: snipe from above with the zoom scope (storage) |
+| 001383C0 (AREA01, 08, 19, 20) | a flyer ("Nightstalker"?, L) | 40 (M) | grab and bite -18, up to -36 at one place (M) | guns only (melee misses, M); R1 lock and fire; rock the stick when held |
+| 00141D20 (AREA13 [7]'s group 0x82A230, AREA14 x2) | a heavy beast ("Predator", guide; L) | 200 (300 with bit 7; hard 350 / 500) (C) | grab / bite -20, heavy -30 (C); 95 -> 70 measured (M) | flamethrower (flame hits count double, C) or the core (x5); in AREA13 its spawn is [7]'s area on the boom (S10): cross that zone without stopping |
+| 001BECC0 (AREA00, 02, 03, 04, 07, 16, 20) | a pod / steam hazard | - | -5 per strike in a zone of radius 17, height 2 (C/M) | keep more than 17 from it; the AREA04 sub 1 and AREA02 sub 2 lines of the eighteenth level crossed its zone and paid -5 each time |
+| 0015A2C0 + 001546C0 (most areas) | generator pads with tendril fields, and worms 00153F10 (HP 10) ("egg sack" / "replicator"?, L) | - | worm -5, lunge -15 (s-era); -5 measured | keep moving past pads, never stop on one |
+| 001E3D90 | flames | - | about -5 per 90 frames in AREA07's band (M) | take the crawl or the way round |
+| 001BF6B0 + mate 001BFFD0 (AREA01 after bit 5, AREA08) | a hive mound that spawns bugs | 80, mate 100 (C) | bugs | kill the mate if the line passes it (its hits pass to the mound), else run |
+| 001C06E0 (AREA19 and others) | a stationary striker | 80 (C) | a strike (argument 20) after about 60 frames in its zone (C) | do not linger in its zone |
+| sentry guns (AREA03 0x823930, AREA07 0x823F80 x4, AREA13 0x824BB0, AREA14 0x823FC0, AREA11) | turrets with a power cable | - | -5 per shot (C; AREA13 -5 per ~110 frames, M); green lamp scanning, red aiming | melee the cable at its foot (rifle rounds missed it, M); AREA07's are dormant once flag 0x15 is set (C) |
+| 00153950 (AREA15) | the roof's creature | not read | not read | absorbs hits while D_0081077B is 0 (s-era); the guide: shoot it from the water tank |
+| 00133E30 (AREA17) | Roger, the roof boss | 1000 (2000) (C) | lunge bites -25 / -30, charge -30, beams reach 200 at -15 (C) | section 3.3 |
+| 0014D260 (AREA00 sub 2, [30] 0x825E80's creature) | the Section A boss (L) | 1200 (2000) (C) | not read | section 3.3 |
+| 00137830, 0014EC00, 00151590 (AREA21) | Origin and its double (L) | 2000 / 1000 / 2000 (C) | not read | section 3.3 |
+
+Not covered by our code reads: the AREA02 security guns the guide names (AREA02 is not in the
+gun scan), the attacks of the AREA21 creatures, 00153950's attacks.
+
+### 3.3 Bosses
+
+- **Storage creature (S09; 0012E3A0, 200 HP).** C/M: it refuses hits until the player is at y >=
+  47 inside D_00245020 and in its state 9; the x5 spot is two hull records on bone 4 (the guide's
+  green shoulder core, L). Shotgun (six shells killed it in five, M) from the upper floor's edge
+  at under 20 when it closes, pistol in first person on the spot otherwise. Kill its bugs first
+  with melee or a shell (guide). Our fork recordings (boss_fight_20261030, shotgun 4,444 rows and
+  pistol 5,194 rows) are the tactics' source.
+- **Section A boss (S26; 0014D260, 1200 HP; guide-led).** The grenade launcher unit (AREA00 sub 2
+  g[9], cond 4) is picked up in the arena (guide); keep moving to dodge the tentacle, keep to the
+  wall beside the core, avoid the wall's gas, fire at the core when it opens. 1200 HP at 20 per
+  grenade is about 60 hits without a x5: plan the core (x5) and carry grenades (pools below).
+- **Roger (S30; 00133E30, 1000 HP).** C: parts break at 400 / 300 / 150 / 50; a 25-damage hit in
+  a window knocks it down (then 30 frames of grace). Guide: grenade launcher, keep moving, shoot
+  the cores. Keep out of the beams' 200 line; heal at 50.
+- **Origin (S35; 2000 + 1000 + 2000 HP).** Guide: the truck's cannons when it is at the rear, the
+  Gatling gun (zip line to the walkway) when at the sides, without overheating, shooting the blobs;
+  then its yellow core; then the double (from cover behind crates, missiles or grenades). C: a
+  hurt state at a damage sum of 160 or on any x5 hit. Take every missile (pools below) before.
+
+### 3.4 Items: what to take (take anything cheap that helps)
+
+Read from the areas' deferred groups (take family 0, `tools/area_overview.py` reports; item
+names are the catalog's, as the guide also uses them). Pools (`001C40B0`, BM): shells D_00810CA8
+(pickup 0x11 +6, 0x12 +12, the shotgun unit +6), grenades D_00810CAA (0x13 +6, 0x14 +12, each
+grenade-launcher unit +6), napalm D_00810CAC (0x15 +1, the flamethrower +1), missiles D_00810CB0
+(0x16 +1; each missile-launcher part +1 once all three are held), each capped at 99; SPR4
+magazines (0x10: +30 reserve each). **Take every item below unless the column says otherwise.**
+
+| Item | Where (area / sub, record, position) | Stretch | Take? |
+|---|---|---|---|
+| battery 6 (0x1B) | AREA11 g[0] (212, 230, 227) | S02 | required |
+| zoom scope (0x08), shotgun unit (0x01), shells x6 (0x11) | AREA04 s0 g[2] (434, 15, 80), g[4] (416, 15, 102), g[7] (468, 22, 55): behind door [45] | S09 | **yes, before the boss**; fit both (SWITCH / CUSTOMISE SPR4) |
+| flamethrower unit (0x04), napalm x2 | AREA13 g[2] (570, 174, 1076); g[1] (565, 157, 905), g[9] (647, 185, 1307) | S10 | yes (beasts take double from flame); the unit's place is off the played line: scout |
+| missile launcher A (0x0C) | AREA13 g[0] (650, 169, 705) | S10 | yes (needed with B and C for missiles) |
+| interceptor unit (0x0B) | AREA03 s1 g[1] (571, 25, 669) | S15 | yes, near [22]'s room |
+| night vision scope (0x09) | AREA08 s0 g[2] (322, 220, 633), 85 from the lift's arrival | S16 | yes (the guide's dark rooms) |
+| delta auto sight (0x0A) | AREA07 s0 g[0] (230, 220, 589), by chamber C | S19 | yes |
+| battery 18 (0x1C) | AREA19 s1 g[0] in the truck | S14 | required |
+| battery 24 (0x1D) | AREA19 s0 g[4] (877.2, 210, 976) | S23 (or earlier if S11 / S12 pass it: scout) | required for AREA16 (guide) |
+| missile launcher B (0x0D); six-shot grenade launcher (0x03) | AREA19 s0 g[3] (850, 210, 1013); g[1] (949, 265, 761) | S12 / S23 / S31 (the guide: by the harness zip line) | yes |
+| grenade launcher unit (0x02) | AREA00 s2 g[9] (-109, -60, -1598), cond 4 (after [30]'s event starts) | S26 | yes, in the fight (guide) |
+| full-auto trigger group (0x0F) | AREA14, given by [2] (0x823B30) at the summit | S27 | automatic |
+| missile launcher C (0x0E) | AREA16 s0 g[0] (445, 205, 167) | S33 | yes |
+| harness (0x18), climbing spikes (0x19), parka (0x1A) | AREA17 drop; AREA14 g[1]; AREA13 [4]'s scene | S30, S27, S10 | required |
+| recovery A (0x1E) | AREA11 g[1], g[3]; AREA01 s0 g[10], g[13], g[14]; AREA00 g[29], g[32], g[37], s2 g[5]; AREA02 s0 g[13], g[18]; AREA03 s0 g[0]; AREA04 g[3], g[5]; AREA06 g[10]; AREA07 s2 g[0], s3 g[2]; AREA13 g[8]; AREA14 g[4], g[6]; AREA15 s0 g[2]; AREA16 s1 g[0], g[3]; AREA17 g[5]; AREA18 g[2]; AREA19 s0 g[8], g[14], s1 g[3]; AREA21 g[4] | throughout | yes |
+| recovery B (0x1F) | AREA11 g[2]; AREA03 s1 g[6]; AREA04 g[10] (y 67); AREA06 (code group 0x826A00); AREA16 s0 g[2], s1 g[11]; AREA17 g[0]; AREA19 s0 g[15], s1 g[7]; AREA20 g[3], g[4], g[5]; AREA21 g[8] | throughout | yes; keep two for bosses |
+| MTS vaccine (0x20) | AREA00 g[33]; AREA02 s0 g[15], s1 g[1]; AREA04 g[6]; AREA06 g[1], g[8], g[9]; AREA07 s3 g[1]; AREA13 g[7]; AREA15 s0 g[4]; AREA16 s1 g[7]; AREA19 s1 g[6]; AREA21 g[6]; AREA22 g[1]; AREA01's event gives one | throughout | yes (one per bed visit) |
+| booster A (0x21) | AREA00 g[36], g[38], s2 g[8]; AREA06 g[2]; AREA08 s3 g[4]; AREA14 g[2], g[8]; AREA15 s1 g[1]; AREA16 s1 g[9] | throughout | yes (effect not measured) |
+| booster B (0x22) | AREA13 g[3]; AREA15 s1 g[2]; AREA22 g[0] | S10, S13, S07 | yes (health 100, infection 0, M) |
+| magazines (0x10) | AREA11 g[5]; AREA01 s0 g[16]; AREA00 g[26], g[27]; AREA04 g[9]; AREA06 g[7]; AREA08 s0 g[3]; AREA15 s1 g[0]; AREA16 s1 g[1]; AREA19 s0 g[0]; AREA20 g[7], g[8] | throughout | yes |
+| shells (0x11 / 0x12) | AREA04 g[7]; AREA08 s3 g[3], g[5]; AREA15 s1 g[7]; AREA16 s0 g[3], s1 g[8]; AREA18 g[4]; AREA19 s0 g[2], g[7]; AREA22 g[3], g[4], g[5] | throughout | yes |
+| grenades (0x13 / 0x14) | AREA14 g[0]; AREA18 g[3]; AREA21 g[3] | S27, S28, S35 | yes |
+| napalm (0x15) | AREA00 s2 g[0]; AREA03 s1 g[11]; AREA08 s3 g[2]; AREA13 g[1], g[9]; AREA14 g[3], g[7]; AREA15 s1 g[5]; AREA16 s1 g[10]; AREA19 s0 g[9], g[12]; AREA20 g[1] | where cheap | yes if within about 30 units of the line |
+| missiles (0x16) | AREA03 s1 g[0]; AREA14 g[9]; AREA15 s1 g[3], g[4]; AREA16 s1 g[2]; AREA19 s0 g[5], s1 g[1]; AREA20 g[0]; AREA21 g[0], g[1] | before S35 | yes (Origin) |
+
+Not placed as pickups (given by events or held from the start; not read): the tactical grip
+(0x00, the guide's flashlight for the dark level-2 lab), the U.R.S. cover (0x05), the dot sight
+(0x07), the suspension harness (0x17, the guide's crate-and-harness swing in the level-2 lab).
+The recording logs when each appears in C64.
+
+### 3.5 Heal, recharge, cure, save: where
+
+- **Beds** (00159620; use with an MTS vaccine: health 100, infection 0, M): AREA02 sub 1 [0] (the
+  supply room, S05), AREA07 (two), AREA15 sub 0 [16] (S13, S22, S31), AREA16, AREA21.
+- **Rechargers** (00159210 model 0x2C): AREA02 s1 [4], AREA07 s0 [20], AREA08 s3 [8], AREA13 [60],
+  AREA15 s0 [26], AREA16 s1 [6], AREA18 [21], AREA21 [38]. Capacities: 6-gauge 12 half-units,
+  18-gauge 0x24, 24-gauge 0x30 (001C40B0, BM).
+- **Save terminals** (00159B90): AREA00, AREA01 (two), AREA02, AREA06 (two), AREA07 (two), AREA08
+  (two), AREA13 (two), AREA15, AREA16, AREA18, AREA21. A save costs 4 half-units (SAVE_GAME.md).
+  Saving is play, never loaded; save before S20, S26, S30 and S35 when the charge allows (it makes
+  the chain's card hold a recent state, useful to the user, not to the run).
+- 00159970 (AREA02, 13, 15, 16, 18, 19, 21) is probably the ammunition refill the guide mentions
+  with the ICUs (L, not read).
+
+### 3.6 Per stretch: threats, floors and fallbacks
+
+"Floor" = health / infection to have when the stretch ends (if missed: the fallback). "Fork
+from" = the kept take to branch from when the stretch keeps failing (section 8.4: the abandoned
+later takes are deleted, the chain stays one line).
+
+| Stretch | Threats (3.2) | Plan | Floor | Fallback |
+|---|---|---|---|---|
+| S02 AREA11 | flames, the fan, the crevice | the first level's beats; take all six pickups | 80 / 0 | redo S02 |
+| S03..S04 AREA01, AREA00 | bugs from crates and nests, pods, generators | melee bugs, keep off pads; take the recovery units and magazines | 70 / 30 | fork from S02's end, avoid the crates the beats broke |
+| S05 AREA01 -> 02 | bugs, the passing car (a02_02), flames | bed in the supply room before AREA02 sub 0 | 80 / 0 | the bed again |
+| S06..S08 AREA04, 22, 01, 06 | bugs, 00147390 in AREA04 / 06, 0013D2D0 in AREA06 | run the conveyor line; in AREA06 pass the leapers beyond 20 | 70 / 40 | fork from S05's end and use a booster |
+| S09 storage boss | 0012E3A0 boss + bugs, 00147390 | door [45] room first: zoom scope, shotgun, shells; fight from y >= 47 | 60 / 40 after the fight | fork from before door [45]; switch shotgun / pistol-core tactics; heal up first |
+| S10 AREA13 | cold, sentry 0x824BB0, turret line, beasts 00141D20 at the boom, the blast | parka first; recharger [60]; booster B (g[3]) after the blast; flamethrower if scouted cheap | 70 / 0 | fork from S09's end; take the flamethrower and napalm first |
+| S11..S12 AREA19 | 0012E3A0 x5 (100 / 180 HP), flyers 001383C0, bugs, strikers, flames | guns on flyers; run past the big ones; ladders | 60 / 40 | fork from CP10; clear the hall's two creatures with the shotgun before the ceiling hang |
+| S13..S14 AREA15, AREA19 sub 1 | the roof creature (phase-gated), the hall's two 0012E3A0 (180) | bed [16]; take the roof's items | 100 / 0 at S13's end | bed again |
+| S15..S17 AREA03, AREA08 | 0013D2D0 x11 (the walk to door [13] died once), sentries, 0012E3A0, flyers | AREA03: pass the six leapers on the stair at more than 20, never stop; shotgun if cornered; AREA08: night vision, live floor costs 8 per 110 frames: cross it on the ceiling | 60 / 70 | fork from S14's end with a full charge and two recovery B; or clear sub 0's leapers from the lift's top with the pistol lock |
+| S18..S19 AREA04 sub 1, AREA07 | 00147390 x2 (snipe from above, guide), bugs, flames, sentries (dormant after flag 0x15) | the seventeenth level's healthier branch (a03d, infection stays 85) is the model; take the beds in AREA07 | 60 / 70 | fork from S17's end; cure first in AREA07 |
+| S20..S24 | as S18; AREA13 / AREA19 again | scouted lines only | 70 / 40 | fork back to CP19 |
+| S25..S26 AREA02 sub 2, AREA01, AREA00 sub 2 | 00147390 x2 (reach 200), pods, flames, tendrils; the Section A boss | the north side of the channel (a02c_00), the seal in the corner; boss per 3.3 | 100 / 0 before the boss | fork from S24's end; collect AREA00's grenade launcher first |
+| S27..S29 AREA14, AREA18 | beasts 00141D20 x2, sentry 0x823FC0, flames; 00147390 x2 and bugs in the plane | flamethrower on the beasts; cut the sentry's cable | 70 / 40 | fork from CP26 |
+| S30 Roger | 00133E30 | per 3.3; grenades | 50 / any after | fork from S29's end with more grenades (AREA14 g[0], AREA18 g[3]) |
+| S31..S34 | respawned leapers, 00147390, flyers, pods; AREA16 leapers x5, 0012E3A0 x2 | the guide's "three Gunners" in storage: snipe from above | 70 / 40 | fork from the last area arrival |
+| S35 Origin | AREA21's three creatures | per 3.3; all missiles | any | fork from AREA21's arrival with more missiles (AREA20 g[0], AREA21 g[0], g[1]) |
 
 ## 4. The 15 dog tags and Roger's knife
 
@@ -425,9 +577,16 @@ D_008106B8 = 1; **who sets 0x70003B93 for the ending was not read.**
   0x640-byte block reset) with D_00810750 (block +0x50, the play time) kept; AREA11 sub 0 entry 0;
   8 SPR4 magazines (001C40B0(0x10, 8)); the pools D_00810CA8 = 50, D_00810CAA = 30, D_00810CAC =
   10, D_00810CB0 = 25. **With the knife:** C64 0x1E x20, 0x1F x5, 0x20 x5, 0x21 x5, 0x22 x3 (the
-  healing items). **With all 15 tags:** C64 0x03 + 1 (a weapon attachment: catalog lines 0..15;
-  which one is not named here), D_00810CAA = 99, D_00810CA6 = 3 (C64 0x42). The guide does not
-  state these rewards; they are code only.
+  healing items). **With all 15 tags:** C64 0x03 + 1 (catalog line 3: the six-shot grenade launcher
+  unit), the grenade pool D_00810CAA = 99, D_00810CA6 = 3 (meaning not read). The pools are, by
+  001C40B0 (BM): D_00810CA8 shells, D_00810CAA grenades, D_00810CAC napalm, D_00810CB0 missiles
+  (section 3.4), so every second playthrough starts with 50 shells, 30 grenades, 10 napalm and 25
+  missiles' worth of ammunition (the weapon units themselves are not given, except the six-shot
+  launcher for all tags). The guide does not state these rewards; they are code only.
+- **The clear byte makes the second playthrough harder.** D_0081070A, which the end task bumps,
+  is the byte the creature code reads to raise hit points and damage (port translations checked
+  by oracles, e.g. 0013D2D0 60 -> 100, 00141D20 200 -> 350, Roger 1000 -> 2000; section 3.2's
+  values after the slash). S36 plays only to the ITEM page, so this matters for later NG+ tests.
 - **State 3**: the ending pictures (two image packets shown in turn, countdowns of 0x1C60 and
   0x1AC frames, Start skips), with 001FF080(0, 0x37) at its start.
 - **State 4 / 5**: the save screen 00225A00, then 00225AC0(1) until done. This is "the game asks
@@ -514,6 +673,11 @@ the `after` links of `start.json` and plays it tick for tick (rand and clock col
   measured positions and the beats' traces in `build/fork_refs/**` (allowed sources), re-steered
   live: the run's state differs from the beat chain's (rand, health, freed nodes), so beat pads
   are never replayed blind.
+- **Threat monitor** (section 3.1): every frame the client also reads the live actor list
+  (D_00275BC0 over the pool at 0x7A5640, stride 0x2F0), each actor's behaviour, position and
+  +0x34, and the player's health (+infection, charge); the segment's policy table (3.2) turns an
+  enemy inside its range into an action (run on, lock and fire, melee, heal). Decisions read only
+  emulated state, never wall time, so a take plays the same hidden or visible (8.7).
 - **Status line** per segment in the terminal: take name, stretch (e.g. `S10 the main
   compound`), try n of N, tick, health / infection / charge, next target, and the tags held.
 - **End of a take**: the segment's success predicate (area bytes, a flag, an item, a position,
@@ -523,15 +687,21 @@ the `after` links of `start.json` and plays it tick for tick (rand and clock col
 
 ### 8.3 Folders and names
 
-- `build/guided_play/` in the decomp (ignored; disc-derived; add it to CLAUDE.md's never-delete
-  recording list beside `build/human_play/**`; the user owns that file, so the orchestrator asks).
+- `build/guided_play/` in the decomp (ignored; disc-derived). **Only the kept chain is a
+  recording to keep** (user, 2026-11-02; the coordinator updates CLAUDE.md's never-delete line to
+  name the kept chain only).
 - Kept takes: `build/guided_play/g01_title_newgame`, `g02_area11`, ... (`g` + two digits +
   stretch slug); `start.json` `after` names the previous kept take; the first take's `after` is
   null and its state is the title state.
 - Failed tries: `build/guided_play/_tries/<take>/try01`, `try02`, ... each a complete take
-  folder (with `take.rec`; `after` set to the kept take it started from), never deleted.
-- `build/guided_play/chain.json`: the kept order, each take's checkpoint (section 7), tries, the
-  plan revision and the sources each segment used.
+  folder while it exists (useful for looking at why it failed). **The recording lane deletes a
+  stretch's `_tries/<take>/` once that stretch's kept take is verified exact, and the whole
+  `_tries/` at the run's end at the latest** (with the checked remover: literal paths, no
+  wildcards). A kept take abandoned by a fork (section 8.4) is moved into `_tries/` and deleted
+  the same way, so `after` links never branch.
+- `build/guided_play/chain.json`: the kept order, each take's checkpoint (section 7), how many
+  tries each took and what they varied (a text record; the tries' files are deleted), the plan
+  revision, the sources each segment used, and the run's state (`recording`, `paused`, `done`).
 - **The port**: `tools/watch_takes.py` reads only `../Extermination/build/human_play`; a port
   lane adds `--root DIR` (default unchanged) so `python3 tools/watch_takes.py --root
   ../Extermination/build/guided_play g01_title_newgame` stitches the guided chain. `chain()`
@@ -541,12 +711,22 @@ the `after` links of `start.json` and plays it tick for tick (rand and clock col
 
 A segment's try starts from the last kept take's `end.p2s` and `card_end.ps2`. If it fails
 (death: D_008106B9 / health 0; a fall out of bounds; a timeout; the success predicate not met)
-the try is closed and saved to `_tries/`, and the next try starts from the same end state with a
+the try is closed into `_tries/`, and the next try starts from the same end state with a
 changed input (another waypoint set, a different wait before a jump, another weapon or tactic);
 the same input from the same state reproduces the same failure, so the driver records what it
-varied. Only the try that succeeds and replays exactly becomes `gNN` and joins the chain. A
-blocked stretch (B1..B4) is scouted hidden from the chain's last end state (section 9 step 3),
-which is exploration, not part of the chain. Retries are played visibly like the kept tries.
+varied. Only the try that succeeds and replays exactly becomes `gNN` and joins the chain. A try
+that reaches its goal below the stretch's floor (section 3.6) counts as failed.
+
+**Forking back.** When a stretch keeps failing, or the chain arrives too weak for what comes
+next, the run forks from an earlier kept take named in 3.6 (go back for items, clear enemies
+first, take another path, cure first): the kept takes after the fork point are moved into
+`_tries/` (deleted once the new branch passes them), and the new takes continue the numbering
+with `after` set to the fork point. The chain stays one line from the title. Be open to trying
+different things: the chain only has to be continuous, not first-try.
+
+A blocked stretch (B1..B4) is scouted hidden from the chain's last end state (section 9 step 3),
+which is exploration, not part of the chain. Retries are played visibly like the kept takes
+(unless the take is hidden, 8.7).
 
 ### 8.5 Time cost
 
@@ -554,7 +734,8 @@ The game is about 5 to 6 hours of play for a practised player; a scripted run wi
 of section 4 is likely 6 to 8 hours of game time, recorded in real time, plus retries (estimate
 +30 to 50%), plus the hidden checks at about 3.5x (+30%): on the order of 10 to 15 hours of
 exclusive emulator time over several sessions, before the scouting of the unplayed stretches.
-Takes of 10 to 30 minutes keep a failure cheap.
+Takes of 10 to 30 minutes keep a failure cheap. Hidden takes (8.7) cut the wall time of a
+stretch to the emulator's uncapped speed (the checks run at about 3.5x real time).
 
 ### 8.6 Nothing from the user's recordings (how it is guaranteed)
 
@@ -569,6 +750,40 @@ Takes of 10 to 30 minutes keep a failure cheap.
   fails if `human_play` appears anywhere except in the refusal helper.
 - The guided chain uses its own cards (`ps2_card.write` for the first), never a human take's.
 
+### 8.7 Pauses, hidden takes, watching later, sharing the emulator
+
+1. **Pause and resume only at take boundaries.** Every kept take ends on an exact saved state
+   (`end.p2s`) and its card (`card_end.ps2`), so `record_guided_run.py resume` continues the
+   chain from the last kept take in `chain.json`, any day later, with no other state. A pause
+   request mid-take (the flag file `build/guided_play/PAUSE`, or Ctrl+C) ends the current try
+   cleanly as a failed try (halt, logs collected, closed into `_tries/` and deleted per 8.3),
+   closes the session and releases the emulator lock; `chain.json` says `paused`. The pause
+   flag is also read between takes, so the run stops after the take in progress if asked to
+   finish it first (`--pause-after-take`).
+2. **`--hidden` per take**: no window, uncapped speed (`unlimited=True`), muted, the launcher's
+   normal hiding; otherwise the same config (inputs off, the same title / end state and card).
+   **Why it is the same gameplay:** the driver advances the emulator by whole vsyncs and decides
+   every pad from emulated memory only (positions, actors, flags; frame counts, never wall-clock
+   time), so the pad sequence and the machine's history depend only on the start state and the
+   plan; pacing to 59.94 Hz only adds sleeps between steps, and the window, renderer and audio
+   backend do not reach EE / IOP state (the user's takes already prove it: they are played
+   visible with renderer 17 and verified by a hidden, uncapped replay with renderer 13).
+   **How it is verified:** the same exact-replay check as every take (EE RAM, scratchpad, VU and
+   IOP hashes and the EE cycle at the last vsync); and once, in the probe (section 9), one
+   segment played both hidden and visible from the same state must give byte-equal `input.log`
+   and end hashes.
+3. **Watching a hidden take later.** `record_guided_run.py show gNN` replays the take's pad
+   (`timeline(records(take))`) from its `start.json` state in a visible fork window at normal
+   speed with sound, inputs off, on a scratch copy of its start card: read-only, nothing is
+   written into the take or the chain, the session's scratch folder is removed after. In the port:
+   `tools/watch_takes.py --root ../Extermination/build/guided_play` (8.3), which plays the chain
+   from the title.
+4. **Sharing the emulator.** A take holds the run lock `build/.pcsx2.lock` (pcsx2dbg's
+   `Session(lock_wait=...)`, as record_original_play) only while it plays and is checked; the
+   driver takes the lock again for each take and waits for it like any job. While the run is
+   paused, between takes, or waiting, capture lanes take the lock normally; the guided run never
+   stops a session it did not start.
+
 ## 9. What the recording lane does first
 
 1. **Probe (hidden, 2 minutes of play):** from the title state, inputs OFF in the config, drive
@@ -576,14 +791,20 @@ Takes of 10 to 30 minutes keep a failure cheap.
    `input.log` records the scripted pad, that `timeline(records)` replayed by `replay` is exact,
    and that `write_rec` gives a `take.rec` the port's `watch_takes --check` accepts. If the
    fork's input log does not record `pad_set`, fix that before anything else.
-2. **Pacing (visible, 1 minute):** the closed-loop step rate with sound on; decide 59.94 Hz
-   pacing or the slower-than-real-time fallback, and tell the user.
+2. **Pacing and sameness (1 minute each):** the closed-loop step rate visible with sound on
+   (decide 59.94 Hz pacing or the slower-than-real-time fallback, and tell the user); then the
+   same segment hidden from the same state: equal `input.log` and end hashes (8.7). Test the
+   pause flag and `resume` on the probe too.
 3. **Scout the blockers hidden**, in route order, from our own states (allowed: `fork_refs`
    beats; constructed cards only for information, never in the chain): B1 from a07b_07 / a04e_00
    (the lift [36] / console [37], then [68] / [69], then the box stack); B2 (does flag 0x2C = 1
    from AREA15's 0x824E50 lay the bridge flat; what gates 0x824E50); B3 (AREA00 sub 2's [30]);
    B4 (AREA14's bench). Record each finding in the port's route docs as usual.
-4. Then record the chain from `g01`, Part A first (all played), each tag on the way, and stop
-   at the first stretch whose scouting is not done.
-5. After the chain reaches CP35, record S36 as section 5 says, and update this document's
+4. Build the threat monitor's policy table from section 3.2 and check it on two played stretches
+   (S09's boss approach and S15's AREA03 stair, where the exploration died), hidden, from our
+   recorded beats' states, before the chain needs it.
+5. Then record the chain from `g01`, Part A first (all played), each tag and every section 3.4
+   item on the way, checking each stretch's floor (3.6), and stop at the first stretch whose
+   scouting is not done; pause there (8.7) so the emulator is free.
+6. After the chain reaches CP35, record S36 as section 5 says, and update this document's
    status lines with the kept takes and their checkpoint ticks.
