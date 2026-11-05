@@ -8,6 +8,24 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
 `../extermination-port`). **Never** the iCloud copy at `~/Documents/Extermination` —
 that is a different, stale tree.
 
+## Latest (2026-11-04): paused at the user's request (CPU)
+
+The user asked (2026-11-02) to port every remaining area and to record Claude's own
+guided run of the whole game on the original, as one continuous, visible play
+(docs/FULL_RUN_PLAN.md; tools/record_guided_run.py; kept chain in build/guided_play/,
+never deleted; failed tries deleted once a stretch is kept; nothing from the user's
+takes). Done: the six areas' static exports, overlay state and shared boot code (port
+de13ac0f, 4818e8c4); AREA00 sub 2 and the AREA14 arrival (82732a01); the guided run's
+g01 (title to first control) and g02 (AREA11 to AREA01), both exact. Constructed starts
+(k00/k01, port EIGHTEENTH_LEVEL_ROUTE.md 7c) reached AREA14's plateau; the plane
+(AREA18) is not reached. Unmerged: port branch p14b (worktree ../port-p14b, 75a39ee2:
+AREA14 0x823FC0 bound; k01_02 now stops at 0x8238E0) - merge and run the quick set on
+resume. Next on resume: B1 re-scout from a healthier start (console [37] raises lift
+[36]; FULL_RUN_PLAN 10), B2-B4, the threat monitor, then the visible run from g03; the
+AREA14 owners 0x8238E0, 0x823760, 0x823B30, 0x823E30, 0x825FD0, 0x823580.
+Open: test_area01_sfx_registry fails on port main (pre-existing, cause unknown);
+the streak decision for the user (port LAUNCHER_OPTIONS.md).
+
 ## Latest (2026-11-02): run1 plays to its end in the port
 
 The user records play on the original (`tools/record_original_play.py`, keep every
