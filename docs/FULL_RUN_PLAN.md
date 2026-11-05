@@ -4,8 +4,8 @@ Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
 **Status (2026-11-04, lane GUIDED-1): the driver `tools/record_guided_run.py` is built and
-probed (section 10); the chain has begun (g01, g02 kept, visible, exact). Blockers B1..B4 are not
-scouted yet.** Revised 2026-11-02 (same
+probed (section 10); the chain has begun (g01, g02 kept, visible, exact) and is paused (the user
+needs the CPU). B1 is partly scouted (section 10); B2..B4 are not.** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -612,7 +612,7 @@ the same chain. A side take from the title (New Game on a fresh card) is not nee
 
 | # | Topic | Guide (lead) | Code / captures | Status |
 |---|---|---|---|---|
-| B1 / D1 | Storage's upper level from the hall (S20, S23, S31) | two switches: a platform, then the forklift's side switch raises its crate; climb and jump to the door | only the console [69] / platform [68] was tried (it rises 82 units from the console; joins the balcony's north part only); the lift [36] / console [37] at the pillar is the untried lead; the beam at z 376 goes one way down | **open; the first thing to scout** |
+| B1 / D1 | Storage's upper level from the hall (S20, S23, S31) | two switches: a platform, then the forklift's side switch raises its crate; climb and jump to the door | the console [69] / platform [68] was tried (it rises 82 units from the console; joins the balcony's north part only); the console [37] works from the floor and raises the lift [36] to y 24.9 (2026-11-04, section 10); climbing onto it was cut short by the hall's creatures; the beam at z 376 goes one way down | **open; climb the raised lift next** |
 | D2 | Order of the labs | Section D first (metal plate, the level-2 lab's door unlocked, not entered), storage (Gary, AREA07's detonator), back up to door [44], then AREA08 | we did AREA08 first, then AREA04 sub 1 and AREA07; flag 0x25 is set by whichever lab is second (both C) | both orders work by the code; ours is played and shorter after B1 (door [44] -> AREA03 -> AREA19 directly) |
 | D3 | Leaving the level-2 lab | an air vent and a pipe to the residential area | AREA08's only area exit is the lift [8] to AREA03 sub 2 (WORLD_GRAPH section 6); sub 0's door [6] (0x823870, flag 0x17 scenes) is unplayed | the plan uses the lift and AREA03's [15]; door [6] to be looked at |
 | D4 | The truck's battery pack | 16 slots | C64 0x1C capacity 0x24 half-units (001C40B0 case 0x1C, NM; measured) | the guide's number is wrong or counts differently |
@@ -885,14 +885,30 @@ the AREA01 arrival at health 100 (12,243 ticks); with the BRANCH pickups, br_00 
 br_01 (the map) and br_09 (the cage key) were taken, but 10_cage_roof_roger cannot start from the
 cage floor where br_09 ends, so the cage key is left out until a way back up is scripted.
 
+**B1 scouting (hidden, from `a04e_00_hall`: health 55, infection 85; throwaway, deleted).**
+
+- **The console [37] works from the hall floor (M).** The walk south of the pillar, (436, 150) ->
+  (430, 192) -> (400, 192) -> (375, 190) -> (360, 178) -> (357, 160), passed (f219; the pillar did
+  not stop it, unlike a04e_s1_hoist's line north of it); Use at (362.5, 151.8) facing +x took at
+  f274 (the player in the scripted action 0x41 until about f500), and the lift [36] at (375.9,
+  167.7) rose from y 14.9 to 24.9 between f394 and f454 and stayed up. The box [39] stands at
+  (397.2, 24.4, 167.7), beside the pillar (x 390..404), and did not move: so the guide's "crate"
+  the side switch raises is the lift [36] itself (L).
+- **Not reached: standing on the raised lift.** The push to its west face from (361.9, 173.7) was
+  knocked off by the hall's creatures (infection 85 -> 100 at about f630 while waiting at the
+  console; health 55 -> 11 by f828 west of the lift, 0 at f1494). Whether the lift top (24.9) leads
+  on to the machine blocks (top 47) or the pillar (53.9) is still open; the route there must arrive
+  near full health and clear or outrun the hall's creatures first (3.1), which a scouting start at
+  55 / 85 cannot.
+
 **Not done in this lane (next lane, in this order):**
 
-1. Scout B1 hidden from `a04e_00_hall` (the forklift: console [37] at (368.1, 29.9, 151.8) from
-   its west side, reached south of the pillar (430, 192) -> (375, 190) -> (357, 160); then the
-   crate [39] / lift [36] after the +10 rise as a step to the machine blocks (top 47) and the
-   pillar (top 53.9); then the platform [68]). A scouting script shape: `rc.open_session` on the
-   beat state, `use_sixteenth_sampler(r, owners=A04E_HOIST)`, `sixteenth_run`, `l18_use`,
-   `next_climb`; outputs in `build/guided_scout/` (deleted after). B2, B3, B4 as section 9 step 3.
+1. B1 again from a healthier start (the chain's own CP19, or a04e_00 after healing): [37] by the
+   south walk above, then climb the raised lift [36] from its west face with `next_climb` (yaw
+   +x), then try north onto the machine block (x 368..383.7, z 139..169.6, top 47) and east onto
+   the pillar (top 53.9); then the platform [68]. Shape: `rc.open_session` on the beat state,
+   `use_sixteenth_sampler(r, owners=A04E_HOIST)`, `sixteenth_run`, `l18_use`, `next_climb`;
+   outputs in `build/guided_scout/` (deleted after). B2, B3, B4 as section 9 step 3.
 2. S02's cage key (a return from the cage floor to the 08 end), then S03 onward as segments built
    from the route groups' beat lists (`A01_BEATS`, `A00_BEATS`, ...), each rehearsed with `--dry`
    before its visible take; add the dog tags and section 3.4 items as small beats.
