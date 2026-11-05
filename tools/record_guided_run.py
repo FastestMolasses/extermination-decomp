@@ -1,0 +1,641 @@
+#!/usr/bin/env python3
+"""record_guided_run.py - Claude's own scripted run of the ORIGINAL game, recorded.
+
+One continuous play from the title (New Game) to the ending and into the second
+playthrough, as a chain of takes in build/guided_play/ (docs/FULL_RUN_PLAN.md,
+section 8). A take is exactly a user take of tools/record_original_play.py
+(input.log, rows.tbl, movie.tbl, start.json, end.json, end.p2s, the cards,
+verify.json, take.rec), so the port's tools/watch_takes.py --root plays the chain.
+
+The difference from a user take: the pad comes only from this script. The fork
+window's own keyboard and controller inputs are off; a segment of
+tools/guided_run/segments.py steps the game one main-loop tick at a time, reads
+emulated memory and sets the pad (the fork's pad_set), so every decision depends
+on emulated state only and a take plays the same hidden or visible. The fork's
+input log records the pad applied at every vsync; the hidden, uncapped replay of
+that log from the take's start must reproduce the machine exactly at the take's
+last vsync, or the take is not kept.
+
+Gameplay is 100% from this script (user, 2026-11-02): nothing is read from the
+user's own recordings (the decomp's folder of their takes, the port's build/takes). One path
+helper (guard) resolves every file this tool reads or writes and refuses those
+trees; segment waypoints carry a src (a route beat, a route doc section, a code
+read, or "new").
+
+Usage (decomp .venv python, native arm64 macOS; the fork app runs x86_64 under
+Rosetta):
+
+  .venv/bin/python tools/record_guided_run.py take g01_title_newgame --segment s01_title_newgame
+  .venv/bin/python tools/record_guided_run.py take g02_area11 --segment s02_area11   # after the last kept take
+  .venv/bin/python tools/record_guided_run.py take g02_area11 --segment s02_area11 --hidden
+  .venv/bin/python tools/record_guided_run.py resume            # the next segment in chain.json's plan
+  .venv/bin/python tools/record_guided_run.py verify g01_title_newgame
+  .venv/bin/python tools/record_guided_run.py show g01_title_newgame   # watch a take (read-only)
+  .venv/bin/python tools/record_guided_run.py list
+  .venv/bin/python tools/record_guided_run.py probe --seconds 120 [--hidden]
+  .venv/bin/python tools/record_guided_run.py selftest
+
+Visible takes are the user's exception to the hidden-only launch rule (granted
+2026-11-02 for this run, as for their own takes): a fork window at 59.94 Hz with
+sound, shown once per take, its input sources off. --hidden plays the same
+gameplay with no window, uncapped and muted.
+
+Pause: create build/guided_play/PAUSE (or Ctrl+C). Mid-take, the try ends as a
+failed try (closed into _tries/ and deleted later), the emulator is shut down
+and the lock released; chain.json says "paused". `resume` continues from the
+last kept take's end state. --pause-after-take finishes the take in progress
+first (the flag is also read between takes).
+
+Failed tries: build/guided_play/_tries/<take>/tryNN, each a whole take folder,
+deleted (checked remover: absolute literal paths inside _tries, never wildcards)
+once the take's kept try is verified; chain.json keeps their text record.
+
+Output is derived from the user's disc: build/ is ignored, never committed.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as _dt
+import importlib
+import json
+import math
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pcsx2_session as session  # noqa: E402
+import record_original_play as rop  # noqa: E402  (arm, disarm, machine, records, write_rec, first_difference)
+import ps2_card  # noqa: E402
+
+sys.path.insert(0, str(session.FORK_PY))
+from pcsx2dbg import launcher  # noqa: E402
+from pcsx2dbg.launcher import LaunchConfig, Session  # noqa: E402
+
+ROOT = session.ROOT
+GP = ROOT / 'build/guided_play'
+TRIES_DIR = GP / '_tries'
+CHAIN = GP / 'chain.json'
+PAUSE = GP / 'PAUSE'
+TITLE = session.FORK_STATES / 'slot01_title/state.p2s'
+PORT = ROOT.parent / 'extermination-port'
+LOCK_WAIT = 1800
+REPLAY_TRIES = 3
+# The replay's timeline offset: input.log record v applies at timeline offset
+# (v - start vsync + SHIFT). Measured by the probe (FULL_RUN_PLAN section 9).
+SHIFT = int(os.environ.get('GUIDED_SHIFT', '-1'))
+TICK_HZ = 59.94
+
+# Player fields (FINDINGS; route_capture's decoders): +0x220 health, +0x228
+# infection (floats); D_00810CB2 the charge in half units; C64 the item bytes.
+PLAYER = 0x8102B0
+C64 = 0x810C64
+TAGS = range(0x2D, 0x3C)          # the 15 dog tags, C64 0x2D..0x3B
+KNIFE = 0x2C
+
+
+# -- the path guard (FULL_RUN_PLAN 8.6) -----------------------------------------
+
+def _forbidden() -> list[Path]:
+    # The only place these trees are named: the refusal helper.
+    return [(ROOT / 'build' / ('human' + '_play')).resolve(),
+            (PORT / 'build/takes').resolve(),
+            (ROOT.parent / 'port-guided/build/takes').resolve()]
+
+
+def guard(path: Path | str) -> Path:
+    """Every path this tool reads or writes: refuse the user's recordings."""
+    p = Path(path).resolve()
+    for bad in _forbidden():
+        if p == bad or bad in p.parents:
+            raise PermissionError(f'{p}: the guided run never reads or writes the user\'s recordings')
+    return p
+
+
+def take_dir(name: str) -> Path:
+    if not name or '/' in name or name.startswith(('.', '_')):
+        raise ValueError(f'bad take name {name!r}')
+    return guard(GP / name)
+
+
+def remove_try(path: Path) -> None:
+    """The checked remover: one absolute folder strictly inside build/guided_play/_tries
+    (or a scouting scratch folder under build/guided_scout), no symlink, no wildcard."""
+    p = Path(path)
+    if not p.is_absolute():
+        raise ValueError(f'{p}: absolute paths only')
+    real = Path(os.path.realpath(p))
+    allowed = [Path(os.path.realpath(TRIES_DIR)), Path(os.path.realpath(ROOT / 'build/guided_scout'))]
+    if p.is_symlink() or not any(a in real.parents for a in allowed) or any('*' in part or '?' in part
+                                                                         for part in p.parts):
+        raise PermissionError(f'{p}: not a try or scouting folder')
+    if real.exists():
+        shutil.rmtree(real)
+
+
+# -- chain.json -------------------------------------------------------------------
+
+def load_chain() -> dict:
+    if CHAIN.exists():
+        return json.loads(guard(CHAIN).read_text())
+    return dict(plan='docs/FULL_RUN_PLAN.md (a6511be)', state='recording', shift=SHIFT, takes=[], tries=[])
+
+
+def save_chain(doc: dict) -> None:
+    GP.mkdir(parents=True, exist_ok=True)
+    tmp = guard(GP / 'chain.json.tmp')
+    tmp.write_text(json.dumps(doc, indent=1) + '\n')
+    tmp.replace(CHAIN)
+
+
+def last_kept(doc: dict) -> str | None:
+    return doc['takes'][-1]['name'] if doc['takes'] else None
+
+
+# -- the session ---------------------------------------------------------------------
+
+class Paused(Exception):
+    pass
+
+
+class GuidedSession(session.ForkSession):
+    """A ForkSession (route_capture's Route works on it unchanged) launched with the
+    guided run's config: visible (59.94 Hz, sound, window shown once) or hidden
+    (uncapped, muted), the input sources off, the take's own card in slot 1, and the
+    input log and tables armed before the first tick. Memory writes are refused:
+    the run is pad input only."""
+
+    def __init__(self, state: Path, take: Path, card: Path | None, mode: str = 'hidden', limiter: bool = False,
+                 **kw):
+        assert mode in ('visible', 'hidden', 'replay')
+        self.mode, self.take, self.card, self.limiter = mode, take, card, limiter
+        self.tick_times: list[float] = []
+        self._pace0 = None
+        self.status = None                     # a callable printing the status line
+        super().__init__(guard(state), log_dir=guard(take) / 'logs', lock_wait=LOCK_WAIT, lease_s=86400,
+                         boundary_timeout=900.0, label='record_guided_run', **kw)
+
+    def config(self) -> LaunchConfig:
+        visible = self.mode == 'visible'
+        over = {'UI': {'StartPaused': 'true'},
+                'InputSources': {'Keyboard': 'false', 'SDL': 'false', 'Mouse': 'false'},
+                'SPU2/Output': {'OutputMuted': 'false' if visible else 'true'}}
+        if self.card is not None:
+            cards = Path(os.path.realpath(self._fs.dir / 'cards'))
+            cards.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(guard(self.card), cards / 'Mcd001.ps2')
+            over.update({'Folders': {'MemoryCards': str(cards)}, 'MemoryCards': {'Slot2_Enable': 'false'}})
+        return LaunchConfig(app=self.app, iso=self.iso, statefile=self.state, rtc=rop.RTC,
+                            renderer=int(os.environ.get('GUIDED_VISIBLE_RENDERER', '17')) if visible else 13, present=visible, unlimited=not self.limiter,
+                            audio_backend='Cubeb' if visible else 'Null', lease_s=self.lease_s,
+                            mtvu=False, ini_overrides=over)
+
+    def card_path(self) -> Path:
+        return Path(os.path.realpath(self._fs.dir / 'cards')) / 'Mcd001.ps2'
+
+    def _start(self):
+        self._take_lock()
+        self._wait_no_emulator()
+        self.scratch_base.mkdir(parents=True, exist_ok=True)
+        self._fs = Session(scratch_base=self.scratch_base, lock=None, label=self.label, token=self.token,
+                           held_lock=self.lock if self._locked else None)
+        self._fs.open()
+        cfg = self.config()
+        hide = launcher._hide
+        if self.mode == 'visible':
+            launcher._hide = lambda pid: None
+        try:
+            self._inst = self._fs.launch('guided', cfg)
+        finally:
+            launcher._hide = hide
+        self.pid = self._inst.pid
+        self._client = c = self._inst.client()
+        c.wait_vm(self.ready_timeout)
+        self.hello = c.call('hello').get('emulator', {})
+        self.debug = session.ForkV1Debug(self._inst.port, c)
+        c.call('halt')
+        deadline = time.monotonic() + self.ready_timeout
+        while True:
+            try:
+                self.pine = session.Pine(self._inst.pine_socket, timeout=60.0)
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.1)
+        self.root = Path(self._inst.info().get('root') or self._inst.scratch / 'root')
+        rop.arm(c)                         # halt, tick PC, input log, rows / movie tables
+        self._ee_cycle = c.call('state').get('ee_cycle')
+        self.start_machine = rop.machine(c)
+        if self.mode == 'visible':
+            rop.show(self.pid)             # once; no later focus stealing
+        return self
+
+    def write(self, address: int, data: bytes) -> None:
+        raise PermissionError(f'the guided run writes no memory (attempted {address:#x})')
+
+    def _resume_to_boundary(self, timeout: float | None = None) -> None:
+        """One tick (ForkSession's), then, visible, a sleep that keeps emulated
+        time at or behind 59.94 vsyncs per wall second. The emulator runs uncapped
+        (its own limiter, stopped and restarted every tick, ran at 13 ticks/s);
+        the sleep only spaces the steps, so nothing emulated depends on it."""
+        if PAUSE.exists():
+            raise Paused('pause flag')
+        stop = self._run_tick(timeout)
+        if not stop['executed']:
+            stop = self._run_tick(timeout)
+            if not stop['executed']:
+                raise RuntimeError('frame step: two tick stops without executing')
+        now = time.monotonic()
+        if self.mode == 'visible' and stop.get('vsync') is not None:
+            if self._pace0 is None:
+                self._pace0 = (now, stop['vsync'])
+            due = self._pace0[0] + (stop['vsync'] - self._pace0[1]) / TICK_HZ
+            if due > now:
+                time.sleep(due - now)
+            elif now - due > 0.5:            # far behind (a load, a slow host): restart the clock
+                self._pace0 = (now, stop['vsync'])
+            now = time.monotonic()
+        self.tick_times.append(now)
+        if self.status and len(self.tick_times) % 30 == 0:
+            self.status()
+
+    def to_vsync(self) -> None:
+        """The take ends on a vsync boundary (as a user take's halt does)."""
+        self._client.call('run', until={'vsyncs': 1}, timeout_s=120, timeout=180)
+
+
+# -- a take ---------------------------------------------------------------------------
+
+def player(s) -> dict:
+    p = s.read(PLAYER + 0x220, 12)
+    hp, _x, inf = struct.unpack('<3f', p)
+    inv = s.read(C64, 0x60)
+    area = s.read(0x810700, 4)
+    return dict(hp=round(hp, 2), inf=round(inf, 2), charge=struct.unpack('<H', s.read(0x810CB0, 4)[2:4])[0],
+                area=area[:3].hex(), tags=sum(1 for t in TAGS if inv[t]), knife=bool(inv[KNIFE]),
+                items=inv[:0x40].hex(), pos=[round(v, 2) for v in struct.unpack('<3f', s.read(0x810350, 12))])
+
+
+def timeline(rows, base_vsync: int, shift: int = SHIFT) -> list:
+    """input.log as a replay timeline indexed by vsync from the take's start."""
+    entries, last = [], None
+    for row in rows:
+        if row[2:] != last:
+            entries.append([max(row[0] - base_vsync + shift, 0), *row[2:]])
+            last = row[2:]
+    return entries
+
+
+def replay(take: Path, shift: int = SHIFT) -> dict:
+    """The take's pad from its start state, hidden and uncapped; its last vsync's
+    machine against the take's."""
+    start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
+    rows = rop.records(take)
+    card = take / 'card_start.ps2'
+    with GuidedSession(Path(start['state_abs']), take, card if card.exists() else None, 'replay') as s:
+        c = s._client
+        got0 = s.start_machine
+        if {k: got0[k] for k in ('vsync', 'hashes')} != {k: start[k] for k in ('vsync', 'hashes')}:
+            print('the replay does not start from the take\'s machine', flush=True)
+        c.call('input_timeline', entries=timeline(rows, start['vsync'], shift), index='vsync', mode='replace')
+        t0 = time.time()
+        c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
+        seconds = time.time() - t0
+        got = rop.machine(c)
+        rop.disarm(c, s.root, take, 'replay_')
+    same = got['hashes'] == end['hashes'] and got['ee_cycle'] == end['ee_cycle']
+    first = rop.first_difference(take)
+    report = dict(exact=same, shift=shift, seconds=round(seconds, 1), take=end, replay=got, first_difference=first)
+    (take / 'verify.json').write_text(json.dumps(report, indent=1) + '\n')
+    print(f'{take.name}: replay {"EXACT" if same else "DIFFERS"} at vsync {got["vsync"]} '
+          f'(shift {shift}, {seconds:.0f} s)' + (f'; first difference {first}' if first else ''), flush=True)
+    return report
+
+
+def verify(take: Path, shift: int = SHIFT) -> bool:
+    for attempt in range(REPLAY_TRIES):
+        if replay(take, shift)['exact']:
+            return True
+        print(f'{take.name}: replay try {attempt + 2} of {REPLAY_TRIES}', flush=True)
+    return False
+
+
+def segment_module():
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'guided_run'))
+    return importlib.import_module('segments')
+
+
+def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain: dict, tri: int) -> dict:
+    """One try of a segment into `folder`. Returns its result record."""
+    if not getattr(seg, 'src', None):
+        raise ValueError(f'segment {seg.name} has no src: refused (FULL_RUN_PLAN 8.6)')
+    state = take_dir(after) / 'end.p2s' if after else TITLE
+    folder.mkdir(parents=True)
+    before = take_dir(after) / 'card_end.ps2' if after else None
+    if before is not None:
+        shutil.copyfile(guard(before), folder / 'card_start.ps2')
+    else:
+        ps2_card.write(folder / 'card_start.ps2')
+    rc = segment_module().rc
+    result = dict(take=name, segment=seg.name, try_=tri, mode=mode, ok=False, reason=None)
+    if mode == 'visible':
+        print(f'\n*** {name}: the PCSX2 window is about to appear (visible take, 59.94 Hz, sound on) ***\n',
+              flush=True)
+    t_launch = time.time()
+    with GuidedSession(state, folder, folder / 'card_start.ps2', mode) as s:
+        start = dict(s.start_machine, state=str(state.relative_to(ROOT)), state_abs=str(state), after=after,
+                     card='card_start.ps2', segment=seg.name, stretch=seg.stretch, src=seg.src, mode=mode,
+                     guided=True)
+        (folder / 'start.json').write_text(json.dumps(start, indent=1) + '\n')
+        r = rc.Route(s)
+        r.begin()
+        info = {'target': ''}
+        t0 = time.monotonic()
+
+        def status():
+            row = r.rows[-1]
+            hp = row.get('hp')
+            p = player(s) if hp is None else None
+            hp = hp if hp is not None else p['hp']
+            tick = len(s.tick_times)
+            rate = (tick / (s.tick_times[-1] - t0)) if tick > 1 else 0
+            print(f'\r[{name} {seg.stretch} try {tri}] tick {tick} ({rate:.1f}/s) counter {row["counter"]} '
+                  f'hp {hp:.0f} pos {[round(v) for v in row["pos"]]} {info["target"]}'.ljust(150)[:150],
+                  end='', flush=True)
+        s.status = status
+        print(f'[{name}] {seg.stretch}: try {tri}, from {after or "the title state"}', flush=True)
+        try:
+            seg.run(r, info)
+            ok, why = seg.done(r, s)
+            result.update(ok=ok, reason=why)
+        except Paused:
+            result.update(reason='paused')
+        except KeyboardInterrupt:
+            result.update(reason='interrupted')
+        except Exception as exc:  # noqa: BLE001  a failed try is a record, not a crash
+            result.update(reason=f'at {getattr(seg, "at", "?")}: {type(exc).__name__}: {exc}'[:400])
+        print('', flush=True)
+        if result['reason'] in ('paused', 'interrupted'):
+            rop.disarm(s._client, s.root, folder)
+            return result
+        r.set_pad(0)
+        s.to_vsync()
+        end = rop.machine(s._client)
+        rop.disarm(s._client, s.root, folder)
+        s._client.call('state_save', path='end.p2s', exact=True, timeout=300)
+        shutil.copyfile(s.root / 'end.p2s', folder / 'end.p2s')
+        shutil.copyfile(s.card_path(), folder / 'card_end.ps2')
+        p = player(s)
+        times = s.tick_times
+    end.update(seconds=round(time.time() - t_launch, 1), checkpoint=p, ok=result['ok'], reason=result['reason'])
+    ticks = len(times)
+    if ticks > 2:
+        span = times[-1] - times[0]
+        end['pacing'] = dict(ticks=ticks, ticks_per_s=round((ticks - 1) / span, 2) if span else None,
+                             vsyncs=end['vsync'] - start['vsync'],
+                             vsyncs_per_s=round((end['vsync'] - start['vsync']) / span, 2) if span else None)
+    (folder / 'end.json').write_text(json.dumps(end, indent=1) + '\n')
+    result['checkpoint'] = p
+    result['pacing'] = end.get('pacing')
+    print(f'[{name}] try {tri}: {"reached" if result["ok"] else "failed"} ({result["reason"]}); '
+          f'hp {p["hp"]} inf {p["inf"]} charge {p["charge"]} area {p["area"]} tags {p["tags"]}', flush=True)
+    if result['ok']:
+        rop.write_rec(folder, '')
+    return result
+
+
+def take(args) -> int:
+    chain = load_chain()
+    if args.after and args.after != last_kept(chain):
+        sys.exit(f'--after {args.after}: the chain stays one line; fork with `fork` first')
+    after = last_kept(chain)
+    name = args.take
+    if take_dir(name).exists():
+        sys.exit(f'{take_dir(name)} exists: kept takes are never overwritten')
+    seg = segment_module().SEGMENTS[args.segment]
+    mode = 'hidden' if args.hidden or args.dry else 'visible'
+    tries_root = guard(TRIES_DIR / name)
+    for tri in range(1, args.tries + 1):
+        if PAUSE.exists():
+            chain['state'] = 'paused'
+            save_chain(chain)
+            print('paused (build/guided_play/PAUSE)')
+            return 2
+        n = 1 + max([int(p.name[3:]) for p in tries_root.glob('try[0-9][0-9]')] + [0]) if tries_root.exists() else 1
+        folder = guard(tries_root / f'try{n:02d}')
+        seg.attempt = tri - 1
+        res = record_try(name, seg, after, mode, folder, chain, n)
+        rec = dict(take=name, try_=n, ok=res['ok'], reason=res['reason'], varied=getattr(seg, 'varied', ''),
+                   checkpoint=res.get('checkpoint'), when=_dt.datetime.now().isoformat(timespec='seconds'))
+        if res['reason'] in ('paused', 'interrupted'):
+            rec['reason'] = 'paused mid-take'
+            chain['tries'].append(rec)
+            chain['state'] = 'paused'
+            save_chain(chain)
+            remove_try(folder)
+            if not any(tries_root.iterdir()):
+                tries_root.rmdir()
+            print('paused: the try is deleted; `resume` continues from the last kept take')
+            return 2
+        floor_ok, floor_why = seg.floor(res.get('checkpoint') or {}) if res['ok'] else (False, '')
+        if res['ok'] and not floor_ok:
+            res['ok'], rec['ok'], rec['reason'] = False, False, f'below the floor: {floor_why}'
+        exact = verify(folder) if res['ok'] and not args.dry else False
+        rec['exact'] = exact
+        chain['tries'].append(rec)
+        save_chain(chain)
+        if args.dry:
+            chain['tries'][-1]['reason'] = f'dry run (hidden, deleted): {rec["reason"]}'
+            save_chain(chain)
+            remove_try(folder)
+            if not any(tries_root.iterdir()):
+                tries_root.rmdir()
+            print(f'{name}: dry run {"reached" if res["ok"] else "failed"}: {rec["reason"]}', flush=True)
+            if res['ok']:
+                return 0
+            continue
+        if res['ok'] and exact:
+            folder.rename(take_dir(name))
+            rop.write_rec(take_dir(name), '')      # its header names the kept take
+            for other in sorted(tries_root.glob('try[0-9][0-9]')):
+                remove_try(tries_root / other.name)
+            if tries_root.exists() and not any(tries_root.iterdir()):
+                tries_root.rmdir()
+            chain['takes'].append(dict(name=name, segment=seg.name, stretch=seg.stretch, src=seg.src,
+                                       after=after, mode=mode, tries=n, checkpoint=res['checkpoint'],
+                                       pacing=res.get('pacing')))
+            chain['state'] = 'recording'
+            save_chain(chain)
+            print(f'{name}: kept (try {n}), chain now {len(chain["takes"])} takes', flush=True)
+            if args.pause_after_take:
+                chain['state'] = 'paused'
+                save_chain(chain)
+            return 0
+        print(f'{name}: try {n} not kept ({rec["reason"]}{"" if exact or not res["ok"] else ", replay differs"})',
+              flush=True)
+    return 1
+
+
+def resume(args) -> int:
+    chain = load_chain()
+    plan = segment_module().PLAN
+    done = {t['segment'] for t in chain['takes']}
+    nxt = next((p for p in plan if p[1] not in done), None)
+    if nxt is None:
+        print('every planned segment is kept')
+        return 0
+    if PAUSE.exists():
+        PAUSE.unlink()
+    args.take, args.segment = nxt
+    return take(args)
+
+
+def verify_cmd(args) -> int:
+    return 0 if verify(take_dir(args.take), args.shift) else 1
+
+
+def show(args) -> int:
+    """Watch a kept take: its pad from its start in a visible window, read-only."""
+    t = take_dir(args.take)
+    start, end = (json.loads((t / f).read_text()) for f in ('start.json', 'end.json'))
+    scratch = guard(ROOT / 'build/guided_scout' / f'show_{args.take}')
+    if scratch.exists():
+        remove_try(scratch)
+    scratch.mkdir(parents=True)
+    shutil.copyfile(t / 'card_start.ps2', scratch / 'card_start.ps2')
+    try:
+        # the recorded pad runs continuously under the emulator's own limiter: normal
+        # speed and unbroken sound (no per-tick halts, unlike a live take)
+        with GuidedSession(Path(start['state_abs']), scratch, scratch / 'card_start.ps2', 'visible',
+                           limiter=True) as s:
+            s._client.call('input_timeline', entries=timeline(rop.records(t), start['vsync']), index='vsync',
+                           mode='replace')
+            s._client.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']},
+                           timeout_s=86400)
+    finally:
+        remove_try(scratch)
+    return 0
+
+
+def fork(args) -> int:
+    """Fork the chain back to an earlier kept take: the later kept takes move into
+    _tries/ (deleted once the new branch passes them)."""
+    chain = load_chain()
+    names = [t['name'] for t in chain['takes']]
+    if args.take not in names:
+        sys.exit(f'{args.take} is not a kept take')
+    keep = names.index(args.take) + 1
+    for t in chain['takes'][keep:]:
+        dst = guard(TRIES_DIR / t['name'] / 'abandoned')
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        take_dir(t['name']).rename(dst)
+        chain['tries'].append(dict(take=t['name'], ok=False, reason=f'abandoned by a fork to {args.take}'))
+    chain['takes'] = chain['takes'][:keep]
+    save_chain(chain)
+    print(f'chain forked back to {args.take}')
+    return 0
+
+
+def listing(_args) -> int:
+    chain = load_chain()
+    print(f'state: {chain["state"]}; {len(chain["takes"])} kept takes, {len(chain["tries"])} tries recorded')
+    for t in chain['takes']:
+        c = t['checkpoint']
+        print(f'  {t["name"]}: {t["stretch"]} ({t["mode"]}, try {t["tries"]}) hp {c["hp"]} inf {c["inf"]} '
+              f'charge {c["charge"]} area {c["area"]} tags {c["tags"]}')
+    return 0
+
+
+def probe(args) -> int:
+    """FULL_RUN_PLAN section 9: a scripted pad for `seconds` from the title state
+    into a throwaway take under _tries/_probe; replay shifts; pacing."""
+    mode = 'hidden' if args.hidden else 'visible'
+    folder = guard(TRIES_DIR / '_probe' / mode)
+    if folder.exists():
+        remove_try(folder)
+    seg = segment_module().SEGMENTS['probe']
+    seg.seconds = args.seconds
+    res = record_try('_probe', seg, None, mode, folder, {}, 1)
+    print(json.dumps({k: res.get(k) for k in ('ok', 'reason', 'pacing', 'checkpoint')}, indent=1))
+    recs = rop.records(folder)
+    sources = sorted({struct.unpack_from('<B', (folder / "input.log").read_bytes(), i + 15)[0]
+                      for i in range(0, len(recs) * 32, 32)})
+    print(f'input.log: {len(recs)} records, sources {sources}, '
+          f'{len({r[2:] for r in recs})} distinct pads', flush=True)
+    for shift in [int(x) for x in args.shifts.split(',')]:
+        if replay(folder, shift)['exact']:
+            print(f'shift {shift}: exact')
+            break
+    return 0
+
+
+def selftest(_args) -> int:
+    """The path guard and the source rule (FULL_RUN_PLAN 8.6)."""
+    bad = ROOT / 'build' / ('human' + '_play') / 'x'
+    try:
+        guard(bad)
+        print('FAIL: guard let a user-recording path through')
+        return 1
+    except PermissionError:
+        pass
+    for f in (Path(__file__), Path(__file__).parent / 'guided_run/segments.py'):
+        text = f.read_text()
+        n = text.count('human' + '_play')
+        if n:
+            print(f'FAIL: {f.name} names the user recordings {n} time(s)')
+            return 1
+    segs = segment_module().SEGMENTS
+    missing = [k for k, v in segs.items() if not getattr(v, 'src', None)]
+    if missing:
+        print(f'FAIL: segments without src: {missing}')
+        return 1
+    print(f'selftest ok: guard refuses the user recordings; {len(segs)} segments, all with src')
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='command', required=True)
+    p = sub.add_parser('take')
+    p.add_argument('take')
+    p.add_argument('--segment', required=True)
+    p.add_argument('--after', help='must be the last kept take (the chain is one line)')
+    p.add_argument('--hidden', action='store_true', help='no window, uncapped, muted; same gameplay')
+    p.add_argument('--tries', type=int, default=3)
+    p.add_argument('--pause-after-take', action='store_true')
+    p.add_argument('--dry', action='store_true', help='a hidden rehearsal: not verified, not kept, deleted')
+    p.set_defaults(run=take)
+    p = sub.add_parser('resume')
+    p.add_argument('--hidden', action='store_true')
+    p.add_argument('--tries', type=int, default=3)
+    p.add_argument('--pause-after-take', action='store_true')
+    p.set_defaults(run=resume, after=None, dry=False)
+    p = sub.add_parser('verify')
+    p.add_argument('take')
+    p.add_argument('--shift', type=int, default=SHIFT)
+    p.set_defaults(run=verify_cmd)
+    p = sub.add_parser('show')
+    p.add_argument('take')
+    p.set_defaults(run=show)
+    p = sub.add_parser('fork')
+    p.add_argument('take')
+    p.set_defaults(run=fork)
+    sub.add_parser('list').set_defaults(run=listing)
+    p = sub.add_parser('probe')
+    p.add_argument('--seconds', type=float, default=120)
+    p.add_argument('--hidden', action='store_true')
+    p.add_argument('--shifts', default='-1,0,-2,1')
+    p.set_defaults(run=probe)
+    sub.add_parser('selftest').set_defaults(run=selftest)
+    args = ap.parse_args()
+    return args.run(args)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

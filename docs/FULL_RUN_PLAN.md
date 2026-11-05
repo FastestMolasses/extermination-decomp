@@ -3,7 +3,9 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status: a plan and a tool design. Nothing here is recorded yet.** Revised 2026-11-02 (same
+**Status (2026-11-04, lane GUIDED-1): the driver `tools/record_guided_run.py` is built and
+probed (section 10); the chain has begun (g01, g02 kept, visible, exact). Blockers B1..B4 are not
+scouted yet.** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -650,7 +652,7 @@ EMREC the port plays). A take starts from the previous take's `end.p2s` and card
 is one machine history from the title. The port's `tools/watch_takes.py` stitches a chain by
 the `after` links of `start.json` and plays it tick for tick (rand and clock columns follow).
 
-### 8.2 The driver: `tools/record_guided_run.py` (new; not written by this lane)
+### 8.2 The driver: `tools/record_guided_run.py` (built 2026-11-04; section 10 has what differs)
 
 - It imports `record_original_play` and reuses `arm`, `disarm`, `machine`, `records`,
   `timeline`, `use_card`, `replay`, `write_rec`, `first_difference` (all take a take folder as
@@ -808,3 +810,91 @@ stretch to the emulator's uncapped speed (the checks run at about 3.5x real time
    scouting is not done; pause there (8.7) so the emulator is free.
 6. After the chain reaches CP35, record S36 as section 5 says, and update this document's
    status lines with the kept takes and their checkpoint ticks.
+
+## 10. Recording lane GUIDED-1 (2026-11-04): what was built, measured and kept
+
+**The driver** `tools/record_guided_run.py` with `tools/guided_run/segments.py`, as section 8:
+`GuidedSession` is a `pcsx2_session.ForkSession` (so route_capture's `Route` and every beat
+function run on it unchanged) launched with the guided config (input sources Keyboard / SDL / Mouse
+off, StartPaused, the take's own card, MTVU off), with the input log and the rows / movie tables
+armed before the first tick, and memory writes refused (`Route.teleport` raises). Commands:
+`take NAME --segment SEG [--hidden] [--dry]`, `resume` (the next segment of `segments.PLAN` after
+the last kept take; removes the PAUSE flag), `verify`, `show` (a kept take's pad in a visible
+window, read-only, scratch card), `fork TAKE`, `list`, `probe`, `selftest` (the path guard refuses
+the user's recordings; every segment has a `src`; neither file names the user's folder). A try is
+recorded into `_tries/<take>/tryNN`; when it reaches its predicate, meets its floor and replays
+exact it is renamed to `build/guided_play/<take>` and the take's other tries are deleted by the
+checked remover. `--dry` is a hidden rehearsal (not verified, deleted, recorded in chain.json's
+`tries` as a dry run). Route beats are reused through `segments.beats(...)`: each beat starts with
+one fresh row on the default sampler (as `run_beat`), and their counter pins (`br_pin`, `dmg_pin`,
+`opt_pin`) are no-ops (they waited for counters of the beats' original sources).
+
+**Probe results (section 9 steps 1 and 2).**
+
+- `pad_set` is in the input log (source 1 on every vsync after the first `pad_set`; source 0, the
+  neutral host pad, before it). The 120 s probe (title, NEW GAME, the movie, the opening, then a
+  synthetic stick and Square pad) replays **exact** with `input_timeline` offset `record vsync -
+  start vsync - 1` (`SHIFT = -1`, the same rule as the user's takes), hidden and visible.
+- **Hidden and visible are the same gameplay:** the probe played hidden and visible from the title
+  state gave byte-equal `input.log` (538,912 bytes) and equal end hashes and EE cycle
+  (138,304,582,715).
+- **Pause:** a PAUSE flag mid-take ended the try, deleted it, released the lock, left no emulator
+  and set chain.json `paused`; `resume` then recorded g01.
+- **The port accepts take.rec:** `tools/watch_takes.py --check --root <folder> --port
+  ../extermination-port` (port branch `guided`, commit 1a942ab3, not merged) played the probe's
+  take.rec: the load and the opening cutscene exact; the synthetic gameplay pad leaves at offset 75
+  by 0.10 units (a port difference on a pad no person would play; not followed up).
+- **After the opening the player cannot move until about 72 ticks past first control** (measured
+  from g01's end: a held stick moved the player only from the 42nd tick after the load, which ended
+  30 ticks past control). It is the game's own state (the same in a continuous play), so a segment
+  that starts at first control idles first; route_capture's `goto` otherwise reads the wait as
+  stuck.
+
+**Pacing (step 2): slower than real time.** The emulator's own frame limiter, stopped and
+restarted every tick, gave 12.9 ticks per second visible (the game runs one tick per vsync). The
+driver therefore runs the emulator uncapped and sleeps to keep emulated time at or behind 59.94
+vsyncs per wall second (the sleeps only space the steps; nothing emulated depends on them).
+Measured per tick in AREA11 gameplay, with the host under a parallel port build (load average 20
+to 65): hidden (software renderer, no window) 10.7 ms, 91 ticks/s; visible Metal with the window
+38 ms, about 26 ticks/s (0.43x real time); visible software renderer 64 ms. Sampling the game
+costs under 1 ms; the time is the visible emulator's frame. So the visible takes play at roughly
+0.4x to 0.5x speed on this host while other lanes build: exact, but slow motion to watch (the sound
+follows emulated time, so it is stretched and broken up by the per-tick halts). Re-measure on an
+idle host; the alternatives are hidden takes (8.7) watched later with `show` (which plays the
+recorded pad continuously, at the emulator's own speed) or the port's `watch_takes --root`.
+
+**Kept takes.**
+
+| Take | Stretch | Ticks | Tries | End (CP) | Health / infection / charge |
+|---|---|---|---|---|---|
+| g01_title_newgame | S01: title, NEW GAME, the movie, the opening | 1,898 | 1 visible (+1 paused, deleted) | CP01 first control, AREA11 | 100 / 0 / 0 |
+| g02_area11 | S02: AREA11, the main line (beats 01..08, 10..15) to the AREA01 arrival | 12,243 | 2 visible (try 1 deleted) | CP02 AREA01 sub 0 entry 4 | 100 / 0 / 8 |
+
+Both replay exact (g01 73 s, g02 183 s hidden). The port plays the stitched chain to the AREA01
+arrival (`watch_takes.py --check --root ../Extermination/build/guided_play --port
+../extermination-port g01_title_newgame`): every cutscene and load segment exact; the gameplay
+segments leave the recording by heading first (up to 0.39 rad at offset 63, position up to 18
+units, then back), port differences for the port's own lanes. g02 visible took 17.9 ticks/s
+(0.30x real time) on the loaded host. Try 1 (the pickup variant) took the ledge ammunition, the
+map and the tower's item, then 12_crevice_jump could not start from the plateau ladder's foot;
+try 2 (the main line) was kept, so g02 holds none of the optional AREA11 pickups (the battery
+only). The variant now re-walks 11_crevice_prompt after the ladder (not rehearsed).
+
+S02 rehearsals (hidden, deleted): the main line (FIRST_LEVEL_ROUTE beats 01..08, 10..15) reached
+the AREA01 arrival at health 100 (12,243 ticks); with the BRANCH pickups, br_00 (ledge ammunition),
+br_01 (the map) and br_09 (the cage key) were taken, but 10_cage_roof_roger cannot start from the
+cage floor where br_09 ends, so the cage key is left out until a way back up is scripted.
+
+**Not done in this lane (next lane, in this order):**
+
+1. Scout B1 hidden from `a04e_00_hall` (the forklift: console [37] at (368.1, 29.9, 151.8) from
+   its west side, reached south of the pillar (430, 192) -> (375, 190) -> (357, 160); then the
+   crate [39] / lift [36] after the +10 rise as a step to the machine blocks (top 47) and the
+   pillar (top 53.9); then the platform [68]). A scouting script shape: `rc.open_session` on the
+   beat state, `use_sixteenth_sampler(r, owners=A04E_HOIST)`, `sixteenth_run`, `l18_use`,
+   `next_climb`; outputs in `build/guided_scout/` (deleted after). B2, B3, B4 as section 9 step 3.
+2. S02's cage key (a return from the cage floor to the 08 end), then S03 onward as segments built
+   from the route groups' beat lists (`A01_BEATS`, `A00_BEATS`, ...), each rehearsed with `--dry`
+   before its visible take; add the dog tags and section 3.4 items as small beats.
+3. The threat monitor of 8.2 is not written: the reused beats carry their own (route-era)
+   handling; build it before S09 (the boss) and S15 (the AREA03 stair).
