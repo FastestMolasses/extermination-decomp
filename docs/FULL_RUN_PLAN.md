@@ -3,9 +3,10 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-04, lane GUIDED-1): the driver `tools/record_guided_run.py` is built and
-probed (section 10); the chain has begun (g01, g02 kept, visible, exact) and is paused (the user
-needs the CPU). B1 is partly scouted (section 10); B2..B4 are not.** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-2): the chain holds g01..g04 (title to AREA01's shaft landing
+after AREA00, exact; hidden takes from g02 on) and is paused before S05, which the bugs' bites
+keep under its floor; the threat monitor is written; B1..B3 are partly scouted, B4 is not
+(section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
