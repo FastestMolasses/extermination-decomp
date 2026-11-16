@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-11: S23's first two takes kept as g24, g25, section 19): the chain holds g01..g25 (title to CP24, AREA13 entry 0 by the storage's lift [57], exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6, 9; the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25, 0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 95 / 10, charge 36, shells 7, napalm 4, recovery A 0 / B 2; next S23's rest (AREA13 door [8], door [14], door [17], the hatch [62], AREA19 entry 9, the reader [21], battery 24; section 19 "Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; the west -> east balcony link of AREA04 sub 1 is two running jumps (section 19); B2's flag is set (the bridge not yet seen flat), B3 is partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-11: S23's first three takes kept as g24..g26, section 19): the chain holds g01..g26 (title to CP25, AREA19 sub 0 entry 9 by AREA13's hatch [62], exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6, 9; the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25, 0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 95 / 10, charge 36, shells 7, napalm 4, recovery A 0 / B 2; next S23's rest (the duct, the [32] room's shells, the reader [21], door [22], battery 24; section 19 "Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; the west -> east balcony link of AREA04 sub 1 is two running jumps (section 19); B2's flag is set (the bridge not yet seen flat), B3 is partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1534,12 +1534,13 @@ side to the [62] room (S10 came the other way by a stair, ladders and a running 
 before scouting). Shells g[2] (12) are in the [32] room; g[7] in sub 0. Tag 11 (sub 0's y-190 platform, S11's
 bugs) is on the way to entry 10.
 
-## 19. Recording lane GUIDED-11 (2026-11-16): S23 (1) and (2) kept (g24, g25)
+## 19. Recording lane GUIDED-11 (2026-11-16): S23 (1)..(3) kept (g24..g26)
 
 | Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
 |---|---|---:|---:|---|---|---|
 | g24_area19_door25 | S23 (1): the tower down, the ladder 694, the deck, the catwalk, door [25] | 2,891 | 1 | AREA03 sub 0 entry 1 (the y-80 tunnel) | 100 / 0 / 36 | none |
 | g25_area03_area04 | S23 (2): AREA03 sub 0 -> door [13] -> sub 1 -> door [24]; AREA04's upper level west -> east by two running jumps; the lift [57] | 8,996 | 1 | AREA13 entry 0 (CP24) | 95 / 10 / 36 | none (one pod strike) |
+| g26_area13_hatch62 | S23 (3): AREA13 doors [8], [14], [17], the hatch [62] with the crowbar, its ladder | 3,537 | 1 | AREA19 sub 0 entry 9 (CP25) | 95 / 10 / 36 | none |
 
 **Why not entry 10's ladder (code and EMCL first, then four scouts).** The entry-10 rooms of AREA19 sub 0 (the
 y-185 platform under the hatch [63]'s ladder, the y-190 platform with dog tag 11, the walkway, the y-195 platform,
@@ -1582,10 +1583,16 @@ S32 (the east balcony's door [43]).
 **Tool changes.** segments.py S23A / S23B (`_g24_*`, `_g25_*`); scouts.py `jump_dir` (a running jump in any
 direction), `g11_*` (the catwalk, the jumps, the lift, `g11_seg`: a segment's beats as a scout, saved on error).
 
-**Next: S23's rest** from CP24 (AREA13 entry 0, 95 / 10, shells 7, recovery B 2): NINTH's a13_00_door8 ([3]'s scene
-already played: read its gate), a13_01_door14 (button [16]), a13_02_door17 from the east ([4]'s scene played: the walk
-only), a13_04_hatch (the grating step's ledge climb, the hatch [62] with the crowbar), a13_05_shaft (AREA19 entry 9),
-the duct (a19_00), the [32] room (shells g[2], a19_01), the reader [21] with C64 0x24, door [22], battery 24 g[4]
-(877.2, 210, 976); missile launcher B g[3] (850, 210, 1013) on the same floor. AREA13's pool shifts after scenes
-(`find_node`).
+**AREA13 (second load from the AREA04 lift).** NINTH's a13_00..05 read fixed owner addresses of the first load;
+[3] / [4]'s scenes are over here, so `_g26_doors` waits on the area bytes (door [8] facing -z: entry 2; the button
+[16] facing -z: entry 8; outdoors to door [17] from the east: entry 4) and `_g26_hatch62` finds the hatch [62]
+(0x826850 near (720, 1253.7)) live: its header byte 5 (offered) and byte 4 (state 2 = open); counter 0x61 bit 0.
+a13_05_shaft as written: AREA19 entry 9 (710, 240, 1256.8). No creature met, no hit.
 
+**Next: S23's rest** from CP25 (AREA19 sub 0 entry 9, 95 / 10, shells 7, recovery B 2): a19_00_duct as written (a
+scout passed it), a19_01_pickup_g2 takes the shells g[2] (7 -> 19 in a scout) but its own check wants the pool 0 ->
+12 (first visit): wrap it with a check on the pool's rise; then the reader [21] with C64 0x24 (001576E0: model 0x13,
+D_00810854 bit 0) on the y-220 platform east of the room, door [22] (room move), battery 24 g[4] (877.2, 210, 976) and
+missile launcher B g[3] (850, 210, 1013). Unplayed: code beyond a19_01. Then S24 (back by entry 9's ladder: AREA13
+entry 6, door [17], button [15], door [8], the lift [10] to AREA04 entry 7; or AREA13's hatch [63] for entry 10's rooms,
+dog tag 11).

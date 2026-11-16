@@ -2617,6 +2617,8 @@ EXTRA_BEATS = {
     '_g25_machine': lambda r: g25_machine(r),
     '_g25_east': lambda r: g25_east(r),
     '_g25_lift57': lambda r: g25_lift57(r),
+    '_g26_doors': lambda r: g26_doors(r),
+    '_g26_hatch62': lambda r: g26_hatch62(r),
 }
 
 # S10, AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..06, TWELFTH a13d_00..07, a19b_00): door [8] and
@@ -2930,11 +2932,85 @@ def g25_lift57(r):
         rc.a19c_until_control(r, 3000)
 
 
+
+# S23 (part 3), AREA13 (second load from the AREA04 lift) -> AREA19 entry 9. NINTH's a13_00..05 read fixed
+# owner addresses of the first load; here [3] / [4]'s scenes are over and later nodes shift, so these
+# helpers wait on the area bytes and the scene pad, and find the hatch [62] in the live pool.
+
+def _g26_use(r, x, z, yaw, done, what):
+    for _ in range(5):
+        with r.calm():
+            rc.a04_go(r, [(x, z)], tol=1.5)
+            for _ in range(200):
+                if r.stick_toward(x, z, 0.5) <= 0.6:
+                    break
+                r.step(1)
+            r.set_pad(0)
+            rc.a13_settle(r, 10)
+            rc.a13_face(r, yaw)
+            r.idle(3)
+            r.press('CROSS', 2)
+            for _ in range(60):
+                row = r.step(1)
+                if row['spad'][2:4] != '00' or done(row):
+                    return
+    raise TimeoutError(what + ' not taken: ' + rc.summary(r.rows[-1]))
+
+
+def g26_doors(r):
+    """The lift car to door [8] from its north side (entry 2; [3]'s scene is over), the button [16] facing
+    -z (door [14]: entry 8 outside), outdoors to door [17] from the east (entry 4; [4]'s scene is over:
+    flag 0x1A = 0xFF), NINTH a13_00..02's lines."""
+    rc.use_a13_sampler(r)
+    rc.a13_settle(r, 3)
+    for pts, (x, z, yaw), area in ((rc.A13_CAR_TO_DOOR8, (669.7, 1215.0, math.pi), '0d0002'),
+                                  ([(675, 1180), (666, 1172)], (665.7, 1170.0, math.pi), '0d0008'),
+                                  (rc.A13_OUT_TO_DOOR17, (785.5, 1263.0, -math.pi / 2), '0d0004')):
+        how = rc.a04_go(r, pts, limit=400)
+        if how != 'ok':
+            raise RuntimeError(f'{area}: walk not done ({how}): ' + rc.summary(r.rows[-1]))
+        _g26_use(r, x, z, yaw, lambda row, a=area: row['area4'][:6] == a, 'the door to ' + area)
+        with r.calm():
+            r.until(lambda row, a=area: row['area4'][:6] == a, 1500)
+            rc.a13_control(r, 12000, 60)
+            rc.a13_settle(r, 10)
+
+
+def g26_hatch62(r):
+    """NINTH a13_04 with the hatch [62] (0x826850 near (720, 1253.7)) found live: over the grating step
+    (a ledge climb facing -x), the Use facing +z with the crowbar: counter 0x61 |= 1."""
+    rc.use_a13_sampler(r)
+    node = find_node(r, 0x826850, 720.0, 1253.7, radius=12.0)
+    how = rc.a04_go(r, [(756, 1260), (745, 1260)], limit=120)
+    rc.a13_face(r, -math.pi / 2)
+    rc.use_press(r, lambda row: row['m1F0'] == 8, tries=4, wait=30)
+    r.until(lambda row: row['m1F0'] != 8, 300)
+    rc.a13_settle(r, 10)
+    if r.rows[-1]['pos'][1] < 168.0:
+        raise RuntimeError(f'not on the step ({how}): ' + rc.summary(r.rows[-1]))
+    rc.a04_go(r, [(738, 1260)], limit=120)
+    rc.a13_settle(r, 20)
+    rc.a04_go(r, [(720, 1254)], limit=150, tol=0.8)
+    _g26_use(r, 720.0, 1253.7, 0.07, lambda row: r.s.read(node, 16)[5] != 0, 'the hatch [62]')
+    with r.calm():
+        r.until(lambda row: r.s.read(node, 16)[4] == 2, 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+    if not r.s.read(0x810838, 4)[1] & 1:
+        raise RuntimeError('counter 0x61 bit 0 not set: ' + rc.summary(r.rows[-1]))
+
+
 S23A = ('a19e_s0_down694', '_g24_door25', 'a19e_07_door25')
 
 # S23 (part 2), AREA03 sub 0 -> sub 1 -> AREA04's upper level -> the lift [57] -> AREA13 entry 0.
 S23B = ('_g25_lift_down', '_g25_door13', '_g25_door24', '_g25_jump_north', '_g25_strip', '_g25_machine', '_g25_east',
         '_g25_lift57')
+
+# S23 (part 3), AREA13 -> the hatch [62] -> AREA19 entry 9.
+S23C = ('_g26_doors', '_g26_hatch62', 'a13_05_shaft')
+
+# S23 (part 4, unfinished): the duct and the [32] room (TENTH a19_00 / a19_01), then the reader [21].
+S23D = ('a19_00_duct', 'a19_01_pickup_g2')
 
 
 def s22_done(seg, r, s):
@@ -3082,6 +3158,11 @@ SEGMENTS = {
                                   'threats.py monitor',
                                   beats(S23B, guard={'rock', 'heal'}), area_done('0d', 'the AREA13 arrival'),
                                   floor=(50.0, 60.0)),
+    's23c_area13': Segment('s23c_area13', 'S23 (3) AREA13 doors [8] / [14] / [17] -> the hatch [62] -> AREA19 entry 9',
+                           'route_capture A13_BEATS lines (NINTH a13_00..05) with live owners; scouted hidden '
+                           '(FULL_RUN_PLAN 19); threats.py monitor',
+                           beats(S23C, guard={'rock', 'heal'}), area_done('13', 'AREA19 entry 9'),
+                           floor=(60.0, 40.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -3096,4 +3177,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g17_area03_area04', 's17_area03_area04'), ('g18_area04', 's18_area04'),
         ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1'), ('g21_area03', 's21_area03'),
         ('g22_area19_tower', 's21b_area19'), ('g23_area15', 's22_area15'),
-        ('g24_area19_door25', 's23a_area19'), ('g25_area03_area04', 's23b_area03_area04')]
+        ('g24_area19_door25', 's23a_area19'), ('g25_area03_area04', 's23b_area03_area04'),
+        ('g26_area13_hatch62', 's23c_area13')]
