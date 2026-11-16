@@ -3,10 +3,10 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g14 (title to the AREA03 arrival,
-exact, all hidden from g02 on; dog tags 5, 4, 1, 12; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar) at 80 / 50 infection, charge 4; S15 (AREA03 ->
-AREA08, dog tag 3) is next (section 13). Dog tags 11 and 9 are deferred to S21 / S22. B1..B3 are
+**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g15 (title to the AREA08 arrival,
+exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
+flamethrower, the cold protection, the crowbar) at 65 / 70 infection, charge 4; paused before S16 (AREA08; section 13). Dog tags
+11, 9, 10 are deferred (S21, S22, a later AREA03 visit); 6, 7, 13 are not scouted. B1..B3 are
 partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
@@ -1135,6 +1135,7 @@ take's `end.p2s` with `record_guided_run.py scout NAME --state ... --script beat
 | g12_area19_area15 | S12: AREA19 sub 1 -> sub 0 -> the stair tower -> AREA15 (FOURTEENTH a19d_00..20, `_a19d_alcove` for a19d_04) | 26,280 | 1 | AREA15 sub 0 arrival | 67 / 20 / 4 | 5, 4, 1, 12; recovery A 1 |
 | g13_area15 | S13: AREA15 (FOURTEENTH a15_00..01, FIFTEENTH a15b_00..04), the bed [16] | 22,655 | 1 | AREA19 sub 1 entry 4 | 100 / 0 / 4 | 5, 4, 1, 12; C64 0x06, 0x25 |
 | g14_area19_area03 | S14: AREA19 sub 1 -> sub 0 -> AREA03 (FIFTEENTH a19e_00..07): the truck [46], the battery, the panel [24] | 10,687 | 1 | AREA03 entry 1 | 80 / 50 / 4 | 5, 4, 1, 12; C64 0x1C |
+| g15_area03 | S15: AREA03 (FIFTEENTH a03_00, SIXTEENTH a03b_00..06; `_a03b_item2a`, dog tag 3) | 17,336 | 1 | AREA08 entry 0 | 65 / 70 / 4 | 5, 4, 1, 12, 3; C64 0x2A |
 
 **Booster B could not be taken first.** The AREA13 lobby around the arrival is walled in (the
 EMCL walk of section 12 does not exist in play) and its generator pad's bugs bit twice in a
@@ -1206,5 +1207,13 @@ the first dry run reached AREA03 at 80 / 50. Floor 50 / 60.
 
 **S15 (AREA03 -> AREA08).** Tag 10 (sub 2 g[0], (763.3, 25.1, 629.9)) is in a room walled off from
 sub 2's entry (EMCL walls at z 650 and 660, x 760..790): not on this visit. Tag 3 (sub 1 g[7]) is
-12 units from g[3]'s Use point (`_a03b_tag3`). Tags 6, 7, 13 are not scouted. AREA03's EMCL is in
+12 units from g[3]'s Use point (`_a03b_tag3`): taken. Tags 6, 7, 13 are not scouted. The route's
+a03b_03_item2a closed one of [22]'s pages and timed out waiting for control while the next page
+stood open (two dry runs); `_a03b_item2a` presses Triangle while any page is up and leaves the
+item 0x1F heal to the monitor (C64 0x1F: 2 kept). The leapers (0013D2D0) of sub 0 / sub 1 took
+infection 50 -> 70 in one touch near (377, 55, 663); floor 50 / 70.
+
+**Next (S16..).** S16 AREA08 (SIXTEENTH a08_00..06): write the segment from the route's A08
+beats; the chain stands at 65 / 70, so a cure (a bed, booster B, the vaccine) is the first thing
+to look for in AREA08's overview. Then S17.. as section 2 and B1 from CP19 (section 11). AREA03's EMCL is in
 the port's `assets/levels/03/sub*/area03.emcl`.

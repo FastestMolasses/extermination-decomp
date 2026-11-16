@@ -980,6 +980,39 @@ def a15_tag9(r):
         raise RuntimeError('dog tag 9 not taken: ' + rc.summary(r.rows[-1]))
 
 
+def a03b_item2a(r):
+    """a03b_03_item2a with every page closed: g[3]'s Use from its south side facing -z, [22]'s
+    script (flag 0x29, C64 0x2A, CC3 0x12). Its pages open one after the other; the route's one
+    close left the second open (in_control timed out, two dry runs), so Triangle is pressed
+    while any page is up until control holds 40 ticks. The item 0x1F heal is left to the
+    monitor (the beat's own heal refuses near full health)."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(655, 695), (651.3, 686)], tol=1.0)
+    for _ in range(40):
+        if r.rows[-1]['pos'][2] <= 684.2:
+            break
+        r.stick_toward(651.3, 676, 0.5)
+        r.step(1)
+    rc.a13_settle(r, 5)
+    rc.a13_face(r, math.pi, tol=0.08)
+    rc.a19_press_until(r, lambda row: rc.flag(row, 0x29) != '00' or row['spad'][2:4] != '00', tries=4)
+    rc.a15b_close_page(r, 6000)
+    for _ in range(3000):
+        row = r.step(1)
+        if row['ui'][2:4] == '03':
+            r.idle(60)
+            r.press('TRIANGLE', 2)
+            r.step(25)
+            continue
+        if len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:]):
+            break
+    else:
+        raise TimeoutError('no control after [22]: ' + rc.summary(r.rows[-1]))
+    rc.a13_settle(r, 10)
+
+
 def a03b_tag3(r):
     """Dog tag 3 (AREA03 sub 1 g[7], (641.5, 25.2, 676.7), free) 12 units south-west of g[3]'s Use
     point (651.3, 684): EMCL walls (y 26..34) leave the pocket x 639..645, z 677..686 open from
@@ -1010,6 +1043,7 @@ def a19d_alcove(r):
 
 
 EXTRA_BEATS = {
+    '_a03b_item2a': a03b_item2a,
     '_a03b_tag3': a03b_tag3,
     '_a19d_alcove': a19d_alcove,
     '_a15_tag9': a15_tag9,
@@ -1076,7 +1110,7 @@ S14 = ('a19e_00_hall', 'a19e_01_ceiling', 'a19e_02_truck', 'a19e_03_battery', 'a
 # leapers round the beam to door [13], the ducts, g[3]'s Use ([22]'s script: C64 0x2A), dog tag 3
 # beside it, back, the slider [29], sub 2's lift [7] to AREA08 entry 0. Tag 10 (sub 2 g[0]) is in
 # a room walled off from sub 2's entry (EMCL walls z 650 / 660); tags 6, 7, 13 are not scouted.
-S15 = ('a03_00_elevator', 'a03b_00_door13', 'a03b_01_duct_west', 'a03b_02_duct_east', 'a03b_03_item2a',
+S15 = ('a03_00_elevator', 'a03b_00_door13', 'a03b_01_duct_west', 'a03b_02_duct_east', '_a03b_item2a',
        '_a03b_tag3', 'a03b_04_back', 'a03b_05_slider', 'a03b_06_lift')
 
 
