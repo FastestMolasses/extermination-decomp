@@ -318,3 +318,34 @@ def course(r, res, args) -> None:
             with r.calm():
                 res['steps'].append(take_item(r, x, z, yaw))
     res['actors_end'] = [a for a in actors(r) if a['d'] < 80]
+
+
+def beats(r, res, args) -> None:
+    """Named beats of segments.beats' table (route beats and the segments' own '_' beats), in
+    order, with the monitor as in a take (--arg 'name,name,...'); reports where each ended."""
+    import segments
+    run = segments.beats(tuple(args.arg.split(',')), guard={'rock', 'melee', 'heal'})
+
+    class _Seg:
+        attempt = 0
+    res['at0'] = where(r)
+    info = {'target': ''}
+    try:
+        run(_Seg, r, info)
+    finally:
+        res['last_beat'] = getattr(_Seg, 'at', None)
+        res['at_end'] = where(r)
+        res['inf'] = r.monitor.last.inf if r.monitor.last else None
+
+
+def jump_debug(r, res, args) -> None:
+    """S08's running jump over the beam's quad (segments.a06b_jump) with the rows of the jump:
+    position, action, D_00810768 (s768) and the beam's state."""
+    import segments
+    try:
+        segments.a06b_jump(r)
+    except Exception as exc:  # noqa: BLE001
+        res['jump_error'] = str(exc)[:300]
+    rows = [row for row in r.rows if row.get('m1F0') in (0x0B, 0x0C, 0x0F) or row['pos'][0] > -300]
+    res['jump_rows'] = [dict(f=row['f'], pos=[round(v, 1) for v in row['pos']], m=row['m1F0'], s768=row.get('s768'),
+                             beam=str(row.get('beam_r11', ''))[:80]) for row in rows[:80:2]]

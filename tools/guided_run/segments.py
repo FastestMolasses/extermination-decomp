@@ -132,6 +132,8 @@ def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
     table['_a02_panel'] = a02_panel
     table['_a06_booster'] = a06_booster
     table['_a06_south'] = a06_south
+    table['_a06b_jump'] = a06b_jump
+    table['_a06_crate_south_door2'] = a06_crate_south_door2
     table['_a04b_shotgun'] = a04b_shotgun
     table['_a04b_room_items'] = a04b_room_items
     table['_a04b_fight'] = a04b_fight
@@ -298,11 +300,40 @@ def take_item(r, x: float, z: float, yaw: float, what: str, require: bool = Fals
 
 def a06_booster(r):
     """Inside the keypad room after a06_02: g[2], booster A (C64 0x21) at (-343.7, 60, -674.5) by
-    the room's south wall (EMCL: room floor x -348..-320, z -672..-628): Use facing -z."""
+    the room's south wall. Something stops the player at z about -668 there (not in the EMCL);
+    scouted hidden from a06_02's fork_refs end (2026-11-16): Use from (-340, -667.5) facing the
+    item (south-west) takes it."""
     rc.use_a06_sampler(r)
-    rc.a04_go(r, [(-332, -662), (-343.7, -668)])
-    take_item(r, -343.7, -671.0, math.pi, 'booster A g[2]')
+    rc.a04_go(r, [(-332, -662), (-340, -666)])
+    take_item(r, -340.0, -667.5, math.atan2(-3.7, -7.0), 'booster A g[2]')
     rc.a06_settle(r, 5)
+def a06_crate_south_door2(r):
+    """a06_01_crate_door2 with the south corridor (a06_south: the vaccine g[8], dog tag 4) walked
+    between the corridor and door [2], so that a06b's jump follows the room at once."""
+    rc.use_a06_sampler(r)
+    rc.next_long_frames(r)
+    how = rc.a04_go(r, rc.A06_PAD_TO_CRATE, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the crate not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a06_face(r, -math.pi / 2)
+        for _ in range(4):
+            if not rc.a00_crate_alive(r, rc.A06_OWNERS['crate_r31']):
+                break
+            r.press('SQUARE', 2, after=40)
+    if rc.a00_crate_alive(r, rc.A06_OWNERS['crate_r31']):
+        raise RuntimeError('the crate [31] not broken: ' + rc.summary(r.rows[-1]))
+    r.idle(60)
+    how = rc.a04_go(r, rc.A06_CORRIDOR_WEST, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the corridor not crossed (' + how + '): ' + rc.summary(r.rows[-1]))
+    a06_south(r)
+    rc.use_a06_sampler(r)
+    rc.a06_settle(r, 10)
+    rc.a06_use(r, -355.0, -654.5, math.pi / 2, rc.a04_program)
+    r.until(lambda row: row['area4'][:6] == '060001', 1500)
+    rc.a06_control(r, 3000, 40)
+    rc.a06_settle(r, 10)
 
 
 def a06_south(r):
@@ -317,6 +348,41 @@ def a06_south(r):
     take_item(r, -304.1, -688.0, 0.0, 'dog tag 4 g[4]')
     rc.a04_go(r, [(-330, -692), (-362, -692), (-362, -670), (-362, -654)])
     rc.a06_settle(r, 5)
+
+
+JUMP_TZ = float(__import__('os').environ.get('GUIDED_JUMP_TZ', '-586.5'))   # the route beat aimed at -584
+
+
+def a06b_jump(r):
+    """a06b_00_trigger_jump with the bugs cleared at the run-up and the jump calm: a dry run
+    (2026-11-16) was bitten at the run-up (-297, 60, -595) and the jump fell into the pit."""
+    rc.use_a06_sampler(r)
+    rc.next_long_frames(r)
+    rc.a04_go(r, rc.A06B_TO_JUMP, limit=300)
+    # a bite during the run-up turns the jump into a walk onto the beam's quad (two dry runs fell
+    # at (-236.7, 19.2, -580.8) after a bite at (-297, 60, -595)); but standing to clear the bugs
+    # there fails too: the generator pad [54] (-330.7, -601.5) keeps spawning them (a dry run
+    # stood 6,000 ticks and ended at 22 / 100). So: no detour before the jump (the south corridor
+    # is taken before door [2], a06_crate_south_door2), a short melee only when a bug is in reach
+    for _ in range(2):
+        if nearest_bug(r) > 10.0:
+            break
+        clear_bugs(r, 10.0, 20, 120)
+    with r.calm():
+        rc.approach(r, -297.2, -594.9, tol=0.3)
+        rc.a06_face(r, math.atan2(57.0, 13.0), tol=0.05)
+    with r.calm():
+        rc.a06b_running_jump(r, -281.0, -240.0, JUMP_TZ)
+        rc.a06_settle(r, 10)
+    row = r.rows[-1]
+    if row['s768'][:2] != '00' or row['pos'][0] < -240 or row['pos'][1] < 50:
+        raise RuntimeError('the jump did not land past the beam\'s quad: ' + rc.summary(row))
+    how = rc.a04_go(r, rc.A06B_TO_EAST_FLOOR, tol=1.0, limit=400)
+    if how != 'ok':
+        raise RuntimeError('the east floor not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a06_settle(r, 10)
+    if r.rows[-1]['s768'][:2] != '00':
+        raise RuntimeError('the beam collapsed: ' + rc.summary(r.rows[-1]))
 
 
 def boss_module():
@@ -499,10 +565,9 @@ S07 = ('a22_00_door7', 'a22_01_corridor', 'a22_02_progression_exit', 'a01u_00_ga
 # [2], the keypad (D_00810845 bit 5), out, then not the beam's collapse: the running jump over its
 # quad back east and door [1] to AREA01 entry 7. Pickups added (overview deferred group 0x826000):
 # booster A g[2], the vaccine g[8], dog tag 4 g[4] (recovery A g[10] is in crate [32]: left out).
-S08 = ('a06_00_beam', 'a06_01_crate_door2', 'a06_02_keypad', '_a06_booster', 'a06_03_room_out',
-       '_a06_south', 'a06b_00_trigger_jump', 'a06b_01_door1')
-S08_MAIN = ('a06_00_beam', 'a06_01_crate_door2', 'a06_02_keypad', 'a06_03_room_out', '_a06_south',
-            'a06b_00_trigger_jump', 'a06b_01_door1')
+S08 = ('a06_00_beam', '_a06_crate_south_door2', 'a06_02_keypad', '_a06_booster', 'a06_03_room_out', '_a06b_jump',
+       'a06b_01_door1')
+S08_MAIN = ('a06_00_beam', 'a06_01_crate_door2', 'a06_02_keypad', 'a06_03_room_out', '_a06b_jump', 'a06b_01_door1')
 
 
 # S09, AREA01 -> AREA22 -> AREA04 sub 0 (storage, second visit) -> AREA13 (EIGHTH_LEVEL_ROUTE.md
