@@ -528,6 +528,353 @@ def a08_ceiling(r):
         rc.a08_beat_ceiling(r)
 
 
+def a03c_duct(r):
+    """a03c_01_duct with its two curtains (001C1030; the beat's fixed nodes 0x7A8830 at x 677 and
+    0x7A8540 at x 639.6 are the route's own sub-1 load) found in the live pool: each the
+    001C1030 node nearest its x on the corridor (z about 647.5)."""
+    rc.use_sixteenth_sampler(r)
+    curtains = live_nodes(r, 0x1C1030)
+    live = {}
+    for fixed, x in ((0x7A8830, 677.0), (0x7A8540, 639.6)):
+        near = sorted((math.hypot(p[0] - x, p[2] - 647.5), n) for n, p in curtains)
+        if not near or near[0][0] > 15:
+            raise RuntimeError(f'no curtain near x {x}: {[(hex(n), p) for n, p in curtains]}')
+        live[fixed] = near[0][1]
+    orig = rc.sixteenth_cut
+    rc.sixteenth_cut = lambda rr, owner: orig(rr, live.get(owner, owner))
+    try:
+        rc.a03c_beat_duct(r)
+    finally:
+        rc.sixteenth_cut = orig
+
+
+def shotgun_near(r, behs, radius: float = 20.0, keep: int = 2, per: int = 2, dy: float = 5.0) -> int:
+    """While a live actor running one of `behs` is within `radius` (|dy| < `dy`: a scout's four
+    shells at a leaper on the deck 10 below all missed) and more than
+    `keep` shells are left: face it, R1 (the lock), Square (a shell; one pellet's damage lands:
+    42 under 20 units, a 25 hit stuns a leaper ~24 frames, C), at most `per` shells an actor.
+    Returns the shells fired."""
+    fired, per_actor = 0, {}
+    for _ in range(12):
+        sn = r.monitor.read()
+        near = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, b, hp, p) for s_, b, hp, p in sn.actors
+                      if b in behs and hp > 0 and abs(p[1] - sn.pos[1]) < dy)
+        near = [t for t in near if t[0] < radius and per_actor.get(t[1], 0) < per]
+        if not near or shells(r) <= keep:
+            break
+        d, slot, beh, hp0, p = near[0]
+        per_actor[slot] = per_actor.get(slot, 0) + 1
+        with r.calm():
+            if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+            rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.25, limit=20)
+            r.set_pad(rc.PAD['R1'])
+            r.step(30)                          # the stance first (12 ticks fired nothing)
+            r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+            r.step(2)
+            r.set_pad(rc.PAD['R1'])
+            r.step(30)
+            r.set_pad(0)
+            r.step(4)
+        fired += 1
+        r.monitor.log('shotgun', slot=slot, d=round(d, 1), hp0=hp0,
+                      hp=next((a[2] for a in r.monitor.read().actors if a[0] == slot), None))
+    return fired
+
+
+def a03d_seal(r):
+    """a03d_00_seal with the leapers (0013D2D0) answered by the shotgun. The beat waited at (412,
+    735) for the deck leaper's leap to land (-20) to free the corner; here it is met at (440, 735)
+    instead, facing -x, and shot when it comes inside 22 on the same level (a scout: two shells
+    killed it, no hit taken; R1 must be held about 30 ticks before Square fires). The seal [23]
+    is broken between shotgun answers (a dry run stood there with two leapers 13 and 20 units
+    away: 75 -> 95). Two shells are kept."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    leapers = {0x13D2D0}
+    rc.sixteenth_run(r, [(440, 735)], tol=1.2, limit=200)
+    r.set_pad(0)
+    with r.calm():
+        rc.a13_face(r, -math.pi / 2, tol=0.1)
+    killed = 0
+    for _ in range(500):
+        sn = r.monitor.read()
+        before = {s_ for s_, b, hp, p in sn.actors if b in leapers and hp > 0}
+        if shotgun_near(r, leapers, 22.0, keep=2, per=2):
+            after = {s_ for s_, b, hp, p in r.monitor.read().actors if b in leapers and hp > 0}
+            killed += len(before - after)
+            if killed:
+                break
+            continue
+        r.step(1)
+    hp0 = r.rows[-1]['hp']
+    if not killed:                       # the beat's way: let the leap land, then pass south of it
+        rc.sixteenth_run(r, [(412, 735)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(6)
+        for _ in range(400):
+            r.step(1)
+            if r.rows[-1]['hp'] < hp0:
+                break
+    for _ in range(80):
+        if r.rows[-1]['m1F0'] in (0, 1):
+            break
+        if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+            rc.a19d_rock(r, 100)
+            continue
+        r.step(1)
+    rc.sixteenth_run(r, [(405, 742.5), (390, 742), (381, 733), (376, 716), (378, 664), (372, 637), (330, 628),
+                         (300, 628), (262, 636), (242, 634), (236, 634)], tol=2.0, limit=200)
+    r.set_pad(0)
+    leapers = {0x13D2D0}
+    for _ in range(10):
+        shotgun_near(r, leapers, 22.0, keep=2)
+        with r.calm():
+            r.step(2)
+            rc.a19d_go_rock(r, 235, 633.5, tol=0.5, limit=120)
+            r.set_pad(0)
+            r.step(3)
+            rc.a13_face(r, -math.pi / 2, tol=0.08)
+            r.press('CIRCLE', 2)
+            for _ in range(40):
+                r.step(1)
+                if int(r.rows[-1]['lk'][8:10], 16) & 1:
+                    break
+        if int(r.rows[-1]['lk'][8:10], 16) & 1:
+            break
+    else:
+        raise TimeoutError('seal not broken: ' + rc.summary(r.rows[-1]))
+    r.step(30)
+    shotgun_near(r, leapers, 22.0, keep=2)
+
+
+def a03d_door24(r):
+    """a03c_03_door24 (door [24] from (235, 637) facing -x: AREA04 entry 2) with the leapers
+    answered by the shotgun first and the Use retried: a dry run's leaper knocked the player off
+    the Use point twice (-20 each) and the Cross was not taken."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    leapers = {0x13D2D0}
+    for _ in range(8):
+        shotgun_near(r, leapers, 22.0, keep=0, per=3)
+        with r.calm():
+            for _ in range(60):
+                if r.rows[-1]['m1F0'] in (0, 1):
+                    break
+                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                    rc.a19d_rock(r, 100)
+                    continue
+                r.step(2)
+            rc.a19d_go_rock(r, 235, 637, tol=0.5, limit=150)
+            r.set_pad(0)
+            r.step(2)
+            rc.a13_face(r, -math.pi / 2, tol=0.1)
+            r.idle(3)
+            r.press('CROSS', 2)
+            for _ in range(40):
+                r.step(1)
+                if r.rows[-1]['spad'][2:4] != '00':
+                    break
+        if r.rows[-1]['spad'][2:4] != '00':
+            break
+    else:
+        raise TimeoutError('door [24] not taken: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        r.until(lambda row: row['area4'][:2] == '04', 1500)
+        rc.a19c_until_control(r, 3000)
+
+
+def a04d_door73(r):
+    """a04d_01_door73 with its box [40] (001551B0 at (368.1, 224.6); the beat's fixed node 0x7ACBC0
+    is the route's own sub-1 load) found in the live pool."""
+    rc.use_sixteenth_sampler(r)
+    box = find_node(r, 0x1551B0, 368.1, 224.6, radius=8.0)
+    orig = rc.sixteenth_melee_until
+    rc.sixteenth_melee_until = lambda rr, owner, tries=6: orig(rr, box if owner == 0x7ACBC0 else owner, tries)
+    try:
+        rc.a04d_beat_door73(r)
+    finally:
+        rc.sixteenth_melee_until = orig
+
+
+def push_run(r, points, tol: float = 1.5, limit: int = 300, side: float = 7.0) -> None:
+    """sixteenth_run that steps round a body in the way (a bug stops the walk like a solid about
+    5 units round): when 30 ticks bring the player less than 1 unit closer, a sidestep of `side`
+    units to the left, then the right, then the point again; four sidesteps a point at most."""
+    for x, z in points:
+        steps, last, ticks = 0, None, 0
+        while True:
+            row = r.rows[-1]
+            if row['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+                continue
+            px, _py, pz = row['pos']
+            d = math.hypot(x - px, z - pz)
+            if d <= tol:
+                break
+            if ticks % 30 == 0:
+                if last is not None and last - d < 1.0:
+                    if steps >= 4:
+                        raise TimeoutError(f'not reached ({x}, {z}): ' + rc.summary(row))
+                    ux, uz = (x - px) / d, (z - pz) / d
+                    sgn = 1 if steps % 2 == 0 else -1
+                    sx, sz = px - uz * side * sgn, pz + ux * side * sgn
+                    rc.sixteenth_run(r, [(sx, sz)], tol=1.5, limit=40, soft=True)
+                    steps += 1
+                last = d
+            ticks += 1
+            if ticks > limit * 2:
+                raise TimeoutError(f'not reached ({x}, {z}): ' + rc.summary(row))
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+    r.set_pad(0)
+
+
+def a07_vaccine(r):
+    """AREA07 sub 3, on the way back from door [11] (a07b_05's walk, here with push_run: a dry
+    run's walk stopped at (162, 140) against the bugs): the MTS vaccine g[1] (0015AFA0, C64 0x20,
+    at (167.9, 232.3, 158.3)) on the north face of the block at x 161..171, z 151..157 (EMCL y 244;
+    area_overview AREA07 sub 3), taken from (167.9, 165.5) facing -z (a walk to z 163 stopped at
+    z 164.85), then the slider [10] (197.5, 165) facing +x: sub 2 entry 1. A Use there takes the
+    nearer of g[1] and recovery A g[2] (165.4, 232.4, 158.2): Uses until the vaccine is held (an
+    earlier line that stood there for both took 1,700 ticks among the bugs: 75 -> 100). EMCL: a walled
+    strip (z 145..160, x 130..172) parts the room; the way north is the gap x 175..200, past the
+    generator pad at (176, 145.2) on its east side (x 192)."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    with r.guarded(allow={'rock', 'heal'}):
+        push_run(r, [(190, 105), (190, 118), (160, 118), (146, 120), (142, 126), (146, 133), (160, 137), (190, 139), (192, 152),
+                     (188, 165), (170, 166)], tol=1.5)
+    r.set_pad(0)
+    got = []
+    for x in (167.9, 169.5, 166.0):            # one Use takes the nearer of g[1] / g[2] (a scout took g[2])
+        if r.s.read(0x810C84, 4)[0]:
+            break
+        got.append(take_item(r, x, 165.5, math.pi, 'the vaccine'))
+    with r.guarded(allow={'rock', 'heal'}):
+        push_run(r, [(185, 166), (194, 165)], tol=1.2)
+    r.set_pad(0)
+    with r.calm():
+        r.step(4)
+        rc.a19d_go_rock(r, 197.5, 165, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        r.until(lambda row: row['area4'][:4] == '0702', 900)
+        rc.a19c_until_control(r, 1500)
+    if not r.s.read(0x810C84, 4)[0]:
+        raise RuntimeError(f'the vaccine not taken ({got}): ' + rc.summary(r.rows[-1]))
+
+
+def a07b_back_door11(r):
+    """a07b_05_back's first half: g[0] (item 0x62) from (174, 80.2), door [11] from the west
+    (173.8, 95.3) facing +x; the stair and the slider are _a07_vaccine's."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        rc.sixteenth_run(r, [(171, 82), (174, 80.5)], tol=1.0, limit=120, soft=True)
+        r.set_pad(0)
+        r.step(4)
+        rc.a13_face(r, math.atan2(175.2 - r.rows[-1]['pos'][0], 72.4 - r.rows[-1]['pos'][2]), tol=0.1)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00' or row['ui'][2:4] == '03', tries=4, wait=30)
+        rc.a15b_close_page(r, 600)
+        r.until(rc.in_control, 600)
+        rc.a13_settle(r, 5)
+        rc.sixteenth_run(r, [(172, 95.5), (174, 95.5)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 173.8, 95.3, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+
+
+def a07b_duct_back(r):
+    """a07b_06_duct without its HEALING page at the south mouth (it waits for health to rise:
+    the monitor heals instead)."""
+    orig = rc.sixteenth_heal_30
+    rc.sixteenth_heal_30 = lambda rr: None
+    try:
+        rc.a07b_beat_duct_back(r)
+    finally:
+        rc.sixteenth_heal_30 = orig
+
+
+def a07_bed(r):
+    """From sub 0 entry 5 (335, 220, 541): the corridor north (x 362..388), door [14] (= AREA08's
+    [17]) from (366.2, 646) facing -x, the west room, the slider [8] (001BB860 at (302.5, 220,
+    655), yaw pi/2) from (309, 655) facing -x, the bed [21] (00159620 at (269.5, 220, 654.5), yaw
+    0, with 001C4AF0 [22] at the same place: walks at z 650..672 all stopped at x 280.4, so the
+    pair stands in a closed space about 9 units round) from (280.6, 654.5) facing -x (a scout's
+    Use there opened the prompt after the bed's action 0x41), its
+    prompt's Yes with the vaccine: health 100, infection 0 (a15b_03's steps). Back out by the
+    slider and door [14] to the corridor for a07b_07."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    with r.guarded(allow={'rock', 'heal'}):
+        rc.sixteenth_run(r, [(336, 560), (345, 578), (375, 580), (375, 625), (370, 648)], tol=2.0, limit=300)
+    r.set_pad(0)
+    with r.calm():
+        r.step(4)
+        rc.a19d_go_rock(r, 366.2, 646.0, tol=0.5)
+        r.set_pad(0)
+        r.step(4)
+        rc.a13_face(r, -math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+        rc.sixteenth_run(r, [(340, 652), (320, 655), (311, 655)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 309.0, 655.0, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, -math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+        rc.sixteenth_run(r, [(290, 655), (282, 654.5)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 280.6, 654.5, tol=0.6, limit=120)
+        r.set_pad(0)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, -math.pi / 2, tol=0.08)
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03' and row['ui'][10:12] == '04', 1500)
+        r.idle(30)
+        r.press('LEFT', 2, after=20)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['hp'] >= 99.9 and row['inf'] == 0.0, 1500)
+        r.until(rc.in_control, 1500)
+        rc.a13_settle(r, 10)
+        rc.sixteenth_run(r, [(288, 655), (295.5, 655)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 296.0, 655.0, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+        rc.sixteenth_run(r, [(320, 655), (340, 650), (350, 646)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 352.3, 645.5, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+        rc.sixteenth_run(r, [(375, 625), (375, 580), (345, 578), (336, 560)], tol=2.0, limit=300)
+        r.set_pad(0)
+
+
 MOUND_STAND = (283.0, 664.0)
 
 
@@ -1358,6 +1705,14 @@ EXTRA_BEATS = {
     '_a08_slider': a08_slider,
     '_a08_back': a08_back,
     '_a08_ceiling': a08_ceiling,
+    '_a03c_duct': a03c_duct,
+    '_a03d_seal': a03d_seal,
+    '_a03d_door24': a03d_door24,
+    '_a04d_door73': a04d_door73,
+    '_a07_vaccine': a07_vaccine,
+    '_a07b_back_door11': a07b_back_door11,
+    '_a07b_duct_back': a07b_duct_back,
+    '_a07_bed': a07_bed,
     '_a08_magazine': a08_magazine,
     '_a08_recharger': a08_recharger,
     '_a03b_item2a': a03b_item2a,
@@ -1448,6 +1803,27 @@ S16 = ('_a08_booster', 'a08_00_door17', '_a08_boxes', '_a08_switch', '_a08_slide
        'a08_05_terminal', '_a08_recharger', '_a08_back')
 
 
+# S17, AREA03 sub 2 -> sub 1 -> AREA04 sub 1 (SIXTEENTH a03c_00..01, SEVENTEENTH a03d_00..01): the
+# slider [6], the corridor's curtains (found live) and door [26], the west duct, the deck's leaper
+# killed with two shells, the seal [23] (D_00810844 bit 0), door [24] to AREA04 entry 2 (leapers
+# answered by the shotgun at both).
+S17 = ('a03c_00_slider', '_a03c_duct', '_a03d_seal', '_a03d_door24')
+
+
+# S18, AREA04 sub 1 (SEVENTEENTH a04d_00..02): off the west balcony into 0x825040's polygon (flag
+# 0x28, C64 0x29, CC3 0x10), the box [40] (found live) and its g[3] (item 0x1E), the slider [73],
+# the north room, the socket and the lift's buttons [86] / [87] to AREA07 entry 0.
+S18 = ('a04d_00_event', '_a04d_door73', 'a04d_02_lift')
+
+
+# S19, AREA07, the level-1 lab (SEVENTEENTH a07b_00..07): door [35], the slider [33], the switch [28]
+# (D_00810848 bit 1), back to sub 2, the side crawl (g[0], item 0x1E), sub 3: door [11], [17]'s
+# script (flags 0x25 and 0x15), g[0] (CC3 0x62), the vaccine g[1] on the way out, back by the
+# crawl, the bed [21] behind sub 0's slider [8] (vaccine: 100 / 0), the lift to AREA04 entry 10.
+S19 = ('a07b_00_switch', 'a07b_01_sub2', 'a07b_02_duct', 'a07b_03_sub3', 'a07b_04_terminal', '_a07b_back_door11',
+       '_a07_vaccine', '_a07b_duct_back', '_a07_bed', 'a07b_07_lift')
+
+
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
         row = r.rows[-1]
@@ -1531,6 +1907,20 @@ SEGMENTS = {
                           'the recharger [8]: area_overview AREA08 sub 3; threats.py monitor',
                           beats(S16, guard={'rock', 'heal'}), area_done('03', 'the AREA03 sub 2 arrival'),
                           floor=(50.0, 80.0)),
+    's17_area03_area04': Segment('s17_area03_area04', 'S17 AREA03 sub 2 -> sub 1 -> AREA04 sub 1 entry 2',
+                                 'route_capture A03C_BEATS + A03D_BEATS (SIXTEENTH a03c_00..01, SEVENTEENTH '
+                                 'a03d_00..01); threats.py monitor',
+                                 beats(S17, guard={'rock', 'heal', 'shoot'}), area_done('04', 'the AREA04 arrival'),
+                                 floor=(40.0, 95.0)),
+    's18_area04': Segment('s18_area04', 'S18 AREA04 sub 1, storage (third visit) -> AREA07 entry 0',
+                          'route_capture A04D_BEATS (SEVENTEENTH a04d_00..02); threats.py monitor',
+                          beats(S18, guard={'rock', 'heal', 'shoot'}), area_done('07', 'the AREA07 arrival'),
+                          floor=(40.0, 95.0)),
+    's19_area07': Segment('s19_area07', 'S19 AREA07, the level-1 lab -> AREA04 sub 1 entry 10',
+                          'route_capture A07B_BEATS (SEVENTEENTH a07b_00..07); the vaccine and the bed: '
+                          'area_overview AREA07 subs 0 / 3 + EMCL; threats.py monitor',
+                          beats(S19, guard={'rock', 'heal', 'shoot'}), area_done('04', 'AREA04 sub 1 entry 10'),
+                          floor=(70.0, 30.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -1541,4 +1931,6 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g11_area19', 's11_area19'), ('g12_area19_area15', 's12_area19_area15'),
         ('g13_area15', 's13_area15'),
         ('g14_area19_area03', 's14_area19_area03'),
-        ('g15_area03', 's15_area03'), ('g16_area08', 's16_area08')]
+        ('g15_area03', 's15_area03'), ('g16_area08', 's16_area08'),
+        ('g17_area03_area04', 's17_area03_area04'), ('g18_area04', 's18_area04'),
+        ('g19_area07', 's19_area07')]

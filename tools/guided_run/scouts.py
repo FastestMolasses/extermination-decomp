@@ -354,9 +354,15 @@ def nodes(r, res, args) -> None:
 
 def beats(r, res, args) -> None:
     """Named beats of segments.beats' table (route beats and the segments' own '_' beats), in
-    order, with the monitor as in a take (--arg 'name,name,...'); reports where each ended."""
+    order, with the monitor as in a take (--arg 'name,name,...'); reports where each ended.
+    'guard=rock+heal+shoot|name,...' sets the monitor's actions: a scout replays a segment's
+    start exactly only with the segment's own guard."""
     import segments
-    run = segments.beats(tuple(args.arg.split(',')), guard={'rock', 'melee', 'heal'})
+    arg, guard = args.arg, {'rock', 'melee', 'heal'}
+    if arg.startswith('guard='):                 # 'guard=rock+heal+shoot|a,b': the segment's own guard
+        head, _, arg = arg.partition('|')
+        guard = set(head[6:].split('+'))
+    run = segments.beats(tuple(arg.split(',')), guard=guard)
 
     class _Seg:
         attempt = 0
@@ -410,3 +416,40 @@ def ui_watch(r, res, args) -> None:
         except Exception as exc:  # noqa: BLE001
             res['second'] = str(exc)[:300]
     res['at_end'] = where(r)
+
+
+def bed_try(r, res, args) -> None:
+    """A bed's Use from each of --arg 'x:z:yaw;...' in turn (approach, face, Cross): the first that
+    opens the use-item prompt gets Yes; reports which and the vitals after."""
+    rc.use_sixteenth_sampler(r)
+    res['tries'] = []
+    for spot in args.arg.split(';'):
+        x, z, yaw = (float(v) for v in spot.split(':'))
+        with r.calm():
+            rc.sixteenth_run(r, [(x, z)], tol=1.0, limit=200, soft=True)
+            r.set_pad(0)
+            rc.a13_settle(r, 3)
+            rc.a13_face(r, yaw, tol=0.08)
+            r.idle(3)
+            r.press('CROSS', 2)
+            ok = False
+            for _ in range(150):
+                r.step(1)
+                row = r.rows[-1]
+                if row['ui'][2:4] == '03' and row['ui'][10:12] == '04':
+                    ok = True
+                    break
+        res['tries'].append(dict(spot=spot, at=where(r), prompt=ok))
+        if ok:
+            with r.calm():
+                r.idle(30)
+                r.press('LEFT', 2, after=20)
+                r.press('CROSS', 2)
+                for _ in range(1500):
+                    r.step(1)
+                    if r.rows[-1]['hp'] >= 99.9:
+                        break
+                r.until(rc.in_control, 1500)
+            res['after'] = dict(hp=r.rows[-1]['hp'], inf=r.rows[-1]['inf'])
+            break
+        r.idle(30)

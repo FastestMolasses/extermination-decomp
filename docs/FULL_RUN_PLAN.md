@@ -3,9 +3,9 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-6): the chain holds g01..g16 (title to the AREA03 sub 2
-arrival from AREA08, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar; flag 0x18 set) at 85 / 75 infection, charge 36; next S17 (section 14). Dog tags
+**Status (2026-11-16, lane GUIDED-6): the chain holds g01..g19 (title to CP19, AREA04 sub 1
+entry 10 after AREA07, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
+flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25 set) at 100 / 0, charge 36; next S20, blocker B1 (section 14). Dog tags
 11, 9, 10 are deferred (S21, S22, a later AREA03 visit); 6, 7, 13 are not scouted. B1..B3 are
 partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
@@ -1218,11 +1218,14 @@ beats; the chain stands at 65 / 70, so a cure (a bed, booster B, the vaccine) is
 to look for in AREA08's overview. Then S17.. as section 2 and B1 from CP19 (section 11). AREA03's EMCL is in
 the port's `assets/levels/03/sub*/area03.emcl`.
 
-## 14. Recording lane GUIDED-6 (2026-11-16): S16 kept
+## 14. Recording lane GUIDED-6 (2026-11-16): S16..S19 kept
 
 | Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
 |---|---|---:|---:|---|---|---|
 | g16_area08 | S16: AREA08 (SIXTEENTH a08_00..06; booster A, the recharger [8]) | 12,624 | 1 | AREA03 sub 2 entry 1 | 85 / 75 / 36 | 5, 4, 1, 12, 3; booster A used; recovery A 1, B 2 |
+| g17_area03_area04 | S17: AREA03 sub 2 -> sub 1 -> AREA04 (SIXTEENTH a03c_00..01, SEVENTEENTH a03d_00..01; the deck leaper shot) | 4,630 | 1 | AREA04 sub 1 entry 2 | 85 / 75 / 36 | shells 4 |
+| g18_area04 | S18: AREA04 sub 1 (SEVENTEENTH a04d_00..02) | 11,918 | 1 | AREA07 entry 0 | 65 / 75 / 36 | C64 0x29; recovery A 2, B 2 |
+| g19_area07 | S19: AREA07 (SEVENTEENTH a07b_00..07; the vaccine g[1], the bed [21]) | 19,607 | 1 | AREA04 sub 1 entry 10 (CP19) | 100 / 0 / 36 | flags 0x15, 0x25; CC3 0x11, 0x14, 0x62; recovery A 3, B 2 |
 
 **Booster A is the cure in hand (C).** The HEALING page (002160B0, BM) lists the kinds 0..4
 whose counts D_00810C82..86 are not 0, cursor on the first; d-pad DOWN moves one entry (RIGHT
@@ -1256,3 +1259,41 @@ was not scouted.
 machine exactly as one take would (the save lands at a vsync boundary): the chained scouts
 reached sub 3 at 85 / 70 where the first full dry run of the same beats hit 100 at the sub-2
 slider. Judge a line by `take --dry` from the kept take.
+
+**S17 (AREA03 -> AREA04 sub 1).** a03c_01's curtains (001C1030) are found live (`_a03c_duct`;
+the beat's nodes were the route's load). The deck leaper (0013D2D0) that a03d_00 let land its leap
+(-20) is met at (440, 735) facing -x and shot when inside 22 on the same level (`shotgun_near`):
+**R1 must be held about 30 ticks before Square fires** (12 ticks fired nothing), two shells
+killed it with no hit taken; a leaper 10 below on the y-45 deck took four shells without damage
+(the lock does not reach across levels: `dy` 5). The seal [23] and door [24] answer leapers with
+the shotgun and retry the Use (a dry run's leaper knocked the player off door [24]'s point
+twice, -20 each). The first dry run (as recorded) ended 65 / 95.
+
+**S18 (AREA04 sub 1).** The route's a04d_00..02 with the box [40] found live (`_a04d_door73`).
+Costs: the pod by the event polygon (-5 twice) and one hit by the box.
+
+**S19 (AREA07) and the cure.** The vaccine (C64 0x20) is AREA07 sub 3 g[1] at (167.9, 232.3,
+158.3), on the north face of a walled strip (EMCL z 145..160, x 130..172) that parts the room;
+reached by the gap x 175..200 (east of the generator pad at (176, 145.2)) and taken from (167.9,
+165.5) facing -z; a Use there takes the nearer of g[1] and recovery A g[2], so it is repeated
+until the vaccine is held. Taken on the way out after the terminal (before it, the stand among
+the bugs cost 75 -> 100). The bed [21] (00159620 with 001C4AF0 [22] at (269.5, 220, 654.5)) is
+behind sub 0's slider [8] ((302.5, 655), Use from (309, 655) facing -x) in an octagon room; walks
+at z 650..672 all stop at x 280.4 (the pair is a closed body about 9 round), and the Use from
+(280.6, 654.5) facing -x opens the vaccine prompt after the bed's action 0x41: 100 / 0. a07b_06's
+HEALING page is dropped (it waits for health to rise; the monitor heals).
+
+**Scouts replay a take only with its guard.** `scouts.beats` takes `guard=rock+heal+shoot|...`:
+with the segment's own guard a scout from a kept take reproduces the dry run exactly (S19's
+scout to door [11] ended at the dry run's tick and vitals); with the default guard (melee) it
+diverged at once. The earlier S16 difference (above) was this, not the save boundary.
+
+**Not taken on this pass.** Tags 7 (AREA03 sub 1 g[2], the y-25 room north of the corridor,
+reached from x 462..486; the corridor's leaper at (522, 641) stands on the way) and 13 (g[8], a
+y-55 duct at z 835..845, x 470..555, its access not found) are left for S20 / S21's AREA03 visits;
+tag 10 (sub 2, walled off) and tag 6 (sub 0) too. AREA08's magazine and night vision, AREA07's
+recovery A g[2].
+
+**Next: S20, B1** from CP19 (AREA04 sub 1 entry 10, 100 / 0, charge 36, shells 4, recovery A 3 /
+B 2): a04e_00 to the hall, the leaper (100 HP: three shells at under 20) and the two gunners, the
+console [37], the lift [36], the pillar, the strip and the balcony to door [44] (section 11).
