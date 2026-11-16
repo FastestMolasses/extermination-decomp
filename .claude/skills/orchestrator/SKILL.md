@@ -124,3 +124,7 @@ measure or change something. Rules of thumb already learned:
 - A file named like a stdlib module (dis.py) in a scratch dir shadows Python's module.
 - Lanes die on API/usage limits mid-task: resume the same lane (SendMessage) so its
   uncommitted work and context survive; check its worktree's `git status` first.
+- Integrating matches: tools/match/integrate_nearmiss.py ignores `// EEGCC_AS:` (re-check
+  ee-gcc units with `build.py --single-file`), and a function listed in
+  fill_unmatched.py's GPREL_FORCE_ASM keeps linking from assembly until removed there
+  (reconcile_functions_csv.py flags it). Brief integration lanes on both.
