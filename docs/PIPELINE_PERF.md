@@ -248,3 +248,9 @@ and the gate go to a sonnet lane. Haiku is not used for matching. Lessons from t
 arms: build/obj is often stale (rebuild before ranking); `// SPAD:` files must be
 scored against the SPAD-symbolized expected object; objdiff-cli can under-report
 mismatched rows, so confirm a 100% with a reloc-masked word compare and size check.
+
+Waves after the trial (fable, scratch only, ~250k context each): wave 1 (the 9 highest
+remaining near-misses, 98-99.6%) 6 byte-identical + 2 improved, 339k tokens; wave 2
+(the next 7 reached) 1 byte-identical + 3 improved, ~330k tokens. Yield falls as the
+easier residuals are used up: the rest are mostly register colouring and unit-order
+effects. Matching waves continue only when no porting work is waiting.
