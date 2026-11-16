@@ -1894,7 +1894,447 @@ def b1_door44(r):
         rc.l18_door(r, 325.0, 360.5, -math.pi / 2, '03')
 
 
+# -- S21: AREA03 sub 1 -> sub 0 -> AREA19 -> the tower's [53] (GUIDED-9, FULL_RUN_PLAN 17) ---------
+# Read before scouting: AREA03's door table (WORLD_GRAPH: sub 1 [25] -> sub 0 entry 0, sub 0 [15] ->
+# AREA19 entry 0); the lift's buttons 0x825DF0 [10] / 0x8265D0 [12] (C: [12] opens the bottom
+# doors by D_00275CA0, use point 0x828FD0; [10] rides, use point 0x828B90); 0015AE20 (C): a pickup
+# taken in the crawl (player action 0x2D) plays its own script, so the duct's dog tag 13 is taken
+# crawling; AREA19 [53] 0x827550 (C): no Use, the y-450 landing inside 0x82F820 (x 897..914, z
+# 945..962) with flag 0x25 set and 0x26 clear starts script 0x82D590, then C64 0x24.
+
+LEAPER = 0x13D2D0
+
+
+def c64(r, item: int) -> int:
+    """The inventory byte C64 + item (read 32-bit aligned from D_00810C64)."""
+    return r.s.read(0x810C64, 0x60)[item]
+
+
+def lw_answer(r, radius: float = 18.0, keep: int = 0, pistol: bool = False) -> bool:
+    """A leaper (0013D2D0, 60 HP here) inside `radius` on the player's level: the shotgun (two shells
+    kill it, S17) while more than `keep` are held, else a pistol burst by the monitor's own shoot
+    (R1 + Circle) only with `pistol` (its rounds missed the leapers in every scout: 0 of 16, and
+    beside pods the lock takes a pod). True when it fired."""
+    sn = r.monitor.read()
+    near = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, b, hp, p) for s_, b, hp, p in sn.actors
+                  if b == LEAPER and hp > 0 and abs(p[1] - sn.pos[1]) < 5.0)
+    if not near or near[0][0] > radius:
+        return False
+    if shells(r) > keep:
+        return shotgun_near(r, {LEAPER}, radius, keep=keep, per=2) > 0
+    if not pistol:
+        return False
+    if sn.mag + max(sn.reserve, 0) <= 0 or r.monitor.cool.get(near[0][1], 0) > r.monitor.tick:
+        return False
+    if sn.action != 0:
+        return False
+    r.monitor.shoot(r, near[0][1], LEAPER, 22.0, limit=10)
+    return True
+
+
+def lw_walk(r, pts, tol: float = 1.5, limit: int = 1500, keep: int = 0, radius: float = 18.0,
+            answer: bool = True) -> None:
+    """b1_walk with the leapers answered by lw_answer (the shotgun, then the pistol); answer=False
+    runs on (beside pods the R1 lock takes a pod: two shells at a leaper there missed)."""
+    for x, z in pts:
+        n, side, last, mark = 0, 1.0, None, 0
+        while True:
+            row = r.rows[-1]
+            if row['hp'] <= 0:
+                raise RuntimeError('dead: ' + rc.summary(row))
+            px, _py, pz = row['pos']
+            d = math.hypot(x - px, z - pz)
+            if d <= tol:
+                break
+            if n > limit:
+                raise TimeoutError(f'not reached ({x}, {z}): ' + rc.summary(row))
+            if row['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+                n += 30
+                continue
+            if answer and row['m1F0'] == 0 and lw_answer(r, radius, keep):
+                n += 20
+                continue
+            if n - mark >= 40:
+                if last is not None and last - d < 1.0:
+                    ux, uz = (x - px) / d, (z - pz) / d
+                    sx, sz = px - uz * 7.0 * side, pz + ux * 7.0 * side
+                    side = -side
+                    for _ in range(25):
+                        r.stick_toward(sx, sz, 1.0)
+                        r.step(1)
+                    n += 25
+                last, mark = d, n
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+            n += 1
+        r.set_pad(0)
+
+
+def a03e_heal(r):
+    """CP20 stands at 50: recovery A first (the status screen stops the game)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    heal_a(r, 60.0)
+
+
+def leaper_ambush(r, x: float, z: float, yaw: float, wait: int = 900, fire_at: float = 19.0,
+                  dy: float = 6.0, give_up: float = 80.0) -> dict:
+    """Stand at (x, z) facing `yaw` with R1 held (the lock stance ready) and fire the shotgun
+    (Square) when a leaper comes inside `fire_at` on the player's level; until no live leaper is
+    within `give_up`, the shells are out or `wait` ticks pass. (A walk into the passage let the
+    leaper land two leaps, -20 each, before a shell could fire: the stance takes ~30 ticks.)"""
+    out = dict(shots=0, hits=[])
+    with r.calm():
+        rc.a19d_go_rock(r, x, z, tol=1.0, limit=300)
+        r.set_pad(0)
+        rc.a13_face(r, yaw, tol=0.1)
+        r.set_pad(rc.PAD['R1'])
+        last_fire = -999
+        for t in range(wait):
+            sn = r.monitor.read()
+            if sn.action in rc.A19D_GRABS:
+                rc.a19d_rock(r, 100)
+                r.set_pad(rc.PAD['R1'])
+                continue
+            live = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, hp, p) for s_, b, hp, p in sn.actors
+                          if b == LEAPER and hp > 0)
+            if shells(r) <= 0 or ((not live or live[0][0] > give_up) and t > 200):
+                break
+            if not live or live[0][0] > give_up:
+                pass
+            elif (live[0][0] < fire_at and abs(live[0][3][1] - sn.pos[1]) < dy and t - last_fire > 32
+                  and t > 30):
+                r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                r.step(10)
+                last_fire = t
+                out['shots'] += 1
+                r.monitor.log('ambush', slot=live[0][1], d=round(live[0][0], 1), hp0=live[0][2],
+                              hp=next((a[2] for a in r.monitor.read().actors if a[0] == live[0][1]), None))
+                continue
+            r.step(1)
+        r.set_pad(0)
+        r.step(4)
+    return out
+
+
+def a03e_passage(r):
+    """Entry 0 east through the y-40 passage (z 627..651; a leaper stands in it) and up onto the
+    y-55 deck at the duct's mouth (a03c_02's way, reversed). The passage's leaper is met from the
+    slope's top at y 55 (an ambush) before the walk goes down."""
+    rc.use_sixteenth_sampler(r)
+    leaper_ambush(r, 262.0, 639.0, math.pi / 2, wait=700)
+    lw_walk(r, [(266, 639), (300, 639), (330, 639), (360, 639), (374, 642), (378, 664), (376, 700),
+                (377, 720), (383, 731), (392, 735.5), (430, 735.5), (470, 735.5), (484, 735.5)], keep=0)
+    heal_a(r, 50.0)
+
+
+def crawl_to(r, axis: int, target: float, sign: int, limit: int = 3000) -> None:
+    """Stick up in the crawl (0x2D) until pos[axis] passes `target` (sixteenth_crawl_to with a
+    bigger budget)."""
+    for _ in range(limit):
+        row = r.rows[-1]
+        if (row['pos'][axis] - target) * sign >= 0 or row['m1F0'] != 0x2D:
+            break
+        r.set_pad(0, 0x7F, 0x00)
+        r.step(1)
+    r.set_pad(0)
+    r.step(5)
+
+
+def crawl_exit(r, limit: int = 1500) -> None:
+    """Stick up until the crawl ends at a hatch (action 0x2E, then the hang 0x2C).
+    sixteenth_crawl_out stops at its first check when the action is not 0x2D, and right after a
+    turn it is not: a scout stood 400 ticks at (557, 731.3) with the stick released."""
+    for n in range(limit):
+        m = r.rows[-1]['m1F0']
+        if m in (0x2E, 0x2C) or (n > 30 and m not in (0x2D,)):
+            break
+        r.set_pad(0, 0x7F, 0x00)
+        r.step(1)
+    else:
+        raise TimeoutError('the crawl did not end: ' + rc.summary(r.rows[-1]))
+    r.set_pad(0)
+
+
+def a03e_tag13(r):
+    """Dog tag 13 (AREA03 sub 1 g[8], (521.4, 55.1, 840.7)) lies in the duct: the mouth's square
+    (x 491.6..497.5, z 732..739) facing +x, east along z 735.7 to x 556.9, north (+z) past the
+    junction at z 802.5 to the z-840 branch (EMCL: x 406..560), west to the tag: a Use in the crawl
+    (0015AE20 plays the crawl's take script while the action is 0x2D). Back the same way and out
+    of the mouth (a03c_01 left by it)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        for _ in range(80):
+            if r.rows[-1]['pos'][0] >= 491.8:
+                break
+            r.stick_toward(496, 735.5, 0.7)
+            r.step(1)
+        rc.a13_settle(r, 5)
+        rc.a13_face(r, math.pi / 2)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x2C, 0x2D))
+        r.until(lambda row: row['m1F0'] == 0x2D, 300)
+        r.idle(90)
+        crawl_to(r, 0, 556.9, 1)
+        r.step(10)
+        rc.a01_turn_crawl(r, 0.0)
+        crawl_to(r, 2, 840.4, 1)
+        r.step(10)
+        rc.a01_turn_crawl(r, -math.pi / 2)
+        inv0 = r.s.read(0x810C60, 0x60)
+        crawl_to(r, 0, 527.0, -1)
+        got = False
+        for _ in range(8):
+            r.press('CROSS', 2)
+            for _ in range(60):
+                row = r.step(1)
+                if row['ui'][2:4] == '03' or r.s.read(0x810C60, 0x60) != inv0:
+                    break
+            if r.s.read(0x810C60, 0x60) != inv0 or r.rows[-1]['ui'][2:4] == '03':
+                got = True
+                break
+            # not yet in reach: a little nearer
+            for _ in range(6):
+                r.set_pad(0, 0x7F, 0x00)
+                r.step(1)
+            r.set_pad(0)
+            r.step(5)
+        seen = []
+        for k in range(40):
+            r.idle(60)
+            row = r.rows[-1]
+            seen.append(row['ui'])
+            if row['ui'][2:4] == '00' and all(x['ui'][2:4] == '00' for x in r.rows[-40:]):
+                break
+            r.press(('TRIANGLE', 'CROSS')[k % 2], 2)
+        r.monitor.log('crawl-take-pages', seen=seen[:12])
+        if r.rows[-1]['ui'][2:4] != '00':
+            raise RuntimeError('the crawl take\'s page stays up: ' + rc.summary(r.rows[-1]))
+        if c64(r, 0x39) == 0:
+            raise RuntimeError(f'dog tag 13 not taken (pressed: {got}): ' + rc.summary(r.rows[-1]))
+        rc.a01_turn_crawl(r, math.pi / 2)
+        crawl_to(r, 0, 556.9, 1)
+        r.step(10)
+        # south past the z-735 junction to the hatch over door [26]'s room (a03b_04's exit): the
+        # crawl moves in strides of about 4.5 and stopped 3.4 past the junction, where the turn
+        # west found the wall (a scout); the hatch's drop avoids the deck and its leaper
+        rc.a01_turn_crawl(r, math.pi)
+        crawl_exit(r)
+        rc.sixteenth_hatch_drop(r)
+
+
+def a03e_door26(r):
+    """Door [26] (001BC350, room move id 2) from (561.9, 668) facing -z (a03b_05's way): sub 1
+    entry 3 in the corridor (556.9, 25, 647.5). The corridor's leaper (about (522, 641)) is met by
+    an ambush there, facing -x."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        try:
+            rc.sixteenth_run(r, [(561.9, 680), (561.9, 668)], tol=0.8, limit=120)
+        except TimeoutError:
+            pass                                    # the door stops the walk at z 669.4
+        rc.a13_settle(r, 5)
+        rc.a13_face(r, math.pi, tol=0.08)
+        rc.a19_press_until(r, lambda row: row["spad"][2:4] != "00", tries=4)
+        rc.a19c_until_control(r, 1500)
+    # no stand here: the corridor's leaper (asleep at about (522, 641)) spat twice (+20
+    # infection each) while an ambush waited for it, and its fight woke the block's leaper (two
+    # scouts: 80 / 30 -> 0 / 100). The run goes straight past it to door [25].
+
+
+def a03e_tag7(r):
+    """(Not in S21: kept for S23, which arrives at entry 1 beside the room; FULL_RUN_PLAN 17.) Dog tag 7 (AREA03 sub 1 g[2], (452.2, 25.2, 718.2)) in the y-25 room north of the corridor
+    (EMCL: the room x 440..496, z 700..716 is entered by x 484..496 from the band z 660..676,
+    itself open to the south at x 460..496); from the corridor west, taken facing +z, then back
+    south past the pods ((456, 640.5), (478.6, 619.2): zones of 17) to door [25]'s side."""
+    rc.use_sixteenth_sampler(r)
+    lw_walk(r, [(530, 647), (500, 648), (490, 656), (488, 668), (490, 680), (490, 692), (488, 706), (470, 709),
+                (456, 710)], keep=0)
+    take_item(r, 452.2, 713.5, 0.0, 'dog tag 7')
+    if c64(r, 0x33) == 0:
+        raise RuntimeError('dog tag 7 not taken: ' + rc.summary(r.rows[-1]))
+    lw_walk(r, [(470, 709), (488, 706), (490, 692), (488, 676), (470, 664), (440, 656), (425, 648), (428, 625),
+                (434, 612)], keep=0)
+    heal_a(r, 50.0)
+
+
+def a03e_door25(r):
+    """The corridor west, south of the pods' zones ((456, 640.5), (478.6, 619.2): 17) and 35 or more
+    from the block (440..476, 684..696) where the last leaper stands; door [25] (001BC350 at (437,
+    25, 600.5), id 0x81) facing -z: AREA03 sub 0 entry 0. (Dog tag 7 is left for S23, which
+    arrives at entry 1 beside its room: a scout's walk to it woke the block's leaper, two leaps and
+    two bites, 80 / 30 -> 40 / 70, the shotgun's last shell and six pistol rounds all missed.)"""
+    rc.use_sixteenth_sampler(r)
+    # the pods' zones overlap (31 apart, 17 each): the way west keeps out of (478.6, 619.2)'s and
+    # crosses about 20 units of (456, 640.5)'s (one strike, -5, at most)
+    lw_walk(r, [(530, 652), (497, 652), (474, 640), (462, 626), (445, 612), (436, 606)], answer=False)
+    for _ in range(6):
+        lw_answer(r)
+        with r.calm():
+            rc.a19d_go_rock(r, 435.0, 606.0, tol=0.6, limit=200)
+            r.set_pad(0)
+            r.step(3)
+            rc.a13_face(r, math.pi, tol=0.08)
+            r.idle(3)
+            r.press('CROSS', 2)
+            for _ in range(40):
+                r.step(1)
+                if r.rows[-1]['spad'][2:4] != '00':
+                    break
+        if r.rows[-1]['spad'][2:4] != '00':
+            break
+    else:
+        raise TimeoutError('door [25] not taken: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        r.until(lambda row: row['area4'][:4] == '0300', 1500)
+        rc.a19c_until_control(r, 3000)
+
+
+def a03f_sub0(r):
+    """AREA03 sub 0 from entry 0 to the lift's foot, a03b_00's way reversed (the corridor, the
+    stair 32 down, round the fallen beam's west end, the ramp down to y -25), past the six
+    leapers without a stop (S15 passed them the other way with no leap: they need 90 frames of
+    sight to wake; C, 001418F0). Dog tag 6 (sub 0 g[1], (357.8, 0.2, 502.3)) lies beside the
+    stair's foot: taken facing -z from (357.8, 506.5)."""
+    rc.use_sixteenth_sampler(r)
+    lw_walk(r, [(432, 545), (428, 524), (414, 515), (390, 516), (370, 516), (358, 508)], answer=False)
+    if A03F_TAG6:
+        take_item(r, 357.8, 506.5, math.pi, 'dog tag 6')
+        if c64(r, 0x32) == 0:
+            raise RuntimeError('dog tag 6 not taken: ' + rc.summary(r.rows[-1]))
+    lw_walk(r, [(345, 518), (300, 518), (270, 518), (256, 510), (254, 490), (262, 466), (300, 456), (345, 456),
+                (372, 462), (425, 462), (440, 462), (480, 462), (510, 442), (530, 420), (541, 414)], answer=False)
+    heal_a(r, 50.0)
+
+
+A03F_TAG6 = True
+
+
+def a03f_lift(r):
+    """The lift up: the bottom doors [8] stand open while D_00275CA0 is clear (0x8256E0, C); else
+    [12] (0x8265D0, C; use point 0x828FD0: (533.5, -25, 420.1), facing +0.785) opens them. In the
+    car [10] (0x825DF0, C; use point 0x828B90: (552.5, -25, 416.8)) facing -2.356: script 0x8282D0,
+    the ride, a room move to entry 3 (554, 79.5, 417.5). Then a03_00's walk reversed to the slider
+    [15] (001BB860 at (619, 80, 323.1), id 0x86): AREA19 entry 0."""
+    rc.use_sixteenth_sampler(r)
+
+    def use_at(x, z, yaw, done, what):
+        for _ in range(8):
+            if done():
+                return
+            lw_answer(r)
+            with r.calm():
+                rc.a19d_go_rock(r, x, z, tol=0.6, limit=200)
+                r.set_pad(0)
+                r.step(3)
+                rc.a13_face(r, yaw, tol=0.1)
+                r.idle(3)
+                r.press('CROSS', 2)
+                for _ in range(40):
+                    r.step(1)
+                    if r.rows[-1]['spad'][2:4] != '00':
+                        break
+                if r.rows[-1]['spad'][2:4] != '00':
+                    rc.a19c_until_control(r, 1500)
+            if done():
+                return
+        raise TimeoutError(what + ' not taken: ' + rc.summary(r.rows[-1]))
+
+    use_at(533.5, 420.1, 0.785, lambda: r.s.read(0x275CA0, 4)[0] == 0, 'the button [12]')
+    lw_walk(r, [(541.5, 414), (545, 420), (551, 423)], tol=0.8, limit=300)
+    use_at(552.5, 417.5, -2.356, lambda: r.rows[-1]['spad'][2:4] != '00' or r.rows[-1]['area4'][:6] == '030003',
+           'the button [10]')
+    with r.calm():
+        r.until(lambda row: row['area4'][:6] == '030003', 1500)
+        rc.a19c_until_control(r, 1500)
+    heal_a(r, 50.0)
+    # out of the car (a dry run's walk passed (553, 404) on the far side and stood at (557.6,
+    # 395.9) unable to turn back to it): soft points to the car's doorway, then a03_00's line
+    for p in [(545, 420), (541.5, 413), (545.3, 407.9)]:
+        try:
+            lw_walk(r, [p], tol=1.5, limit=150, answer=False)
+        except TimeoutError:
+            pass
+    # the tunnel runs diagonally (EMCL walls along x + z): its centre line, not a03_00's points
+    lw_walk(r, [(553, 394), (567, 375), (590, 352), (606, 336), (612.5, 329.5)], tol=1.5, answer=False)
+    with r.calm():
+        rc.a19d_go_rock(r, 613.0, 329.0, tol=0.6)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 2.356, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        r.until(lambda row: row['area4'][:2] == '13', 3000)
+        rc.a19c_until_control(r, 20000)
+
+
+def a19f_ladder694(r):
+    """AREA19 entry 0 (1022, 265, 1103) along the y-265 deck (a19e_06's walk reversed) to the ladder
+    694 facing -z (a19d_16): sub 1 entry 8 in the stair tower."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(1017, 1090), (1017, 1050), (1017, 1000), (1017, 967), (990, 967), (950, 967), (920, 967),
+                (907, 966)], answer=False)
+    with r.calm():
+        rc.a13d_go(r, 906.7, 964.5, tol=0.4, limit=100)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, math.pi)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x15, 0x16, 0x17))
+        r.set_pad(0, 0x7F, 0x00)
+        r.until(lambda row: row['area4'][:4] == '1301', 3000, 0, 0x7F, 0x00)
+        r.set_pad(0)
+        rc.a19c_until_control(r, 3000)
+
+
+def a19f_tower53(r):
+    """The tower's pocket east under the flights and the flights to the y-450 landing (a19d_17 /
+    a19d_19's points); inside 0x82F820 (x 897..914, z 945..962) at y 445..460 [53] (0x827550, C)
+    starts script 0x82D590 by itself (flag 0x25 set, 0x26 clear), then C64 0x24."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(907, 947), (930, 948), (965, 949), (982, 958)] + rc.A19D_TOWER_TO_450[:-2], answer=False)
+    # onto the landing until the script takes the player (a scout's walk timed out under it)
+    with r.calm():
+        for _ in range(600):
+            row = r.rows[-1]
+            x, y, z = row['pos']
+            if c64(r, 0x24) or row['spad'][2:4] != '00' or (897 < x < 914 and 946 < z < 961 and y >= 445):
+                break
+            r.stick_toward(905.0, 975.0 if z > 978 else 953.0, 1.0)
+            r.step(1)
+        r.set_pad(0)
+    for _ in range(9000):
+        row = r.step(1)
+        if c64(r, 0x24):
+            break
+        if row['ui'][2:4] == '03':
+            r.idle(60)
+            r.press('TRIANGLE', 2)
+    else:
+        raise TimeoutError('item 0x24 not given: ' + rc.summary(r.rows[-1]))
+    for _ in range(3000):
+        row = r.step(1)
+        if row['ui'][2:4] == '03':
+            r.idle(60)
+            r.press('TRIANGLE', 2)
+            continue
+        if len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:]):
+            break
+    rc.a13_settle(r, 5)
+
+
 EXTRA_BEATS = {
+    '_a19f_ladder694': a19f_ladder694,
+    '_a19f_tower53': a19f_tower53,
+    '_a03f_sub0': a03f_sub0,
+    '_a03f_lift': a03f_lift,
+    '_a03e_heal': a03e_heal,
+    '_a03e_passage': a03e_passage,
+    '_a03e_tag13': a03e_tag13,
+    '_a03e_door26': a03e_door26,
+    '_a03e_tag7': a03e_tag7,
+    '_a03e_door25': a03e_door25,
     '_a08_booster': a08_booster,
     '_a08_boxes': a08_boxes,
     '_a08_mound': a08_mound,
@@ -2036,6 +2476,26 @@ S20 = ('a04e_00_hall', '_b1_console69', '_b1_console37', '_b1_lift_pillar', '_b1
        '_b1_jump', '_b1_door44')
 
 
+# S21 (part 1), AREA03 sub 1 -> sub 0 -> AREA19 entry 0 (GUIDED-9): recovery A at CP20, the passage's
+# leaper met from the slope's top (one shell), the duct to dog tag 13 and out by the hatch over door
+# [26]'s room, door [26], straight past the corridor's leaper and between the pods to door [25],
+# sub 0's corridor and stair (dog tag 6), round the beam, the ramp, the lift's buttons [12] / [10]
+# (leapers answered by the shotgun at the buttons), the slider [15]: AREA19 entry 0. Dog tag 7 is
+# left for S23 (its room's leaper and the pods made every scout's visit cost 40 or more).
+# S21 (part 2), AREA19 entry 0 -> the deck -> the ladder 694 -> the tower -> [53]: C64 0x24 (GUIDED-9).
+S21B = ('_a19f_ladder694', '_a19f_tower53')
+
+S21 = ('_a03e_heal', '_a03e_passage', '_a03e_tag13', '_a03e_door26', '_a03e_door25', '_a03f_sub0', '_a03f_lift')
+
+
+def done_item(item: int, what: str):
+    def done(seg, r, s):
+        row = r.rows[-1]
+        ok = c64(r, item) != 0 and rc.in_control(row)
+        return ok, what if ok else f'not {what}: {rc.summary(row)}'
+    return done
+
+
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
         row = r.rows[-1]
@@ -2139,6 +2599,17 @@ SEGMENTS = {
                              'threats.py monitor',
                              beats(S20, guard={'rock', 'heal'}), area_done('03', 'AREA03 sub 1 entry 0'),
                              floor=(40.0, 95.0)),
+    's21_area03': Segment('s21_area03', 'S21 AREA03 sub 1 -> sub 0 -> AREA19 entry 0 (dog tags 13, 6)',
+                          'scouted hidden (FULL_RUN_PLAN 17): AREA03 door table (WORLD_GRAPH), 0x825DF0 / 0x8265D0 '
+                          '(C), 0015AE20 (C), 001BECC0 / 001BE5F0 (C), the sub-0 / sub-1 EMCL, the live pool; '
+                          'route_capture a03b_00 / a03b_01 / a03c_01 / a03_00 reversed; threats.py monitor',
+                          beats(S21, guard={'rock', 'heal'}), area_done('13', 'AREA19 entry 0'),
+                          floor=(35.0, 90.0)),
+    's21b_area19': Segment('s21b_area19', 'S21 AREA19 entry 0 -> the tower\'s y-450 landing: [53], C64 0x24',
+                           'route_capture a19e_06 (reversed), a19d_16, a19d_17 / a19d_19 points; AREA19 0x827550 '
+                           '(C) and its polygon 0x82F820; threats.py monitor',
+                           beats(S21B, guard={'rock', 'heal', 'shoot'}), done_item(0x24, 'C64 0x24 held'),
+                           floor=(35.0, 90.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -2151,4 +2622,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g14_area19_area03', 's14_area19_area03'),
         ('g15_area03', 's15_area03'), ('g16_area08', 's16_area08'),
         ('g17_area03_area04', 's17_area03_area04'), ('g18_area04', 's18_area04'),
-        ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1')]
+        ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1'), ('g21_area03', 's21_area03'),
+        ('g22_area19_tower', 's21b_area19')]

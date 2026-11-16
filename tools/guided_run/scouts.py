@@ -1191,3 +1191,56 @@ def b1_diamond(r, res, args) -> None:
     finally:
         r.step = orig
     res['end'] = where(r)
+
+
+def g9_duct_probe(r, res, args) -> None:
+    """GUIDED-9: the crawl stopped at (557, 731.3) heading -z (toward the hatch over door [26]'s
+    room): stick variants, positions logged."""
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+
+    def run(name, lx, ly, n):
+        for _ in range(n):
+            r.set_pad(0, lx, ly)
+            r.step(1)
+        r.set_pad(0)
+        r.step(10)
+        row = r.rows[-1]
+        log.append(dict(t=name, pos=[round(v, 2) for v in row['pos']], yaw=round(row['yaw'], 3), m=row['m1F0'],
+                        clip=row['clip']))
+    run('up', 0x7F, 0x00, 60)
+    run('up-left', 0x40, 0x00, 60)
+    run('up-right', 0xC0, 0x00, 60)
+    run('down', 0x7F, 0xFF, 60)
+    run('up2', 0x7F, 0x00, 80)
+    r.press('CROSS', 2)
+    r.step(20)
+    run('after-cross', 0x7F, 0x00, 60)
+
+
+def g9_junction_probe(r, res, args) -> None:
+    """GUIDED-9: in the duct at (557, 739) facing -z: one-tick stick pushes, z after each; inside
+    735.5 +- 1.5 the turn west and a crawl."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    hold = int(args.arg or 1)
+    for k in range(30):
+        z = r.rows[-1]['pos'][2]
+        if 734.0 <= z <= 737.0:
+            break
+        for _ in range(hold):
+            r.set_pad(0, 0x7F, 0x00 if z > 735.5 else 0xFF)
+            r.step(1)
+        r.set_pad(0)
+        r.step(25)
+        log.append(dict(k=k, z=round(r.rows[-1]['pos'][2], 2), m=r.rows[-1]['m1F0']))
+    rc.a01_turn_crawl(r, -math.pi / 2)
+    log.append(dict(t='turned', pos=[round(v, 2) for v in r.rows[-1]['pos']], yaw=round(r.rows[-1]['yaw'], 3)))
+    for _ in range(60):
+        r.set_pad(0, 0x7F, 0x00)
+        r.step(1)
+    r.set_pad(0)
+    r.step(10)
+    log.append(dict(t='west', pos=[round(v, 2) for v in r.rows[-1]['pos']], yaw=round(r.rows[-1]['yaw'], 3),
+                    m=r.rows[-1]['m1F0']))

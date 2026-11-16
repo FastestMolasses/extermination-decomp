@@ -3,12 +3,12 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-8: B1 crossed, g20 kept, section 16): the chain holds g01..g20 (title to CP20, AREA03 sub 1
-entry 0 through AREA04's door [44], exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25, 0x65 set) at 50 / 30, charge 36, shells 4, recovery
-A 3 / B 2; next S21 (AREA03 -> AREA19 -> the tower's [53], item 0x24). Dog tags
-11, 9, 10 are deferred (S21, S22, a later AREA03 visit); 6, 7, 13 are not scouted. B1..B3 are
-partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-9: S21 kept as g21 + g22, section 17): the chain holds g01..g22 (title to CP21, the
+tower's y-450 landing in AREA19 sub 1 with C64 0x24, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6; the
+shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25, 0x65 set) at 70 / 30,
+charge 36, shells 1, recovery A 0 / B 2; next S22 (door [50] from the landing: AREA15 sub 0, Cindy, the bed). Dog tags
+7 (S23, AREA03 sub 1), 11, 9, 10 are deferred; B1 is crossed; B2, B3 are partly scouted, B4 is not (section 11).
+Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -240,7 +240,10 @@ sub 0's slider [15] to AREA19 entry 0 (the y-265 deck), the ladder 694 to sub 1 
 tower; played as a19d_16 / a19e_s0), up to the y-450 landing: [53] (0x827550, C) with flag 0x25 =
 0xFF and flag 0x26 clear, the player at y 445..460 inside the polygon 0x82F820, plays script
 0x82D590 and gives C64 0x24 (the Beta card; the guide: from Sonia's body). Unplayed: code (the
-ladder and the tower are played). **Dog tag 11** if not taken in S11.
+ladder and the tower are played). **Dog tag 11** if not taken in S11. **Recorded (GUIDED-9, g21 + g22, section 17):**
+sub 1 by the duct (tag 13) and the hatch over door [26]'s room, door [25], sub 0 (tag 6), the lift up, the slider
+[15], the deck, the ladder 694, the flights: [53]'s script on the landing, C64 0x24. Tag 7 moved to S23; tag 11 still
+deferred.
 
 **S22 AREA15 sub 0: Cindy in the infirmary.** The guide's B Wing second visit. Code lead: AREA15
 sub 0's 0x824E50 (owners [8] / [9]) sets counter 0x2C = 1 and its script 0x829330 sets flag 0x2C
@@ -550,14 +553,14 @@ public count of 15 holds. Every one is 0015AFA0 with library model 0x57.
 | 3 (0x2F) | AREA03 s1 g[7] | (641.5, 25.2, 676.7) | not taken | S15, by [22]'s Use point (649.8, 684) | very small |
 | 4 (0x30) | AREA06 s0 g[4] (s1 g[4]) | (-304.1, 60.2, -684.5) | not taken | S08 | unknown: 174 units west of door [19]'s arrival (-130.1, 60, -670.9), same height |
 | 5 (0x31) | AREA02 s0 g[17] (s2 g[4]) | (316.0, 15.9, 96.4) | not taken | S05 (or S25) | unknown in sub 0; in sub 2 on the y-15 platform, 123 units west of entry 4 (439, 15, 99) |
-| 6 (0x32) | AREA03 s0 g[1] | (357.8, 0.2, 502.3) | not taken | S15, after the lift ride down | unknown (not walked) |
-| 7 (0x33) | AREA03 s1 g[2] | (452.2, 25.2, 718.2) | not taken | S15, after door [13] | about 95 units from door [13]'s arrival (432, 25, 625.6) |
+| 6 (0x32) | AREA03 s0 g[1] | (357.8, 0.2, 502.3) | not taken | S21 (taken, g21) | none: from (357.8, 506.5) facing -z beside the stair 32's foot |
+| 7 (0x33) | AREA03 s1 g[2] | (452.2, 25.2, 718.2) | not taken | S23 (deferred by GUIDED-9) | about 95 units from door [13]'s arrival; the block's leaper and two pods guard the room (section 17) |
 | 8 (0x34) | AREA20 g[6] | (27.7, 90.8, 231.2) | not taken | S34 | unknown |
 | 9 (0x35) | AREA15 s1 g[6] | (863.4, 290.1, 973.3) | not taken | S13 (the roof) | unknown (not walked) |
 | 10 (0x36) | AREA03 s2 g[0] | (763.3, 25.1, 629.9) | not taken | S15, at sub 2's entry 0 (770, 25, 672) | very small |
 | 11 (0x37) | AREA19 s0 g[10] | (1071.1, 190.2, 990.8) | not taken | S11 (or S21) | small (lead): the east y-190 platform of a19b_01 |
 | 12 (0x38) | AREA13 g[10] | (772.5, 215.3, 1232.6) | not taken | S10 (the roof) | small: 6 units from a13b_s0's end |
-| 13 (0x39) | AREA03 s1 g[8] | (521.4, 55.1, 840.7) | not taken | S15 (the y-55 level) | unknown |
+| 13 (0x39) | AREA03 s1 g[8] | (521.4, 55.1, 840.7) | not taken | S21 (taken, g21) | in the duct's z-840 branch: taken crawling |
 | 14 (0x3A) | AREA17 g[1] | (407.0, 220.1, 284.0) | not taken | S30 | unknown (not walked) |
 | 15 (0x3B) | AREA17 g[2] | (495.0, 228.2, 215.6) | not taken | S30 | unknown (not walked) |
 
@@ -1431,3 +1434,53 @@ count, so a walk timed by rows' f inside a beat's first walk ended at once (`b1_
 heal first; door [25] to sub 0, the slider [15] to AREA19 entry 0, the ladder 694 to the tower, the
 y-450 landing's [53] (flag 0x25 set, flag 0x26 clear: item 0x24). Dog tags 7 and 13 (AREA03 sub
 1) are on this visit's way (section 14).
+
+## 17. Recording lane GUIDED-9 (2026-11-16): S21 kept (g21, g22)
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g21_area03 | S21 (1): AREA03 sub 1 -> sub 0 -> AREA19 entry 0 | 9,509 | 1 | AREA19 entry 0 | 70 / 30 / 36 | tags 13, 6; shells 4 -> 1; recovery A 3 -> 0 |
+| g22_area19_tower | S21 (2): the deck, the ladder 694, the flights, [53] | 2,799 | 1 | AREA19 sub 1, the y-450 landing (CP21) | 70 / 30 / 36 | C64 0x24 (no hit taken) |
+
+**Code read before scouting.** AREA03's door table (WORLD_GRAPH): sub 1 [25] -> sub 0 entry 0, sub 0 [15] ->
+AREA19 entry 0. The lift's bottom buttons (C): [12] 0x8265D0 opens the bottom doors by D_00275CA0 (use point
+0x828FD0: (533.5, -25, 420.1), face +0.785), [10] 0x825DF0 rides (use point 0x828B90: (552.5, -25, 416.8), face
+-2.356; room move to entry 3). D_00275CA0 was set when the chain came back (the bottom doors closed), so [12] is
+needed. 0015AE20 (C): a pickup taken while the action is 0x2D (the crawl) plays its own take script, so dog tag 13
+(in the duct's z-840 branch, EMCL x 406..560) is taken crawling (Cross, then Triangle closes the page). 001BECC0 /
+001BE5F0 (C): a pod's zone is 17 round and 2 high, it opens when the player moves inside, and strikes (-5) when its
+cloud passes 4 (about 7 ticks later) with the player still inside; 60 HP, killable. AREA19 [53] 0x827550 (C): no Use,
+the landing inside 0x82F820 (x 897..914, z 945..962) at y 445..460.
+
+**Measured (scouts from g20 / g21, then the takes).**
+
+- **Leapers (0013D2D0, 60 HP here).** An ambush works: stand, R1 held (the stance up), Square when one comes inside
+  19 on the player's level (`leaper_ambush`): one shell killed the passage's leaper at 18.2 with no hit taken; at 27..30
+  a shell took 35 (60 -> 25) or missed. Walking into a leaper's reach let it land two leaps (-20 each) before a shell
+  could fire (the stance takes ~30 ticks). The R1 lock takes the nearest lockable thing: beside the pods (or a leaper's
+  body) shells and pistol rounds missed the leaper and hit the pod. **The pistol missed the leapers in every scout (0 of
+  16 rounds)**: `lw_answer` uses only the shotgun. A waiting leaper spits (+20 infection, no health) from about 20.
+- **AREA03 sub 1's room by door [25]** holds two pods 31 apart ((456, 640.5), (478.6, 619.2): their zones overlap, no
+  free path) and the block's leaper (440..476, 684..696), which wanders down the stair 165 once shots are heard in the
+  corridor. Every scouted fight there cost 40 or more (one died); the kept line runs straight from door [26] past the
+  corridor's sleeping leaper and through the pods' gap (one strike, -5) to door [25]. **Dog tag 7** (its room is beside
+  that block) is left for S23, which arrives at entry 1 beside it: bring shells.
+- **The duct.** The crawl moves in strides of about 4.5 and turns only inside a junction's square; a stop at the
+  junction (557, 735.5) heading -z was not found in three tries (strides land at 739, 734, 731; the turn west at 734
+  coasted to 731.3 and met the wall), so the take leaves by the hatch over door [26]'s room (stick up until the action
+  ends, then the hang's drop). `sixteenth_crawl_out` stops at its first check right after a turn (the action is not
+  0x2D then): `crawl_exit` holds the stick until the hang.
+- **Sub 0.** Its six leapers wake on the way (S15 passed them the other way with no leap): one leap at tag 6 (from
+  (357.8, 506.5) facing -z; taken), two at the lift's buttons; the shotgun answered there. The top tunnel runs
+  diagonally (EMCL walls along x + z): a03_00's points (553, 404), (562, 395) stand at its walls; the centre line is
+  used.
+- AREA19: the deck, the ladder and the tower met no creature; [53]'s script starts as the walk enters the polygon and
+  takes the player (a walk to the next point then times out: the beat stops at the polygon).
+
+**Resources.** g21 used every recovery A (CP20's 50 needed one; the leaps at tag 6 and at the lift two more) and three
+shells. Recovery B 2 remain. S22 leads to AREA15 sub 0 (vaccine g[4], recovery A g[2], the bed [16]).
+
+**Next: S22** from CP21 (AREA19 sub 1, the y-450 landing, 70 / 30, charge 36, shells 1, recovery B 2): door [50]
+facing -z (a19d_20) to AREA15 sub 0; the plan's S22 (Cindy, 0x824E50, flag 0x2C) is unplayed: read 0x824E50's gate
+first. Tags 9 (`_a15_tag9`, AREA15 sub 1) and 11 (AREA19 sub 0) are on the later AREA15 / AREA19 visits.
+
