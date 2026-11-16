@@ -2262,3 +2262,36 @@ def g13_near(r, res, args) -> None:
     res['at'] = where(r)
     res['nodes'] = g13_nodes_at(r, x, z, rad)
     res['actors'] = [a for a in actors(r) if math.hypot(a['pos'][0] - x, a['pos'][2] - z) <= rad]
+
+
+def g13_walk(r, res, args) -> None:
+    """GUIDED-13: a walk through points (arg 'x,z;x,z;...') with the monitor on (rock, heal), each
+    point's arrival or the blocking spot reported; then the actors within 120."""
+    pts = [tuple(float(v) for v in p.split(',')) for p in args.arg.split(';')]
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['legs'] = []
+    with r.guarded(allow={'rock', 'heal'}):
+        for p in pts:
+            how = rc.a04_go(r, [p], tol=1.5, limit=400)
+            res['legs'].append((p, how, where(r)['pos']))
+            if how != 'ok':
+                break
+    res['end'] = where(r)
+    res['near'] = [a for a in actors(r) if a['d'] < 120]
+    res['inf'] = r.monitor.read().inf
+
+
+def g13_strip(r, res, args) -> None:
+    """GUIDED-13 (B3 lead): from CP30 east off the arrival corridor, south over the east floor to the
+    step x -25..-20, z -1675..-1645 (y -44) at the strip's south-east corner, a ledge grab from (-22.5,
+    -1679) facing +z (scouts.climb_at), then north onto the strip (y -44)."""
+    g13_walk(r, res, args)
+    if res['legs'][-1][1] != 'ok':
+        return
+    res['climb'] = climb_at(r, -22.5, -1679.0, 0.0, push=30, presses=3)
+    res['after'] = where(r)
+    with r.guarded(allow={'rock', 'heal'}):
+        res['north'] = rc.a04_go(r, [(-22.5, -1650), (-35, -1630)], tol=1.5, limit=300)
+    res['end2'] = where(r)
+    res['near2'] = [a for a in actors(r) if a['d'] < 60]

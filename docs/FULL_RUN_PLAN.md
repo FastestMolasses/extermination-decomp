@@ -1725,5 +1725,27 @@ AREA00 sub 2's pickups (WORLD_GRAPH): recovery A g[5], booster A g[8] (C64 0x21)
 launcher the guide puts at the boss), C64 0x15 g[0], item 0x26 g[3] behind the slider [20] (the reader [19] with
 C64 0x24, bit 4). The arrival corridor (x -45..-35, y -35) drops east 25 to the floor (y -60) east of the hive
 mound (port EIGHTEENTH 7c; k01_01's line to [28]); B3 (the corridor's south walls 1584..1586 and the mound) and
-the boss [30] (0x825E80, counter 0x2B) are next: read the code first. Booster B (100 / 0) is the reserve for the
-boss; take booster A and recovery A on the way.
+the boss [30] (0x825E80, counter 0x2B) are next. Booster B (100 / 0) is the reserve for the boss; take booster A
+and recovery A on the way.
+
+**B3, read and scouted from CP30 (hidden, not in the chain).**
+- The arrival corridor (x -45..-35, y -35): its west wall (x -45) and the south walls stop walks; its east edge
+  is open only between z -1303 and -1319: (-40, -1311) then (-26, -1311) drops 25 to the east floor, beside a
+  generator pad (-13.9, -1299.4) and a pod (-15.2, -1321.2): -5 each. The east floor (x -20..24) runs south to z
+  -1690 past pads (25.1, -1385.2), (16.2, -1466.4), (-3.8, -1585.1), (14.1, -1632.9), the hive mounds with their
+  mates at (31.6, -8.5, -1394.7) and (-12, -6.7, -1435.7) (the latter is the mound between the east floor and the
+  reader's side), a striker (56.8, -60, -1467.3); [28] (0x826790, the train panel) is at (50, -59, -1590).
+- The live pool already holds the boss (0014D260 at (-129, -40.5, -1579), with 0x8241B0) in the west room (x
+  -136..-56, z -1500..-1690, y -60; pods (-125.5, -1541.1), (-108.6, -1513)); 0x825D70 at (-138.7, -40.7,
+  -1500.2). [30]'s quad (x -60..-48, z -1622..-1581) is that room's east edge, where the 0x50 wall x -48.5 has
+  its only gap (z -1622.5..-1581.2): the way in is from the strip.
+- The strip (0x3 slab x -50..-20, z -1645..-1540, top -44, 16 above the floor): its east face (0x50, x -20,
+  y -60..-44) stopped a walk; its north end is closed by a player-only wall (0x51, z -1555); two pickups lie on
+  it ((-39.9, -43.9, -1606.3), (-46.7, -43.9, -1620.8); the guide's grenade launcher is in the arena). A step (x
+  -25..-20, z -1675..-1645, top -44) joins its south-east corner: **a ledge grab from (-21.5, -1679.5) facing +z
+  works** (scout: (-21.35, -44, -1672.5)), reached by (0, -1650), (2, -1672), (-12, -1684), (-22.5, -1684) (the
+  attribute-8 walls x -17..-13, z -1644..-1610 close the direct line). A walk north from the step fell back east
+  to the floor: attribute-8 mound geometry covers the strip's south part (x -48..-13, z -1662..-1599, up to y
+  -12; floors at -44..-34 at x -44..-21, z -1634..-1607). Next: from the step, small steps north-west hugging x
+  -24 (or a jump) onto the strip's floor at z <= -1640, then west / north along x -45 to the gap and the quad.
+  Health at the step was 45 / 60 (the scouts' cost: the drop's pad and pod).
