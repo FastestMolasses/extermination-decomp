@@ -2608,6 +2608,15 @@ EXTRA_BEATS = {
     '_b1_boxes': b1_boxes,
     '_b1_jump': b1_jump,
     '_b1_door44': b1_door44,
+    '_g24_door25': lambda r: g24_door25(r),
+    '_g25_lift_down': lambda r: g25_lift_down(r),
+    '_g25_door13': lambda r: g25_door13(r),
+    '_g25_door24': lambda r: g25_door24(r),
+    '_g25_jump_north': lambda r: g25_jump_north(r),
+    '_g25_strip': lambda r: g25_strip(r),
+    '_g25_machine': lambda r: g25_machine(r),
+    '_g25_east': lambda r: g25_east(r),
+    '_g25_lift57': lambda r: g25_lift57(r),
 }
 
 # S10, AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..06, TWELFTH a13d_00..07, a19b_00): door [8] and
@@ -2734,6 +2743,198 @@ S21 = ('_a03e_heal', '_a03e_passage', '_a03e_tag13', '_a03e_door26', '_a03e_door
 # y-450 landing.
 S22 = ('_a15c_door50', '_a15c_cindy', '_a15c_recA', '_a15c_vaccine', '_a15c_door14', 'a15_01_door51',
        '_a15d_items', '_a15d_door9', '_a15e_door50', '_a15e_bed', '_a15e_door14')
+
+
+
+# S23 (part 1), AREA19 sub 1 -> sub 0 -> AREA03 (GUIDED-11, FULL_RUN_PLAN 19): the entry-10 rooms (dog
+# tag 11, the entry-10 ladder to AREA13) are closed to the deck: the catwalk's railing (x 1006.2)
+# stops a walk and 0015EC50 refuses the running jump on the catwalk, the walkway and the y-195
+# platform (its per-area boxes, C); the sub-1 ladder at z 859.5 is closed by [34]'s key-8 cell. So
+# the way to AREA13 is the plan's: door [25] to AREA03, AREA03 to door [24], AREA04's upper level by
+# two running jumps, the lift [57].
+
+def g24_door25(r):
+    """The y-265 deck east to the catwalk and north to door [25] (a19e_06's walk without the panel,
+    which S14 powered: D_00810854 bit 1), then a19e_07_door25: AREA03 entry 1."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(920, 967), (950, 967), (990, 967), (1017, 967), (1017, 1000), (1017, 1050), (1017, 1090),
+                (1018, 1110), (1022.5, 1118)], answer=False)
+    if not int(r.s.read(0x810854, 4)[0]) & 2:
+        raise RuntimeError('door [25]\'s lock bit 1 is not set: ' + rc.summary(r.rows[-1]))
+
+
+
+def g25_lift_down(r):
+    """AREA03 sub 0 entry 1 (the y-80 tunnel) to the lift (a03_00_elevator's line). S21 rode the car up,
+    so it stands at the top with its doors open: [11] (0x826340) is not offered (a scout's Cross was
+    not taken); into the car, [9] (0x825980; (552.5, 79.5, 416.8)) facing -2.356: the ride down, room
+    move to entry 2 (554, -25, 417.5). [11] is pressed only if the doorway stops the walk."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    # the tunnel runs diagonally (EMCL walls along x + z): a03f_lift's centre line reversed
+    lw_walk(r, [(590, 352), (567, 375), (553, 394)], answer=False)
+    with r.calm():
+        try:
+            rc.sixteenth_run(r, [(545.3, 407.9), (541.5, 413), (545, 420), (551, 423)], tol=0.8, limit=150)
+        except TimeoutError:
+            rc.a19d_go_rock(r, 545.3, 407.9, tol=0.6)
+            rc.a13_settle(r, 3)
+            rc.a13_face(r, 0.785, tol=0.1)
+            rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+            rc.a19c_until_control(r, 1500)
+            rc.sixteenth_run(r, [(541.5, 413), (545, 420), (551, 423)], tol=0.8, limit=200)
+        rc.a19d_go_rock(r, 552.5, 417.5, tol=0.6)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, -2.356, tol=0.1)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        r.until(lambda row: row['area4'] == '03000203', 1500)
+        rc.a19c_until_control(r, 1500)
+
+
+
+def g25_door13(r):
+    """AREA03 sub 0 from the lift's foot to door [13] (a03f_sub0's line reversed, with lw_walk's
+    sidesteps: a03b_00's straight run stood 600 ticks at the beam's west end (264, 454) under a
+    leaper and a pod, 75 -> 45); door [13] (001BC350, id 0x85) facing +z: sub 1 entry 1."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    for p in [(545, 420), (541.5, 413)]:
+        try:
+            lw_walk(r, [p], tol=1.5, limit=150, answer=False)
+        except TimeoutError:
+            pass
+    lw_walk(r, [(530, 420), (510, 442), (480, 462), (440, 462), (425, 462), (372, 462), (345, 456), (300, 456),
+                (262, 466), (254, 490), (256, 510), (270, 518), (300, 518), (345, 518), (370, 516), (390, 516),
+                (414, 515), (428, 524), (432, 545), (432.5, 588)], answer=False)
+    with r.calm():
+        rc.a19d_go_rock(r, 432.5, 591.0, tol=0.6, limit=150)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, 0.0, tol=0.1)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00' or row['area4'][:4] == '0301', tries=4)
+        r.until(lambda row: row['area4'][:6] == '030101', 900)
+        rc.a19c_until_control(r, 1500)
+
+
+
+class _Args:
+    def __init__(self, arg=None):
+        self.arg = arg
+
+
+def g25_door24(r):
+    """Sub 1 entry 1 (432, 25, 625.6) west of the pods: the stair 165 up, the y-45 platform, the stair 164
+    to y 55, (378, 664), the passage west (a03e_passage reversed), door [24] (a03d_door24): AREA04 entry
+    2 on the deck. (A scout met no creature on it; dog tag 7's room east of the stair is left: its band
+    is reached only between the 0x46 box (440.8..454.1, 658.4..665.6) and the pod (456, 640.5)'s zone,
+    and the walk there woke the corridor's leaper: four shells, 95 -> 45, a recovery B.)"""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(425, 648), (425, 660), (425, 690), (424, 708), (400, 708), (400, 672), (378, 664), (374, 642),
+                (360, 639), (330, 639), (300, 639), (266, 639)], keep=0)
+    a03d_door24(r)
+
+
+def g25_jump_north(r):
+    """AREA04 entry 2 (the deck, x 318..351.5, z 334..381): a run north from z 379 (tier 3 after about
+    25 ticks) and Cross at z <= 336.5: 0015EC50's running jump over the 60 onto the raised platform [68]
+    (S20's jump reversed; scouted: landed (326.4, 55, 274.2))."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    if r.s.read(0x8107BC, 4)[1] != 1:
+        raise RuntimeError('the platform [68] is not up (flag 0x65): ' + rc.summary(r.rows[-1]))
+    sc.jump_dir(r, {}, 'jump', 335.0, 379.0, math.pi, lambda row: row['pos'][2] <= 336.5, 335.0, 200.0)
+    row = r.rows[-1]
+    if row['pos'][1] < 50 or row['pos'][2] > 290:
+        raise RuntimeError('the jump did not reach the platform: ' + rc.summary(row))
+
+
+def g25_strip(r):
+    """The platform north, the west balcony's two boxes broken again (AREA04 reloads them), the north
+    balcony round its boxes (S20's walk reversed), the box (401.7, 157.5) at the strip's east end broken:
+    (400, 165) on the strip."""
+    import scouts as sc
+    res = {}
+    rc.use_sixteenth_sampler(r)
+    sc.walk_report(r, res, 'w0', sc.G11_TO_STRIP, tol=1.0, limit=250)
+    sc.break_box(r, res, 'boxes', 334.0, 232.4, 334.0, 244.0)
+    sc.walk_report(r, res, 'w1', [(336, 228), (340, 214)], tol=1.0, limit=250)
+    sc.break_box(r, res, 'boxes', 337.6, 201.6, 339.0, 213.0)
+    sc.walk_report(r, res, 'w2', [(339, 190.5), (339, 178), (328, 175), (330, 147), (352, 150), (360, 161),
+                                  (383, 162), (388, 166)], tol=1.0, limit=250)
+    sc.break_box(r, res, 'boxes', 401.7, 157.5, 391.0, 166.0)
+    sc.walk_report(r, res, 'w3', [(400, 165)], tol=1.0, limit=250)
+    row = r.rows[-1]
+    if row['pos'][1] < 54 or math.hypot(row['pos'][0] - 400, row['pos'][2] - 165) > 2.5:
+        raise RuntimeError('not on the strip: ' + rc.summary(row))
+
+
+def g25_machine(r):
+    """The strip's east edge (x 405) to the machine in the alcove (x 423.3..456.8, z 109.8..137.8, top
+    50.9): a run east, the stick toward (445, 120) from x 390, Cross at x >= 403.5 (scouted: landed
+    (451.3, 50.9, 117.7)). The corridor north of the gap is a full-height wall (z 140, x 318.6..410)."""
+    import scouts as sc
+    res = {}
+    sc.g11_gap(r, res, _Args())
+    row = r.rows[-1]
+    if not (49 < row['pos'][1] < 53 and 424 < row['pos'][0] < 457 and row['pos'][2] < 138):
+        raise RuntimeError('not on the machine: ' + rc.summary(row))
+
+
+def g25_east(r):
+    """From the machine top: south between its posts (attribute 0xC, x 430.7..433.7 and 446.1..449.1, z
+    134..137) from (440, 112.5), the stick turned toward (500, 158) at z 131, Cross at z >= 135.5: the
+    jump passes the wall corner (470, 140) and lands on the pillar top by the east balcony (scouted:
+    (489.6, 54.9, 162.0), the railing at z 166.5 held it)."""
+    import scouts as sc
+    res = {}
+    sc.g11_gap2(r, res, _Args())
+    row = r.rows[-1]
+    if not (row['pos'][1] > 54 and row['pos'][0] > 470):
+        raise RuntimeError('not on the east side: ' + rc.summary(row))
+
+
+def g25_lift57(r):
+    """The east balcony south to the lift [57] (001BD560 at (561.2, 54.9, 260); its doors are closed): the
+    call button (001BC960 at (560, 69.9, 281.2)) from (555, 281.2) facing +x, into the car, the inner
+    button (561.2, 69.9, 242) from (566, 244) facing -x (a04b_04): flag 0x14 is 0xFF (S09), AREA13
+    entry 0."""
+    rc.use_sixteenth_sampler(r)
+    lw_walk(r, [(510, 162), (540, 175), (552, 200), (552, 230), (552, 260), (552, 275), (555, 281)], answer=False)
+
+    def use_at(x, z, yaw, done, what):
+        for _ in range(5):
+            with r.calm():
+                rc.a19d_go_rock(r, x, z, tol=0.6, limit=150)
+                r.set_pad(0)
+                r.step(3)
+                rc.a13_face(r, yaw, tol=0.08)
+                r.idle(3)
+                r.press('CROSS', 2)
+                for _ in range(60):
+                    r.step(1)
+                    if r.rows[-1]['spad'][2:4] != '00' or done():
+                        break
+            if r.rows[-1]['spad'][2:4] != '00' or done():
+                return
+        raise TimeoutError(what + ' not taken: ' + rc.summary(r.rows[-1]))
+
+    use_at(555.0, 281.2, math.pi / 2, lambda: False, 'the call button')
+    with r.calm():
+        rc.a19c_until_control(r, 1500)
+    lw_walk(r, [(556, 262), (566, 252), (566, 244)], answer=False)
+    use_at(566.0, 244.0, -math.pi / 2, lambda: r.rows[-1]['area4'][:2] == '0d', 'the inner button')
+    with r.calm():
+        r.until(lambda row: row['area4'][:2] == '0d', 3000)
+        rc.a19c_until_control(r, 3000)
+
+
+S23A = ('a19e_s0_down694', '_g24_door25', 'a19e_07_door25')
+
+# S23 (part 2), AREA03 sub 0 -> sub 1 -> AREA04's upper level -> the lift [57] -> AREA13 entry 0.
+S23B = ('_g25_lift_down', '_g25_door13', '_g25_door24', '_g25_jump_north', '_g25_strip', '_g25_machine', '_g25_east',
+        '_g25_lift57')
 
 
 def s22_done(seg, r, s):
@@ -2870,6 +3071,17 @@ SEGMENTS = {
                           'use scan (FINDINGS item system 3), the sub-0 / sub-1 EMCL (heightmap.py --path), the '
                           'live pool; route_capture a19d_20, a15_00, a15_01, a15b_03; threats.py monitor',
                           beats(S22, guard={'rock', 'heal', 'shoot'}), s22_done, floor=(70.0, 30.0)),
+    's23a_area19': Segment('s23a_area19', 'S23 (1) AREA19 the tower -> the deck -> door [25] -> AREA03 entry 1',
+                           'route_capture a19e_s0_down694, a19e_06 (walk), a19e_07_door25; scouted hidden (FULL_RUN_PLAN '
+                           '19): the catwalk railing, 0015EC50 (C) per-area refusals; threats.py monitor',
+                           beats(S23A, guard={'rock', 'heal', 'shoot'}), area_done('03', 'the AREA03 arrival'),
+                           floor=(70.0, 30.0)),
+    's23b_area03_area04': Segment('s23b_area03_area04', 'S23 (2) AREA03 -> door [24] -> AREA04 upper level -> lift [57] -> AREA13',
+                                  'scouted hidden (FULL_RUN_PLAN 19): AREA03 door table (WORLD_GRAPH), a03_00 / a03b_00 / '
+                                  'a03f / a03e lines, 0015EC50 (C), the AREA03 / AREA04 sub-1 EMCL, the live pool; '
+                                  'threats.py monitor',
+                                  beats(S23B, guard={'rock', 'heal'}), area_done('0d', 'the AREA13 arrival'),
+                                  floor=(50.0, 60.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -2883,4 +3095,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g15_area03', 's15_area03'), ('g16_area08', 's16_area08'),
         ('g17_area03_area04', 's17_area03_area04'), ('g18_area04', 's18_area04'),
         ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1'), ('g21_area03', 's21_area03'),
-        ('g22_area19_tower', 's21b_area19'), ('g23_area15', 's22_area15')]
+        ('g22_area19_tower', 's21b_area19'), ('g23_area15', 's22_area15'),
+        ('g24_area19_door25', 's23a_area19'), ('g25_area03_area04', 's23b_area03_area04')]

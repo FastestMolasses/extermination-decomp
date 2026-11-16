@@ -1547,3 +1547,397 @@ def g10_bed(r, res, args) -> None:
                 res['healed'] = where(r)
                 return
             r.until(rc.in_control, 600)
+
+
+# -- GUIDED-11 (S23): the tower -> sub 0's deck -> the catwalk -> off its west railing onto the walkway --
+
+def g11_catwalk(r, res, args) -> None:
+    """GUIDED-11: CP22 (the y-450 landing): the flights down, the ladder 694 down (a19e_05), the deck
+    east to the catwalk (x 1006..1030, a19e_06's walk), north to z `arg` (default 1035), then west
+    over the attribute-0x50 railing at x 1006.2 (EMCL: never collides) onto the walkway (y 220)."""
+    import segments
+
+    class _Seg:
+        attempt = 0
+    segments.beats(('a19e_s0_down694',), guard={'rock', 'heal'})(_Seg, r, {'target': ''})
+    res['deck'] = where(r)
+    res['actors_deck'] = actors(r)
+    z = float(args.arg or 1035)
+    rc.use_sixteenth_sampler(r)
+    segments.lw_walk(r, [(920, 967), (950, 967), (990, 967), (1017, 967), (1017, z)], answer=False)
+    res['catwalk'] = where(r)
+    seen = []
+    with r.calm():
+        for n in range(240):
+            r.stick_toward(990.0, z, 0.6)
+            row = r.step(1)
+            if n % 10 == 0:
+                seen.append((row['f'], [round(v, 1) for v in row['pos']], row['m1F0'], row['p5']))
+            if row['pos'][1] < 222 and rc.in_control(row) and row['pos'][0] < 1004:
+                break
+        r.set_pad(0)
+        rc.a13_settle(r, 20)
+    res['off'] = seen
+    res['walkway'] = where(r)
+    res['hp'] = r.rows[-1]['hp']
+    res['actors_walkway'] = actors(r)
+
+
+def g11_off(r, res, args) -> None:
+    """GUIDED-11: from s1's stop on the catwalk (1010.6, 265, 1038.6): back east 8, then a full-stick
+    run west (arg 'run') or the run with Cross at x <= 1009 (arg 'jump') over the railing x 1006.2."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        for _ in range(60):
+            if r.stick_toward(1019.0, 1036.0, 0.6) <= 0.8:
+                break
+            r.step(1)
+        r.set_pad(0)
+        rc.a13_settle(r, 10)
+        rc.a13_face(r, -math.pi / 2)
+        seen = []
+        pressed = False
+        for n in range(200):
+            r.stick_toward(980.0, 1036.0, 1.0)
+            if args.arg == 'jump' and not pressed and r.rows[-1]['pos'][0] <= 1009.5:
+                r.set_pad(rc.PAD['CROSS'], *r.pad_state[1:])
+                pressed = True
+            row = r.step(1)
+            if n % 5 == 0:
+                seen.append((row['f'], [round(v, 1) for v in row['pos']], row['m1F0'], row['p5']))
+            if row['pos'][1] < 222 and rc.in_control(row) and n > 30:
+                break
+        r.set_pad(0)
+        rc.a13_settle(r, 20)
+    res['seen'] = seen
+    res['end'] = where(r)
+
+
+def jump_dir(r, res, key: str, sx: float, sz: float, yaw: float, press, tx: float, tz: float) -> dict:
+    """jump_south in any direction: from (sx, sz) face `yaw`, run toward (tx, tz), press Cross when
+    press(row) holds; the stick held through the jump and a hang's pull-up, released at landing."""
+    log = []
+    with r.calm():
+        rc.sixteenth_run(r, [(sx, sz)], tol=0.6, limit=200, soft=True)
+        r.set_pad(0)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, yaw, tol=0.05)
+        start = where(r)
+        run = []
+        for _ in range(200):
+            if press(r.rows[-1]):
+                break
+            r.stick_toward(tx, tz, 1.0)
+            row = r.step(1)
+            run.append((row['f'], [round(v, 2) for v in row['pos']], hex(row['m1F0']), row.get('p5'),
+                        r.s.read(rc.PLAYER + 0x25C, 4).hex()))     # +0x25C byte 0: the gait tier (3 = run)
+        res[key + '_run'] = run[::4] + run[-3:]
+        pressed = where(r)
+        r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+        r.step(2)
+        r.set_pad(0, r.pad_state[1], r.pad_state[2])
+        for _ in range(400):
+            row = r.rows[-1]
+            m = row['m1F0']
+            log.append((row['f'], [round(v, 2) for v in row['pos']], hex(m)))
+            if m == 0x0F or (len(log) > 20 and rc.in_control(row) and m not in (0x0C, 8, 0x10, 0x11)):
+                r.set_pad(0)
+            else:
+                r.stick_toward(tx, tz, 1.0)
+            if len(log) > 30 and rc.in_control(row) and m == 0 and row['clip'] == 0:
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.idle(10)
+    out = dict(start=start, pressed=pressed, log=log[::3] + [log[-1]] if log else [], at=where(r))
+    res[key] = out
+    return out
+
+
+def g11_door24_north(r, res, args) -> None:
+    """GUIDED-11: from g20's end (AREA03 sub 1 entry 0): door [24] (a03d_door24) to AREA04 entry 2 on
+    the deck, then a running jump north (press at z <= arg, default 337) toward the raised platform
+    [68] (top 55, south edge z 275; S20 jumped the 60 the other way)."""
+    import segments
+    segments.a03d_door24(r)
+    res['deck'] = where(r)
+    res['actors'] = [a for a in actors(r) if a['hp'] and a['d'] < 120]
+    rc.use_sixteenth_sampler(r)
+    a = (args.arg or '337,365').split(',')
+    pz, sz = float(a[0]), float(a[1])
+    jump_dir(r, res, 'jump', 335.0, sz, math.pi, lambda row: row['pos'][2] <= pz, 335.0, 200.0)
+    res['hp'] = r.rows[-1]['hp']
+
+
+G11_TO_STRIP = [(335, 262), (335, 246)]
+
+
+def g11_to_strip(r, res, args) -> None:
+    """GUIDED-11: from g20's end: door [24] (AREA04 entry 2, the deck), the running jump north onto the
+    raised platform [68] (s5: press at z 336.5 after a run from z 379), the west balcony north (its
+    boxes broken again if they stand), the north balcony round its boxes, the box (401.7, 157.5) at
+    the strip's east end broken: stop on the strip at (400, 165) (saved for the gap's jumps)."""
+    import segments
+    segments.a03d_door24(r)
+    rc.use_sixteenth_sampler(r)
+    jump_dir(r, res, 'jump', 335.0, 379.0, math.pi, lambda row: row['pos'][2] <= 336.5, 335.0, 200.0)
+    res['landed'] = where(r)
+    if r.rows[-1]['pos'][2] > 290 or r.rows[-1]['pos'][1] < 50:
+        raise RuntimeError('not on the platform')
+    walk_report(r, res, 'w0', G11_TO_STRIP, tol=1.0, limit=250)
+    break_box(r, res, 'boxes', 334.0, 232.4, 334.0, 244.0)
+    walk_report(r, res, 'w1', [(336, 228), (340, 214)], tol=1.0, limit=250)
+    break_box(r, res, 'boxes', 337.6, 201.6, 339.0, 213.0)
+    walk_report(r, res, 'w2', [(339, 190.5), (339, 178), (328, 175), (330, 147), (352, 150), (360, 161),
+                               (383, 162), (388, 166)], tol=1.0, limit=250)
+    break_box(r, res, 'boxes', 401.7, 157.5, 391.0, 166.0)
+    walk_report(r, res, 'w3', [(400, 165)], tol=1.0, limit=250)
+    res['end'] = where(r)
+    res['actors'] = [a for a in actors(r) if a['hp'] and a['d'] < 120]
+    res['hp'] = r.rows[-1]['hp']
+
+
+def g11_gap(r, res, args) -> None:
+    """GUIDED-11: from s6's strip stop: back west to (sx, 163), a run east to x `turn`, then the stick
+    toward (tx, tz) and Cross once x >= px; logs the jump. arg 'sx,turn,px,tx,tz'
+    (default 355,390,403.5,445,120: the machine top in the alcove x 424..456, z 110..137, y 51)."""
+    sx, turn, px, tx, tz = [float(v) for v in (args.arg or '355,390,403.5,445,120').split(',')]
+    rc.use_sixteenth_sampler(r)
+    log = []
+    with r.calm():
+        rc.sixteenth_run(r, [(sx, 163.0)], tol=0.8, limit=300, soft=True)
+        r.set_pad(0)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, math.pi / 2, tol=0.05)
+        res['start'] = where(r)
+        for _ in range(300):
+            row = r.rows[-1]
+            if row['pos'][0] >= px:
+                break
+            if row['pos'][0] < turn:
+                r.stick_toward(row['pos'][0] + 50, 163.0, 1.0)
+            else:
+                r.stick_toward(tx, tz, 1.0)
+            r.step(1)
+            log.append((row['f'], [round(v, 2) for v in row['pos']], hex(row['m1F0']), r.s.read(rc.PLAYER + 0x25C, 4).hex()[:2]))
+        res['run'] = log[::5] + log[-4:]
+        res['pressed'] = where(r)
+        r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+        r.step(2)
+        r.set_pad(0, r.pad_state[1], r.pad_state[2])
+        log = []
+        for _ in range(400):
+            row = r.rows[-1]
+            m = row['m1F0']
+            log.append((row['f'], [round(v, 2) for v in row['pos']], hex(m)))
+            if m == 0x0F or (len(log) > 20 and rc.in_control(row) and m not in (0x0C, 8, 0x10, 0x11)):
+                r.set_pad(0)
+            else:
+                r.stick_toward(tx, tz, 1.0)
+            if len(log) > 30 and rc.in_control(row) and m == 0 and row['clip'] == 0:
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.idle(10)
+    res['jump'] = log[::3] + log[-1:]
+    res['end'] = where(r)
+
+
+def g11_gap2(r, res, args) -> None:
+    """GUIDED-11: from s7's landing on the alcove machine (451.3, 50.9, 117.7): to (x0, 113), face +z,
+    run south between the top's posts (x 430.7..433.7 and 446.1..449.1, z 134..137), at z >= zturn
+    steer toward (tx, tz), Cross at z >= zpress; the jump past the wall corner (470, 140) onto the
+    pillar top / east balcony (x >= 470, z 140..166.5). arg 'x0,zturn,tx,tz,zpress'."""
+    x0, zturn, tx, tz, zp = [float(v) for v in (args.arg or '440,131,500,158,135.5').split(',')]
+    rc.use_sixteenth_sampler(r)
+    log = []
+    with r.calm():
+        for _ in range(200):
+            if r.stick_toward(x0, 112.5, 0.5) <= 0.5:
+                break
+            r.step(1)
+        r.set_pad(0)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 0.0, tol=0.04)
+        res['start'] = where(r)
+        for _ in range(300):
+            row = r.rows[-1]
+            if row['pos'][2] >= zp:
+                break
+            if row['pos'][2] < zturn:
+                r.stick_toward(x0, 200.0, 1.0)
+            else:
+                r.stick_toward(tx, tz, 1.0)
+            r.step(1)
+            log.append((row['f'], [round(v, 2) for v in row['pos']], hex(row['m1F0']),
+                        r.s.read(rc.PLAYER + 0x25C, 4).hex()[:2], round(row.get('yaw', 0), 2)))
+        res['run'] = log[::3] + log[-4:]
+        res['pressed'] = where(r)
+        r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+        r.step(2)
+        r.set_pad(0, r.pad_state[1], r.pad_state[2])
+        log = []
+        for _ in range(400):
+            row = r.rows[-1]
+            m = row['m1F0']
+            log.append((row['f'], [round(v, 2) for v in row['pos']], hex(m)))
+            if m == 0x0F or (len(log) > 20 and rc.in_control(row) and m not in (0x0C, 8, 0x10, 0x11)):
+                r.set_pad(0)
+            else:
+                r.stick_toward(tx, tz, 1.0)
+            if len(log) > 30 and rc.in_control(row) and m == 0 and row['clip'] == 0:
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.idle(10)
+    res['jump'] = log[::3] + log[-1:]
+    res['end'] = where(r)
+
+
+def g11_a03(r, res, args) -> None:
+    """GUIDED-11: from g24's end (AREA03 sub 0 entry 1, the y-80 tunnel): a03_00_elevator (the lift
+    down), a03b_00_door13 (sub 0 past the leapers, door [13]: sub 1 entry 1) under the monitor;
+    the actors near sub 1's entry 1 (saved for the tag-7 / door-[24] scouts)."""
+    import segments
+
+    class _Seg:
+        attempt = 0
+    guard = set((args.arg or 'rock,heal').split(','))
+    segments.beats(('_g25_lift_down', '_g25_door13'), guard=guard)(_Seg, r, {'target': ''})
+    res['arrive'] = where(r)
+    res['actors'] = [a for a in actors(r) if a['hp'] and a['d'] < 150]
+    res['hp_inf'] = (r.monitor.read().hp, r.monitor.read().inf)
+    res['shells'] = segments.shells(r)
+
+
+def g11_sub1(r, res, args) -> None:
+    """GUIDED-11: from s9 (AREA03 sub 1 entry 1, (432, 25, 625.6)): dog tag 7 (452.2, 25.2, 718.2) by the
+    band (a03e_tag7's return line reversed), then the stair 165 up, the y-45 platform, the stair 164,
+    (378, 664), the passage west (a03e_passage reversed) and door [24] (a03d_door24): AREA04 entry 2.
+    arg 'tag' stops after the tag."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    if args.arg == 'door24':
+        with r.guarded(allow={'rock', 'heal'}):
+            segments.lw_walk(r, [(425, 648), (425, 660), (425, 690), (424, 708), (400, 708), (400, 672), (378, 664),
+                                 (374, 642), (360, 639), (330, 639), (300, 639), (266, 639)], keep=0)
+            res['passage'] = where(r)
+        segments.a03d_door24(r)
+        res['end'] = where(r)
+        return
+    with r.guarded(allow={'rock', 'heal'}):
+        segments.lw_walk(r, [(425, 648), (440, 656), (470, 664), (488, 676), (490, 692), (488, 706), (470, 709),
+                             (456, 710)], keep=0)
+        res['tag_walk'] = where(r)
+        res['tag'] = segments.take_item(r, 452.2, 713.5, 0.0, 'dog tag 7')
+        res['c64_33'] = segments.c64(r, 0x33)
+        res['actors_tag'] = [a for a in actors(r) if a['hp'] and a['d'] < 80]
+        if args.arg == 'tag':
+            return
+        segments.lw_walk(r, [(470, 709), (488, 706), (490, 692), (488, 676), (470, 664), (440, 656), (425, 650),
+                             (425, 690), (424, 708), (400, 708), (400, 672), (378, 664), (374, 642), (360, 639),
+                             (330, 639), (300, 639), (266, 639)], keep=0)
+        res['passage'] = where(r)
+    segments.a03d_door24(r)
+    res['end'] = where(r)
+
+
+def g11_lift57(r, res, args) -> None:
+    """GUIDED-11: from s8 (the east side at (489.6, 54.9, 162)): the lift [57]'s nodes (001BD560) and
+    buttons (001BC960) in the live pool; walk the east balcony south to (566, 244) (a04b_04's line),
+    then Use facing -x as a04b_04 (the inner button) and wait for the AREA13 request."""
+    import segments
+    res['lifts'] = [(hex(n), [round(v, 1) for v in p]) for n, p in segments.live_nodes(r, 0x1BD560)]
+    res['buttons'] = [(hex(n), [round(v, 1) for v in p]) for n, p in segments.live_nodes(r, 0x1BC960)]
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'heal'}):
+        segments.lw_walk(r, [(510, 162), (540, 175), (552, 200), (552, 230), (552, 260), (552, 272), (561, 262),
+                             (566, 250), (566, 244)], answer=False)
+    res['at'] = where(r)
+    with r.calm():
+        rc.a13_face(r, -math.pi / 2, tol=0.08)
+        r.press('CROSS', 2)
+        seen = []
+        for _ in range(3000):
+            row = r.step(1)
+            if row['spad'][2:4] != '00' or row['area4'][:2] != '04':
+                seen.append((row['f'], row['area4'], row['spad'][:8]))
+            if row['area4'][:2] == '0d' and rc.in_control(row):
+                break
+        res['seen'] = seen[:5] + seen[-3:]
+    res['end'] = where(r)
+
+
+def g11_seg(r, res, args) -> None:
+    """GUIDED-11: run a segment's beats (arg 'seg_tuple_name[:first_beat]') under its guard, as a take
+    would; with --save the end state stays for the next scout even after an error."""
+    import segments
+    name, _, first = (args.arg or 'S23B').partition(':')
+    names = getattr(segments, name)
+    if first:
+        names = names[names.index(first):]
+
+    class _Seg:
+        attempt = 0
+    try:
+        segments.beats(tuple(names), guard={'rock', 'heal'})(_Seg, r, {'target': ''})
+    finally:
+        res['at_beat'] = getattr(_Seg, 'at', None)
+        res['end'] = where(r)
+
+
+def g11_lift57b(r, res, args) -> None:
+    """GUIDED-11: from s12's stop at the lift's doorway (555.6, 54.9, 263): the 001BD560 / 001BC960 /
+    001BB860 nodes nearby; Use facing +x at (555.5, 261) (and at the node's x/z), then wait for AREA13."""
+    import segments
+    for beh in (0x1BD560, 0x1BC960, 0x1BB860, 0x1BC350):
+        res[hex(beh)] = [(hex(n), [round(v, 1) for v in p]) for n, p in segments.live_nodes(r, beh)
+                         if math.hypot(p[0] - 560, p[2] - 260) < 60]
+    rc.use_sixteenth_sampler(r)
+    res['tries'] = []
+    spots = [(555.5, 261.0, math.pi / 2), (555.5, 255.0, math.pi / 2), (555.5, 267.0, math.pi / 2)]
+    if args.arg == 'button':
+        spots = [(555.0, 281.2, math.pi / 2), (557.5, 275.5, 0.6), (556.5, 278.0, 1.2)]
+    for x, z, yaw in spots:
+        with r.calm():
+            rc.a19d_go_rock(r, x, z, tol=0.6, limit=150)
+            r.set_pad(0)
+            r.step(3)
+            rc.a13_face(r, yaw, tol=0.08)
+            r.idle(3)
+            r.press('CROSS', 2)
+            got = False
+            for _ in range(90):
+                row = r.step(1)
+                if row['spad'][2:4] != '00' or row['area4'][:2] == '0d' or row['ui'][2:4] != '00':
+                    got = True
+                    break
+            res['tries'].append((where(r), got, r.rows[-1]['spad'][:8], r.rows[-1]['ui'][:12]))
+            if got:
+                for _ in range(3000):
+                    row = r.step(1)
+                    if row['ui'][2:4] == '03':
+                        r.idle(30)
+                        r.press('CROSS', 2)
+                    if row['area4'][:2] == '0d' and rc.in_control(row):
+                        break
+                break
+    res['end'] = where(r)
+
+
+def g11_call(r, res, args) -> None:
+    """GUIDED-11: s13 pressed the call button; now into the car and the inner button (a04b_04's Use)."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        rc.a19c_until_control(r, 1500)
+    segments.lw_walk(r, [(556, 262), (566, 252), (566, 244)], answer=False)
+    res['in_car'] = where(r)
+    with r.calm():
+        rc.a13_face(r, -math.pi / 2, tol=0.08)
+        r.press('CROSS', 2)
+        for _ in range(4000):
+            row = r.step(1)
+            if row['area4'][:2] == '0d' and rc.in_control(row) and all(rc.in_control(x) for x in r.rows[-60:]):
+                break
+    res['end'] = where(r)

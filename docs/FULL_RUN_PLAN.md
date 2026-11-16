@@ -3,13 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-10: S22 kept as g23, section 18): the chain holds g01..g23 (title to CP22, the
-tower's y-450 landing in AREA19 sub 1 after AREA15, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6, 9;
-the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25,
-0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 100 / 0, charge 36, shells 7, recovery A 0 / B 2; next
-S23 (battery 24: AREA19 sub 0's g[4] behind the reader [21] / slider [22], reached only from entry 9; section 18
-"Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; B2's flag is set (the bridge not yet seen flat), B3 is
-partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-11: S23's first two takes kept as g24, g25, section 19): the chain holds g01..g25 (title to CP24, AREA13 entry 0 by the storage's lift [57], exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6, 9; the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25, 0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 95 / 10, charge 36, shells 7, napalm 4, recovery A 0 / B 2; next S23's rest (AREA13 door [8], door [14], door [17], the hatch [62], AREA19 entry 9, the reader [21], battery 24; section 19 "Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; the west -> east balcony link of AREA04 sub 1 is two running jumps (section 19); B2's flag is set (the bridge not yet seen flat), B3 is partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1539,3 +1533,59 @@ ladder (00196970: the circle at entry 10 gives AREA13 entry 7, by hatch [63]) an
 side to the [62] room (S10 came the other way by a stair, ladders and a running jump: read whether it reverses
 before scouting). Shells g[2] (12) are in the [32] room; g[7] in sub 0. Tag 11 (sub 0's y-190 platform, S11's
 bugs) is on the way to entry 10.
+
+## 19. Recording lane GUIDED-11 (2026-11-16): S23 (1) and (2) kept (g24, g25)
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g24_area19_door25 | S23 (1): the tower down, the ladder 694, the deck, the catwalk, door [25] | 2,891 | 1 | AREA03 sub 0 entry 1 (the y-80 tunnel) | 100 / 0 / 36 | none |
+| g25_area03_area04 | S23 (2): AREA03 sub 0 -> door [13] -> sub 1 -> door [24]; AREA04's upper level west -> east by two running jumps; the lift [57] | 8,996 | 1 | AREA13 entry 0 (CP24) | 95 / 10 / 36 | none (one pod strike) |
+
+**Why not entry 10's ladder (code and EMCL first, then four scouts).** The entry-10 rooms of AREA19 sub 0 (the
+y-185 platform under the hatch [63]'s ladder, the y-190 platform with dog tag 11, the walkway, the y-195 platform,
+[7]'s room) do not join the y-265 deck: the catwalk (x 1005..1030, z 820..1100, y 265) has an attribute-0x50
+railing at x 1006.2 that stopped a walk and a full-stick run at x 1010.6 (in AREA19 the 0x50 railings collide;
+section 16's "0x50 never collides" was AREA04's), an attribute-0 wall at x 1030 (y 260..320) on its east side, and
+0015EC50 (C) refuses the running jump inside hand-placed boxes for AREA19 sub 0: the catwalk (y 260..270, x
+1000..1035, z 990..1130), the walkway (y 210..230, x 1040..1100, z 970..1050) and the y-195 platform (y 185..210, x
+985..1020, z 920..950). The y-210 floor behind door [27] reaches sub 1 only by the ladder at z 859.5, whose top [34]'s
+key-8 cell closes (FOURTEENTH section 2). The battery's y-210 floor (x 832..968, z 970..1016) is walled from the
+walkway (attribute-0 walls at x 970 and z 1020, y 130..250). So dog tag 11 and the entry-10 ladder are reached only
+from AREA13's hatch [63] (S24 or later).
+
+**AREA03 (sub 0 -> sub 1 -> door [24]).** AREA19's door [25] gives sub 0 entry 1 (the y-80 tunnel). S21 left the lift
+car at the top with its doors open: the outer button [11] is not offered (a Cross was not taken); into the car,
+[9] facing -2.356. The tunnel runs diagonally (a03f_lift's centre line). Sub 0 to door [13]: a03b_00's straight
+run stood 600 ticks at the beam's west end (264, 454) under a leaper and a pod (100 -> 45 with the monitor's
+pistol; the pistol only wakes them: 16 rounds, no hit); `lw_walk` on a03f_sub0's line reversed (its sidesteps)
+passed with one pod strike (-5). Sub 1 entry 1 is (432, 25, 625.6), west of the pods; the stair 165, the y-45
+platform, the stair 164, (378, 664) and the passage west (a03e_passage reversed) reach door [24] with no creature
+met. **Dog tag 7** (452.2, 25.2, 718.2) stays deferred: its band (z 658..680, x 455..495) is entered only between a
+0x46 box (440.8..454.1, 658.4..665.6, top 47) and the pod (456, 640.5)'s zone; the walk stopped against the box and
+the corridor's leaper woke (four shells, 95 -> 45, one recovery B in a scout). Leads: kill the pod with the pistol
+from entry 1 (pods are lockable), ambush the corridor leaper with the shotgun at entry 1, then the band.
+
+**AREA04 sub 1's upper level, west -> east (new).** The north balcony stops at x 405; the east side starts at x 470
+(a 65 gap, too far: the running jump covers about 60). In the alcove north of the gap a machine (x 423.3..456.8, z
+109.8..137.8, top 50.9) stands between full-height walls (z 140 for x 318.6..410 and x 470..561; x 410 and x 470 for
+z 109.8..140). Line: the deck at entry 2 -> a run north from z 379 and Cross at z <= 336.5 (tier 3 after about 25
+ticks; landed (326.4, 55, 274.2) on the raised platform [68]); the west balcony's boxes (334.0, 232.4) and (337.6,
+201.6) are back after the reload and broken again; the north balcony round its boxes; the box (401.7, 157.5) at the
+strip's end broken; from (393, 168) a run east, the stick toward (445, 120) from x 390, Cross at x >= 403.5: landed on
+the machine (451.3, 50.9, 117.7); from (440, 112.5) a run south between the top's posts (attribute 0xC, x 430.7..433.7
+and 446.1..449.1, z 134..137), the stick turned toward (500, 158) at z 131, Cross at z >= 135.5: past the corner (470,
+140), landed (489.6, 54.9, 162.0) on the pillar top (the z-166.5 railing held it). The lift [57] (001BD560 at (561.2,
+54.9, 260)) stands closed: the call button (001BC960 at (560, 69.9, 281.2)) from (555, 281.2) facing +x, then the
+inner button (561.2, 69.9, 242) from (566, 244) facing -x: AREA13 entry 0 (634.5, 160, 1273). The same line serves
+S32 (the east balcony's door [43]).
+
+**Tool changes.** segments.py S23A / S23B (`_g24_*`, `_g25_*`); scouts.py `jump_dir` (a running jump in any
+direction), `g11_*` (the catwalk, the jumps, the lift, `g11_seg`: a segment's beats as a scout, saved on error).
+
+**Next: S23's rest** from CP24 (AREA13 entry 0, 95 / 10, shells 7, recovery B 2): NINTH's a13_00_door8 ([3]'s scene
+already played: read its gate), a13_01_door14 (button [16]), a13_02_door17 from the east ([4]'s scene played: the walk
+only), a13_04_hatch (the grating step's ledge climb, the hatch [62] with the crowbar), a13_05_shaft (AREA19 entry 9),
+the duct (a19_00), the [32] room (shells g[2], a19_01), the reader [21] with C64 0x24, door [22], battery 24 g[4]
+(877.2, 210, 976); missile launcher B g[3] (850, 210, 1013) on the same floor. AREA13's pool shifts after scenes
+(`find_node`).
+
