@@ -901,7 +901,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001289C0,func_001289C0,240,readable,3,lowmem
 0x00128AB0,func_00128AB0,204,readable,2,lowmem
 0x00128B80,func_00128B80,132,readable,2,lowmem
-0x00128C10,func_00128C10,2924,nearmiss,0,lowmem
+0x00128C10,func_00128C10,2924,c_local_data,0,lowmem
 0x00129780,func_00129780,1916,readable,2,lowmem
 0x00129F00,func_00129F00,184,readable,1,lowmem
 0x00129FC0,func_00129FC0,1540,readable,2,lowmem
@@ -989,7 +989,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001386E0,func_001386E0,532,readable,1,entity_logic
 0x00138900,func_00138900,788,readable,1,entity_logic
 0x00138C20,func_00138C20,1560,readable,1,entity_logic
-0x00139240,func_00139240,1960,nearmiss,1,entity_logic
+0x00139240,func_00139240,1960,readable,1,entity_logic
 0x001399F0,func_001399F0,1040,readable,1,entity_logic
 0x00139E00,func_00139E00,1444,readable,1,entity_logic
 0x0013A3B0,func_0013A3B0,3992,readable,1,entity_logic
@@ -2293,7 +2293,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001DDAA0,func_001DDAA0,196,readable,1,weapon_equip
 0x001DDB70,func_001DDB70,668,readable,1,weapon_equip
 0x001DDE10,func_001DDE10,2824,readable,1,weapon_equip
-0x001DE920,func_001DE920,1160,nearmiss,1,weapon_equip
+0x001DE920,func_001DE920,1160,readable,1,weapon_equip
 0x001DEDB0,func_001DEDB0,40,readable,3,weapon_equip
 0x001DEDE0,func_001DEDE0,8,readable,1,weapon_equip
 0x001DEDF0,func_001DEDF0,140,readable,1,weapon_equip
@@ -2412,8 +2412,8 @@ vram,name,size_bytes,status,callers,subsystem
 0x001EEBA0,func_001EEBA0,780,readable,0,hud_objects
 0x001EEEB0,func_001EEEB0,780,readable,1,hud_objects
 0x001EF1C0,func_001EF1C0,848,readable,0,fx_render
-0x001EF510,func_001EF510,620,nearmiss,0,fx_render
-0x001EF780,func_001EF780,436,nearmiss,0,fx_render
+0x001EF510,func_001EF510,620,readable,0,fx_render
+0x001EF780,func_001EF780,436,readable,0,fx_render
 0x001EF940,func_001EF940,132,readable,1,fx_render
 0x001EF9D0,func_001EF9D0,848,nearmiss,9,fx_render
 0x001EFD20,func_001EFD20,104,readable,14,fx_render
@@ -2775,7 +2775,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x00210F30,func_00210F30,780,readable,1,ui_screens
 0x00211240,func_00211240,200,readable,1,ui_screens
 0x00211310,func_00211310,236,nearmiss,1,ui_screens
-0x00211400,func_00211400,976,nearmiss,1,ui_screens
+0x00211400,func_00211400,976,readable,1,ui_screens
 0x002117D0,func_002117D0,416,readable,1,ui_screens
 0x00211970,func_00211970,2088,readable,1,ui_screens
 0x002121A0,func_002121A0,1028,readable,1,ui_screens

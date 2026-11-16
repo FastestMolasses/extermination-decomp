@@ -1,13 +1,4 @@
-// NEARMISS func_001EF780  (vram 0x001EF780, 0x1B4 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.06% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// Remaining differences: (1) inside the loop the target materializes the 1e-6f argument before the 1.0f argument (ours: 1.0f first); (2) in the easing tail the target colours the loaded field into the lower FP register and the 0.02f constant into the higher one (ours: swapped). Tail store-through spelling (field = f + (0.02f - f) / 10.0f) took it from 97.60 to 97.69. Not fixed by constant spellings, int-staged constants, separate/extra locals, struct/array access, compilers 991202/2.4, or a 9-minute permuter run (no improvement from score 115). The sibling functions 001ECFB0..001EF1C0 share both residuals.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_001EF780: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
 
@@ -48,6 +39,8 @@ void func_001EF780(int arg0, int arg1) {
     float *pm;
     int r;
     float f;
+    int eps_i;
+    float eps;
 
     pm = D_00257BD0;
     for (i = 0; i < 8; i++) {
@@ -55,6 +48,8 @@ void func_001EF780(int arg0, int arg1) {
         func_00102C58(D_700036A0, D_700036A0, &D_00257C50[(i >> 1) * 4]);
         func_00102918(D_700036A0, D_700036A0, pm);
         func_001026D0(D_700036A0, arg0, D_700036A0);
+        eps_i = 1000000;
+        eps = 1.0f / (float)eps_i;
         r = D_00275C34[1];
         f = (float)((r >> 0x10) & 0xFFFF);
         f /= 65535.0f;
@@ -62,7 +57,7 @@ void func_001EF780(int arg0, int arg1) {
         f += 0.0001f;
         func_001CFB50(D_0081F8F0, 0, D_700036A0,
                       *(float *)((char *)D_00275C34 + 0x54),
-                      f, 1.0f, 9.999999974752427e-07f, 0.0f);
+                      f, 1.0f, eps, 0.0f);
         func_001CFBE0(arg1, 1, D_00257B40, D_0081F8F0, 0);
         pm += 4;
     }

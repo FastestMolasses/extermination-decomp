@@ -1,15 +1,7 @@
-// NEARMISS func_00128C10  (vram 0x00128C10, 0xB6C bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.48% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// compiler artifact (register coloring / scheduling)
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_00128C10: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
+// SPAD: 0x70003B8A
 
 //
 // SEMANTICS: per-frame update for one NPC, called as (e) where e is the actor
@@ -74,6 +66,7 @@ extern void  func_001AFC10(unsigned char *);
 extern void  func_001289C0(unsigned char *, unsigned char *);
 extern int   func_001B1630(float, float, float);
 
+extern volatile short D_70003B8A[];
 extern float D_70003000[];
 extern float D_70003400[];
 extern float D_700038A0[];
@@ -128,7 +121,7 @@ void func_00128C10(unsigned char *e)
         }
         *(short *)(e + 0x54) = 0;
         func_001029C0(D_70003000);
-        c = *(volatile short *)0x70003B8A;
+        c = D_70003B8A[0];
         if (((*(volatile int *)0x70003B68 + c) & 0x3F) == 0 && func_001B0D80(e) != 0) {
             break;
         }
@@ -227,7 +220,11 @@ void func_00128C10(unsigned char *e)
                     }
                     break;
                 case 2:
-                    func_001287F0(e, b, D_00242F20[(unsigned char)kind * 2], 4.0f);
+                    {
+                        int four_i = 4;
+                        float four = (float)four_i;
+                        func_001287F0(e, b, D_00242F20[(unsigned char)kind * 2], four);
+                    }
                     b[0xFB] = 2;
                     b[0xFA] = 1;
                     x = func_001B12B0(*(float *)(b + 0xE8), *(float *)(e + 0xC4), 0.34906587f);
@@ -254,7 +251,11 @@ void func_00128C10(unsigned char *e)
                         c = *(short *)(b + 0xD0) - 1;
                         *(short *)(b + 0xD0) = c;
                         if (c == 0) {
-                            func_001287F0(e, b, D_00242F20[e[0xD] * 2], 4.0f);
+                            {
+                                int four_i = 4;
+                                float four = (float)four_i;
+                                func_001287F0(e, b, D_00242F20[e[0xD] * 2], four);
+                            }
                             *(int *)(b + 0xEC) = 0x3F800000;
                             *(int *)(b + 0xD8) = 0;
                             if (func_00122BB8() & 0x10) {
@@ -341,7 +342,7 @@ void func_00128C10(unsigned char *e)
         e[0xA] = 0;
         break;
     case 2:
-        c = *(volatile short *)0x70003B8A;
+        c = D_70003B8A[0];
         if (((*(volatile int *)0x70003B68 + c) & 0x3F) == 0 && func_001B0D80(e) != 0) {
             break;
         }

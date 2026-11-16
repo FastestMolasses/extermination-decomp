@@ -1126,3 +1126,25 @@ callers; func_00122D10 uses the gcc 2.9 va_start formula. Kept for matching:
 func_001CAAC0's callers pass a 32-bit payload while it forwards a 64-bit one;
 AREA01_008282B0 / AREA19_00829330 evaluate the floats before rgba;
 func_00162190 calls func_0017D940 / DAF0 / DC80 without setting a0.
+
+### Fable wave 1 levers (2026-11-16)
+
+Found while byte-matching func_00139240, func_00211400, func_001DE920,
+func_001EF510, func_00128C10, func_001EF780 and improving func_002079F0 and
+bone_root_pulse.
+
+- A float local declared later gets the higher FPU register; reorder the
+  declarations to swap two colourings.
+- A chained assignment `*dst = t = *src` keeps `t` a real variable (a separate
+  temp register) where two statements let the compiler fold it away.
+- `x > N` instead of `x >= N+1` puts the compare result in `at`.
+- A named float local holding a constant keeps the written operand order; the
+  same constant as a literal is moved to the first operand.
+- `volatile` on a constant table pins the load order of its entries.
+- The eps lever: `int eps_i = 1000000; float eps = 1.0f / (float)eps_i;`
+  materialises the 1e-6 argument in the original order (func_001EF780,
+  func_001EF510).
+- Caveat: mwcc 2.3.3 output can depend on earlier functions in the same
+  compilation unit (func_001916C0: a textually identical later copy matched
+  where the first did not). Confirm a win in a single-function compile
+  (`build.py --single-file`) before trusting it.

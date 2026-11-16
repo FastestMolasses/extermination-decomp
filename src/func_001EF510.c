@@ -1,13 +1,4 @@
-// NEARMISS func_001EF510  (vram 0x001EF510, 0x26C bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.63% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// instruction-scheduling permutation: the target reverses the f14(1.0f)/f15(9.99e-7) immediate-load order in ONLY the middle of three structurally-identical effect-spawn blocks. The C body is identical across all three, so a single source cannot emit a per-block scheduler swap. Body fully recovered...
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_001EF510: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
 
@@ -37,6 +28,10 @@ void func_001EEEB0(int a, int b);
 void func_001EF510(int arg0, int arg1) {
     int r;
     float f;
+    int eps_i;
+    float eps;
+    int unit_i;
+    float unit;
 
     if (*(float *)((char *)D_00275C34 + 0x54) == 0.0f) {
         func_001EFD90(0x80000036, D_00275C30 + 0xB0, D_00275C30 + 0xC0);
@@ -54,6 +49,8 @@ void func_001EF510(int arg0, int arg1) {
 
     func_001EEEB0(arg0, arg1);
 
+    eps_i = 1000000;
+    eps = 1.0f / (float)eps_i;
     r = D_00275C34[1];
     f = (float)((r >> 0x10) & 0xFFFF);
     f /= 65535.0f;
@@ -61,7 +58,7 @@ void func_001EF510(int arg0, int arg1) {
     f += 0.0001f;
     func_001CFB50(D_0081F8F0, 0, arg0,
                   *(float *)((char *)D_00275C34 + 0x54),
-                  f, 1.0f, 9.999999974752427e-07f, 6.0f);
+                  f, 1.0f, eps, 6.0f);
     func_001CFBE0(arg1, 1, D_00257AB0, D_0081F8F0, 0);
 
     r = D_00275C34[1];

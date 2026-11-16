@@ -1,13 +1,4 @@
-// NEARMISS func_001DE920  (vram 0x001DE920, 0x488 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.89% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful.
-// Matching wave 2026-10-28 (was 98.82%): the texture index is `tex = base; tex = (tex + float_to_int(..)) << 4;` (the base lives in a saved register across the call, as in the original). The target has no VU0 instructions, so no asm is used.
-// Remaining differences: the jitter spread: the original adds -1.0f to 2*r (add with a negative constant) where the C subtracts 1.0f; every spelling with -1.0f gives the right add but hoists the constant earlier. Also one store/addiu order in the record header.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_001DE920: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
 
@@ -107,9 +98,9 @@ void func_001DE920(void) {
       *(int *)(*(char **)(ctx + 0x1C) + 4) = 0;
       *(short *)(*(char **)(ctx + 0x1C)) = 0x14;
       record = *(char **)(ctx + 0x1C);
-      *(char **)(ctx + 0x1C) = record + 0x150;
       particle = record + 0x10;
-      *(uint128 *)particle = 0;
+      *(char **)(ctx + 0x1C) = record + 0x150;
+      *(uint128 *)(record + 0x10) = 0;
       *(int *)(record + 0x1C) = 0x50000013;
       *(long long *)(record + 0x20) = 0x8006 | ((long long)0x302EC000 << 32);
       *(long long *)(record + 0x28) = 0x421;
@@ -131,8 +122,12 @@ void func_001DE920(void) {
       }
       randF20 = 4.656613e-10f * (float)func_00122BB8();
       randF22 = 4.656613e-10f * (float)func_00122BB8();
-      baseU = (float)jitU + (spread4 * ((2.0f * randF20) - 1.0f));
-      baseV = (float)jitV + (spread4 * ((2.0f * randF22) - 1.0f));
+      {
+        float x = 2.0f * randF20;
+        float y = 2.0f * randF22;
+        baseU = (float)jitU + (spread4 * (-1.0f + x));
+        baseV = (float)jitV + (spread4 * (-1.0f + y));
+      }
 
       basis = sp110.f;
       i = 0;

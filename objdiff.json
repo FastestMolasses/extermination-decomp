@@ -6606,6 +6606,14 @@
       }
     },
     {
+      "name": "func_00128C10",
+      "target_path": "build/expected/func_00128C10.o",
+      "base_path": "build/obj/func_00128C10.o",
+      "metadata": {
+        "source_path": "src/func_00128C10.c"
+      }
+    },
+    {
       "name": "func_00129780",
       "target_path": "build/expected/func_00129780.o",
       "base_path": "build/obj/func_00129780.o",
@@ -7227,6 +7235,14 @@
       "base_path": "build/obj/func_00138C20.o",
       "metadata": {
         "source_path": "src/func_00138C20.c"
+      }
+    },
+    {
+      "name": "func_00139240",
+      "target_path": "build/expected/func_00139240.o",
+      "base_path": "build/obj/func_00139240.o",
+      "metadata": {
+        "source_path": "src/func_00139240.c"
       }
     },
     {
@@ -16758,6 +16774,14 @@
       }
     },
     {
+      "name": "func_001DE920",
+      "target_path": "build/expected/func_001DE920.o",
+      "base_path": "build/obj/func_001DE920.o",
+      "metadata": {
+        "source_path": "src/func_001DE920.c"
+      }
+    },
+    {
       "name": "func_001DEDB0",
       "target_path": "build/expected/func_001DEDB0.o",
       "base_path": "build/obj/func_001DEDB0.o",
@@ -17603,6 +17627,22 @@
       "base_path": "build/obj/func_001EF1C0.o",
       "metadata": {
         "source_path": "src/func_001EF1C0.c"
+      }
+    },
+    {
+      "name": "func_001EF510",
+      "target_path": "build/expected/func_001EF510.o",
+      "base_path": "build/obj/func_001EF510.o",
+      "metadata": {
+        "source_path": "src/func_001EF510.c"
+      }
+    },
+    {
+      "name": "func_001EF780",
+      "target_path": "build/expected/func_001EF780.o",
+      "base_path": "build/obj/func_001EF780.o",
+      "metadata": {
+        "source_path": "src/func_001EF780.c"
       }
     },
     {
@@ -20211,6 +20251,14 @@
       "base_path": "build/obj/func_00211240.o",
       "metadata": {
         "source_path": "src/func_00211240.c"
+      }
+    },
+    {
+      "name": "func_00211400",
+      "target_path": "build/expected/func_00211400.o",
+      "base_path": "build/obj/func_00211400.o",
+      "metadata": {
+        "source_path": "src/func_00211400.c"
       }
     },
     {

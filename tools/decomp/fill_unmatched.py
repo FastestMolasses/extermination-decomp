@@ -126,7 +126,6 @@ GPREL_FORCE_ASM = {
     # objdiff 100% (NEARMISS promoted); full build + verify_all byte-identical with
     # the entry removed, audit_link_provenance compiled_object_ordinary_c.
     # Additional 107 discovered in subsequent link (obj/ compiled with GP-relative):
-    "func_00128C10",
     "func_00131740",
     # func_001469B0 removed (matching wave 2026-10-27): byte-matched from C.
     # func_00153770 removed (matching wave 2026-10-27): byte-matched from C.
@@ -148,7 +147,6 @@ GPREL_FORCE_ASM = {
     "func_001D89D0",
     "func_001DA6A0",
     # func_001DD7B0 removed (matching wave 2026-10-27): byte-matched from C.
-    "func_001DE920",
     "func_001DF180",
     # func_001DF600 removed (matching wave 2026-10-27): byte-matched from C.
     # func_001DFA40 removed (matching wave 2026-10-27): byte-matched from C.

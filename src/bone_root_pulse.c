@@ -1,7 +1,7 @@
 // NEARMISS bone_root_pulse  (vram 0x001C06E0, 0x94C bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 98.25% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
+// objdiff 98.58% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). Object similarity does not prove semantic equivalence.
+// Remaining differences in this candidate:
 // 98.27% via mwcc 2.3.3 (-O4,p -sdatathreshold 8); logic and structure fully recovered (593 instructions, 28 residual rows). Residuals are five distinct compiler artifacts, none source-addressable: (1) DELAY-SLOT DUPLICATE-FILL POLICY, and it is ASYMMETRIC — at three sites (the e[5]==2 dispatch beq...
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
@@ -10,6 +10,8 @@
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
+
+// SPAD: 0x70003B68
 
 //
 // SEMANTICS: per-frame brain for the "bone root" enemy (entity arg0, tail block at
@@ -82,6 +84,7 @@ extern int D_00275650;
 extern int D_00275658;
 extern int D_0028A50C[];
 extern unsigned char D_008102B0[];
+extern int D_70003B68[];
 extern char D_700038A0[];
 extern char D_700038B0[];
 
@@ -91,6 +94,8 @@ void bone_root_pulse(unsigned char *e) {
     unsigned char *p;
     float *ang;
     float a;
+    float rate;
+    int rate_i;
     short t;
     short f;
 
@@ -125,34 +130,41 @@ void bone_root_pulse(unsigned char *e) {
                         *(float *)(tail + 4) = func_001B1470(
                             (a + (-0.174532935f + (0.34906587f * (4.65661287e-10f * (float)func_00122BB8()))))
                             - *(float *)(e + 0xC4));
-                    } else if ((*(int *)0x70003B68 & 0x3F) == 0) {
+                    } else if ((D_70003B68[0] & 0x3F) == 0) {
                         a = func_001B1240(e + 0xB0, *(float *)(player + 0xA0),
                                           *(float *)(player + 0xA8));
                         *(float *)(tail + 4) = func_001B1470(
                             (a + (-0.261799395f + (0.52359879f * (4.65661287e-10f * (float)func_00122BB8()))))
                             - *(float *)(e + 0xC4));
                     }
+                    rate_i = 90;
+                    rate = 3.14159274f / (float)rate_i;
                     *(float *)(*(char **)(e + 0x118) + 0x74) =
                         func_001B12B0(*(float *)(tail + 4),
-                                      *(float *)(*(char **)(e + 0x118) + 0x74), 0.0349065848f);
+                                      *(float *)(*(char **)(e + 0x118) + 0x74), rate);
                 } else {
-                    if ((*(int *)0x70003B68 & 0x7F) == 0) {
-                        *(float *)(tail + 4) = func_001B1470(
-                            (-1.57079637f + (3.14159274f * (4.65661287e-10f * (float)func_00122BB8())))
-                            - *(float *)(e + 0xC4));
+                    if ((D_70003B68[0] & 0x7F) == 0) {
+                        a = -1.57079637f + (3.14159274f * (4.65661287e-10f * (float)func_00122BB8()));
+                        a -= *(float *)(e + 0xC4);
+                        *(float *)(tail + 4) = func_001B1470(a);
                     }
+                    rate_i = 450;
+                    rate = 3.14159274f / (float)rate_i;
                     *(float *)(*(char **)(e + 0x118) + 0x74) =
                         func_001B12B0(*(float *)(tail + 4),
-                                      *(float *)(*(char **)(e + 0x118) + 0x74), 0.00698131742f);
+                                      *(float *)(*(char **)(e + 0x118) + 0x74), rate);
                     *(short *)(e + 0x28) = 0;
                 }
                 break;
             case 2:
+                rate_i = 90;
+                    rate = 3.14159274f / (float)rate_i;
                 *(float *)(*(char **)(e + 0x118) + 0x74) =
                     func_001B12B0(*(float *)(tail + 4),
-                                  *(float *)(*(char **)(e + 0x118) + 0x74), 0.0349065848f);
+                                  *(float *)(*(char **)(e + 0x118) + 0x74), rate);
                 p = *(unsigned char **)(e + 0x118);
-                if (*(float *)(p + 0x74) == *(float *)(tail + 4)) {
+                a = *(float *)(tail + 4);
+                if (a == *(float *)(p + 0x74)) {
                     func_00102948(D_700038A0, (char *)p + 0xC0);
                     *(float *)0x700038B0 = 0.0f;
                     *(float *)0x700038B4 = 0.0f;
@@ -247,8 +259,7 @@ void bone_root_pulse(unsigned char *e) {
                         *(short *)(e + 0x36) = 0;
                     }
                 }
-                *(short *)(e + 0x34) =
-                    *(short *)(e + 0x34) - (*(short *)(e + 0x36) & 0xFFF);
+                *(short *)(e + 0x34) -= *(short *)(e + 0x36) & 0xFFF;
                 if (*(short *)(e + 0x34) <= 0) {
                     e[4] = 2;
                     e[5] = 0;
@@ -282,7 +293,7 @@ void bone_root_pulse(unsigned char *e) {
         switch (e[5]) {
         case 0:
             p = *(unsigned char **)(e + 0x11C);
-            *(float *)(p + 0x70) = *(float *)(p + 0x70) + 0.0174532924f;
+            *(float *)(p + 0x70) += 0.0174532924f;
             ang = (float *)(*(unsigned char **)(e + 0x11C) + 0x70);
             if (!(*ang <= 0.87266463f)) {
                 *ang = 0.87266463f;

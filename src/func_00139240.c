@@ -1,13 +1,4 @@
-// NEARMISS func_00139240  (vram 0x00139240, 0x7A8 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.57% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// FP-companion register coloring on direct lwc1 loads (documented un-leverable class): in the two vec4 scratchpad staging blocks the target pairs the four D_00810360/364/368/36C loads into f0-f3 (odd f1/f3 companion halves) with the pair-copy temp on f4; mwcc233 spreads them to f2/f4/f5/f6 with the...
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_00139240: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
 // Corrected 2026-10-02 (lane DFIX2) against the original instructions (port
@@ -87,7 +78,6 @@ void func_00139240(char *arg0, char *arg1) {
     float dist;
     float r;
     float w;
-    float g3, g2, g1, g0;
     unsigned char st;
 
     flag = 0;
@@ -127,14 +117,16 @@ void func_00139240(char *arg0, char *arg1) {
             tbl = (int) D_002451C0 + (((*(unsigned char *)(arg0 + 0xD) & 0x80) >> 7) * 0x10);
             ix = (func_00122BB8() >> 15) & 0xF;
             if (*(char *)(ix + tbl) == 5) {
+                float g3, g2, g1, g0;
+                float tq;
                 g0 = D_00810360;
                 g1 = D_00810364;
                 g2 = D_00810368;
                 g3 = D_0081036C;
-                *(float *)0x700038A0 = *(float *)(arg0 + 0xB0);
-                *(float *)0x700038A4 = *(float *)(arg0 + 0xB4);
-                *(float *)0x700038A8 = *(float *)(arg0 + 0xB8);
-                *(float *)0x700038AC = *(float *)(arg0 + 0xBC);
+                *(float *)0x700038A0 = tq = *(float *)(arg0 + 0xB0);
+                *(float *)0x700038A4 = tq = *(float *)(arg0 + 0xB4);
+                *(float *)0x700038A8 = tq = *(float *)(arg0 + 0xB8);
+                *(float *)0x700038AC = tq = *(float *)(arg0 + 0xBC);
                 *(float *)0x700038B0 = g0;
                 *(float *)0x700038B4 = g1;
                 *(float *)0x700038B8 = g2;
@@ -155,7 +147,7 @@ void func_00139240(char *arg0, char *arg1) {
             if (dist > 100.0f) {
                 c = *(unsigned short *)(arg1 + 0x22) + 1;
                 *(unsigned short *)(arg1 + 0x22) = c;
-                if ((c & 0xFFFF) >= 0xF1) {
+                if ((c & 0xFFFF) > 0xF0) {
                     flag = 1;
                 }
             } else {
@@ -194,15 +186,17 @@ void func_00139240(char *arg0, char *arg1) {
     if (t != 0) {
         *(unsigned short *)(arg1 + 0x24) = t - 1;
     } else if ((*(char *)(arg1 + 0x80) & 0xC) == 0) {
+        float g3, g2, g1, g0;
+        float tq;
         *(float *)(arg1 + 0x58) = func_001B1240(arg0 + 0xB0, D_00810360, D_00810368);
         g0 = D_00810360;
         g1 = D_00810364;
         g2 = D_00810368;
         g3 = D_0081036C;
-        *(float *)0x700038A0 = *(float *)(arg0 + 0xB0);
-        *(float *)0x700038A4 = *(float *)(arg0 + 0xB4);
-        *(float *)0x700038A8 = *(float *)(arg0 + 0xB8);
-        *(float *)0x700038AC = *(float *)(arg0 + 0xBC);
+        *(float *)0x700038A0 = tq = *(float *)(arg0 + 0xB0);
+        *(float *)0x700038A4 = tq = *(float *)(arg0 + 0xB4);
+        *(float *)0x700038A8 = tq = *(float *)(arg0 + 0xB8);
+        *(float *)0x700038AC = tq = *(float *)(arg0 + 0xBC);
         *(float *)0x700038B0 = g0;
         *(float *)0x700038B4 = g1;
         *(float *)0x700038B8 = g2;
@@ -235,14 +229,18 @@ void func_00139240(char *arg0, char *arg1) {
         } else {
             /* heading not negative, or the floor probe missed: +0x5C read again */
             w = *(volatile float *)(arg1 + 0x5C);
-            if (!(w <= 0.0f) && (15.0f + D_00810364) < *(float *)(arg0 + 0xB4)) {
-                *(float *)(arg1 + 0x5C) = w * -1.0f;
+            if (!(w <= 0.0f)) {
+                float lim = 15.0f + D_00810364;
+                if (lim < *(float *)(arg0 + 0xB4)) {
+                    float m = -1.0f;
+                    *(float *)(arg1 + 0x5C) = w * m;
+                }
             }
         }
     }
 
     *(unsigned short *)(arg1 + 0x2C) = *(unsigned short *)(arg1 + 0x2C) + 1;
-    if (flag != 0 || (int) *(unsigned short *)(arg1 + 0x2C) >= 0x12D) {
+    if (flag != 0 || (int) *(unsigned short *)(arg1 + 0x2C) > 0x12C) {
         *(char *)(arg0 + 5) = 1;
         *(unsigned char *)(arg0 + 6) = 0;
         *(float *)(arg1 + 0x4C) = 0.4f;
