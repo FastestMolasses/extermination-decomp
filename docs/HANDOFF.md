@@ -23,20 +23,22 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    original-instruction oracle or an original capture. Two port profiles (Original is the
    default and the only fidelity measure; Enhanced is switches): port `docs/PORT_PROFILES.md`.
 
-## Current state (2026-11-04, paused at the user's request for CPU)
+## Current state (2026-11-16, resumed)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own
-guided run of the whole game on the original, as one continuous, visible play
-(docs/FULL_RUN_PLAN.md; tools/record_guided_run.py; kept chain in build/guided_play/,
-never deleted; failed tries deleted once a stretch is kept; nothing from the user's
-takes). Done: the six areas' static exports, overlay state and shared boot code (port
-de13ac0f, 4818e8c4); AREA00 sub 2 and the AREA14 arrival (82732a01); the guided run's
-g01 (title to first control) and g02 (AREA11 to AREA01), both exact. Constructed starts
-(k00/k01, port EIGHTEENTH_LEVEL_ROUTE.md 7c) reached AREA14's plateau; the plane
-(AREA18) is not reached. Unmerged: port branch p14b (worktree ../port-p14b, 75a39ee2:
-AREA14 0x823FC0 bound; k01_02 now stops at 0x8238E0) - merge and run the quick set on
-resume. Next on resume: B1 re-scout from a healthier start (console [37] raises lift
-[36]; FULL_RUN_PLAN 10), B2-B4, the threat monitor, then the visible run from g03; the
-AREA14 owners 0x8238E0, 0x823760, 0x823B30, 0x823E30, 0x825FD0, 0x823580.
+guided run of the whole game on the original as one continuous chain
+(docs/FULL_RUN_PLAN.md; tools/record_guided_run.py; kept chain build/guided_play/;
+headless allowed since 2026-11-16; nothing from the user's takes). Done: the six areas'
+static exports, overlay state and shared boot code; AREA00 sub 2; AREA14 (port 382282c5:
+em_area14_overlay, beats k01_02..k01_05 pass from their cards; k01_01 fails on vitals
+only, rand-dependent); the guided run's g01 and g02 (exact). The plane (AREA18) and
+AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
+verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
+docs/INDEX.md slimmed; the orchestrator playbook is the skill
+`.claude/skills/orchestrator/SKILL.md`. Running at last update: GUIDED-2 (threat monitor,
+blocker scouting B1-B4, chain from g03, headless); the byte-matching model trial
+(build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
+Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
+take checks without the render path.
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,
@@ -50,8 +52,7 @@ Standing facts (still true):
   byte-identical, 19/19 overlays, audit_link_provenance clean. Left: NEARMISS in src/,
   asm bodies with no C form, VU0/MMI/di-ei classes; history in HANDOFF_HISTORY.md and
   MATCHING_GUIDE "Queue batch N".
-- Open bugs: test_area01_sfx_registry fails on port main (pre-existing, cause unknown);
-  AREA13 east-room VU1 fault (never reproduced); a round on water in AREA11
+- Open bugs: AREA13 east-room VU1 fault (never reproduced); a round on water in AREA11
   (D_00275C20 0, fail-stop); a replay drops a held key for one tick about once per run.
 
 ## Open user decisions
