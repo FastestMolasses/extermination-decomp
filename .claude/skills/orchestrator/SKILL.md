@@ -141,3 +141,5 @@ measure or change something. Rules of thumb already learned:
   ee-gcc units with `build.py --single-file`), and a function listed in
   fill_unmatched.py's GPREL_FORCE_ASM keeps linking from assembly until removed there
   (reconcile_functions_csv.py flags it). Brief integration lanes on both.
+- A lane that leaves background work behind keeps re-sending its final report; once its
+  work is merged, stop it (TaskStop with its task id) instead of answering each repeat.
