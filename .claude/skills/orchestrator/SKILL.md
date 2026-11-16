@@ -53,6 +53,13 @@ on decomp main with `git commit -- <paths>` (never `git add -A`).
 **Concurrency:** about 3 heavy jobs at once; one emulator user at a time (the lock);
 lower when the user says the CPU is busy. `make -j8 INC=1` in the port.
 
+## 3b. Matching loop (decomp)
+Fable wave (scratch only, brief build/match_ab/BRIEF.md, list build/match_ab/waveN.txt,
+hands back near 250k context; ~6 of 9 matched per wave on 2026-11-16) -> Sonnet
+integration lane (integrate, reconcile, provenance audit, verify_all, commit; also adds
+new levers to docs/fanout/MATCHING_GUIDE.md) -> next wave from the functions not
+reached. Rank candidates from a fresh build (tools/match/verify_batch.py).
+
 ## 4. Merge and verify (port branch)
 ```
 git -C ../extermination-port merge --no-ff <lane>     # message ends with the Co-Authored-By line
