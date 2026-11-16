@@ -30,12 +30,13 @@ guided run of the whole game on the original as one continuous chain
 headless allowed since 2026-11-16; nothing from the user's takes). Done: the six areas'
 static exports, overlay state and shared boot code; AREA00 sub 2; AREA14 (port 382282c5:
 em_area14_overlay, beats k01_02..k01_05 pass from their cards; k01_01 fails on vitals
-only, rand-dependent); the guided run's g01 and g02 (exact). The plane (AREA18) and
+only, rand-dependent); the guided run's g01..g09 (exact, title to the AREA13 arrival
+after the storage boss; dog tags 5, 4, 1; FULL_RUN_PLAN section 12). The plane (AREA18) and
 AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
 verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
-`.claude/skills/orchestrator/SKILL.md`. Running at last update: GUIDED-2 (threat monitor,
-blocker scouting B1-B4, chain from g03, headless); the byte-matching model trial
+`.claude/skills/orchestrator/SKILL.md`. Guided chain paused before S10 (GUIDED-3; next: booster
+B in AREA13 first, segments S10.. to write); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
 take checks without the render path.

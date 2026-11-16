@@ -135,6 +135,8 @@ def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
     table['_a06b_jump'] = a06b_jump
     table['_a06_crate_south_door2'] = a06_crate_south_door2
     table['_a04b_shotgun'] = a04b_shotgun
+    table['_a04b_door45'] = a04b_door45
+    table['_a04b_reader'] = a04b_reader
     table['_a04b_room_items'] = a04b_room_items
     table['_a04b_fight'] = a04b_fight
     table['_a04b_drop'] = a04b_drop
@@ -286,11 +288,15 @@ def take_item(r, x: float, z: float, yaw: float, what: str, require: bool = Fals
     inv0 = r.s.read(0x810C60, 0x60)
     with r.calm():
         rc.a04_use(r, x, z, yaw, lambda row: not rc.in_control(row))
-        r.until(lambda row: row['ui'][2:4] == '03' or rc.in_control(row), 900)
-        if not rc.in_control(r.rows[-1]):
-            r.idle(90)
-            r.press('TRIANGLE', 2)
-            r.until(rc.in_control, 900)
+        # the take's page (ui byte 1 = 3) is closed with Triangle; then control must hold 40
+        # ticks (a door Use right after the shells' take was refused five times, 2026-11-16)
+        for _ in range(1200):
+            row = r.step(1)
+            if row['ui'][2:4] == '03':
+                r.idle(90)
+                r.press('TRIANGLE', 2)
+            if len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:]):
+                break
         rc.settle(r, 10)
     got = r.s.read(0x810C60, 0x60) != inv0
     if require and not got:
@@ -385,6 +391,55 @@ def a06b_jump(r):
         raise RuntimeError('the beam collapsed: ' + rc.summary(r.rows[-1]))
 
 
+def a04b_door45(r):
+    """a04b_00_door45 with the Use retried from the north: a dry run (2026-11-16) stood at (440.3,
+    114.5) south of the Use point and five presses were not taken; a scout from the same chain
+    state walked the same path and the Use took at once."""
+    rc.use_a04b_sampler(r)
+    rc.next_long_frames(r)
+    how = rc.a04_go(r, rc.A04B_BALCONY_TO_CONVEYOR + rc.A04B_CONVEYOR_DOWN + rc.A04B_HALL_TO_DOOR45, limit=600)
+    if how != 'ok':
+        raise RuntimeError('door [45] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    for attempt in range(4):
+        try:
+            with r.calm():
+                # a04_use with 'out of control' (as the scout whose Use took), not a06_use's
+                # door-program predicate (five presses not taken from (440.3, 114.5), twice)
+                rc.a04_use(r, 440.0, 116.0, math.pi, lambda row: not rc.in_control(row) or rc.a04_program(row),
+                           tries=3)
+            break
+        except TimeoutError:
+            if attempt == 3:
+                raise
+            rc.a04_go(r, [(440, 128)], limit=200)
+    r.until(lambda row: row['area4'][:6] == '040009', 1500)
+    rc.a06_control(r, 3000, 40)
+    rc.a06_settle(r, 10)
+
+
+def a04b_reader(r):
+    """a04b_03_reader with the balcony's bugs met first: a bite knocked the player north of the
+    reader [50]'s Use point and the press took the document g[1] (0x4A, 15 units north) instead;
+    going for the document (blocked at (550.3, 300.1)) under bites cost 90 -> 48 / 100 (scouts
+    2026-11-16). So: a short melee when a bug is in reach (never a long stand), then the Use
+    from the south side, retried from (548, 280)."""
+    rc.use_a04b_sampler(r)
+    rc.next_long_frames(r)
+    how = rc.a04_go(r, rc.A04B_HALL_TO_BALCONY[:-1] + [(548, 280)], limit=600)
+    if how != 'ok':
+        raise RuntimeError('the balcony not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    for attempt in range(4):
+        if nearest_bug(r) < 9.0:
+            clear_bugs(r, 9.0, 15, 180)
+        with r.calm():
+            rc.a04_use(r, 553.0, 284.0, math.pi / 2, lambda row: not rc.in_control(row), tries=3)
+        rc.a04b_control(r, 12000, 60)
+        rc.a06_settle(r, 10)
+        if int(r.rows[-1]['l845'], 16) & 0x80:
+            return
+        rc.a04_go(r, [(548, 280)], limit=200)
+    raise RuntimeError('D_00810845 bit 7 not set: ' + rc.summary(r.rows[-1]))
+
 def boss_module():
     """The port's tools/capture_boss_fight.py (our own fork recording of the first boss fight,
     2026-10-30: beat_shotgun, beat_fight_shotgun, beat_drop), imported for its beat functions."""
@@ -403,39 +458,113 @@ def a04b_shotgun(r):
 
 
 def a04b_room_items(r):
-    """Door [45]'s room (overview deferred group 0x826930; EMCL height map): the zoom scope g[2]
-    at (434.1, 15, 79.8) in the pocket south of the wall z 83..86 (Use facing +z), the shells g[7]
-    at (467.5, 22.5, 54.6) on the box x 466..472 (Use facing +x from its west side)."""
+    """Door [45]'s room (overview deferred group 0x826930): the zoom scope g[2] at (434.1, 15, 79.8)
+    in the pocket x 431..454, z 77..83 (blocked from the south at x 433; scouted hidden from the
+    chain's state after the shotgun, 2026-11-16: taken from (442, 78.6) facing -x), the shells g[7]
+    at (467.5, 22.5, 54.6) on the box x 466..472 (taken from (461.6, 56) facing +x: 6 -> 12)."""
     rc.use_a04b_sampler(r)
-    rc.a04_go(r, [(412, 74), (434.1, 74)])
-    take_item(r, 434.1, 76.0, 0.0, 'zoom scope g[2]')
-    rc.a04_go(r, [(455, 72), (462.5, 60), (462.5, 56)])
-    take_item(r, 462.8, 56.0, math.pi / 2, 'shells g[7]')
+    rc.a04_go(r, [(412, 74), (445, 74), (446, 79.8)])
+    take_item(r, 442.0, 78.6, -math.pi / 2, 'zoom scope g[2]')
+    rc.a04_go(r, [(445, 74), (455, 72), (462.5, 60), (462.5, 56)])
+    take_item(r, 461.6, 56.0, math.pi / 2, 'shells g[7]')
     rc.a04_go(r, [(455, 70)])
     r.set_pad(0)
-
-
+    # door [45]'s Use from inside was refused (twice, from (440.2, 101.5)) right after these
+    # takes, and taken after 600 idle ticks (scout ui_watch, 2026-11-16; the room has no creature)
+    r.idle(600)
 def a04b_fight(r):
-    """The storage creature (0012E3A0, 200 HP) from a04b_03's end: R1 and Square (the shotgun)
-    every 50 ticks until it dies, [3]'s second stage, control (capture_boss_fight's
-    beat_fight_shotgun; FULL_RUN_PLAN 3.3). The monitor watches only."""
+    """The storage creature (0012E3A0, 200 HP) from a04b_03's end: R1 held and Square (the
+    shotgun) every 50 ticks until it dies, [3]'s second stage, control (the loop of the port's
+    capture_boss_fight.beat_fight_shotgun; FULL_RUN_PLAN 3.3). The creature and the bugs are
+    found in the live pool (the route's node addresses differ in this chain: a scout read [3]'s
+    +0x240 as 0 and died waiting, 2026-11-16); a recovery item is used under 40."""
+    import struct
+    from threats import POOL, STRIDE
     cbf = boss_module()
     sn = r.monitor.last
     if sn is not None and sn.hp < 80 and (sn.heal_a or sn.heal_b):
         r.monitor.heal(r, sn)                 # rule 3.1.6: a boss at full health
+    node = None
+    with r.guarded(allow={'rock', 'melee'}):
+        for _ in range(1800):
+            sn = r.monitor.last
+            big = [(math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), slot) for slot, b, hp, p in sn.actors
+                   if b == 0x12E3A0 and hp > 0] if sn else []
+            if big:
+                node = POOL + min(big)[1] * STRIDE
+                break
+            r.set_pad(0)
+            r.step(1)
+    if node is None:
+        raise RuntimeError('the creature did not appear: ' + rc.summary(r.rows[-1]))
+    cbf.CREATURE = node
+    bugs = [a for a in range(POOL, POOL + STRIDE * 256, STRIDE)
+            if a >= 0x7BA000 and r.s.u32(a + 0x10) == 0x12A5D0 and r.s.read(a, 4)[0]][:4]
+    while len(bugs) < 4:
+        bugs.append(bugs[-1] if bugs else node)
+    cbf.BUGS = dict(zip(('bug_a', 'bug_b', 'bug_c', 'bug_d'), bugs))
+    cbf.set_nodes()
+    cbf.use_sampler(r)
     with r.calm():
-        cbf.beat_fight_shotgun(r)
-
+        cx, _cy, cz = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+        rc.a06_face(r, math.atan2(cx - r.rows[-1]['pos'][0], cz - r.rows[-1]['pos'][2]))
+        tick = 0
+        for _ in range(12000):
+            c, st = cbf.creature(r.s), cbf.story(r.s)
+            if c['hp'] == 0 and c['state'] == 2:
+                break
+            if st['hp'] <= 0:
+                raise RuntimeError(f'the player died: {c} {st}')
+            if r.rows[-1]['m1F0'] in rc.A04_GRABS:
+                rc.a04_shake(r)
+                continue
+            m = r.monitor.last
+            if m is not None and m.hp < 40 and (m.heal_a or m.heal_b) and r.monitor.cool.get(-1, 0) <= r.monitor.tick:
+                r.monitor.heal(r, m)
+                continue
+            tick += 1
+            buttons = rc.PAD['R1']
+            if tick >= 30 and tick % 50 < 2:
+                buttons |= rc.PAD['SQUARE']
+            r.set_pad(buttons)
+            r.step(1)
+        else:
+            raise TimeoutError('the creature still alive: ' + str(cbf.creature(r.s)))
+        r.set_pad(0)
+        for _ in range(1500):
+            r.step(1)
+            if cbf.story(r.s)['counter'] == 0xFF and rc.in_control(r.rows[-1]):
+                break
+        else:
+            raise TimeoutError('no control after the creature: ' + rc.summary(r.rows[-1]))
 
 def a04b_drop(r):
-    """The creature's drop (dog tag 1 at (544.9, 55, 255.7)), then the lift [51] to AREA13
-    (capture_boss_fight's beat_drop, route_capture a04b_04_lift)."""
+    """The creature's drop (dog tag 1 at (544.9, 55, 255.7); capture_boss_fight.beat_drop), then
+    the lift [51]'s inner button [54] (beat_lift's walk and Use) retried until the area changes:
+    a dry run's Use right after the tag's take did not start the ride in 3000 ticks (as door
+    [45] refused Uses right after the room's takes)."""
     cbf = boss_module()
     with r.calm():
         cbf.beat_drop(r)
-        cbf.beat_lift(r)
-
-
+    cbf.use_sampler(r)
+    how = rc.a04_go(r, [(552, 272), (561, 262), (566, 250), (566, 244)], limit=300)
+    if how != 'ok':
+        raise RuntimeError('button [54] not reached: ' + how)
+    for attempt in range(8):
+        with r.calm():
+            rc.approach(r, 566.0, 243.0)
+            rc.a06_face(r, -math.pi / 2)
+            r.press('CROSS', 2)
+            for _ in range(240):
+                r.step(1)
+                if r.rows[-1]['area4'][:2] == '0d' or rc.a04_program(r.rows[-1]) or r.rows[-1]['fade'][:8] != '00000000' or abs(r.rows[-1]['pos'][1] - 54.9) > 1.5:
+                    break
+        if r.rows[-1]['area4'][:2] == '0d' or rc.a04_program(r.rows[-1]) or r.rows[-1]['fade'][:8] != '00000000' or abs(r.rows[-1]['pos'][1] - 54.9) > 1.5:
+            break
+        r.idle(60)
+    r.until(lambda row: row['area4'][:2] == '0d', 3000)
+    rc.a04b_control(r, 3000, 60)
+    rc.a06_settle(r, 10)
 def plateau_to_crevice(r):
     """From the plateau ladder's foot (477.5, 270, 403; br_13's end) south over the 270
     plateau to where 12_crevice_jump starts (its walk begins at (485, 275)): the points of
@@ -523,16 +652,11 @@ def s04_done(seg, r, s):
     return ok, 'AREA01 arrival from AREA00' if ok else f'not back in AREA01: {rc.summary(row)}'
 
 
-# S05, AREA01 -> AREA02 (FOURTH_LEVEL_ROUTE.md a01r_00..03 with the side pickup a01r_s0, then
-# a02_00..05 to AREA04 entry 0). The bed a02_s0 is left out while infection is low (the chain
-# arrives from AREA00 at 10): the vaccine C64 0x20 from a01r_01's event is kept for a bed when
-# infection is high (the storage hall took it to 100 in the B1 scouting), so the floor here is
-# 80 / 30 instead of section 3.6's 80 / 0. NOT YET KEPT (GUIDED-2): every dry run ended with
-# infection 100 from bug bites, at a01r_02's bridge (0, 0, -553..-568) and in AREA02 sub 0
-# ((293, 0, 31), (287, 15, 38), (428, 15, 94)); with melee one run reached AREA04 at 58 / 100,
-# without melee or with the bugs shot (pistol lock) the bridge walk stalled under the bites.
-# FULL_RUN_PLAN section 11 has the options. Dog tag 5 (AREA02 sub 0 g[17] at (316, 15.9,
-# 96.4)) is not on the played line: scouting pending.
+# S05, AREA01 -> AREA02 (FOURTH_LEVEL_ROUTE.md a01r_00..03 with the side pickup a01r_s0, then the
+# supply-room bed a02_s0, a02_00..03, dog tag 5, the panel, a02_05 to AREA04 entry 0). The
+# bridge's bugs are the event's group 0x829220 (three placed at the bridge's south foot); the
+# monitor's melee kept them to one bite and the bed cures it. Kept by GUIDED-3 as g05 (100 / 40;
+# FULL_RUN_PLAN section 12). Floor 70 / 60.
 S05 = ('a01r_00_to_train_room', 'a01r_01_event', 'a01r_s0_pickup', 'a01r_02_bridge', 'a01r_03_door16',
        'a02_s0_mts_bed', 'a02_00_duct', 'a02_01_switch', 'a02_02_ladder_escape', 'a02_03_over_wreck', '_a02_tag5',
        '_a02_panel', 'a02_05_progression_exit')
@@ -574,9 +698,13 @@ S08_MAIN = ('a06_00_beam', 'a06_01_crate_door2', 'a06_02_keypad', 'a06_03_room_o
 # a01v_00..02, a22b_00..01, a04b_00..03) with the boss fight recorded on the fork
 # (capture_boss_fight.py's shotgun group g0..g5): the shotgun, the zoom scope and shells behind
 # door [45], the NPC's card, the reader, the creature killed (dog tag 1 drops), the lift.
+# Floor 30 / 100 (section 3.6 says 60 / 40): the chain enters at 90 / 60, the reader's generator
+# pad and the creature's spit (+10 each) take infection to 100 in every scout (the fork recording
+# entered at 100 / about 20 and ended at 100 / 50); booster B (AREA13 g[3], health 100 and
+# infection 0) lies free 92 units from the AREA13 arrival, the first thing S10 takes.
 S09 = ('a01v_00_catwalk_east', 'a01v_01_gap_jump', 'a01v_02_door18', 'a22b_00_to_door7', 'a22b_01_door6',
-       'a04b_00_door45', 'a04b_01_npc', '_a04b_shotgun', '_a04b_room_items', 'a04b_02_door45_out',
-       'a04b_03_reader', '_a04b_fight', '_a04b_drop')
+       '_a04b_door45', 'a04b_01_npc', '_a04b_shotgun', '_a04b_room_items', 'a04b_02_door45_out',
+       '_a04b_reader', '_a04b_fight', '_a04b_drop')
 
 
 def area_done(area_hex: str, what: str):
@@ -627,7 +755,7 @@ SEGMENTS = {
                                 'the port\'s capture_boss_fight.py shotgun beats (fork recording 2026-10-30); '
                                 'pickups: area_overview group 0x826930 + EMCL; threats.py monitor',
                                 beats(S09, guard={'rock', 'melee', 'heal'}), area_done('0d', 'the AREA13 arrival'),
-                                floor=(50.0, 80.0)),
+                                floor=(30.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.

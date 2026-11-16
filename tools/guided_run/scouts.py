@@ -349,3 +349,29 @@ def jump_debug(r, res, args) -> None:
     rows = [row for row in r.rows if row.get('m1F0') in (0x0B, 0x0C, 0x0F) or row['pos'][0] > -300]
     res['jump_rows'] = [dict(f=row['f'], pos=[round(v, 1) for v in row['pos']], m=row['m1F0'], s768=row.get('s768'),
                              beam=str(row.get('beam_r11', ''))[:80]) for row in rows[:80:2]]
+
+
+def ui_watch(r, res, args) -> None:
+    """Named segment beats (--arg 'a,b|c,d'): the first group runs, then 600 idle ticks with the
+    status bytes (0x810130..37) and D_008106B0.. logged on change, then the second group."""
+    import segments
+    first, _, second = args.arg.partition('|')
+
+    class _Seg:
+        attempt = 0
+    segments.beats(tuple(first.split(',')), guard={'rock', 'melee'})(_Seg, r, {'target': ''})
+    log, last = [], None
+    for _ in range(int(getattr(r, 'watch_ticks', 600))):
+        r.step(1)
+        cur = (r.rows[-1]['ui'], r.rows[-1]['req'][:8], rc.in_control(r.rows[-1]))
+        if cur != last:
+            log.append((r.rows[-1]['f'],) + cur)
+            last = cur
+    res['ui_log'] = log[:60]
+    if second:
+        try:
+            segments.beats(tuple(second.split(',')), guard={'rock', 'melee'})(_Seg, r, {'target': ''})
+            res['second'] = 'ok'
+        except Exception as exc:  # noqa: BLE001
+            res['second'] = str(exc)[:300]
+    res['at_end'] = where(r)

@@ -3,10 +3,10 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-2): the chain holds g01..g04 (title to AREA01's shaft landing
-after AREA00, exact; hidden takes from g02 on) and is paused before S05, which the bugs' bites
-keep under its floor; the threat monitor is written; B1..B3 are partly scouted, B4 is not
-(section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-3): the chain holds g01..g09 (title to the AREA13 arrival
+after the storage boss, exact, all hidden from g02 on; dog tags 5, 4, 1; the shotgun and the
+zoom scope) and is paused before S10 at 100 / 80 infection: S10 takes booster B first (section
+12). B1..B3 are partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1029,7 +1029,8 @@ panel once): the closed loop reads emulated state, and the tick-stepped live emu
 repeatable run to run, while each take's own replay is exact. So a try that fails can succeed
 unchanged; the driver's tries are not a strict function of the input.
 
-**What the next lane does first:**
+**What the next lane does first** (GUIDED-2's list; item 1 and the tag in item 3 were done by
+GUIDED-3, section 12):
 
 1. S05: look at where the bridge's bugs come from (are they the a01r_s0 pickup's crate, or the
    event's?) and whether variant 1 (no a01r_s0) avoids them; run past the bridge without stopping
@@ -1043,3 +1044,81 @@ unchanged; the driver's tries are not a strict function of the input.
    south or north end into [30]'s quad. B4 not started.
 3. Dog tag 5's place in AREA02 sub 0 (316, 15.9, 96.4) is 112 units west of the third bite spot on
    the y-15 platform: scout it with S05.
+
+## 12. Recording lane GUIDED-3 (2026-11-16): S05..S09 kept, the storage boss killed
+
+**Kept takes (hidden, Metal, exact replays; one try each):**
+
+| Take | Stretch | Ticks | End | Health / infection / charge | Healing A / B / vaccine | Tags |
+|---|---|---:|---|---|---|---|
+| g05_area02 | S05: a01r_00, 01, s0, 02, 03, the bed a02_s0, a02_00..03, dog tag 5, the panel, a02_05 | 21,324 | AREA04 entry 0 | 100 / 40 / 0 | 2 / 1 / 0 | 5 |
+| g06_area04 | S06: a04_00, 01, s2, 02..05 | 8,950 | AREA22 entry 0 | 100 / 40 / 0 | 2 / 1 / 0 | 5 |
+| g07_area22_area06 | S07: a22_00..02, a01u_00..02 | 4,761 | AREA06 arrival | 100 / 40 / 0 | 2 / 1 / 0 | 5 |
+| g08_area06 | S08: a06_00, the crate and the south corridor (vaccine g[8], dog tag 4) before door [2], the keypad, booster A g[2], out, the running jump, door [1] | 6,631 | AREA01 entry 7 | 90 / 60 / 0 | 2 / 1 / 1, booster A 1 | 5, 4 |
+| g09_storage_boss | S09: a01v_00..02, a22b_00..01, door [45], the NPC's card, the shotgun (fitted), the zoom scope, shells (12), door [45] out, the reader, the creature killed with the shotgun, dog tag 1, the lift | 21,855 | AREA13 entry 0 (CP09) | 100 / 80 / 0 | 1 / 1 / 1, booster A 1 | 5, 4, 1 |
+
+The charge is 0 from g05 on (the panel [24] and the switch took the 8 half-units): no save until
+a recharger (AREA13 [60], S10).
+
+**S05: what changed.** The bridge's bugs are the event's own group 0x829220 (FOURTH_LEVEL_ROUTE:
+six 0012A5D0, three placed at (-12.4, -547), (11.2, -549), (17.9, -548) at the bridge's south
+foot, spawned at the event's end), so they meet every variant; with the monitor's melee the
+bridge cost one bite. The supply-room bed then cures it (the vaccine from the event); sub 0
+added 40 more (the wreck's climb at (293, 0, 31), the platform). The panel Use is preceded by
+`clear_bugs` (stand while the monitor melees anything within 14) and made calm. **Dog tag 5**
+is in the lane between the crate stacks (EMCL: x 310..320, z 54..98, y 15): north from (314,
+46) to (316, 88), Use facing +z from (316, 93.4) (C64 0x31). The supply room's vaccine (88.4,
+9.7, -269.9) is behind the room's south wall (z -251), not reachable from the arrival.
+
+**Crates and generator pads.** Most cheap-looking items near the line are inside crates
+(001551B0 placements at the item's position: AREA04 g[3], g[5]; AREA22 g[1], g[3]; AREA06
+g[10]; AREA13 g[8]), and the crates stand round generator pads (0015A2C0) that keep spawning
+bugs. A scout toward AREA04 g[5] (three pads) went 40 -> 90 infection in 800 ticks: every
+melee swing (action 0x36) was answered with a bite (0x3E). **Standing still near a pad is the
+worst thing the run can do** (a dry run that waited at AREA06's run-up for the bugs to clear
+ended at 22 / 100): crate items are left out, and the monitor's melee is only for a bug in
+reach on the way.
+
+**S08.** Booster A (g[2]) is taken from (-340, -667.5) facing it (something stops the player at
+z -668; the item is at (-343.7, -674.5)). The vaccine g[8] and dog tag 4 (C64 0x30) are in the
+west / south corridors (EMCL: floor 60 over x -368..-356, and z -700..-682 east to x -300); they
+are walked **before** door [2], because the running jump over the beam's quad must follow the
+room at once: in three dry runs a bite at the run-up (-297, -595) turned the jump into a walk
+onto the quad and the beam dropped the player into the pit at (-236.7, 19.2, -580.8). The
+run-up is approached exactly ((-297.2, -594.9), the point the route beat jumped from) and the
+jump aims at z -586.5 (the beat aimed at -584).
+
+**A take's Use right after a pickup.** Door [45]'s Use from inside its room was refused five
+times right after the zoom scope / shells takes and taken after 600 idle ticks (the room has no
+creature); `take_item` now waits for 40 ticks of control and the room idles 600.
+
+**S09 (the storage boss), scouted hidden from saved chain states (build/guided_scout, deleted):**
+door [45] (the a04_use predicate 'out of control', not a06_use's door program: refused twice
+from (440.3, 114.5)), the NPC's card, the shotgun (capture_boss_fight.beat_shotgun: fitted),
+the zoom scope from (442, 78.6) facing -x (the pocket is blocked from the south), the shells
+from (461.6, 56) facing +x (6 -> 12), door [45] out, the reader [50] (a generator pad stands
+6 units from its Use point; a bite once knocked the player north and the press took the
+document g[1] instead; the document is not reachable from there), then the creature, found in
+the live pool (the route's node addresses differ: [3]'s +0x240 read 0 and a scout died
+waiting): R1 and Square every 50 ticks killed it, dog tag 1 dropped and was taken. One scout
+reached AREA13 at 36 / 100 (a -25 bite as the creature arrived, three spits +10; the fork
+recording entered at about 100 / 20 and ended 100 / 50); one dry run's lift Use right after
+the tag's take did not start the ride in 3000 ticks (now retried until the ride starts). The
+full dry run of the segment from g08 then reached **AREA13 at 100 / 80 with dog tags 5, 4, 1**
+(one recovery A used before the fight). The floor is 30 / 100 because the infected latch is
+likely here. Booster B (AREA13 g[3], (703.6, 158.9, 1334.8), free, not in a crate) is 92 units
+from the AREA13 arrival: S10 takes it first (the path leaves the arrival's pocket by its
+south-east side, z 1262, then north at x 708..712, then west along z 1318..1326; EMCL, not
+walked). AREA13's recovery A g[8] near the arrival is in crate [26] by
+the pad [69].
+
+**What the next lane does first:** S10 (AREA13): booster B g[3] at once (the infection is 80;
+the walk above, EMCL only), then the parka scene, the recharger [60] (charge 0 since g05),
+the flamethrower g[2] / missile launcher A g[0] if free (check `overview.json` placements for a
+001551B0 crate at the item's position first; skip crate items) and dog tag 12; the segments
+S10.. are not written yet (`tools/guided_run/segments.py` PLAN ends at g09). Scout from a kept
+take's `end.p2s` with `record_guided_run.py scout NAME --state ... --script beats --arg
+'beat,...' --save` (any beat of the segment table, the monitor acting) and the
+`tools/guided_run/heightmap.py` EMCL map (floors, `--walls y0,y1`) before writing a beat; use
+`--dry` before each take. Then S11.. and B1 from CP19 with the shotgun (section 11).
+
