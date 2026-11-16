@@ -2174,3 +2174,91 @@ def g12_peek(r, res, args) -> None:
             r.idle(int(wait))
     res['end0'] = where(r)
     res['inf'] = r.monitor.read().inf
+
+
+def g13_nodes_at(r, x: float, z: float, rad: float) -> list:
+    """Every live pool node within rad of (x, z): node, behaviour, position, header (GUIDED-13)."""
+    import struct
+    from threats import POOL, STRIDE
+    out = []
+    for node in range(POOL, POOL + STRIDE * 256, STRIDE):
+        beh = r.s.u32(node + 0x10)
+        if not beh:
+            continue
+        p = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+        if math.hypot(p[0] - x, p[2] - z) <= rad:
+            out.append((hex(node), hex(beh), [round(v, 1) for v in p], r.s.read(node, 16).hex()))
+    return sorted(out, key=lambda t: t[1])
+
+
+def g13_a22(r, res, args) -> None:
+    """GUIDED-13: from g30's end (AREA01 sub 1 entry 6): door [14] (the slider at (120, 60, -318.8),
+    a01u_s1's Use point) to AREA22 entry 5; the live pool round the south arm and the landing."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.l18_door(r, 120.0, -324.0, 0.0, '16')
+    res['arrive'] = where(r)
+    res['nodes'] = g13_nodes_at(r, 200.0, 250.0, 320.0)
+    res['actors'] = actors(r)
+    res['l857'] = r.s.read(0x810857, 1).hex()
+
+
+def g13_room(r, res, args) -> None:
+    """GUIDED-13: segment beats (arg 'a,b'), then the live nodes within 60 of (115, 300)."""
+    import segments
+    class _Seg:
+        attempt = 0
+    try:
+        if args.arg:
+            segments.beats(tuple(args.arg.split(',')), guard={'rock', 'heal', 'melee'})(_Seg, r, {'target': ''})
+    finally:
+        res['end'] = where(r)
+        res['nodes'] = g13_nodes_at(r, 115.0, 300.0, 60.0)
+        res['inf'] = r.monitor.read().inf
+
+
+def g13_beats(r, res, args) -> None:
+    """GUIDED-13: segment beats (arg 'a,b') under guard {'rock','heal','melee'}; then the actors
+    within 150 and the player's state."""
+    import segments
+    class _Seg:
+        attempt = 0
+    try:
+        arg, guard = args.arg, {'rock', 'heal', 'melee'}
+        if arg.startswith('guard='):
+            head, _, arg = arg.partition('|')
+            guard = set(head[6:].split('+'))
+        segments.beats(tuple(arg.split(',')), guard=guard)(_Seg, r, {'target': ''})
+    finally:
+        res['at_beat'] = getattr(_Seg, 'at', None)
+        res['end'] = where(r)
+        res['near'] = [a for a in actors(r) if a['d'] < 150]
+        sn = r.monitor.read()
+        res['hp_inf'] = (sn.hp, sn.inf)
+
+
+def g13_ledge_wait(r, res, args) -> None:
+    """GUIDED-13: from AREA04 sub 1 entry 1 to the ledge (x 502.5..530, z 168..195.5, y 55) at
+    (x, z) (arg 'x,z,ticks'); stand there calm and log the gunners / leapers / bugs every 30 ticks."""
+    x, z, n = (float(v) for v in (args.arg or '515,188,900').split(','))
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.a04_go(r, [(545, 360), (545, 300), (552, 250), (552, 230), (552, 200), (540, 172), (520, 160),
+                  (512, 166), (x, z)], tol=1.0, limit=400)
+    res['at'] = where(r)
+    hook = track(r, res, 'log', beh=(0x147390, 0x13D2D0, 0x12A5D0, 0x1C06E0), every=30)
+    with r.calm():
+        for _ in range(int(n)):
+            r.step(1)
+            hook()
+    res['end'] = where(r)
+    res['inf'] = r.monitor.read().inf
+
+
+def g13_near(r, res, args) -> None:
+    """GUIDED-13: the live pool nodes within R of (x, z) (arg 'x,z,R') and the actors."""
+    x, z, rad = (float(v) for v in (args.arg or '480,300,80').split(','))
+    rc.use_sixteenth_sampler(r)
+    res['at'] = where(r)
+    res['nodes'] = g13_nodes_at(r, x, z, rad)
+    res['actors'] = [a for a in actors(r) if math.hypot(a['pos'][0] - x, a['pos'][2] - z) <= rad]

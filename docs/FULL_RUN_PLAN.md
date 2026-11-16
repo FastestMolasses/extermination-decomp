@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-12: S23 finished as g28, S24 as g29 / g30, section 20): the chain holds g01..g26 and g28..g30 (title to CP28, AREA01 sub 1 entry 6 (the upper floor) by AREA19's duct, AREA13's lift [10], AREA04's east balcony door [43] and AREA22; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26: its creature fight cost +60 infection; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25, 0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 100 / 50, charge 48, shells 14, napalm 4, recovery A 0 / B 0; next S25 from AREA01 sub 1 entry 6 (section 20 "Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; B2's flag is set (the bridge not yet seen flat), B3 is partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g32 (title to CP30, AREA00 sub 2 entry 0, by AREA22 (the reader [9] with the Alpha card opened door [10]: booster B held), AREA04's conveyor, the slider [41], AREA02 sub 2's seal, AREA01 sub 1's drawbridge (flat: B2 crossed) and the tunnel; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 55 / 60, charge 48, shells 26, napalm 4, recovery A 0 / B 0, booster B 1; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (section 21 "Next"). Dog tags 7, 11, 10 are deferred; B1 and B2 are crossed, B3 is partly scouted, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -271,7 +271,7 @@ D_00810843 bit 0 and D_00810842 bit 1) and a02c_01 (door [22] to AREA01 entry 3)
 tag 5** here if not taken in S05 (the same pickup id in subs 0 and 2). The guide adds an ICU and a
 save. Then the bridge south to door [9] (AREA00 entry 0, sub 2). **Blocker B2:** played once
 (a01w_s0_bridge) with flag 0x08 set and 0x2C clear: the south half stood raised and the walk fell
-to its death. Unplayed: guide (crossable) vs code (D6).
+to its death. Unplayed: guide (crossable) vs code (D6). **Recorded (GUIDED-13, g31 + g32, section 21):** not from AREA02 sub 2's arrival (the chain stood on AREA01's upper floor): AREA22 and its door [10] room, AREA04's conveyor to the slider [41], the seal, door [22], the bridge flat, the tunnel, door [9].
 
 **S26 AREA00 sub 2: Section A's boss, the Security Room, the train.** The guide: a tentacled
 boss with a core (keep moving, shoot the exposed core, keep to the wall beside it, avoid the
@@ -624,9 +624,9 @@ the same chain. A side take from the title (New Game on a fresh card) is not nee
 | D3 | Leaving the level-2 lab | an air vent and a pipe to the residential area | AREA08's only area exit is the lift [8] to AREA03 sub 2 (WORLD_GRAPH section 6); sub 0's door [6] (0x823870, flag 0x17 scenes) is unplayed | the plan uses the lift and AREA03's [15]; door [6] to be looked at |
 | D4 | The truck's battery pack | 16 slots | C64 0x1C capacity 0x24 half-units (001C40B0 case 0x1C, NM; measured) | the guide's number is wrong or counts differently |
 | D5 | First way into the filtration plant | the detonator's bridge and a hatch; the tool shed's hatch "for later" | hatch [63] behind door [20] (played) first; hatch [62] leads to entry 9 rooms whose door [22] needs C64 0x24 | agree; our ninth / tenth levels took [62] first as a detour |
-| B2 / D6 | The drawbridge on the way to AREA00 sub 2 | crossed | 0x826200 (C): tilted 60 degrees while flag 0x08 is set, flat when flag 0x2C is set; a01w_s0 fell; flag 0x2C = 1 set in S22 (g23, the infirmary script; 0x826200 reads it at AREA01's next load) | **flag set; the bridge not yet seen** |
+| B2 / D6 | The drawbridge on the way to AREA00 sub 2 | crossed | 0x826200 (C): tilted 60 degrees while flag 0x08 is set, flat when flag 0x2C is set; a01w_s0 fell; flag 0x2C = 1 set in S22 (g23, the infirmary script; 0x826200 reads it at AREA01's next load) | **crossed (g32): flat at the load after flag 0x2C = 1** |
 | B3 / D7 | AREA00 sub 2's arrival corridor | a boss arena | player-only walls 1584..1586 and a hive mound close it; [30] 0x825E80 (counter 0x2B) is the lead | **open** |
-| B4 | AREA14 valley -> bench (C64 0x19) | a box by a sentry gun | not found (walls, pockets at y 410 / 425) | **open** |
+| B4 | AREA14 valley -> bench (C64 0x19) | a box by a sentry gun | lane CAP3 (port EIGHTEENTH 7d, k01_03): the crate 1791 (y 404) and a hang climb onto the block 1453 | **lead (played from a constructed start, not yet in the chain)** |
 | D8 | Dog tag 1's place | a cheat list: "on the treadmill" | fixed (544.9, 55, 255.7), past the conveyor's top (CURIOSITIES 40) | code decides |
 | D9 | Roger's dog tags | Roger leaves his tags and knife | Roger's death drops only C64 0x2C; tags 14 / 15 are on the roof from the arrival | code decides; take all three |
 | D10 | The storage creature's tag | where it falls | cond 3 / 4 records at a fixed place, after flag 0x12 = 0xFF | agree in substance |
@@ -1653,3 +1653,77 @@ sub-2 seal's bit), [12] AREA02 entry 1 sub 1 (the supply room and its bed [0]), 
 seal is not needed for door [9]. Infection is the run's limit (50): a cure needs a vaccine and a bed (AREA22 g[1] sits
 in crate [5] among generator pads, S07 note; the supply room's bed is [12]'s way) or a booster (AREA00 sub 2 g[8] is on
 S26's ground). Scout first, cap ~8 scouts per blocker.
+
+## 21. Recording lane GUIDED-13 (2026-11-16): S25 kept (g31, g32)
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g31_area01_area22 | S25 (1): door [14], AREA22's ladder, the reader [9] with C64 0x23, door [10], its room, door [7], door [6] | 6,354 | 1 | AREA04 sub 1 entry 1 (545.5, 54.9, 384.9) (CP29) | 100 / 50 / 48 | booster B (C64 0x22); shells 14 -> 26 |
+| g32_area04_area00 | S25 (2): the conveyor, the slider [41], AREA02 sub 2's seal and door [22], the drawbridge, the tunnel, door [9] | 6,104 | 1 | AREA00 sub 2 entry 0 (-40.5, -35, -1303.1) (CP30) | 55 / 60 / 48 | none |
+
+**No way down from AREA01's upper floor (EMCL first).** The catwalk (x 110..140, z -330..-680, y 60) and its
+west arm (z 665..675) carry walls on both sides in the band y 61..66 (`heightmap.py --walls 61,66`); its gap at z
+-405..-440 is a01u's running jump. So S25 goes back through AREA22 to AREA04's upper level and down into the hall.
+
+**AREA22, the room behind door [10] (new).** From entry 5 (120, 158.5, 104.6) a22_s1's line to the ladder
+(115, 234.5) facing +z; on the landing the reader [9] (00158810 model 0x12 at (105.5, 254, 280)) from (105.5,
+274.5) facing +z takes the Alpha card (C64 0x23, held since S09; the card stays held): D_00810857 bit 3. Door [10]
+(001BB860 model 0x16) from (115, 276) facing +z: entry 4 (115, 239, 293.5). Booster B g[0] (00219550, C64 0x22,
+(132.7, 239.1, 286.6)) from (128.5, 289.5), its page closed with Triangle (kept for later); shells g[5] (100.7,
+247.8, 297.7) and g[4] (99.8, 247.9, 301.4) from x 105 facing -x: 14 -> 26. Back: door [10] from (115, 287)
+facing -z, the ladder down from (115, 243) facing -z (`a13d_ladder_down`), a22b_00's corridor east (the monitor's
+melee met the south arm's bugs: five swings, no bite), door [7] from the south, a22b_01's north arm, door [6]:
+AREA04 sub 1 entry 1 on the east balcony's south end. No hit.
+
+**AREA04 sub 1: into the hall by the conveyor (new; the first drop failed).**
+- The pillar ledge (x 502.5..530, z 168..195.5, y 55) has no railing on its west (x 499.5) or south (z 195.5)
+  faces, and a walk west off it drops 40 to the hall floor (no fall cost). But the floor north of the conveyor
+  holds the leaper (0013D2D0) at (496, 15, 219), a generator pad at (483.5, 211.8) and a gunner (00147390, 180 HP)
+  that wanders (first seen at (441, 184)); a scout that dropped there and ambushed the leaper ended at 60 / 100
+  (bites, a -40 hit, no shotgun hit counted).
+- **The conveyor** (0x4 floor x 430..500, z 249.5..270.5, rising east from y 18.9 to 53.9) is open from the
+  east balcony between the 0x50 railings at x 503.5 (z 227.5..250 and 270..292.5); its belt carries the player
+  west, so the line goes from (499, 261) at full stick toward (489, 292): off its south lip at x about 490
+  (east of the floor-level 0x50 fence x 429.9..481.1, west of the corner box x 494.8..501.1), a drop of about 33.
+- South of the conveyor a crate field (001551B0 at (486.6, 299), (482.4, 315.5), (476, 329.4), (466, 319), (456,
+  309), (472.4, 305.1), two more on top) and a drum-like 0x156F30 at (505.3, 14.9, 322.7) stand east of the pad
+  (443.6, 326.8); the room x 470..511.7, z 349..380 is fenced (0x50, top 44.9; its door [55] needs the seal [54]).
+  The line (502, 297), (499, 308), (495, 322), (493, 341), (465, 345), (455, 360), (440, 370) passes them, then
+  a04e_01's Use at the slider [41]: AREA02 sub 2 entry 4. Two pickups inside the crates / the fenced room are
+  left. A second gunner stands under / south of the conveyor ((486, 259), (456, 295)); in the take no hit.
+
+**AREA02 sub 2: the seal [21] and door [22].** a02c_00 opens with `sixteenth_heal_30`, which would spend
+booster B (the only healing item): `_g33_seal` is a02c_00 without it. The corridor walk now keeps off the
+generator pad (31.1, -104.2) (a02c_00's line crossed it): (40, -40), (15, -60), (12, -85), (9, -108), (5, -140),
+(-10, -175), (-28, -179). A gunner (00147390) at about (27.7, -118.6) by that pad shoots the corridor's north
+end every ~110 ticks (-10, "near: []" in the monitor's log, which lists only close actors): the stand and the
+melee must be quick: `a04_go` to (-33.8, -183.2), face (tol 0.12), light melee (the seal broke 17 ticks after
+facing when nothing interrupted), then door [22] at once (Cross facing -z from (-30.5, -181.5), repeated after
+a grab). The corridor's bugs reach the door about 100 ticks after the seal; a slow door use cost 50 -> 100
+infection in one scout. The take: 95 (the pod at (265.8, -10.5), as a02c_00), three gunner shots, one bite at
+the door: 65 / 60 into AREA01 sub 1 entry 3 (-25, 0, -210).
+
+**B2 crossed: the drawbridge is flat.** From entry 3 south along x 0: y 0 the whole way over [42] (0, 3, -315)
+and [41] (0, 3, -525) into the train room (20, -590). 0x826200 (C) reads flag 0x2C at the area's load; flag 0x2C
+= 1 (S22's infirmary script) is enough. A gunner beside the bridge hit -10 from 43.
+
+**The tunnel to AREA00 (sub 1's load).** The crate stack from the north as a01_crate_crossing; a crate
+(001551B0 at (23, 0, -772.7)) stands in a01_06's line south of it, so the walk goes (8, -764), (-5, -785). Two
+gunners (00147390, 180 HP) wander the tunnel: one about (-11, -5, -840) (a shotgun fight there killed it with 7
+shells but cost 85 -> 5: it bites -20 inside 15 between shells), one by the landing's ramp at (-21, -60, -1181)
+(-18 and +35 infection at 15). The line keeps to the tunnel's east side: (8, -800), (14, -828), (14, -870), (12,
+-905), (15, -965), (7, -975), (3, -988), (5, -1060), (12, -1150), (18, -1178), (15, -1212), then west along the
+ramp's foot (-30, -1214), (-40.5, -1218), up the ramp and the landing to (-40.5, -1271.5), door [9] facing -z
+(the shaft door's place): AREA00 sub 2 entry 0. The take met none of them in the tunnel.
+
+**Tool changes.** segments.py S25A / S25B (`_g31_*` .. `_g34_*`), `GUNNER`, `g34_gunner` (kept for a later fight,
+not in the line); scouts.py `g13_nodes_at`, `g13_a22`, `g13_room`, `g13_beats` (guard= prefix), `g13_ledge_wait`,
+`g13_near`. The S25 (2) floor is (50, 70): the take ends at 55 / 60 with booster B unspent.
+
+**Next: S26** from CP30 (AREA00 sub 2 entry 0, 55 / 60, shells 26, napalm 4, booster B 1, recovery A 0 / B 0).
+AREA00 sub 2's pickups (WORLD_GRAPH): recovery A g[5], booster A g[8] (C64 0x21), C64 0x02 g[9] (the grenade
+launcher the guide puts at the boss), C64 0x15 g[0], item 0x26 g[3] behind the slider [20] (the reader [19] with
+C64 0x24, bit 4). The arrival corridor (x -45..-35, y -35) drops east 25 to the floor (y -60) east of the hive
+mound (port EIGHTEENTH 7c; k01_01's line to [28]); B3 (the corridor's south walls 1584..1586 and the mound) and
+the boss [30] (0x825E80, counter 0x2B) are next: read the code first. Booster B (100 / 0) is the reserve for the
+boss; take booster A and recovery A on the way.

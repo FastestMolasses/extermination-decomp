@@ -2632,6 +2632,17 @@ EXTRA_BEATS = {
     '_g28_hall': lambda r: g28_hall(r),
     '_g29_door43': lambda r: g29_door43(r),
     '_g29_door8': lambda r: g29_door8(r),
+    '_g31_door14': lambda r: g31_door14(r),
+    '_g31_ladder': lambda r: g31_ladder(r),
+    '_g31_reader9': lambda r: g31_reader9(r),
+    '_g31_door10': lambda r: g31_door10(r),
+    '_g31_items': lambda r: g31_items(r),
+    '_g31_back': lambda r: g31_back(r),
+    '_g32_conveyor': lambda r: g32_conveyor(r),
+    '_g33_seal': lambda r: g33_seal(r),
+    '_g33_door22': lambda r: g33_door22(r),
+    '_g34_bridge': lambda r: g34_bridge(r),
+    '_g34_tunnel': lambda r: g34_tunnel(r),
 }
 
 # S10, AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..06, TWELFTH a13d_00..07, a19b_00): door [8] and
@@ -3359,7 +3370,289 @@ def g29_door8(r):
 
 
 S24D = ('_g29_door43', 'a22_00_door7', 'a22_01_corridor', '_g29_door8')
+
+
+# S25 (1), GUIDED-13: AREA01 sub 1's upper floor has no way down (railings on both sides of the
+# catwalk, EMCL), so the run goes back through AREA22 to AREA04's upper level, whose pillar ledge
+# (x 499.5..530, z 168..195.5, y 55) has no railing on its west and south edges: a 40-unit drop
+# to the hall floor (y 15), then the slider [41] -> AREA02 sub 2 -> AREA01 sub 1 entry 3. On the
+# way, AREA22's reader [9] takes the Alpha card (C64 0x23, held since S09) and opens door [10]
+# (bit 3): booster B g[0] and the shells g[4], g[5] in the room behind it.
+
+def g31_door14(r):
+    """AREA01 sub 1 door [14] (the slider at (120, 60, -318.8), a01u_s1's Use point (120, -324)
+    facing +z): AREA22 entry 5 (120, 158.5, 104.6)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.l18_door(r, 120.0, -324.0, 0.0, '16')
+
+
+def g31_ladder(r):
+    """AREA22 entry 5 north up the south arm (a22_s1's line, its first point dropped) to the ladder
+    (attribute 0x32, the wall z 239 at x 111.5..118.5), up to the landing (y 239)."""
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, [(128, 125), (118, 150), (118, 176), (125, 190), (125, 215), (115, 230)], limit=400)
+    if how != 'ok':
+        raise RuntimeError('the ladder foot not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.approach(r, 115.0, 234.5)
+        rc.face(r, 0.0)
+        rc.ladder(r)
+        rc.settle(r, 10)
+    if abs(r.rows[-1]['pos'][1] - 239.0) > 0.5:
+        raise RuntimeError('not on the landing: ' + rc.summary(r.rows[-1]))
+
+
+def g31_reader9(r):
+    """The reader [9] (00158810 model 0x12 at (105.5, 254, 280)) from (105.5, 274.5) facing +z with
+    C64 0x23 held: 001576E0 (C) takes it and 001580C0 ORs bit 3 into D_00810857 (SIXTH 2.2)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a04_go(r, [(106, 262), (105.5, 272)], tol=1.0, limit=200)
+    bit = lambda: r.s.read(0x810854, 4)[3] & 8
+    for _ in range(4):
+        _g26_use(r, 105.5, 274.5, 0.0, lambda row: not rc.in_control(row) or bit(), 'the reader [9]')
+        with r.calm():
+            for _ in range(600):
+                r.step(1)
+                if bit():
+                    break
+            rc.a13_control(r, 1500, 30)
+            rc.a13_settle(r, 10)
+        if bit():
+            return
+    raise RuntimeError('D_00810857 bit 3 not set: ' + rc.summary(r.rows[-1]))
+
+
+def g31_door10(r):
+    """Door [10] (001BB860 model 0x16 at (115, 239, 281.5), room move id 3, lock bit 3) from (115,
+    276) facing +z (a22_s2's Use point): the room behind it (x 95..135, z 283.5..323)."""
+    rc.use_sixteenth_sampler(r)
+    e0 = r.rows[-1]['area4'][:6]
+    rc.a04_go(r, [(112, 274)], tol=1.0, limit=150)
+    _g26_use(r, 115.0, 276.0, 0.0, lambda row: row['area4'][:6] != e0, 'door [10]')
+    with r.calm():
+        rc.a13_control(r, 3000, 30)
+        rc.a13_settle(r, 10)
+    if r.rows[-1]['pos'][2] < 283:
+        raise RuntimeError('not behind door [10]: ' + rc.summary(r.rows[-1]))
+
+
+def g31_items(r):
+    """The room behind door [10]: booster B g[0] (00219550, C64 0x22, (132.7, 239.1, 286.6)) kept
+    for later (its page closed with Triangle), the shells g[5] (100.7, 247.8, 297.7) and g[4] (99.8,
+    247.9, 301.4) (0015AFA0, C64 0x11) on the west shelf."""
+    rc.use_sixteenth_sampler(r)
+    a13_take(r, 128.5, 289.5, math.atan2(132.7 - 128.5, 286.6 - 289.5), 'booster B g[0]')
+    if c64(r, 0x22) == 0:
+        raise RuntimeError('booster B not held: ' + rc.summary(r.rows[-1]))
+    for x, z, what in ((100.7, 297.7, 'shells g[5]'), (99.8, 301.4, 'shells g[4]')):
+        before = shells(r)
+        a13_take(r, 105.0, z, -math.pi / 2, what, require=False)
+        if shells(r) <= before:
+            raise RuntimeError(f'{what} not taken (shells {before} -> {shells(r)}): ' + rc.summary(r.rows[-1]))
+
+
+def g31_back(r):
+    """Door [10] from the room (115, 287) facing -z: entry 3 on the landing; the ladder down from its
+    top floor (115, 243) facing -z (a13d_ladder_down); a22b_00's corridor east to door [7] from the
+    south (entry 2), a22b_01's north arm to door [6] (339.7, 505) facing +z: AREA04 sub 1 entry 1."""
+    rc.use_sixteenth_sampler(r)
+    e0 = r.rows[-1]['area4'][:6]
+    rc.a04_go(r, [(115, 289)], tol=1.0, limit=150)
+    _g26_use(r, 115.0, 287.0, math.pi, lambda row: row['area4'][:6] != e0, 'door [10] back')
+    with r.calm():
+        rc.a13_control(r, 3000, 30)
+        rc.a13_settle(r, 10)
+    rc.a04_go(r, [(115, 262), (115, 245)], tol=1.0, limit=200)
+    with r.calm():
+        rc.approach(r, 115.0, 243.0)
+        rc.a13d_ladder_down(r, math.pi)
+    if r.rows[-1]['pos'][1] > 160:
+        raise RuntimeError('not down the ladder: ' + rc.summary(r.rows[-1]))
+    how = rc.a04_go(r, [(125, 222)] + rc.A22B_CORRIDOR_EAST, limit=600)
+    if how != 'ok':
+        raise RuntimeError('the corridor not crossed (' + how + '): ' + rc.summary(r.rows[-1]))
+    _g26_use(r, 335.1, 355.5, 0.0, lambda row: row['area4'][:6] == '160002', 'door [7]')
+    with r.calm():
+        r.until(lambda row: row['area4'][:6] == '160002', 1500)
+        rc.a13_control(r, 3000, 30)
+        rc.a13_settle(r, 10)
+    how = rc.a04_go(r, [(334, 415), (341, 435), (341, 470), (338, 498)], limit=400)
+    if how != 'ok':
+        raise RuntimeError('door [6] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    _g26_use(r, 339.7, 505.0, 0.0, lambda row: row['area4'][:2] == '04', 'door [6]')
+    with r.calm():
+        r.until(lambda row: row['area4'][:2] == '04', 2500)
+        rc.next_control_kept(r, 12000, 60)
+        rc.settle(r, 30)
+    if r.rows[-1]['area4'][:6] != '040101':
+        raise RuntimeError('not at AREA04 sub 1 entry 1: ' + rc.summary(r.rows[-1]))
+
+
+def g32_conveyor(r):
+    """AREA04 sub 1 entry 1 north along the east balcony, west through the railing's opening (x 500,
+    z 250..270: the 0x50 railing x 503.5 stops at z 250 and starts at 270) onto the conveyor's top
+    (0x4 floor x 430..500, z 249.5..270.5, y 18.9 at its west end .. 53.9), down it to x 488, then
+    south off its edge where neither the floor-level fence (0x50, z 274.6, x 429.9..481.1, top
+    40.5) nor the corner box (x 494.8..501.1, top 49.9) stands: a drop of about 33 to the hall
+    floor south of the conveyor, away from the gunner (00147390 at (441, 184)) and the leaper
+    north of it; then round the generator pad (443.6, 326.8) to the slider [41] (440, 374.5)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    how = rc.a04_go(r, [(545, 360), (545, 300), (530, 262), (505, 261), (499, 261)], tol=1.5, limit=400)
+    if how != 'ok':
+        raise RuntimeError('the conveyor not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    for _ in range(300):                        # the belt carries the player west: full stick south-west
+        row = r.rows[-1]
+        if row['pos'][2] > 276 or row['m1F0'] == 0x0B:
+            break
+        r.stick_toward(489.0, 292.0, 1.0)
+        r.step(1)
+    with r.calm():
+        r.set_pad(0)
+        for _ in range(300):
+            row = r.step(1)
+            if row['pos'][1] < 16 and rc.in_control(row):
+                break
+        rc.a13_settle(r, 5)
+    if r.rows[-1]['pos'][1] > 20 or r.rows[-1]['pos'][2] < 276:
+        raise RuntimeError('not down south of the conveyor: ' + rc.summary(r.rows[-1]))
+    how = rc.a04_go(r, [(502, 297), (499, 308), (495, 322), (493, 341), (465, 345), (455, 360), (440, 370)], tol=1.5, limit=400)
+    if how != 'ok':
+        raise RuntimeError('the slider [41] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.l18_door(r, 440, 374.5, 0.0, '02')
+
+
+def g33_seal(r):
+    """a02c_00_seal without its opening heal (sixteenth_heal_30 would take booster B, the only
+    healing item held): AREA02 sub 2 entry 4, the channel's north side, the corridor, the seal
+    [21] by the light melee (D_00810843 bit 0, D_00810842 bit 1); skipped when bit 0 is set."""
+    rc.use_sixteenth_sampler(r, owners=rc.A02C_OWNERS)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(445, 62), (450, 40), (452, 22), (420, 10), (330, -8), (300, -18), (275, -23), (250, -23),
+                         (215, -12), (196, -3), (175, 0), (130, 4), (75, -10),
+                         (40, -40), (15, -60), (12, -85), (9, -108), (5, -140), (-10, -175), (-28, -179)],
+                     tol=2.0, limit=400)
+    r.monitor.log('at_seal', f=r.rows[-1]['f'])
+    if rc.l18_lock(r.rows[-1], 3) & 1:
+        return
+    rc.a04_go(r, [(-33.8, -183.2)], tol=1.0, limit=200)
+    r.set_pad(0)
+    r.step(2)
+    r.monitor.log('seal_stand', f=r.rows[-1]['f'], pos=[round(v, 1) for v in r.rows[-1]['pos']])
+    px, _py, pz = r.rows[-1]['pos']
+    with r.calm():
+        rc.a13_face(r, math.atan2(-38.6 - px, -187.2 - pz), tol=0.12)
+        r.monitor.log('seal_face', f=r.rows[-1]['f'])
+        rc.l18_melee_until(r, lambda row: rc.l18_lock(row, 3) & 1)
+        r.monitor.log('seal', f=r.rows[-1]['f'])
+        r.step(10)
+
+
+def g33_door22(r):
+    """Door [22] (001BC350 model 0x15, D_00810843 bit 0) right after the seal, calm, before the
+    corridor's bugs arrive (a04_use shakes a grab off and presses again): AREA01 sub 1 entry 3."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        for _ in range(8):
+            rc.a04_shake(r)
+            rc.a04_go(r, [(-30.5, -181.5)], tol=0.8, limit=120)
+            r.set_pad(0)
+            rc.a13_face(r, math.pi, tol=0.15, limit=30)
+            r.press('CROSS', 2)
+            for _ in range(40):
+                row = r.step(1)
+                if rc.a04_program(row) and row['m1F0'] not in rc.A04_GRABS:
+                    break
+            if rc.a04_program(r.rows[-1]):
+                break
+        r.until(lambda row: row['area4'][:2] == '01', 3000)
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 5)
+
+
+def g34_bridge(r):
+    """AREA01 sub 1 entry 3 (-25, 0, -210) south along x 0 over the drawbridge (0x8261A0 halves [42]
+    (0, 3, -315) and [41] (0, 3, -525); 0x826200 (C) lays them flat at the area's load once flag
+    0x2C is set: B2) into the train room, a01r_01's quad (its event is over: flag 7 = 0xFF)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    how = rc.a04_go(r, [(0, -230), (0, -300), (0, -340), (0, -380), (0, -420), (0, -470), (0, -520), (0, -560),
+                        (20, -590)], tol=2.0, limit=400)
+    row = r.rows[-1]
+    if how != 'ok' or row['pos'][1] < -5:
+        raise RuntimeError('the bridge not crossed (' + how + '): ' + rc.summary(row))
+
+
+GUNNER = 0x147390
+
+
+def g34_gunner(r, radius: float = 32.0):
+    """The tunnel's gunner (00147390, 180 HP; it stands in the way at about (-11, -5, -840) and hit
+    -10 from 23): the shotgun from where the tunnel mouth's walk stops (face it, R1 30 ticks, Square:
+    shotgun_near) until it is dead or the shells are down to 4."""
+    for _ in range(12):
+        sn = r.monitor.read()
+        g = [(math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), hp) for s_, b, hp, p in sn.actors if b == GUNNER and hp > 0]
+        if not g or min(g)[0] > 60 or shells(r) <= 4:
+            return
+        if min(g)[0] > 18.0:
+            p = [p for s_, b, hp, p in sn.actors if b == GUNNER and hp > 0][0]
+            rc.a04_go(r, [(p[0], p[2])], tol=16.0, limit=120)
+            continue
+        shotgun_near(r, {GUNNER}, radius=radius, keep=4, per=8, dy=10.0)
+
+
+def g34_tunnel(r):
+    """The train room's crate stack from the north (a01_crate_crossing: the ledge grab facing -z at
+    (15.4, -706.4), the pull-up, the drop south), the tunnel to the shaft landing (a01_06's paths),
+    door [9] (sub 0's shaft door [12]'s place) facing -z: AREA00 entry 0 (sub 2 since S13)."""
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, [(20, -617), (30, -650), (33, -668), (33, -692), (18, -697)], tol=1.2, limit=400)
+    if how != 'ok':
+        raise RuntimeError('the crate stack not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.approach(r, 15.4, -706.4)
+        rc.face(r, math.pi)
+        rc.use_press(r, lambda row: row['m1F0'] == 8)
+        r.until(lambda row: row['m1F0'] == 0x10, 120)
+        for _ in range(200):
+            r.stick_toward(15.4, -740.0)
+            row = r.step(1)
+            if row['m1F0'] not in (8, 0x10, 0x11) and row['pos'][1] > 20:
+                break
+        for _ in range(300):
+            r.stick_toward(16.5, -745.0)
+            row = r.step(1)
+            if row['pos'][1] < 1.5 and row['m1F0'] not in (0x0B, 0x0F) and row['pos'][2] < -735:
+                break
+        r.set_pad(0)
+        rc.settle(r, 10)
+    if r.rows[-1]['pos'][2] > -730:
+        raise RuntimeError('not south of the crate stack: ' + rc.summary(r.rows[-1]))
+    # a crate (001551B0 at (23, 0, -772.7)) stands in a01_06's line south of the stack: round it west
+    # the tunnel's gunner (00147390, 180 HP) stands at about (-11, -5, -840): a shotgun fight cost 80
+    # health for 7 shells (scout g13_o), so the walk runs past it down the tunnel's east side (x 14)
+    # a second gunner waits near the landing's ramp at about (-21, -60, -1181) (it hit -18 / +35
+    # infection at 15): the walk keeps east (x 15..18) to z -1212, then west along the ramp's foot
+    how = rc.a04_go(r, [(8, -764), (-5, -785), (8, -800), (14, -828), (14, -870), (12, -905), (15, -965),
+                        (7, -975), (3, -988), (5, -1060), (12, -1150), (18, -1178), (15, -1212), (-30, -1214),
+                        (-40.5, -1218), (-40.5, -1255), (-40.5, -1271.5)], tol=1.5, limit=500)
+    if how != 'ok':
+        raise RuntimeError('the shaft landing not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.approach(r, -40.5, -1271.5)
+        rc.face(r, math.pi)
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['area4'][:2] == '00', 3000)
+        rc.next_control_kept(r, 12000, 60)
+        rc.settle(r, 30)
+    if r.rows[-1]['area4'][:2] != '00':
+        raise RuntimeError('not in AREA00: ' + rc.summary(r.rows[-1]))
 S23F = ('_g27_creature', '_g27_items')
+S25A = ('_g31_door14', '_g31_ladder', '_g31_reader9', '_g31_door10', '_g31_items', '_g31_back')
+S25B = ('_g32_conveyor', '_g33_seal', '_g33_door22', '_g34_bridge', '_g34_tunnel')
 
 
 def s22_done(seg, r, s):
@@ -3538,6 +3831,22 @@ SEGMENTS = {
                                   '(heightmap.py), the live pool; scouted hidden (FULL_RUN_PLAN 20); threats.py monitor',
                                   beats(S24D, guard={'rock', 'heal', 'shoot'}),
                                   area_done('01', 'AREA01 sub 1 entry 6'), floor=(60.0, 60.0)),
+    's25a_area01_area22': Segment('s25a_area01_area22', 'S25 (1) AREA01 sub 1 entry 6 -> door [14] -> AREA22: the reader '
+                                  '[9], door [10], booster B and shells -> door [6] -> AREA04 sub 1 entry 1',
+                                  'route_capture a01u_s1 (door [18]\'s Use point), a22_s1 / a22_s2 (SIXTH), a22b_00 / '
+                                  'a22b_01 (EIGHTH) lines; 001576E0 / 001580C0 (C) and SIXTH 2.2 for the reader; the '
+                                  'AREA01 EMCL (heightmap.py: the catwalk railings); scouted hidden (FULL_RUN_PLAN 21); '
+                                  'threats.py monitor',
+                                  beats(S25A, guard={'rock', 'heal', 'melee'}), area_done('04', 'AREA04 sub 1 entry 1'),
+                                  floor=(70.0, 60.0)),
+    's25b_area04_area00': Segment('s25b_area04_area00', 'S25 (2) AREA04 the conveyor -> slider [41] -> AREA02 sub 2, '
+                                  'the seal -> AREA01 sub 1, the drawbridge (B2), the tunnel -> AREA00 sub 2 entry 0',
+                                  'route_capture a04e_01, a02c_00 / a02c_01 (EIGHTEENTH), a01w_s0, a01_06 / a01r_00 '
+                                  '(SECOND, FOURTH) lines; 0x826200 (C) for the bridge; the AREA04 sub-1 / AREA02 / '
+                                  'AREA01 EMCL (heightmap.py), the live pool; scouted hidden (FULL_RUN_PLAN 21); '
+                                  'threats.py monitor',
+                                  beats(S25B, guard={'rock', 'heal'}), area_done('00', 'AREA00 sub 2 entry 0'),
+                                  floor=(50.0, 70.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -3554,4 +3863,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g22_area19_tower', 's21b_area19'), ('g23_area15', 's22_area15'),
         ('g24_area19_door25', 's23a_area19'), ('g25_area03_area04', 's23b_area03_area04'),
         ('g26_area13_hatch62', 's23c_area13'), ('g28_area19_battery24', 's23d2_area19'),
-        ('g29_area19_area04', 's24a_area19_area13'), ('g30_area04_area01', 's24b_area04_area22')]
+        ('g29_area19_area04', 's24a_area19_area13'), ('g30_area04_area01', 's24b_area04_area22'),
+        ('g31_area01_area22', 's25a_area01_area22'), ('g32_area04_area00', 's25b_area04_area00')]
