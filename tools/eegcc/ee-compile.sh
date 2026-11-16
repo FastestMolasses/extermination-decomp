@@ -15,8 +15,11 @@ AS="$P/ee/bin/as"
 # the SIF RPC module func_0010E088 / func_0010EAA0).
 [ "$EE_AS" = "2.96" ] && AS="tools/eegcc/ee-gcc2.96/ee/bin/as"
 TS="${OUT%.o}.s"
+# __mips is defined once, as 3 (a bare -D__mips before it only made cc1 warn
+# "`__mips' redefined" for every unit; the later definition always won, so the
+# objects are the same; docs/PIPELINE_PERF.md).
 qemu-i386 "$CC1" -lang-c -D__GNUC__=2 -Dmips -DMIPSEL -DR5900 -D__mips__ -D__MIPSEL__ -D__R5900__ \
-  -D_MIPSEL -D_R5900 -D__mips -D__MIPSEL -D__R5900 -D__LANGUAGE_C -D_LANGUAGE_C -DLANGUAGE_C \
+  -D_MIPSEL -D_R5900 -D__MIPSEL -D__R5900 -D__LANGUAGE_C -D_LANGUAGE_C -DLANGUAGE_C \
   "-D__SIZE_TYPE__=unsigned int" "-D__PTRDIFF_TYPE__=int" -D__LONG_MAX__=9223372036854775807L \
   -D__mips=3 -D__mips64 -D__mips_eabi -D__mips_single_float \
   "$IN" -G0 -quiet $EXTRA -o "$TS"

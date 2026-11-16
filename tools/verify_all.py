@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -70,10 +71,17 @@ class Stage:
         self.secs = 0.0
 
 
-def container_sh(script: str, timeout: int = 900) -> subprocess.CompletedProcess:
-    """Run a shell script inside the toolchain container, repo bind-mounted."""
+# fill_unmatched's assembler jobs (docs/PIPELINE_PERF.md: 146 s with one job,
+# 32 s with 8, the same objects). VERIFY_FILL_JOBS=1 restores one job.
+FILL_JOBS = int(os.environ.get("VERIFY_FILL_JOBS", "0") or 0) or max(1, min(8, (os.cpu_count() or 4) - 2))
+
+
+def container_sh(script: str, timeout: int = 900, cpus: int | None = None) -> subprocess.CompletedProcess:
+    """Run a shell script inside the toolchain container, repo bind-mounted.
+    cpus: the container's CPU count (the CLI's default is 4)."""
+    extra = ["--cpus", str(cpus), "--memory", "2g"] if cpus and cpus > 1 else []
     return subprocess.run(
-        ["container", "run", "--rm", "-v", f"{ROOT}:/work", "-w", "/work",
+        ["container", "run", "--rm", *extra, "-v", f"{ROOT}:/work", "-w", "/work",
          IMAGE, "sh", "-c", script],
         capture_output=True, text=True, timeout=timeout,
     )
@@ -84,13 +92,16 @@ def container_sh(script: str, timeout: int = 900) -> subprocess.CompletedProcess
 def run_boot_elf(st: Stage) -> None:
     """fill + link inside the container; assert byte-identical loadable region.
 
-    Uses --jobs 1 + --no-fill split because the bind mount intermittently hits
-    EDEADLK under the default parallel copy (documented in PROGRESS.md).
+    The fill ran with --jobs 1 because the bind mount hit EDEADLK under the
+    parallel copy; the cause was iCloud-evicted (dataless) build files, gone
+    since the repo moved to Extermination.nosync (PROGRESS.md, 2026-06-18), so
+    it runs FILL_JOBS wide again (docs/PIPELINE_PERF.md). The retry stays.
     """
     # Retry the fill once on the known intermittent EDEADLK.
     for attempt in range(2):
         r = container_sh(
-            "python3 tools/decomp/fill_unmatched.py --clean --jobs 1 2>&1 | tail -2")
+            f"python3 tools/decomp/fill_unmatched.py --clean --jobs {FILL_JOBS} 2>&1 | tail -2",
+            cpus=FILL_JOBS)
         if "Resource deadlock" not in r.stdout:
             break
         time.sleep(1)

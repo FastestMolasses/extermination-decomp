@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -88,10 +89,23 @@ def units() -> list[str]:
     return sorted(out)
 
 
-def container(script: str) -> None:
-    """Run a shell script inside the toolchain container, repo bind-mounted."""
+# Parallel compile/assemble jobs (docs/PIPELINE_PERF.md): the units are
+# independent, each writes only its own object (ee-compile.sh's temporary .s
+# is per output), so they run JOBS at a time in one container.
+# EXTERM_BUILD_JOBS=1 restores the one-at-a-time chunked run.
+JOBS = int(os.environ.get("EXTERM_BUILD_JOBS", "0") or 0) or max(1, min(8, (os.cpu_count() or 4) - 2))
+
+
+def container(script: str, cpus: int | None = None) -> None:
+    """Run a shell script inside the toolchain container, repo bind-mounted.
+    cpus: the container's CPU count (the CLI's default is 4)."""
+    extra = ["--cpus", str(cpus), "--memory", "2g"] if cpus and cpus > 1 else []
+    # An empty MWCIncludes silences mwcc's two-line "Environment variable
+    # 'MWCIncludes' not found" warning, printed once per unit (4,300 of a
+    # build's 6,700 log lines); the objects are the same (docs/PIPELINE_PERF.md).
+    script = f"mkdir -p build/.mwcincludes; export MWCIncludes=build/.mwcincludes; {script}"
     subprocess.run(
-        ["container", "run", "--rm", "-v", f"{ROOT}:/work", "-w", "/work",
+        ["container", "run", "--rm", *extra, "-v", f"{ROOT}:/work", "-w", "/work",
          IMAGE, "sh", "-c", script],
         check=True,
     )
@@ -530,6 +544,18 @@ def _run_chunked(setup: str, cmds: list[str]) -> None:
     syntax mwcc rejects) doesn't kill the whole batch — the link step's
     fill_unmatched.py falls back to the splat-assembled .s for missing .o files.
     """
+    if JOBS > 1 and cmds:
+        # One container, JOBS commands at a time; the list goes through a
+        # file, so there is no argument-length limit and no CHUNK batching.
+        BUILD.mkdir(exist_ok=True)
+        listing = BUILD / f".build_cmds_{os.getpid()}.txt"
+        listing.write_text("\n".join(cmds) + "\n")
+        try:
+            container(f"{setup}; tr '\\n' '\\0' < build/{listing.name} "
+                      f"| xargs -0 -n 1 -P {JOBS} sh -c; true", cpus=JOBS)
+        finally:
+            listing.unlink()
+        return
     for i in range(0, len(cmds), CHUNK):
         batch = cmds[i:i + CHUNK]
         container("; ".join([setup, *batch]) + "; true")

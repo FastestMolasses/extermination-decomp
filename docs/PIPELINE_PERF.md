@@ -1,0 +1,215 @@
+# Pipeline performance: where the time, memory and tokens go
+
+Lane PIPE-1, 2026-11-16. M1 Pro (8 performance + 2 efficiency cores, 32 GB).
+Every figure below is measured unless it says "estimate". The host was busy
+during all runs (load average 8-17: the GUIDED-2 emulator lane, the P14c port
+lane, fileproviderd), so wall times are upper bounds. Scratch receipts were
+in `build/pipe1/` (removed at the end of the lane).
+
+## 1. Measured, per stage
+
+| Stage | Representative run | Wall | CPU (user+sys) | Peak memory | Output |
+|---|---|---|---|---|---|
+| Decomp build | `tools/decomp/build.py build`, 2,765 units, before | 625 s | in the container VM (one core busy) | VM ~0.8 GB | 6,894 lines, 297 KB |
+| | after (8 jobs, quiet) | **140-184 s** | VM, 8 cores | VM ~0.8 GB | **1,146 lines, 47 KB** |
+| Decomp gate | `tools/verify_all.py`, before | 155 s (boot-elf stage 146 s) | | 90 MB host | 18 lines |
+| | after (fill 8 jobs) | **91 s** (boot-elf 82 s: fill ~32 s, `link.py` ~50 s by difference) | | | |
+| Port build | `make all`, clean, before | 73 s, one core (one clang command for ~450 files) | 67 s | | |
+| | `make -j8 INC=1 all` clean / one `.c` edited / one header | **14-23 s / 0.3-0.5 s / 3.7 s** | 98 s / - / 11 s | | |
+| Oracle (quick run) | `test_level10_port_reference.py` | 3.5-4.6 s | 8.8 s | 1.1 GB per process; 4.7 GB summed over its workers | 28 lines |
+| | `test_level14_port_reference.py` | 6.3-10 s | 16 s | 3.9-6.1 GB summed (8 jobs) | 70 lines |
+| | `test_level13_port_reference.py` | 4.0 s | 11 s | 0.9 GB per process | 40 lines |
+| | `test_player_slide_reference.py` | 5-7 s | 23 s | 5.3 GB summed (8 jobs) | 2 lines |
+| | `test_player_fall_reference.py` | 2.0 s | 3.8 s | 0.2 GB | 2 lines |
+| Port checks | `EM_STARTUP_TEST=newgame-control` | 11 s | 12 s | 0.74 GB | 59 lines |
+| | `make test-level-smoke` (default, to battery) | 72 s | 127 s | 0.82 GB | 52 lines |
+| | `tools/watch_takes.py --check test1` (17,212 ticks) | 108 s = 159 ticks/s | 132 s | 0.83 GB | 86 lines |
+| | `watch_takes --check run1` (170,833 ticks) | ~18 min (estimate from test1's rate) | | | |
+| Captures | fork closed loop as the guided run drives it | ~91 ticks/s hidden, ~26 visible, 12.9 with the frame limiter (lane measurements) | ~1 core | | |
+| | the fork's own ceiling (fork `extermination/docs/PERFORMANCE.md`) | 212 ticks/s `run {ticks:1}` only; 197 with one read; 279 vsyncs/s free run | | | |
+| Lane setup | `tools/worktree_link.py` (port, new) | 0.2 s for 1,281 links (was by hand) | | | |
+
+Notes:
+- The oracle quick runs are seconds, not minutes: the 19-minute figure quoted
+  for `test_level10_port_reference` does not reproduce on port main 13479d8d
+  (598 cases 2.4 s serial, hook contract 167 sites 4 s serial, whole default
+  run 3.5-4.6 s). Long oracle times are `EM_TEST_FULL=1` and mutation sweeps.
+- "Summed" memory adds every worker's RSS, which counts copy-on-write pages
+  shared with the parent once per process: an upper bound.
+- `watch_takes`' run is one core bound: a `sample` of the port during test1
+  shows the main thread busy 100 % of the time, about 49 % of it under the
+  render path `em_render_001D1EA0` (VU1 programs, VIF, GIF packet building)
+  although the headless raster skip is on; the GS workers are idle.
+- The Python oracle (`test_player_slide_reference`, serial, cProfile): 44 % of
+  self time in `ee_float_model.py` (`vu_lane` and its helpers: 26M `_exp`,
+  10M `_is_nan` calls), 44 % in the interpreter (`execute`, `run`, `load`,
+  `branch`, `_where`), 9 % builtins.
+
+## 2. Bottlenecks, ranked by time saved x how often it runs
+
+1. **LLM context, not CPU, is the largest cost** (section 5). Every lane turn
+   re-reads its whole context; 86 % of the input-side tokens were spent in
+   turns above 200k tokens.
+2. **Port build on every edit (73 s, one core).** Every port lane rebuilds
+   after each change, dozens of times a day. Done: `INC=1` (opt-in; making it
+   the default needs the user, below).
+3. **Closed-loop captures (91 of the fork's ~200 ticks/s).** The guided run
+   and route captures step one tick per request and add 3-5 round trips per
+   tick (section 3).
+4. **Take checks (`watch_takes --check run1`, ~18 min).** Main-thread bound,
+   about half in rendering that a position check does not look at.
+5. **Decomp build + gate (10.4 + 2.6 min).** Done: 2.3-3.1 + 1.5 min;
+   incremental compile is next.
+
+Lower: oracle quick runs (seconds; the Python core matters only for
+`EM_TEST_FULL=1` and mutation sweeps), lane setup (done).
+
+## 3. Plans
+
+**P1. Port build default (user decision).** `make -j8 INC=1 all` gives the
+same executable (cmp) in 0.3-0.5 s after an edit. Making it the default
+changes the port CLAUDE.md private-build recipe
+(`make -n -B all | grep -- '-o build/extermination'`), which with per-object
+rules would print a link line over objects a lane did not build; lanes in
+their own worktrees no longer need that recipe. Proposed CLAUDE.md text:
+"Build with `make -j8 INC=1 all`; a private build in a shared checkout:
+`make -j8 INC=1 BIN=build/<lane>/extermination MAC_OBJ_DIR=build/<lane>/obj all`;
+a new worktree: `python3 tools/worktree_link.py`." Owner: the orchestrator with
+the user's OK. Risk: none to the output (byte-identical); lanes must use `-j8`.
+
+**P2. Fork: one request per tick (fork lane, firewall applies).** Today a
+step is `pad_set` (when the pad changes) + a PINE read of the frame counter +
+`run {until:{ticks:1}}` + a second counter read + the sampler's PINE read +
+the threat monitor's PINE read: 4-6 round trips, ~11 ms a tick. Features, in
+order of gain per effort:
+- `step` = {pad?, run ticks N, reads [[addr, len]...]} returning the stop and
+  the blobs (the roadmap's F3 `batch` would also do): ~91 -> ~190 ticks/s
+  (the fork's 197/212 ceiling), 2x on every closed-loop capture.
+- a held-pad run to a memory predicate (the memwatch/probe machinery plus a
+  pad schedule): the guided run's `until(pred)` and idle stretches at near
+  free-run speed (279 vsyncs/s), ~3x on those stretches.
+- shared-memory reads (an mmap of EE RAM): reads at memcpy cost.
+Decomp side meanwhile (a capture-tools lane, after GUIDED-2 stops):
+`pcsx2_session.ForkSession.step` reads the counter before and after every
+tick; reading it once (after) and comparing with the previous tick saves one
+round trip, ~10-15 % (estimate), behaviour unchanged.
+
+**P3. Take checks without the render path (port lane, medium risk).** A
+check-mode switch that skips the VU1 render programs and packet building when
+nothing reads the picture, as the headless raster skip already does for the
+raster. It must first be proven that no game-read state comes from that path:
+equal full-state digests per tick over test1, run1 and the level smoke with
+and without the switch, as an oracle-style test. Gain: up to ~1.9x on
+`watch_takes --check` (run1 ~18 -> ~10 min, estimate). Independent takes can
+also run side by side (one core and ~0.83 GB each).
+
+**P4. Decomp incremental compile (decomp tools lane, medium risk).** Skip a
+unit whose inputs are unchanged: a hash of `src/<unit>.c`, its includes, the
+per-file flags and compiler, the TU_STATIC callees and `build/.asmnorm`
+inputs, keyed to the post-processed object (`inject_relocs`, renormalize and
+`rel_order` rewrite objects in place, so the cache must store the final
+bytes). A matching iteration then rebuilds a handful of units: seconds
+instead of 2-3 min. Verify with a clean build diff of `build/obj` and
+`build/expected` (as done for the parallel build). Also profile `link.py`
+(~50 s of the gate).
+
+**P5. Python oracle core (oracle tools lane, low risk, for full sweeps).**
+- A C version of `ee_float_model` behind the same functions, checked bit for
+  bit against the Python model over every unary input and random plus edge
+  pairs: the float half becomes ~20x cheaper, ~1.7x overall (estimate).
+- A decode cache in `EE.run` (per (pc, word): a pre-decoded tuple or a bound
+  handler instead of re-splitting fields every step): ~1.5-2x on the other
+  half (estimate). Together ~3x.
+- PyPy: not recommended (the harnesses drive native modules through ctypes
+  callbacks).
+- Shared images: the EE copies the 32 MiB capture per instance
+  (`bytearray(ram)`); an `mmap` of the capture with `ACCESS_COPY` shares the
+  page cache and saves the copy (~32 MiB and 5-10 ms per case).
+
+## 4. Resources: CPU and memory per job
+
+- **Oracle workers over-parallelize.** `reference_mode.parallel_map` defaults
+  to 8 forked workers whatever the test or the load. Measured on the loaded
+  host: `test_level14` 2 jobs 9.4 s / 2.3 GB, 8 jobs 10.2 s / 6.1 GB;
+  `test_player_slide` 2 / 4 / 8 jobs 12.8 / 10.6 / 7.2 s and 1.9 / 3.2 / 5.3 GB.
+  Proposals: lanes running beside other lanes set `EM_TEST_JOBS=4`; tests
+  whose cases are short (level10/13/14) cap their own jobs (no wall loss,
+  -2 to -4 GB); `reference_mode` caps jobs by `os.getloadavg()` (a later
+  change in a lane that owns the oracle harness; results do not depend on the
+  job count, they come back in case order).
+- **Per-case images.** level10's `Images` keeps four 32 MiB images per worker
+  and its parent holds every captured beat (1.1 GB in one process). An mmap
+  of the capture files (read-only, copy-on-write) would share them between
+  workers and lanes.
+- **Containers.** The decomp build now asks for `--cpus 8 --memory 2g` for
+  the length of the build only; the container service was off before this
+  lane and is stopped again after it.
+- **Emulator.** One fork instance uses about one core hidden; visible runs
+  cost ~3.5x the ticks per second.
+- Not measured here: the 211 MB module pack exporter, the emulator's RSS.
+
+## 5. LLM compute per unit of work
+
+Measured from the local Claude Code transcripts of the last 14 days (356
+transcripts, 59,666 assistant turns):
+
+| Measure | Value |
+|---|---|
+| Input-side tokens | 20.9 B (97 % cache reads, 605 M cache writes, 0.1 M uncached) |
+| Output tokens | 48.9 M |
+| Weighted cost share (cache read 0.1, cache write 1.25, output 5 x input) | cache reads 67 %, cache writes 25 %, output 8 % |
+| Model | 99.6 % of turns on Opus |
+| Context per turn | median 271k, p90 753k, p99 940k tokens; main sessions median 444k, subagents 224k |
+| Turns above 200k context | 61 % of turns, 86 % of input-side tokens |
+| Cache rewrites | 1,010 turns wrote >50k tokens each (a cache that expired during a long wait, or a resumed session): 77 % of all cache writes, ~19 % of total cost |
+| Tool output into context | Bash 69 M characters (sed 25 M, grep 14 M, cat 13 M, python 6 M); `route_capture.py`, level smokes, `mid_route_beats.py` ~1 M characters each |
+| Always-loaded context | the two CLAUDE.md files + MEMORY.md, ~11k tokens on every turn |
+
+Doc sizes (tokens ~ bytes / 4): decomp FINDINGS.md 262k, PROGRESS.md 132k,
+FUNCTIONS.csv 37k, HANDOFF.md 31k, PCSX2_FORK.md 27k, FULL_RUN_PLAN.md 19k;
+port FIRST_LEVEL_CENSUS.md 158k, LEVEL_READINESS.md 91k, FIRST_LEVEL_AUDIT.md
+67k, PERFORMANCE.md 58k. A brief that says "read HANDOFF, PCSX2_FORK and
+PERFORMANCE" can put ~115k tokens into a lane before it starts, and every one
+of them is paid again on each later turn.
+
+What to change, by expected saving:
+1. **Short lanes, fresh context.** Cost per turn grows with context; a lane
+   that hands off at ~250k with a 2-3k-token digest and continues fresh pays
+   roughly 40 % less than one that runs on to 600k+ (estimate from the
+   distribution). The orchestrator (median 444k) delegates reading and keeps
+   only conclusions.
+2. **No waits longer than the 5-minute cache life on a large context.** A
+   wait on a 10-minute build re-writes the whole context afterwards; the
+   faster builds above remove most of these. Long waits go to a small
+   subagent that reports one line.
+3. **Quiet tools.** Tools print a verdict and a path to the full log. Done:
+   the decomp build log 6,894 -> 1,146 lines. Next: `route_capture.py`,
+   `mid_route_beats.py`, the level smokes (print failing rows only); lanes
+   use `| tail -n 20`, `grep -c`, `wc -l` instead of `cat`.
+4. **Digests instead of whole docs.** A `docs/INDEX.md` per repo (one line per
+   doc: what question it answers, its size, the sections worth reading); a
+   HANDOFF capped at ~3k tokens (only the current state; history moves to
+   PROGRESS); MEMORY.md's index trimmed from 13.8 KB; briefs that name the
+   section to read (`grep -n '^## ' doc`, then `sed -n` that range).
+5. **Model tiers.** Today everything runs on Opus.
+   - haiku: running a test or gate and reporting the verdict lines, worktree
+     setup and cleanup, conflict-free merges, log triage, doc index refresh.
+   - sonnet: the one-function matching agents (scored by objdiff, a
+     self-contained brief), exporter runs, census and FUNCTIONS.csv
+     reconciliation, doc edits from given findings.
+   - opus: fidelity decisions, oracle design, new reverse engineering, route
+     planning, the orchestrator.
+   Measure the tiers on a known batch (e.g. ten matched functions re-done from
+   their NEARMISS state) before switching a lane type.
+
+## 6. Done in this lane
+
+| Change | Where | Evidence of equal output |
+|---|---|---|
+| Decomp build runs units 8 at a time in one container (`EXTERM_BUILD_JOBS=1` restores serial); empty `MWCIncludes`; one `__mips` define in `ee-compile.sh` | `tools/decomp/build.py`, `tools/eegcc/ee-compile.sh` | `diff -r` of `build/obj` and `build/expected` against the serial build: all 2,765 units identical; 625 s -> 140-184 s; log 6,894 -> 1,146 lines |
+| Gate fill with 8 jobs (`VERIFY_FILL_JOBS=1` restores one); the old `--jobs 1` guarded an EDEADLK caused by iCloud-evicted files, gone since the move to `.nosync` | `tools/verify_all.py` | `build/filler` identical (3,011 objects); all six stages PASS (boot ELF byte-identical, 19/19 overlays, 2,763/2,765 functions); 155 s -> 91 s |
+| Opt-in incremental port build `INC=1` | port `Makefile`, branch `pipe1` | `cmp` of `build/extermination`: identical |
+| `tools/worktree_link.py` | port, branch `pipe1` | the same 1,279 asset links as port-p14c's hand-made mirror |
+
+Recommended next lanes, in order: P1 (a user decision, minutes), a quiet-output
+pass on the capture and smoke tools, P2 (fork lane), P3 (port lane), P4, P5.
