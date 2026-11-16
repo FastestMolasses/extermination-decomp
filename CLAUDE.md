@@ -189,7 +189,7 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
 - `tools/verify_all.py` — six-stage gate (boot ELF byte-identical, 19/19
   overlays, matched_code floor, glTF, anim self-test, GS offset). Its `match`
   stage measures whatever is already in `build/obj` + `build/expected`: run
-  `tools/decomp/build.py build` (~7 min) first before quoting counts or judging
+  `tools/decomp/build.py build` first (incremental since 2026-11-16: ~2 min cold, seconds when little changed; `--force` rebuilds all; run the gate with `.venv/bin/python tools/verify_all.py`, ~1 min) before quoting counts or judging
   a build-config change (fresh baseline 2026-09-23: 2149/2210 units, 98.60%; jump-table
   dispatchers link from C since local .rodata pinning, tools/decomp/rodata_pin.py).
 - Promotions go through `tools/match/integrate_nearmiss.py` (guards) and
