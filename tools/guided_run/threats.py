@@ -148,6 +148,8 @@ class Monitor:
         if self.last is not None and sn.inf > self.last.inf + 0.01:
             self.log('infected', inf=round(sn.inf, 1), at=[round(v) for v in sn.pos],
                      near=[(POLICY[b][0], round(d, 1)) for d, _s, b, _h, _p in self.threats(sn)[:3]])
+        if self.last is not None and sn.action != self.last.action and (sn.action >= 0x30 or self.last.action >= 0x30):
+            self.log('action', a=hex(sn.action), was=hex(self.last.action))
         self.min_hp = sn.hp if self.min_hp is None else min(self.min_hp, sn.hp)
         near = {t[1]: t[0] for t in self.threats(sn)}
         for slot, d in near.items():

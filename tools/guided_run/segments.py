@@ -119,12 +119,23 @@ def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
     lead_in: neutral ticks first (after the opening the player cannot move until
     about 72 ticks past first control, measured: a walk started earlier reads as
     stuck)."""
-    table = {n: fn for n, _src, fn in rc.BEATS + rc.BR_BEATS + rc.A01_BEATS + rc.A00_BEATS + rc.A01R_BEATS
-             + rc.A02_BEATS + rc.A04_BEATS + rc.A22_BEATS + rc.A01U_BEATS}
+    table = {}
+    for _name in dir(rc):                    # every route group's beat list (BEATS, A01_BEATS, ...)
+        group = getattr(rc, _name)
+        if _name.endswith('BEATS') and isinstance(group, list):
+            table.update({b[0]: b[2] for b in group if isinstance(b, tuple) and len(b) == 3 and callable(b[2])})
     table['_settle'] = settle_beat
     table['_plateau_to_crevice'] = plateau_to_crevice
     table['_a01_out'] = a01_out
     table['_a00_cage_door'] = a00_cage_door
+    table['_a02_tag5'] = a02_tag5
+    table['_a02_panel'] = a02_panel
+    table['_a06_booster'] = a06_booster
+    table['_a06_south'] = a06_south
+    table['_a04b_shotgun'] = a04b_shotgun
+    table['_a04b_room_items'] = a04b_room_items
+    table['_a04b_fight'] = a04b_fight
+    table['_a04b_drop'] = a04b_drop
 
     def run(seg, r, info):
         names = variants[min(seg.attempt, len(variants) - 1)]
@@ -178,6 +189,185 @@ def a00_cage_door(r):
     rc.walk_path(r, [(209.5, -1681.5)], tol=1.0, limit=600)
     r.set_pad(0)
     rc.settle(r, 10)
+
+
+def nearest_bug(r) -> float:
+    """The distance to the nearest live bug / leaping bug / worm (the monitor's last read)."""
+    from threats import POLICY
+    sn = r.monitor.last
+    if sn is None:
+        return 1e9
+    d = [math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]) for _s, b, hp, p in sn.actors
+         if POLICY[b][2] == 'melee' and hp > 0 and abs(p[1] - sn.pos[1]) < 12]
+    return min(d) if d else 1e9
+
+
+def clear_bugs(r, radius: float = 14.0, quiet: int = 40, limit: int = 600) -> None:
+    """Stand (the monitor melees what comes into reach) until no bug has been within
+    `radius` for `quiet` ticks, or `limit` ticks: before a Use that a bite would take."""
+    calm = 0
+    with r.guarded(allow={'rock', 'melee'}):
+        for _ in range(limit):
+            r.set_pad(0)
+            r.step(1)
+            calm = calm + 1 if nearest_bug(r) > radius else 0
+            if calm >= quiet:
+                break
+
+
+def a02_tag5(r):
+    """Dog tag 5 (AREA02 sub 0 g[17], (316, 15.9, 96.4); FULL_RUN_PLAN 4) from a02_03's end on
+    the east platform (y 15): north up the lane between the crate stacks (EMCL height map, x
+    310..320; scouted hidden from a02_03's fork_refs end, 2026-11-16: taken, C64 0x31), Use
+    facing +z from (316, 93.4), the page closed with Triangle; back south to (314, 48)."""
+    rc.use_a02_sampler(r)
+    rc.walk_path(r, [(314, 46), (316, 70), (316, 88)], tol=1.2, limit=400)
+    r.set_pad(0)
+    clear_bugs(r, 12.0, 30, 300)
+    with r.calm():
+        rc.approach(r, 316.0, 93.4)
+        rc.face(r, 0.0)
+        tags0 = r.s.read(0x810C90, 16)[5]
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03', 900)
+        r.idle(90)
+        r.press('TRIANGLE', 2)
+        r.until(rc.in_control, 900)
+        rc.settle(r, 10)
+    if r.s.read(0x810C90, 16)[5] == tags0:
+        raise RuntimeError('dog tag 5 not taken: ' + rc.summary(r.rows[-1]))
+    rc.walk_path(r, [(316, 70), (314, 48)], tol=1.5, limit=400)
+    r.set_pad(0)
+
+
+def a02_panel(r):
+    """a02_04_panel with the bugs cleared before the Use: its walk, then up to five rounds of
+    (stand while the monitor melees any bug within 14, then calm: approach, face, Use, the
+    battery prompt's Yes). Two dry runs (2026-11-16) failed the Use with a bug biting at
+    (428, 15, 94) while the monitor's melee turned the player."""
+    rc.use_a02_sampler(r)
+    rc.walk_path(r, [(330, 45), (380, 55), (425, 58), (425, 88)], tol=1.5, limit=300)
+    r.set_pad(0)
+    rc.settle(r, 5)
+    for attempt in range(5):
+        clear_bugs(r)
+        try:
+            with r.calm():
+                rc.approach(r, 424.5, 94.0)
+                for _ in range(6):
+                    try:
+                        rc.face(r, 0.0)
+                        break
+                    except TimeoutError:
+                        if r.rows[-1]['m1F0'] not in rc.A04_GRABS:
+                            raise
+                        rc.a04_shake(r)
+                        r.until(rc.in_control, 1200)
+                        rc.approach(r, 424.5, 94.0)
+                rc.use_press(r, lambda row: not rc.in_control(row))
+                rc.next_prompt_yes(r)
+            break
+        except (TimeoutError, RuntimeError):
+            if attempt == 4:
+                raise
+            r.set_pad(0)
+            r.until(rc.in_control, 1500)
+    rc.next_control_kept(r, 3000, 60)
+    rc.settle(r, 10)
+    if r.rows[-1]['locks'][6:8] != '08':
+        raise RuntimeError('D_00810841[2] bit 3 not set: ' + rc.summary(r.rows[-1]))
+
+
+def take_item(r, x: float, z: float, yaw: float, what: str, require: bool = False) -> bool:
+    """Calm: approach (x, z), face `yaw`, Use (a04_use: a grab's press is retried), close the
+    item page with Triangle. True when the inventory changed."""
+    inv0 = r.s.read(0x810C60, 0x60)
+    with r.calm():
+        rc.a04_use(r, x, z, yaw, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03' or rc.in_control(row), 900)
+        if not rc.in_control(r.rows[-1]):
+            r.idle(90)
+            r.press('TRIANGLE', 2)
+            r.until(rc.in_control, 900)
+        rc.settle(r, 10)
+    got = r.s.read(0x810C60, 0x60) != inv0
+    if require and not got:
+        raise RuntimeError(f'{what} not taken: ' + rc.summary(r.rows[-1]))
+    return got
+
+
+def a06_booster(r):
+    """Inside the keypad room after a06_02: g[2], booster A (C64 0x21) at (-343.7, 60, -674.5) by
+    the room's south wall (EMCL: room floor x -348..-320, z -672..-628): Use facing -z."""
+    rc.use_a06_sampler(r)
+    rc.a04_go(r, [(-332, -662), (-343.7, -668)])
+    take_item(r, -343.7, -671.0, math.pi, 'booster A g[2]')
+    rc.a06_settle(r, 5)
+
+
+def a06_south(r):
+    """From door [2]'s outside (entry 2): g[8], an MTS vaccine at (-366.3, 60.4, -652) in the
+    west corridor (Use facing -x), then dog tag 4 (g[4], (-304.1, 60.2, -684.5)) at the east end
+    of the corridor south of the room (EMCL: floor 60 over x -356..-300, z -700..-682; west
+    corridor x -368..-356): Use facing +z; back to (-362, -654) for a06b_00."""
+    rc.use_a06_sampler(r)
+    rc.a04_go(r, [(-362, -652)])
+    take_item(r, -362.8, -652.0, -math.pi / 2, 'MTS vaccine g[8]')
+    rc.a04_go(r, [(-362, -670), (-362, -692), (-330, -692), (-305, -690)])
+    take_item(r, -304.1, -688.0, 0.0, 'dog tag 4 g[4]')
+    rc.a04_go(r, [(-330, -692), (-362, -692), (-362, -670), (-362, -654)])
+    rc.a06_settle(r, 5)
+
+
+def boss_module():
+    """The port's tools/capture_boss_fight.py (our own fork recording of the first boss fight,
+    2026-10-30: beat_shotgun, beat_fight_shotgun, beat_drop), imported for its beat functions."""
+    port_tools = Path(__file__).resolve().parents[3] / 'extermination-port/tools'
+    if str(port_tools) not in sys.path:
+        sys.path.insert(0, str(port_tools))
+    import capture_boss_fight as cbf
+    return cbf
+
+
+def a04b_shotgun(r):
+    """The SHOTGUN UNIT (s0 g[4], (416.1, 15, 102.2)) from a04b_01's end: the take, the V.U.R.S.
+    page, fitted (capture_boss_fight.beat_shotgun; D_00810CA6 = 1)."""
+    with r.calm():
+        boss_module().beat_shotgun(r)
+
+
+def a04b_room_items(r):
+    """Door [45]'s room (overview deferred group 0x826930; EMCL height map): the zoom scope g[2]
+    at (434.1, 15, 79.8) in the pocket south of the wall z 83..86 (Use facing +z), the shells g[7]
+    at (467.5, 22.5, 54.6) on the box x 466..472 (Use facing +x from its west side)."""
+    rc.use_a04b_sampler(r)
+    rc.a04_go(r, [(412, 74), (434.1, 74)])
+    take_item(r, 434.1, 76.0, 0.0, 'zoom scope g[2]')
+    rc.a04_go(r, [(455, 72), (462.5, 60), (462.5, 56)])
+    take_item(r, 462.8, 56.0, math.pi / 2, 'shells g[7]')
+    rc.a04_go(r, [(455, 70)])
+    r.set_pad(0)
+
+
+def a04b_fight(r):
+    """The storage creature (0012E3A0, 200 HP) from a04b_03's end: R1 and Square (the shotgun)
+    every 50 ticks until it dies, [3]'s second stage, control (capture_boss_fight's
+    beat_fight_shotgun; FULL_RUN_PLAN 3.3). The monitor watches only."""
+    cbf = boss_module()
+    sn = r.monitor.last
+    if sn is not None and sn.hp < 80 and (sn.heal_a or sn.heal_b):
+        r.monitor.heal(r, sn)                 # rule 3.1.6: a boss at full health
+    with r.calm():
+        cbf.beat_fight_shotgun(r)
+
+
+def a04b_drop(r):
+    """The creature's drop (dog tag 1 at (544.9, 55, 255.7)), then the lift [51] to AREA13
+    (capture_boss_fight's beat_drop, route_capture a04b_04_lift)."""
+    cbf = boss_module()
+    with r.calm():
+        cbf.beat_drop(r)
+        cbf.beat_lift(r)
 
 
 def plateau_to_crevice(r):
@@ -278,8 +468,8 @@ def s04_done(seg, r, s):
 # FULL_RUN_PLAN section 11 has the options. Dog tag 5 (AREA02 sub 0 g[17] at (316, 15.9,
 # 96.4)) is not on the played line: scouting pending.
 S05 = ('a01r_00_to_train_room', 'a01r_01_event', 'a01r_s0_pickup', 'a01r_02_bridge', 'a01r_03_door16',
-       'a02_00_duct', 'a02_01_switch', 'a02_02_ladder_escape', 'a02_03_over_wreck', 'a02_04_panel',
-       'a02_05_progression_exit')
+       'a02_s0_mts_bed', 'a02_00_duct', 'a02_01_switch', 'a02_02_ladder_escape', 'a02_03_over_wreck', '_a02_tag5',
+       '_a02_panel', 'a02_05_progression_exit')
 S05_MAIN = tuple(n for n in S05 if n != 'a01r_s0_pickup')
 
 
@@ -291,12 +481,37 @@ def s05_done(seg, r, s):
 
 # S06, AREA04 sub 0, storage's first visit (FIFTH_LEVEL_ROUTE.md a04_00..05 with the store
 # room's shelf pickup a04_s2), to AREA22.
+# The crate cluster east of the arrival (crates [6], [9], [11], [12], [15], [16], [20], [25] round three
+# generator pads [83], [84], [87]) holds recovery A g[5]; recovery A g[3] is in crate [17] and the
+# AREA22 shells g[3] / vaccine g[1] in crates [4] / [5] (overview placements 0x1551B0 at the items'
+# positions): left out. A scout (2026-11-16, from g05's end) walked toward g[5]: a bug on the back
+# (0x3B) at (460, 329), then bites (0x3E) during every melee swing (0x36) as the pads kept spawning
+# bugs, infection 40 -> 90 in 800 ticks; the S06 dry run with the detour ended at 44 / 100.
 S06 = ('a04_00_door45_event', 'a04_01_door40', 'a04_s2_pickup', 'a04_02_console', 'a04_03_back_to_hall',
        'a04_04_conveyor', 'a04_05_progression_exit')
 S06_MAIN = tuple(n for n in S06 if n != 'a04_s2_pickup')
 # S07, AREA22 -> AREA01's upper floor -> AREA06 (SIXTH_LEVEL_ROUTE.md a22_00..02, SEVENTH a01u_00..02).
 S07 = ('a22_00_door7', 'a22_01_corridor', 'a22_02_progression_exit', 'a01u_00_gap_jump', 'a01u_01_catwalk_event',
        'a01u_02_progression_exit')
+
+
+# S08, AREA06 (SEVENTH_LEVEL_ROUTE.md a06_00..03, EIGHTH a06b_00..01): the beam, the crate and door
+# [2], the keypad (D_00810845 bit 5), out, then not the beam's collapse: the running jump over its
+# quad back east and door [1] to AREA01 entry 7. Pickups added (overview deferred group 0x826000):
+# booster A g[2], the vaccine g[8], dog tag 4 g[4] (recovery A g[10] is in crate [32]: left out).
+S08 = ('a06_00_beam', 'a06_01_crate_door2', 'a06_02_keypad', '_a06_booster', 'a06_03_room_out',
+       '_a06_south', 'a06b_00_trigger_jump', 'a06b_01_door1')
+S08_MAIN = ('a06_00_beam', 'a06_01_crate_door2', 'a06_02_keypad', 'a06_03_room_out', '_a06_south',
+            'a06b_00_trigger_jump', 'a06b_01_door1')
+
+
+# S09, AREA01 -> AREA22 -> AREA04 sub 0 (storage, second visit) -> AREA13 (EIGHTH_LEVEL_ROUTE.md
+# a01v_00..02, a22b_00..01, a04b_00..03) with the boss fight recorded on the fork
+# (capture_boss_fight.py's shotgun group g0..g5): the shotgun, the zoom scope and shells behind
+# door [45], the NPC's card, the reader, the creature killed (dog tag 1 drops), the lift.
+S09 = ('a01v_00_catwalk_east', 'a01v_01_gap_jump', 'a01v_02_door18', 'a22b_00_to_door7', 'a22b_01_door6',
+       'a04b_00_door45', 'a04b_01_npc', '_a04b_shotgun', '_a04b_room_items', 'a04b_02_door45_out',
+       'a04b_03_reader', '_a04b_fight', '_a04b_drop')
 
 
 def area_done(area_hex: str, what: str):
@@ -327,19 +542,31 @@ SEGMENTS = {
                                  'route_capture A01R_BEATS + A02_BEATS (FOURTH_LEVEL_ROUTE.md a01r_00..03, '
                                  's0, a02_00..05); threats.py monitor',
                                  beats(S05, S05_MAIN, guard={'rock', 'melee', 'heal'}), s05_done,
-                                 floor=(80.0, 30.0)),
+                                 floor=(70.0, 60.0)),
     's06_area04': Segment('s06_area04', 'S06 AREA04 sub 0, storage (first visit)',
                           'route_capture A04_BEATS (FIFTH_LEVEL_ROUTE.md a04_00..05, s2); threats.py monitor',
                           beats(S06, S06_MAIN, guard={'rock', 'melee', 'heal'}), area_done('16', 'the AREA22 arrival'),
-                          floor=(70.0, 40.0)),
+                          floor=(60.0, 70.0)),
     's07_area22_area06': Segment('s07_area22_area06', 'S07 AREA22 -> AREA01 upper floor -> AREA06',
                                  'route_capture A22_BEATS + A01U_BEATS (SIXTH a22_00..02, SEVENTH a01u_00..02); '
                                  'threats.py monitor',
                                  beats(S07, guard={'rock', 'melee', 'heal'}), area_done('06', 'the AREA06 arrival'),
-                                 floor=(70.0, 40.0)),
+                                 floor=(60.0, 70.0)),
+    's08_area06': Segment('s08_area06', 'S08 AREA06, the command centre',
+                          'route_capture A06_BEATS + A06B_BEATS (SEVENTH a06_00..03, EIGHTH a06b_00..01); '
+                          'pickups: area_overview deferred group 0x826000 + EMCL height map; threats.py monitor',
+                          beats(S08, S08_MAIN, guard={'rock', 'melee', 'heal'}), area_done('01', 'AREA01 entry 7'),
+                          floor=(60.0, 70.0)),
+    's09_storage_boss': Segment('s09_storage_boss', 'S09 AREA01 -> AREA22 -> AREA04 storage boss -> AREA13',
+                                'route_capture A01V/A22B/A04B_BEATS (EIGHTH a01v_00..02, a22b_00..01, a04b_00..03); '
+                                'the port\'s capture_boss_fight.py shotgun beats (fork recording 2026-10-30); '
+                                'pickups: area_overview group 0x826930 + EMCL; threats.py monitor',
+                                beats(S09, guard={'rock', 'melee', 'heal'}), area_done('0d', 'the AREA13 arrival'),
+                                floor=(50.0, 80.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
 PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11'), ('g03_area01', 's03_area01'),
         ('g04_area00', 's04_area00'), ('g05_area02', 's05_area01_area02'),
-        ('g06_area04', 's06_area04'), ('g07_area22_area06', 's07_area22_area06')]
+        ('g06_area04', 's06_area04'), ('g07_area22_area06', 's07_area22_area06'), ('g08_area06', 's08_area06'),
+        ('g09_storage_boss', 's09_storage_boss')]

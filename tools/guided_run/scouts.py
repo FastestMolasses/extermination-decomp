@@ -211,3 +211,110 @@ def b3_arena(r, res, args) -> None:
     res['ct2B_trace'] = trace
     res['after_script'] = where(r)
     res['actors1'] = [a for a in actors(r) if a['d'] < 120]
+
+
+def a02_tag5(r, res, args) -> None:
+    """S05: dog tag 5 (AREA02 sub 0 g[17], (316, 15.9, 96.4), FULL_RUN_PLAN 4) from a02_03's
+    end on the east platform (y 15): walk north toward it with the monitor acting, then
+    calm: approach 3 units south of it, face +z, Use; report the page and C64 0x2D..0x3B."""
+    rc.use_a02_sampler(r)
+    res['at0'] = where(r)
+    res['actors0'] = [a for a in actors(r) if a['d'] < 150]
+    tags0 = r.s.read(0x810C90, 16)[1:].hex()
+    pts = [tuple(float(v) for v in p.split(':')) for p in (args.arg or '316:60,316:90').split(',')]
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.walk_path(r, pts, tol=1.2, limit=400)
+    r.set_pad(0)
+    res['walked'] = where(r)
+    with r.calm():
+        rc.approach(r, 316.0, 93.4)
+        rc.face(r, 0.0)
+        res['before_use'] = where(r)
+        try:
+            rc.use_press(r, lambda row: not rc.in_control(row))
+            r.until(lambda row: row['ui'][2:4] == '03', 900)
+            r.idle(90)
+            r.press('TRIANGLE', 2)
+            r.until(rc.in_control, 900)
+        except Exception as exc:  # noqa: BLE001
+            res['use_error'] = str(exc)[:300]
+    res['tags'] = (tags0, r.s.read(0x810C90, 16)[1:].hex())
+    res['at_end'] = where(r)
+
+
+def a02_vaccine(r, res, args) -> None:
+    """S05: the supply room's shelf pickups (AREA02 sub 1 group 0x825B50: the MTS vaccine at
+    (88.4, 9.7, -269.9), FINDINGS "ITEM PICKUP" section 2) from the door [16] arrival: walk
+    east of the shelf (EMCL: a block x 82..90, z -275..-255, top 17), face -x, Use."""
+    rc.use_a02_sampler(r)
+    res['at0'] = where(r)
+    c84 = r.s.read(0x810C84, 4)[0]
+    x, z = (float(v) for v in (args.arg or '93,-270').split(','))
+    with r.calm():
+        rc.walk_path(r, [(95, -240), (95, -262), (x, z)], tol=1.0, limit=400)
+        rc.approach(r, x, z)
+        rc.face(r, -math.pi / 2)
+        res['before_use'] = where(r)
+        try:
+            rc.use_press(r, lambda row: not rc.in_control(row))
+            r.until(lambda row: row['ui'][2:4] == '03', 900)
+            r.idle(90)
+            r.press('TRIANGLE', 2)
+            r.until(rc.in_control, 900)
+        except Exception as exc:  # noqa: BLE001
+            res['use_error'] = str(exc)[:300]
+    res['vaccine'] = (c84, r.s.read(0x810C84, 4)[0])
+    res['at_end'] = where(r)
+
+
+def take_item(r, x: float, z: float, yaw: float) -> dict:
+    """Approach (x, z), face `yaw`, Use; when an item page opens, close it (Triangle).
+    Reports the inventory bytes that changed (C64 offsets)."""
+    inv0 = r.s.read(0x810C60, 0x60)
+    out = dict(use=[x, z, round(yaw, 2)])
+    try:
+        rc.approach(r, x, z)
+        rc.face(r, yaw)
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03' or rc.in_control(row), 900)
+        if not rc.in_control(r.rows[-1]):
+            r.idle(90)
+            r.press('TRIANGLE', 2)
+            r.until(rc.in_control, 900)
+        rc.settle(r, 10)
+    except Exception as exc:  # noqa: BLE001
+        out['error'] = str(exc)[:200]
+    inv1 = r.s.read(0x810C60, 0x60)
+    out['changed'] = {hex(i - 4): (a, b) for i, (a, b) in enumerate(zip(inv0, inv1)) if a != b}
+    out['at'] = where(r)
+    return out
+
+
+def course(r, res, args) -> None:
+    """A scripted course of walks and Uses (--arg): steps separated by '|', each
+    'w x:z;x:z...' (a walk, monitor acting), 'i N' (idle, monitor acting) or 'u x:z:yaw' (calm: take_item). The sampler
+    is route_capture's area sampler named first ('a02', 'a04', 'a22', ... ; default sixteenth)."""
+    steps = args.arg.split('|')
+    smp = steps[0] if steps and not steps[0][:1] in 'wu' else 'sixteenth'
+    if smp != 'sixteenth':
+        steps = steps[1:]
+    getattr(rc, f'use_{smp}_sampler')(r)
+    res['at0'] = where(r)
+    res['steps'] = []
+    for st in steps:
+        kind, _, rest = st.partition(' ')
+        if kind == 'w':
+            pts = [tuple(float(v) for v in p.split(':')) for p in rest.split(';')]
+            with r.guarded(allow={'rock', 'melee'}):
+                rc.walk_path(r, pts, tol=1.2, limit=400)
+            r.set_pad(0)
+            res['steps'].append(dict(walk=rest, at=where(r)))
+        elif kind == 'i':                     # idle N ticks, the monitor acting
+            with r.guarded(allow={'rock', 'melee'}):
+                r.idle(int(rest))
+            res['steps'].append(dict(idle=rest, at=where(r)))
+        elif kind == 'u':
+            x, z, yaw = (float(v) for v in rest.split(':'))
+            with r.calm():
+                res['steps'].append(take_item(r, x, z, yaw))
+    res['actors_end'] = [a for a in actors(r) if a['d'] < 80]
