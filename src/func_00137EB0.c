@@ -1,8 +1,8 @@
 // NEARMISS func_00137EB0  (vram 0x00137EB0, 0x31C bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 99.89% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a compiler artifact that the source levers tried so far (matching wave 2026-10-28) do not fix:
-// Remaining differences: the 20.0f argument of the D_0081070A-set func_001B3C30 call is materialised (into f13) before the self copy and the 200.0f argument in the original, after them here; and one address add (idx*4 + other) has its operands in the other order. Improved 97.62 -> 99.89 by idiom-32 scratchpad externs (volatile, one per address, arrays so they stay out of small data at -sdatathreshold 4) with float-literal stores, and by computing the bone-row index before loading the linked actor pointer.
+// objdiff 99.94% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). Object similarity does not prove semantic equivalence.
+// Remaining differences in this candidate:
+// Residual differences have not been classified.
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -10,6 +10,7 @@
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
+
 // SPAD: 0x700036A0 0x700036D0 0x700036D4 0x700036D8 0x700036DC 0x700038A0 0x700038A4 0x700038A8 0x700038AC 0x700038B0 0x700038B4 0x700038B8 0x700038BC
 
 //
@@ -102,7 +103,7 @@ void func_00137EB0(char *arg0) {
     case 1:
         idx = *(unsigned char *)(arg0 + 0xD) ? 0xE : 4;
         other = *(char **)(arg0 + 0x20);
-        copy_qw4(*D_00275B40 + 0x90, *(char **)(idx * 4 + (int)other + 0x110) + 0x90);
+        copy_qw4(*D_00275B40 + 0x90, *(char **)((idx << 2) + (int)other + 0x110) + 0x90);
         if (*(int *)(sub + 4) != 0) {
             *(int *)(sub + 4) = *(int *)(sub + 4) - 1;
         }

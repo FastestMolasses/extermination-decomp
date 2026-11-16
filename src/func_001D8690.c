@@ -18,7 +18,9 @@
 
 extern char *D_00275688;
 
-void func_001D8690(char *arg0, char *arg1, char *arg2) {
+/* The caller func_001D89D0 passes a fourth argument (the 0x20 flag); this body does not read it. */
+
+void func_001D8690(char *arg0, char *arg1, char *arg2, int flag) {
     float c;
 
     c = *(float *)(arg2 + 0xC) - 1.0f;

@@ -1,8 +1,8 @@
 // NEARMISS func_0022D380  (vram 0x0022D380, 0x94C bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 97.90% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// register-coloring permutation ONLY: on mwcc 2.3.3 the body is instruction-for-instruction identical (all 2.3.3-only artifacts reproduce: b+dead-const if/else diamonds, orphan slti after delay-slot fill, bnezl continue); residual is a whole-function callee-saved GPR + FP coloring permutation (st: ...
+// objdiff 98.12% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). Object similarity does not prove semantic equivalence.
+// Remaining differences in this candidate:
+// Residual differences have not been classified.
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -44,15 +44,15 @@ extern CreditState D_00822CD0;
 extern CreditRow D_00268B40[];
 
 int func_0022D380(void) {
-    CreditState *st;
     TextCol colA;
     TextCol colB;
-    unsigned char *pB;
-    CreditRow *row;
-    int dy;
     int i;
     int y;
+    CreditState *st;
+    unsigned char *pB;
     int x;
+    CreditRow *row;
+    int dy;
     int x2;
     int ty;
     int v;
@@ -95,8 +95,9 @@ int func_0022D380(void) {
             if (st->frac == 0.5f) v = 12; else v = 0;
             colB.ofs = v;
         }
-        for (row = D_00268B40, dy = 0, i = 0; ; row++, dy += 0x15, i++) {
-            y = float_to_int(st->y) + dy;
+        for (row = D_00268B40, i = 0, dy = 0; ; row++, dy += 0x15, i++) {
+            y = float_to_int(st->y);
+            y += dy;
             ty = row->type;
             if (ty == 4) {
                 if (y < 0x70) {
@@ -105,7 +106,7 @@ int func_0022D380(void) {
                 }
                 break;
             }
-            if (y < -0x8F) {
+            if (y <= -0x90) {
                 continue;
             }
             if (y >= 0x91) {
@@ -152,13 +153,14 @@ int func_0022D380(void) {
             if (st->frac == 0.5f) v = 12; else v = 0;
             colB.ofs = v;
         }
-        for (row = D_00268B40, dy = 0, i = 0; ; row++, dy += 0x15, i++) {
+        for (row = D_00268B40, i = 0, dy = 0; ; row++, dy += 0x15, i++) {
             ty = row->type;
             if (ty == 4) {
                 break;
             }
-            y = float_to_int(st->y) + dy;
-            if (y < -0x8F) {
+            y = float_to_int(st->y);
+            y += dy;
+            if (y <= -0x90) {
                 continue;
             }
             if (y >= 0x91) {

@@ -901,7 +901,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001289C0,func_001289C0,240,readable,3,lowmem
 0x00128AB0,func_00128AB0,204,readable,2,lowmem
 0x00128B80,func_00128B80,132,readable,2,lowmem
-0x00128C10,func_00128C10,2924,c_local_data,0,lowmem
+0x00128C10,func_00128C10,2924,readable,0,lowmem
 0x00129780,func_00129780,1916,readable,2,lowmem
 0x00129F00,func_00129F00,184,readable,1,lowmem
 0x00129FC0,func_00129FC0,1540,readable,2,lowmem
@@ -2244,7 +2244,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001D8340,func_001D8340,836,readable,2,render_vif
 0x001D8690,func_001D8690,544,readable,2,render_vif
 0x001D88B0,func_001D88B0,280,readable,1,render_vif
-0x001D89D0,func_001D89D0,540,nearmiss,1,render_vif
+0x001D89D0,func_001D89D0,540,readable,1,render_vif
 0x001D8BF0,func_001D8BF0,44,readable,5,render_vif
 0x001D8C20,func_001D8C20,12,readable,12,render_vif
 0x001D8C30,func_001D8C30,916,readable,2,render_vif

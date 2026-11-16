@@ -1148,3 +1148,17 @@ bone_root_pulse.
   compilation unit (func_001916C0: a textually identical later copy matched
   where the first did not). Confirm a win in a single-function compile
   (`build.py --single-file`) before trusting it.
+
+## Fable wave 2 levers (2026-11)
+- TU_STATIC callee with a different signature (func_001D89D0): when the caller
+  passes more arguments than the callee's own unit declares, add the unused
+  trailing parameter (`int flag`) to the callee's source; its own object stays
+  byte-identical, and the caller then matches with the callee as a
+  `// TU_STATIC:` static include (same-TU register knowledge).
+- addu operand order (func_00137EB0): write the table address as
+  `(idx << 2) + (int)other` to get the original operand order of the add.
+- Materialising an address (func_00206BF0): `*(int *)&v = D_...;` makes the
+  compiler form the local's address in a register as the original does.
+- Caveat (func_00137EB0): it matched only after an earlier function in the same
+  file used a 20.0f constant, i.e. unit-order dependence. That is not a
+  legitimate match; do not commit it as byte-identical.

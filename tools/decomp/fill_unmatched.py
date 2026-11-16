@@ -144,7 +144,7 @@ GPREL_FORCE_ASM = {
     # func_001D21E0 removed (matching wave 2026-10-27): byte-matched from C.
     "func_001D2300",
     # func_001D8690 removed (matching wave 2026-10-27): byte-matched from C.
-    "func_001D89D0",
+    # func_001D89D0 removed (INTEG-3, 2026-11-16): byte-matched from C (TU_STATIC func_001D8690).
     "func_001DA6A0",
     # func_001DD7B0 removed (matching wave 2026-10-27): byte-matched from C.
     "func_001DF180",
