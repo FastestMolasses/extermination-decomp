@@ -854,16 +854,51 @@ def a19_tag11(r):
     walkway, from a19b_01's end (the platform's south-east): round the ladder's post (x 1068..1074,
     z 974..977; EMCL height map), taken facing -x, back to where a19b_02 starts."""
     rc.use_a19b_sampler(r)
+    # walk_path at full stick circled the point (a scout); a13d_go eases the stick. Two bugs
+    # come here: the monitor melees them before the calm Use (a bug on the back during the
+    # take's retries ended in a running jump off the platform's west edge, a scout).
     with r.guarded(allow={'rock', 'melee'}):
-        rc.walk_path(r, [(1083, 968), (1083, 988), (1076.5, 990.8)], tol=1.2, limit=300)
+        rc.a13d_walk(r, [(1083, 968), (1083, 986)], 'round the ladder post')
+        rc.a13d_go(r, 1076.5, 990.8, tol=0.8, limit=150)
     r.set_pad(0)
-    a13_take(r, 1074.5, 990.8, -math.pi / 2, 'dog tag 11')
+    clear_bugs(r, 14.0, 40, 600)
+    a13_take(r, 1075.5, 990.8, -math.pi / 2, 'dog tag 11')
+    # right after the take a walk south stopped at (1083, 982.5) (a scout; ui 06 03 still up):
+    # retried point by point
     with r.guarded(allow={'rock', 'melee'}):
-        rc.walk_path(r, [(1083, 986), (1082, 968)], tol=1.2, limit=300)
+        for x, z in [(1083, 986), (1083, 976), (1082, 968)]:
+            for _ in range(4):
+                if rc.a13d_go(r, x, z, tol=1.2, limit=200) == 'ok':
+                    break
+                r.idle(30)
     r.set_pad(0)
+    if r.rows[-1]['pos'][2] > 972:
+        raise RuntimeError('not back at the ladder: ' + rc.summary(r.rows[-1]))
+
+
+def a19c_ladder959_g14(r):
+    """a19c_06_ladder959 with the recovery A g[14] ((956.8, 210.4, 826.1), free) on the y-210 floor
+    (EMCL: x 930..968, z 821..877), 40 units off the walk to the ladder: taken facing -z from
+    (956.8, 830), then the ladder at z 859.5 to sub 1 entry 7."""
+    rc.use_a19b_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13d_walk(r, [(1005, 833), (985, 838), (980, 850), (978, 868), (975, 887), (960, 887.5), (940, 887.5),
+                     (925, 887.5), (915, 885), (915, 870), (940, 860), (956.8, 834)], 'to the recovery A g[14]')
+    rc.a13d_go(r, 956.8, 830.5, tol=0.8, limit=150)
+    a13_take(r, 956.8, 830.5, math.pi, 'recovery A g[14]', require=False)
+    rc.a13d_walk(r, [(945, 860), (925.1, 867)], 'to the ladder at z 859.5')
+    rc.a13d_go(r, 925.1, 865.0, tol=0.8, limit=100)
+    rc.a13_settle(r, 5)
+    rc.a13_face(r, math.pi)
+    rc.a19_press_until(r, lambda row: row['m1F0'] in (0x15, 0x16, 0x17))
+    r.set_pad(0, 0x7F, 0x00)
+    r.until(lambda row: row['area4'] == '13010713', 3000, 0, 0x7F, 0x00)
+    r.set_pad(0)
+    rc.a19c_until_control(r, 3000)
 
 
 EXTRA_BEATS = {
+    '_a19c_ladder959_g14': a19c_ladder959_g14,
     '_a19_tag11': a19_tag11,
     '_a13_flamethrower': a13_flamethrower,
     '_g13_owners': g13_owners,
@@ -886,10 +921,22 @@ S10 = ('a13_00_door8', 'a13_01_door14', 'a13_02_door17', 'a13_03_item27', '_a13_
        'a13d_05_ladder432', 'a13d_06_door20', 'a13d_07_hatch63', 'a19b_00_arrival')
 
 # S11, AREA19 sub 0, the filtration plant (TWELFTH a19b_01..02, THIRTEENTH a19c_00..07): the east
-# ledge, dog tag 11 under the walkway, the ladder at z 974 ([6]'s first stage), the bars, [7]'s Use,
-# door [27], the ladder at z 859.5 to sub 1 entry 7, door [52] ([34]'s scene).
-S11 = ('a19b_01_ledge', '_a19_tag11', 'a19b_02_ladder1023', 'a19c_00_bar840', 'a19c_01_bar841', 'a19c_02_use7',
-       'a19c_03_slide', 'a19c_04_walkway', 'a19c_05_door27', 'a19c_06_ladder959', 'a19c_07_door52')
+# ledge, the ladder at z 974 ([6]'s first stage), the bars, [7]'s Use,
+# door [27], recovery A g[14] on the y-210 floor, the ladder at z 859.5 to sub 1 entry 7, door
+# [52] ([34]'s scene). Dog tag 11 (_a19_tag11) is left for S21: two scouts on the y-190 platform
+# met the bugs there (one jumped off its edge under a bug, one took the tag and then 0 -> 100
+# infection while the bugs held it near the ladder).
+S11 = ('a19b_01_ledge', 'a19b_02_ladder1023', 'a19c_00_bar840', 'a19c_01_bar841', 'a19c_02_use7',
+       'a19c_03_slide', 'a19c_04_walkway', 'a19c_05_door27', '_a19c_ladder959_g14', 'a19c_07_door52')
+
+# S12, AREA19 sub 1 -> sub 0 -> the stair tower -> AREA15 (FOURTEENTH a19d_00..20): creature A shot
+# across the fire, the valve [38] and the ceiling hang, creature B, the valve [37] (the lift [36]),
+# the cage ladder down, sub 0's west part, the bars 858 / 1195, the ladders, the seal [48] broken
+# from inside, door [50] and AREA15 sub 0's [0] scene.
+S12 = ('a19d_00_beastA', 'a19d_01_ceiling', 'a19d_02_lockB', 'a19d_03_beastB', 'a19d_04_alcove', 'a19d_05_valve37',
+       'a19d_06_g3', 'a19d_07_cage', 'a19d_08_west', 'a19d_09_westdeck', 'a19d_10_area82E050', 'a19d_11_bar858',
+       'a19d_12_post', 'a19d_13_bar1195', 'a19d_14_roof', 'a19d_15_deckB', 'a19d_16_ladder694', 'a19d_17_seal_far',
+       'a19d_18_seal', 'a19d_19_flights', 'a19d_20_door50')
 
 
 def area_done(area_hex: str, what: str):
@@ -952,6 +999,10 @@ SEGMENTS = {
                           'area_overview group of AREA19 sub 0 + EMCL; threats.py monitor',
                           beats(S11, guard={'rock', 'melee', 'heal'}), area_done('13', 'AREA19 sub 1 door [52]'),
                           floor=(60.0, 40.0)),
+    's12_area19_area15': Segment('s12_area19_area15', 'S12 AREA19 sub 1 -> sub 0 -> the stair tower -> AREA15',
+                                 'route_capture A19D_BEATS (FOURTEENTH a19d_00..20); threats.py monitor',
+                                 beats(S12, guard={'rock', 'melee', 'heal'}), area_done('0f', 'the AREA15 arrival'),
+                                 floor=(60.0, 40.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -959,4 +1010,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g04_area00', 's04_area00'), ('g05_area02', 's05_area01_area02'),
         ('g06_area04', 's06_area04'), ('g07_area22_area06', 's07_area22_area06'), ('g08_area06', 's08_area06'),
         ('g09_storage_boss', 's09_storage_boss'), ('g10_area13', 's10_area13'),
-        ('g11_area19', 's11_area19')]
+        ('g11_area19', 's11_area19'), ('g12_area19_area15', 's12_area19_area15')]
