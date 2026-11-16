@@ -292,7 +292,7 @@ def take_item(r, x: float, z: float, yaw: float) -> dict:
 
 def course(r, res, args) -> None:
     """A scripted course of walks and Uses (--arg): steps separated by '|', each
-    'w x:z;x:z...' (a walk, monitor acting), 'i N' (idle, monitor acting) or 'u x:z:yaw' (calm: take_item). The sampler
+    'w x:z;x:z...' (a walk, monitor acting), 'i N' (idle, monitor acting), 'u x:z:yaw' (calm: take_item) or 't x:z:yaw' (segments.a13_take). The sampler
     is route_capture's area sampler named first ('a02', 'a04', 'a22', ... ; default sixteenth)."""
     steps = args.arg.split('|')
     smp = steps[0] if steps and not steps[0][:1] in 'wu' else 'sixteenth'
@@ -313,6 +313,19 @@ def course(r, res, args) -> None:
             with r.guarded(allow={'rock', 'melee'}):
                 r.idle(int(rest))
             res['steps'].append(dict(idle=rest, at=where(r)))
+        elif kind == 't':                     # an AREA13-style take (cold clips): segments.a13_take
+            import segments
+            x, z, yaw = (float(v) for v in rest.split(':'))
+            inv0 = r.s.read(0x810C60, 0x60)
+            out = dict(take=[x, z, yaw])
+            try:
+                segments.a13_take(r, x, z, yaw, 'scout', require=False)
+            except Exception as exc:  # noqa: BLE001
+                out['error'] = str(exc)[:200]
+            inv1 = r.s.read(0x810C60, 0x60)
+            out['changed'] = {hex(i - 4): (a, b) for i, (a, b) in enumerate(zip(inv0, inv1)) if a != b}
+            out['at'] = where(r)
+            res['steps'].append(out)
         elif kind == 'u':
             x, z, yaw = (float(v) for v in rest.split(':'))
             with r.calm():

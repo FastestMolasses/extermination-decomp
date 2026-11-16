@@ -289,7 +289,9 @@ def player(s) -> dict:
     area = s.read(0x810700, 4)
     return dict(hp=round(hp, 2), inf=round(inf, 2), charge=struct.unpack('<H', s.read(0x810CB0, 4)[2:4])[0],
                 area=area[:3].hex(), tags=sum(1 for t in TAGS if inv[t]), knife=bool(inv[KNIFE]),
-                items=inv[:0x40].hex(), pos=[round(v, 2) for v in struct.unpack('<3f', s.read(0x810350, 12))])
+                items=inv[:0x40].hex(), pools=dict(zip(('shells', 'grenades', 'napalm', '_', 'missiles'),
+                                                     struct.unpack('<5H', s.read(0x810CA8, 12)[:10]))),
+                pos=[round(v, 2) for v in struct.unpack('<3f', s.read(0x810350, 12))])
 
 
 def timeline(rows, base_vsync: int, shift: int = SHIFT) -> list:

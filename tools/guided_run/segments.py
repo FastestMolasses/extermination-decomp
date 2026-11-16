@@ -140,6 +140,7 @@ def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
     table['_a04b_room_items'] = a04b_room_items
     table['_a04b_fight'] = a04b_fight
     table['_a04b_drop'] = a04b_drop
+    table.update(EXTRA_BEATS)                # S10 on: registered next to their beats
 
     def run(seg, r, info):
         names = variants[min(seg.attempt, len(variants) - 1)]
@@ -707,6 +708,190 @@ S09 = ('a01v_00_catwalk_east', 'a01v_01_gap_jump', 'a01v_02_door18', 'a22b_00_to
        '_a04b_reader', '_a04b_fight', '_a04b_drop')
 
 
+# -- S10: AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..05, TWELFTH a13d_00..07) -----------------
+
+def find_node(r, beh: int, x: float, z: float, radius: float = 6.0) -> int:
+    """The live pool node running `beh` nearest (x, z) (within `radius`)."""
+    import struct
+    from threats import POOL, STRIDE
+    best = None
+    for node in range(POOL, POOL + STRIDE * 256, STRIDE):
+        if r.s.u32(node + 0x10) != beh:
+            continue
+        px, _py, pz = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+        d = math.hypot(px - x, pz - z)
+        if d <= radius and (best is None or d < best[0]):
+            best = (d, node)
+    if best is None:
+        raise RuntimeError(f'no node running {beh:#x} near ({x}, {z})')
+    return best[1]
+
+
+def g13_owners(r):
+    """The chain loads AREA13 once (from the AREA04 lift, as NINTH's a13_00 did); ELEVENTH /
+    TWELFTH (a13c, a13d) were recorded on its second load, where later nodes sit lower. The two
+    owners those beats read ([44], the hatch [63]; both hatches run 0x826850) are found in the
+    live pool by behaviour and position (route_capture's owner comments)."""
+    for key, beh, x, z in (('r44_823E90', 0x823E90, 798.4, 1149.5), ('hatch_r63', 0x826850, 1081.0, 845.0)):
+        try:
+            rc.A13C_OWNERS[key] = rc.A13D_OWNERS[key] = find_node(r, beh, x, z)
+        except RuntimeError:
+            if key == 'hatch_r63':
+                raise                     # [44] changes after the blast; it is read only before
+    for owners, spans in ((rc.A13C_OWNERS, 'A13C_SPANS'), (rc.A13D_OWNERS, 'A13D_SPANS')):
+        out = [sp for sp in rc.A13_SPANS if ':' not in sp[0]]
+        for name, base in owners.items():
+            out += [(name + ':h', base, 0x10), (name + ':p', base + 0xB0, 0x10), (name + ':s', base + 0x1F0, 0x10),
+                    (name + ':t', base + 0x2DC, 0x14), (name + ':c', base + 0x10, 0x4), (name + ':r', base + 0xC0, 0x10)]
+        setattr(rc, spans, out)
+
+
+def a13_take(r, x: float, z: float, yaw: float, what: str, require: bool = True) -> bool:
+    """An AREA13 pickup (outdoors the idle player plays the cold clips, so a13 settling):
+    a13c_take's press until the program takes the player, the page closed (a13_control)."""
+    inv0 = r.s.read(0x810C60, 0x60)
+    with r.calm():
+        rc.a13c_take(r, x, z, yaw)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+    got = r.s.read(0x810C60, 0x60) != inv0
+    if require and not got:
+        raise RuntimeError(f'{what} not taken: ' + rc.summary(r.rows[-1]))
+    return got
+
+
+def a13_recharger(r):
+    """The recharger [60] from inside the east room (a13_03's end; a13c_00 entered it from
+    outside after the detour): Use facing +x from (769, 1238), the prompt's Yes, charge 0 -> 12."""
+    g13_owners(r)
+    rc.use_a13c_sampler(r)
+    rc.next_long_frames(r)
+    with r.calm():
+        rc.a13c_walk(r, [(772, 1250), (769, 1240)], 'the recharger')
+        rc.a13_use(r, 769.0, 1238.0, math.pi / 2, lambda row: not rc.in_control(row) or row['spad'][2:4] != '00')
+        rc.next_prompt_yes(r)
+        r.until(lambda row: row['charge'] >= 12, 1200)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+
+
+def a13_to_machine_tag12(r):
+    """a13c_01_to_machine with dog tag 12 (g[10], (772.5, 215.3, 1232.6)) on the roof between the
+    ladder and the walkway (A13C_ROOF_TO_MACHINE passes (772, 1218), 14.6 from it)."""
+    rc.use_a13c_sampler(r)
+    rc.next_long_frames(r)
+    rc.a04_go(r, [(766, 1255), (762, 1262)], limit=200)
+    rc.a13_use(r, 772.5, 1263.0, math.pi / 2, rc.a04_program)
+    r.until(lambda row: row['area4'][:6] == '0d0009', 1500)
+    rc.a13_control(r, 3000, 40)
+    rc.a13_settle(r, 10)
+    rc.a13c_roof_ladder(r, [(795, 1222), (770, 1190), (740, 1180), (728, 1195), (723.7, 1199)])
+    rc.a13c_walk(r, [(745, 1222), (764, 1217), (772, 1218), (772.5, 1226)], 'to dog tag 12')
+    a13_take(r, 772.5, 1228.5, 0.0, 'dog tag 12')
+    # back west first: from the tag straight to (778, 1212) the walk circled that point (scout)
+    rc.walk_path(r, [(770, 1222), (764, 1217)], tol=1.5, limit=200)
+    rc.a13c_walk(r, rc.A13C_ROOF_TO_MACHINE[2:], 'the walkway')
+    rc.a04_go(r, [(802.4, 1157)], limit=100, tol=0.8)
+    rc.a13_settle(r, 5)
+    rc.a13_face(r, math.pi)
+
+
+def a13_cure_napalm(r):
+    """a13c_04_cure with the napalm g[9] ((646.7, 185.1, 1306.6), free) on the stair's landing,
+    which the stair walk passes at (648, 1306.5): taken facing -x, then the booster B g[3] at the
+    stair's foot (its HEALING page: Yes, health 100, infection 0)."""
+    rc.use_a13c_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13c_roof_ladder(r, [(725, 1150), (745, 1165), (740, 1180), (728, 1195), (723.7, 1199)])
+    rc.a13c_walk(r, rc.A13C_ROOF_TO_STAIR, "the roof's north-west")
+    rc.a13c_walk(r, rc.A13C_STAIR_DOWN[:7], 'the stair to the landing')
+    a13_take(r, 650.0, 1306.6, -math.pi / 2, 'napalm g[9]', require=False)
+    rc.a13c_walk(r, [(648, 1306.5)] + rc.A13C_STAIR_DOWN[7:], 'the stair')
+    with r.calm():
+        rc.a13c_take(r, 692.0, 1334.8, math.pi / 2)
+        r.until(lambda row: row['ui'][2:4] == '03' and row['ui'][8:12] == '0701', 900)
+        r.idle(60)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['ui'][10:12] == '04', 120)
+        r.idle(10)
+        r.press('LEFT', 2, after=20)
+        if r.rows[-1]['ui'][12:14] != '00':
+            raise RuntimeError('prompt cursor not on Yes: ' + rc.summary(r.rows[-1]))
+        r.press('CROSS', 2)
+        r.until(lambda row: row['hp'] >= 99.0, 600)
+        for _ in range(6):
+            r.press('TRIANGLE', 2)
+            r.step(90)
+            if rc.in_control(r.rows[-1]) and r.rows[-1]['spad'][2:4] == '00':
+                break
+        rc.a13c_control(r, 1500)
+    if r.rows[-1]['inf'] > 0.5:
+        raise RuntimeError('infection not cured: ' + rc.summary(r.rows[-1]))
+
+
+def a13_flamethrower(r):
+    """From a13c_06's end (the region south of the pipe fence, (640, 900)): west to the napalm g[1]
+    ((564.6, 156.6, 904.9), taken facing -x from (568.5, 904.9)), north up the slope to the
+    flamethrower unit g[2] ((570, 173.7, 1075.9), taken from (571, 1071)), back to (640, 900).
+    Scouted hidden 2026-11-16 from the chain's own state: 1,160 ticks, no creature near. The two
+    beasts [7]'s area spawns (00141D20) roam x 590..640, z 770..830: a walk south toward the
+    missile launcher A g[0] (650, 169.4, 704.6) was grabbed twice (100 -> 45) and is left out."""
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.walk_path(r, [(600, 905), (572, 905)], tol=1.2, limit=400)
+    r.set_pad(0)
+    a13_take(r, 568.5, 904.9, -math.pi / 2, 'napalm g[1]', require=False)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.walk_path(r, [(585, 960), (585, 1030), (572, 1068)], tol=1.2, limit=400)
+    r.set_pad(0)
+    a13_take(r, 571.0, 1071.0, -0.46, 'the flamethrower unit g[2]')
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.walk_path(r, [(590, 1000), (610, 930), (640, 900)], tol=1.2, limit=400)
+    r.set_pad(0)
+
+
+def a19_tag11(r):
+    """Dog tag 11 (AREA19 sub 0 g[10], (1071.1, 190.2, 990.8)) on the y-190 platform under the
+    walkway, from a19b_01's end (the platform's south-east): round the ladder's post (x 1068..1074,
+    z 974..977; EMCL height map), taken facing -x, back to where a19b_02 starts."""
+    rc.use_a19b_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.walk_path(r, [(1083, 968), (1083, 988), (1076.5, 990.8)], tol=1.2, limit=300)
+    r.set_pad(0)
+    a13_take(r, 1074.5, 990.8, -math.pi / 2, 'dog tag 11')
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.walk_path(r, [(1083, 986), (1082, 968)], tol=1.2, limit=300)
+    r.set_pad(0)
+
+
+EXTRA_BEATS = {
+    '_a19_tag11': a19_tag11,
+    '_a13_flamethrower': a13_flamethrower,
+    '_g13_owners': g13_owners,
+    '_a13_cure_napalm': a13_cure_napalm,
+    '_a13_recharger': a13_recharger,
+    '_a13_to_machine_tag12': a13_to_machine_tag12,
+}
+
+# S10, AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..06, TWELFTH a13d_00..07, a19b_00): door [8] and
+# [3]'s scene, door [14] out, door [17] from the east ([4]'s scene: the cold protection), the
+# crowbar g[5], the recharger [60] (0 -> 12), dog tag 12 on the roof, [44]'s battery (12 -> 4),
+# the blast, the stair (napalm g[9] on its landing), booster B g[3] (cure: 100 / 0), the boom
+# ([7]'s area), the south region, napalm g[1] and the flamethrower g[2], the south roof, door
+# [20], the hatch [63] (the crowbar) and its ladder to AREA19 entry 10. The hatch [62] detour
+# (a13_04 / 05) is skipped. Booster B is not reachable from the arrival: the lobby is walled in
+# and its generator pad's bugs bit twice in a scout that stood at its north wall.
+S10 = ('a13_00_door8', 'a13_01_door14', 'a13_02_door17', 'a13_03_item27', '_a13_recharger', '_a13_to_machine_tag12',
+       'a13c_02_battery', 'a13c_03_blast', '_a13_cure_napalm', 'a13c_05_boom', 'a13c_06_south', '_a13_flamethrower',
+       'a13d_00_stair', 'a13d_01_ladder405', 'a13d_02_block890', 'a13d_03_jump', 'a13d_04_ladder426',
+       'a13d_05_ladder432', 'a13d_06_door20', 'a13d_07_hatch63', 'a19b_00_arrival')
+
+# S11, AREA19 sub 0, the filtration plant (TWELFTH a19b_01..02, THIRTEENTH a19c_00..07): the east
+# ledge, dog tag 11 under the walkway, the ladder at z 974 ([6]'s first stage), the bars, [7]'s Use,
+# door [27], the ladder at z 859.5 to sub 1 entry 7, door [52] ([34]'s scene).
+S11 = ('a19b_01_ledge', '_a19_tag11', 'a19b_02_ladder1023', 'a19c_00_bar840', 'a19c_01_bar841', 'a19c_02_use7',
+       'a19c_03_slide', 'a19c_04_walkway', 'a19c_05_door27', 'a19c_06_ladder959', 'a19c_07_door52')
+
+
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
         row = r.rows[-1]
@@ -756,10 +941,22 @@ SEGMENTS = {
                                 'pickups: area_overview group 0x826930 + EMCL; threats.py monitor',
                                 beats(S09, guard={'rock', 'melee', 'heal'}), area_done('0d', 'the AREA13 arrival'),
                                 floor=(30.0, 100.0)),
+    's10_area13': Segment('s10_area13', 'S10 AREA13, the main compound -> AREA19 entry 10',
+                          'route_capture A13/A13C/A13D/A19B_BEATS (NINTH a13_00..03, ELEVENTH a13c_00..06, '
+                          'TWELFTH a13d_00..07, a19b_00); pickups: area_overview group 0x829D00 + EMCL; '
+                          'scouted hidden (FULL_RUN_PLAN 13); threats.py monitor',
+                          beats(S10, guard={'rock', 'melee', 'heal'}), area_done('13', 'AREA19 entry 10'),
+                          floor=(70.0, 20.0)),
+    's11_area19': Segment('s11_area19', 'S11 AREA19 sub 0, the filtration plant -> sub 1 door [52]',
+                          'route_capture A19B/A19C_BEATS (TWELFTH a19b_01..02, THIRTEENTH a19c_00..07); dog tag 11: '
+                          'area_overview group of AREA19 sub 0 + EMCL; threats.py monitor',
+                          beats(S11, guard={'rock', 'melee', 'heal'}), area_done('13', 'AREA19 sub 1 door [52]'),
+                          floor=(60.0, 40.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
 PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11'), ('g03_area01', 's03_area01'),
         ('g04_area00', 's04_area00'), ('g05_area02', 's05_area01_area02'),
         ('g06_area04', 's06_area04'), ('g07_area22_area06', 's07_area22_area06'), ('g08_area06', 's08_area06'),
-        ('g09_storage_boss', 's09_storage_boss')]
+        ('g09_storage_boss', 's09_storage_boss'), ('g10_area13', 's10_area13'),
+        ('g11_area19', 's11_area19')]
