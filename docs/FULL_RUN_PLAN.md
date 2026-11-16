@@ -3,10 +3,10 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g11 (title to AREA19 sub 1 door [52],
+**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g12 (title to the AREA15 arrival,
 exact, all hidden from g02 on; dog tags 5, 4, 1, 12; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar) at 85 / 0 infection, charge 4; S12 (AREA19 ->
-AREA15) is next, its owners found live (section 13). Dog tag 11 is deferred to S21. B1..B3 are
+flamethrower, the cold protection, the crowbar) at 67 / 20 infection, charge 4; S13 (AREA15,
+dog tag 9) is next (section 13). Dog tag 11 is deferred to S21. B1..B3 are
 partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
@@ -1132,6 +1132,7 @@ take's `end.p2s` with `record_guided_run.py scout NAME --state ... --script beat
 |---|---|---:|---:|---|---|---|
 | g10_area13 | S10: AREA13 (NINTH a13_00..03, ELEVENTH a13c, TWELFTH a13d, a19b_00) | 27,427 | 1 | AREA19 entry 10 | 85 / 0 / 4 | 5, 4, 1, 12; the flamethrower, the cold protection, the crowbar; napalm 3, shells 6 |
 | g11_area19 | S11: AREA19 sub 0 (TWELFTH a19b_01..02, THIRTEENTH a19c_00..07), recovery A g[14] | 20,025 | 1 | AREA19 sub 1 door [52] | 85 / 0 / 4 | 5, 4, 1, 12; recovery A 2 |
+| g12_area19_area15 | S12: AREA19 sub 1 -> sub 0 -> the stair tower -> AREA15 (FOURTEENTH a19d_00..20, `_a19d_alcove` for a19d_04) | 26,280 | 1 | AREA15 sub 0 arrival | 67 / 20 / 4 | 5, 4, 1, 12; recovery A 1 |
 
 **Booster B could not be taken first.** The AREA13 lobby around the arrival is walled in (the
 EMCL walk of section 12 does not exist in play) and its generator pad's bugs bit twice in a
@@ -1158,8 +1159,10 @@ held it near the ladder). `_a19_tag11` stays written for that visit.
 **S11 (AREA19 sub 0 -> sub 1 door [52]).** TWELFTH a19b_01..02 and THIRTEENTH a19c_00..07, with
 recovery A g[14] ((956.8, 210.4, 826.1), free, on the y-210 floor) taken on the way to the
 ladder at z 859.5 (`_a19c_ladder959_g14`). Battery 24 g[4] (877.2, 210, 976) and missile
-launcher B g[3] (850, 210, 1013) lie in sub 0 at about (850..877, 210, 976..1013): checked
-when scouting S12 (S12's west part passes sub 0).
+launcher B g[3] (850, 210, 1013) are left for S23: their y-210 floor (EMCL: x 830..920, z
+970..1018, under the y-265 deck) joins only the y-220 strip to its north (z 1024..1048) and the
+y-200 floor beyond it; a pit (y 130..140) and the y-230 roof separate it from S11's y-210 floor
+(z 820..892) and from S12's west deck.
 
 **S12 owners.** The FOURTEENTH beats read fixed node addresses of the route's own sub-1 load
 (A19D_OWNERS: creature A 0x7A7980, creature B 0x7A7C70, the bugs, [34]..[40], [46], the seal
@@ -1167,6 +1170,16 @@ when scouting S12 (S12's west part passes sub 0).
 the static owners by behaviour and their position in the route's a19c_07 end snapshot, the
 two creatures (0012E3A0) by the nearest to where the route met them (A west of the fire near
 (819.5, 909.2), B south near (809.8, 843.0)), then rebuilds A19D_SPANS.
+
+**S12 scouted and dry run (GUIDED-5).** Scouted hidden from g11's end in four parts (00..03,
+04..08, 09..16, 17..20), every beat as written; the first dry run then ended at 69 / 70: the
+bugs of the lift's west side (three 0012A5D0) took infection 20 -> 60 while a19d_04's three
+climb tries at x 795.4 stood there (an exploration lead that starts no climb). `_a19d_alcove`
+walks straight on: the dry run reached AREA15 at 67 / 20. The losses that stay: creature A's
+spit across the fire (85 -> 55 over a19d_00..01, as in the route's own capture: 67 then 52),
+creature B's blow at 17 units (-20), the flyers of the west deck and the bar 1195. The g[3]
+heal (item 0x1E, +30) and one recovery A (the monitor, below 35) bring it back. Floor 45 / 50
+(AREA15's bed [16] cures in S13).
 
 **Lessons (both lanes).** Never stand still near a generator pad; crate items near pads are
 skipped; a Use right after a pickup can be refused (wait 40 ticks, retry); find enemies and

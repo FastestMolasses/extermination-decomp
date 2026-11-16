@@ -30,13 +30,13 @@ guided run of the whole game on the original as one continuous chain
 headless allowed since 2026-11-16; nothing from the user's takes). Done: the six areas'
 static exports, overlay state and shared boot code; AREA00 sub 2; AREA14 (port 382282c5:
 em_area14_overlay, beats k01_02..k01_05 pass from their cards; k01_01 fails on vitals
-only, rand-dependent); the guided run's g01..g11 (exact, title to AREA19 sub 1 door [52];
+only, rand-dependent); the guided run's g01..g12 (exact, title to the AREA15 arrival;
 dog tags 5, 4, 1, 12; FULL_RUN_PLAN sections 12, 13). The plane (AREA18) and
 AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
 verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
-`.claude/skills/orchestrator/SKILL.md`. Guided chain at g11 (GUIDED-5; next: S12 AREA19 -> AREA15,
-owners found live; dog tag 11 deferred to S21); the byte-matching model trial
+`.claude/skills/orchestrator/SKILL.md`. Guided chain at g12 (GUIDED-5; next: S13 AREA15 with dog tag 9,
+S14; dog tag 11 deferred to S21); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
 take checks without the render path.
