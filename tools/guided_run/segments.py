@@ -119,10 +119,12 @@ def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
     lead_in: neutral ticks first (after the opening the player cannot move until
     about 72 ticks past first control, measured: a walk started earlier reads as
     stuck)."""
-    table = {n: fn for n, _src, fn in rc.BEATS + rc.BR_BEATS + rc.A01_BEATS + rc.A00_BEATS}
+    table = {n: fn for n, _src, fn in rc.BEATS + rc.BR_BEATS + rc.A01_BEATS + rc.A00_BEATS + rc.A01R_BEATS
+             + rc.A02_BEATS + rc.A04_BEATS + rc.A22_BEATS + rc.A01U_BEATS}
     table['_settle'] = settle_beat
     table['_plateau_to_crevice'] = plateau_to_crevice
     table['_a01_out'] = a01_out
+    table['_a00_cage_door'] = a00_cage_door
 
     def run(seg, r, info):
         names = variants[min(seg.attempt, len(variants) - 1)]
@@ -166,6 +168,16 @@ def a01_out(r):
     """Out of AREA01's control room by its door (route_capture a01_door_out_of_control)."""
     rc.use_a01_sampler(r)
     rc.a01_door_out_of_control(r)
+
+
+def a00_cage_door(r):
+    """Before a00_04: walk at full stick to the cage door [55]'s Use point (209.5, -1681.5)
+    (a00_04's half-stick approach is capped at 200 ticks; the chain's a00_03 ended further
+    away than the beat's source and the approach stopped 5 units short; dry run 2026-11-16)."""
+    rc.use_a00_sampler(r)
+    rc.walk_path(r, [(209.5, -1681.5)], tol=1.0, limit=600)
+    r.set_pad(0)
+    rc.settle(r, 10)
 
 
 def plateau_to_crevice(r):
@@ -244,7 +256,7 @@ def s03_done(seg, r, s):
 
 
 # S04, AREA00 subs 0 / 1 (THIRD_LEVEL_ROUTE.md a00_00..10) back to AREA01.
-S04 = ('a00_00_descend', 'a00_01_door51_locked', 'a00_02_south_route', 'a00_03_padlock', 'a00_04_cage_terminal',
+S04 = ('a00_00_descend', 'a00_01_door51_locked', 'a00_02_south_route', 'a00_03_padlock', '_a00_cage_door', 'a00_04_cage_terminal',
        'a00_05_ferry_deck', 'a00_06_cab_roof', 'a00_07_duct_to_ne_room', 'a00_08_switch', 'a00_09_ne_room_out',
        'a00_10_progression_exit')
 
@@ -253,6 +265,40 @@ def s04_done(seg, r, s):
     row = r.rows[-1]
     ok = row['area'][:2] == '01' and rc.in_control(row)
     return ok, 'AREA01 arrival from AREA00' if ok else f'not back in AREA01: {rc.summary(row)}'
+
+
+# S05, AREA01 -> AREA02 (FOURTH_LEVEL_ROUTE.md a01r_00..03 with the side pickup a01r_s0, then
+# a02_00..05 to AREA04 entry 0). The bed a02_s0 is left out while infection is 0 (the vaccine
+# C64 0x20 from a01r_01's event is kept for later). Dog tag 5 (AREA02 sub 0 g[17] at (316, 15.9,
+# 96.4)) is not on the played line: scouting pending.
+S05 = ('a01r_00_to_train_room', 'a01r_01_event', 'a01r_s0_pickup', 'a01r_02_bridge', 'a01r_03_door16',
+       'a02_00_duct', 'a02_01_switch', 'a02_02_ladder_escape', 'a02_03_over_wreck', 'a02_04_panel',
+       'a02_05_progression_exit')
+S05_MAIN = tuple(n for n in S05 if n != 'a01r_s0_pickup')
+
+
+def s05_done(seg, r, s):
+    row = r.rows[-1]
+    ok = row['area'][:2] == '04' and rc.in_control(row)
+    return ok, 'AREA04 arrival' if ok else f'not at the AREA04 arrival: {rc.summary(row)}'
+
+
+# S06, AREA04 sub 0, storage's first visit (FIFTH_LEVEL_ROUTE.md a04_00..05 with the store
+# room's shelf pickup a04_s2), to AREA22.
+S06 = ('a04_00_door45_event', 'a04_01_door40', 'a04_s2_pickup', 'a04_02_console', 'a04_03_back_to_hall',
+       'a04_04_conveyor', 'a04_05_progression_exit')
+S06_MAIN = tuple(n for n in S06 if n != 'a04_s2_pickup')
+# S07, AREA22 -> AREA01's upper floor -> AREA06 (SIXTH_LEVEL_ROUTE.md a22_00..02, SEVENTH a01u_00..02).
+S07 = ('a22_00_door7', 'a22_01_corridor', 'a22_02_progression_exit', 'a01u_00_gap_jump', 'a01u_01_catwalk_event',
+       'a01u_02_progression_exit')
+
+
+def area_done(area_hex: str, what: str):
+    def done(seg, r, s):
+        row = r.rows[-1]
+        ok = row['area'][:2] == area_hex and rc.in_control(row)
+        return ok, what if ok else f'not at {what}: {rc.summary(row)}'
+    return done
 
 
 SEGMENTS = {
@@ -271,8 +317,23 @@ SEGMENTS = {
     's04_area00': Segment('s04_area00', 'S04 AREA00 subs 0 / 1, tunnel A',
                           'route_capture A00_BEATS (THIRD_LEVEL_ROUTE.md a00_00..10); threats.py monitor',
                           beats(S04, guard={'rock', 'melee', 'heal'}), s04_done, floor=(70.0, 30.0)),
+    's05_area01_area02': Segment('s05_area01_area02', 'S05 AREA01 -> AREA02, tunnel C',
+                                 'route_capture A01R_BEATS + A02_BEATS (FOURTH_LEVEL_ROUTE.md a01r_00..03, '
+                                 's0, a02_00..05); threats.py monitor',
+                                 beats(S05, S05_MAIN, guard={'rock', 'melee', 'heal'}), s05_done,
+                                 floor=(80.0, 0.0)),
+    's06_area04': Segment('s06_area04', 'S06 AREA04 sub 0, storage (first visit)',
+                          'route_capture A04_BEATS (FIFTH_LEVEL_ROUTE.md a04_00..05, s2); threats.py monitor',
+                          beats(S06, S06_MAIN, guard={'rock', 'melee', 'heal'}), area_done('16', 'the AREA22 arrival'),
+                          floor=(70.0, 40.0)),
+    's07_area22_area06': Segment('s07_area22_area06', 'S07 AREA22 -> AREA01 upper floor -> AREA06',
+                                 'route_capture A22_BEATS + A01U_BEATS (SIXTH a22_00..02, SEVENTH a01u_00..02); '
+                                 'threats.py monitor',
+                                 beats(S07, guard={'rock', 'melee', 'heal'}), area_done('06', 'the AREA06 arrival'),
+                                 floor=(70.0, 40.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
 PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11'), ('g03_area01', 's03_area01'),
-        ('g04_area00', 's04_area00')]
+        ('g04_area00', 's04_area00'), ('g05_area02', 's05_area01_area02'),
+        ('g06_area04', 's06_area04'), ('g07_area22_area06', 's07_area22_area06')]
