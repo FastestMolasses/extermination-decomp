@@ -154,13 +154,23 @@ never silently change:
 - When something needs a cross MIPS toolchain (e.g. an `ee`/`mips` objdump or binutils),
   tell me how to get an arm64-friendly build.
 
-## Current goal (user, 2026-09-22)
+## Current goal (user, updated 2026-11-16)
 
-Make the native port's FIRST LEVEL (New Game → AREA11 opening → all of AREA11 →
-its exit) exactly original, while the decomp's C stays byte-identical. Earlier
-port code contained fabricated behavior: nothing counts as original until an
-original-instruction oracle or an original capture confirms it ("a label is not
-evidence"). Characterization is done (Target identity above).
+The first level (2026-09-22) and the route to the first boss are done. Now:
+port EVERY area to the original's behaviour (the second half: AREA14, 16, 17, 18,
+20, 21 and the ending; state in the port's `docs/SECOND_HALF_AREAS.md` and
+`AREA*_PORT.md`), record Claude's own guided run of the whole game as one
+continuous chain (`docs/FULL_RUN_PLAN.md`), keep the decomp's C byte-identical,
+and keep optimizing the pipeline (time, CPU/RAM, LLM usage: `docs/PIPELINE_PERF.md`).
+Nothing counts as original until an original-instruction oracle or an original
+capture confirms it ("a label is not evidence").
+
+**Orchestration:** whoever coordinates the work loads the project skill
+`orchestrator` (`.claude/skills/orchestrator/SKILL.md`): session start, lane briefs
+and model tiers, worktrees, merge/verify, the hard-rules block for briefs, standing
+user decisions, and pitfalls already paid for. Keep that skill, this file, the
+port's CLAUDE.md, `docs/HANDOFF.md` and `docs/INDEX.md` current whenever the
+pipeline or a standing decision changes — nothing may live only in chat history.
 
 The finished port ships two profiles (user, 2026-09-23; rules in the port's
 `docs/PORT_PROFILES.md`). **Original** is the default and the only thing fidelity

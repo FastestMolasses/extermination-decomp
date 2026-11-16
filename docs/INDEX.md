@@ -1,5 +1,7 @@
 # Docs index (open only what you need)
 
+**Orchestrating?** Load the project skill `orchestrator` (`.claude/skills/orchestrator/SKILL.md`).
+
 Start: HANDOFF.md (current state, ~1k tokens). Sizes: FINDINGS ~260k tokens, PROGRESS ~140k, PCSX2_FORK ~27k: grep, never read whole.
 
 ## Decomp repo docs/

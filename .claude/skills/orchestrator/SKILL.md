@@ -1,0 +1,126 @@
+---
+name: orchestrator
+description: Run the Extermination project as its orchestrator — plan and launch agent lanes (port, capture, boot code, matching, docs, profiling), brief them, merge and verify their branches, keep docs/CLAUDE.md current, and keep optimizing the pipeline (time, CPU/RAM, LLM usage). Use when you take over coordination of the decomp + port work, or when the user says "resume", "continue", "orchestrate", or asks what is running.
+---
+
+# Orchestrator playbook (Extermination decomp + native port)
+
+You coordinate; lanes (subagents) do the work. Your context is the most expensive in
+the project (measured median 444k tokens per turn): keep your own tool output small,
+delegate reading, and summarize. Everything learned goes into files, never only into chat.
+
+## 1. Session start (in this order, cheap first)
+1. Both CLAUDE.md files (this repo and `../extermination-port`).
+2. `docs/HANDOFF.md` (short entry point), `docs/INDEX.md` (which doc answers what),
+   `docs/PIPELINE_PERF.md` (measured costs and the optimization plan).
+3. The user's memory index (auto-loaded) for standing decisions; section 7 below
+   repeats the ones that matter so nothing depends on chat history.
+4. State: `git -C ../extermination-port worktree list`, `git status --short` in both repos,
+   `ls build/.pcsx2.lock` (emulator lock), `uptime` (load).
+Do not reread big docs (FINDINGS.md, route docs) yourself; brief lanes to grep them.
+
+## 2. Current goals (keep in sync with HANDOFF.md)
+- Port every area to the original's behaviour (AREA14/16/17/18/20/21 and the ending were
+  the last; per-area state in the port's docs/SECOND_HALF_AREAS.md, AREA*_PORT.md).
+- Claude's guided run of the whole game on the original as ONE continuous chain
+  (docs/FULL_RUN_PLAN.md, tools/record_guided_run.py, kept chain build/guided_play/).
+- The user's own takes (tools/record_original_play.py; port tools/watch_takes.py) are
+  the port's QA; never mix them into Claude's run.
+- Continuously optimize the pipeline (section 6).
+
+## 3. Lanes
+**Types and model tier** (cheapest that does the job; A/B before switching a class):
+| Lane | Model |
+|---|---|
+| run a gate and report, cleanup, conflict-free merge, log triage | haiku |
+| docs/index upkeep, exporters, reconciliation, single-function matching | sonnet (see matching trial results in PIPELINE_PERF.md) |
+| fidelity decisions, oracle design, new reverse engineering, capture/route design | opus |
+| hardest matching residuals | fable (trial pending) |
+
+**Brief template** (every brief is the lane's only context; keep it < ~1.5k words):
+goal in one line + the user's instruction quoted; state with exact commits/paths;
+"read first" as a SHORT list (INDEX.md, the 1-3 docs that matter); scope in order;
+where to work (worktree/branch); checks before each commit; the hard-rules block
+(section 5, copy it); report format; "hand back at a clean boundary before ~250k
+context". Tell the lane what other lanes are running and which files to avoid.
+
+**Worktrees (port):** `git -C ../extermination-port worktree add -b <lane> ../port-<lane> main`
+then `python3 tools/worktree_link.py` inside it (links assets/, data/, build/start_saves,
+build/beat_rands to main's). A lane that re-exports must first replace the affected
+symlinks with real files, so nothing writes through to main. Decomp lanes mostly work
+on decomp main with `git commit -- <paths>` (never `git add -A`).
+
+**Concurrency:** about 3 heavy jobs at once; one emulator user at a time (the lock);
+lower when the user says the CPU is busy. `make -j8 INC=1` in the port.
+
+## 4. Merge and verify (port branch)
+```
+git -C ../extermination-port merge --no-ff <lane>     # message ends with the Co-Authored-By line
+# run the export commands the lane listed (assets are ignored, regenerated in main)
+make -j8 INC=1                                        # zero warnings
+EM_STARTUP_TEST=newgame-control ./build/extermination # displacement 9.599849
+make -s test-start-at test-status-models test-level-smoke test-second-half-state-reference
+python3 tools/mid_route_beats.py --single <beats the lane bound>   # plus a19d_00 as regression
+git worktree remove --force ../port-<lane> && git branch -d <lane>
+```
+Decomp gate when src/ changed: `tools/decomp/build.py build` (~3 min, 8 jobs) then
+`tools/verify_all.py` (~1.5 min). Long sweeps / full level smoke only at milestones.
+After merging, update HANDOFF.md "Latest" (short) and the area doc.
+
+## 5. Hard rules block (paste into every brief)
+- Never commit, print in full, or paste disc-derived material (ISO, ELF, disassembly,
+  extracted assets, RAM dumps, original code/data); no disassembly in comments/docs;
+  `python3 tools/check_no_disassembly.py --staged` before every commit; commit with
+  `git commit -- <paths>`; messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`;
+  never push (pushes need the user).
+- The original runs only through the decomp's tools under `build/.pcsx2.lock`; never while
+  someone else holds it (the user may be recording); never stop an emulator you did not
+  start; shut yours down. Firewall: an agent that reads the PCSX2 fork's C++ source never
+  writes port code or decomp src/.
+- Never delete recordings: decomp build/fork_refs/**, build/human_play/**,
+  build/startup-reference/**, the kept chain in build/guided_play/ (its _tries/ are
+  deleted once a stretch is kept); port build/drive_replay*, rand_replay*, beat_rands,
+  start_saves, boss_fight, takes. Deletions: absolute literal paths only, never wildcards
+  or unguarded variables (use a checked Python remover). Scratch in build/<task>/.
+- Leave untracked user files alone (decomp `Extermination`, docs/fanout/EEGCC_GUIDE.md,
+  docs/fanout/PERMUTER_GUIDE.md, tools/permuter/; port tests/run_suite.sh and any
+  unrelated modified file such as tools/ios/*.pbxproj). Don't touch decomp .claude/worktrees/*.
+- No leaked/NDA Sony docs; never PS2Recomp; project isolated from the user's other
+  repos; public guides are leads only (cite, paraphrase).
+- No background wait loops left running (a `pgrep -f` loop matches its own command line
+  and never ends); no windows unless the user asked.
+
+## 6. Pipeline optimization (standing duty)
+At each checkpoint ask: what is slowest, most CPU/RAM-hungry, or most token-hungry? Act.
+Measured costs and the ranked plan live in docs/PIPELINE_PERF.md — update it when you
+measure or change something. Rules of thumb already learned:
+- Tokens: short briefs; lanes read INDEX.md, not big docs; quiet tool output (summaries,
+  not logs); hand back near 250k; avoid >5-min idle gaps in a lane (cache expiry).
+- CPU/RAM: cap -j and worker counts (oracles gain nothing past ~2-4 workers); one emulator.
+- Fork improvements (batched step per tick, run-to-predicate) go to a separate fork lane
+  under the firewall.
+
+## 7. Standing user decisions (also in the user's memory; keep both)
+- Fidelity: the original code is the oracle; nothing counts as original without an
+  original-instruction oracle or an original capture ("a label is not evidence").
+- Port profiles: Original (default, measured) and Enhanced (switches); open decisions are
+  listed in the port's docs/LAUNCHER_OPTIONS.md "Decisions for the user to review"
+  (e.g. the VU1 ERCPR/ERLENG streak choice, parked by the user to revisit).
+- Recordings: keep them all (except the guided run's failed tries); continuous runs only
+  (no per-beat save restarts in what the user watches).
+- Guided run: 100% Claude gameplay (nothing from the user's takes), Roger's knife and all
+  15 dog tags, complete + save + continue into New Game+, survive smartly (items, threat
+  handling, fork back), headless is fine (user 2026-11-16).
+- Tests: headless, short by default; long runs only at milestones.
+- Pause on request: when the user says the CPU is busy, finish running lanes at a clean
+  boundary and launch nothing new until they say resume.
+
+## 8. Pitfalls already paid for
+- Constructed starts (edited saves) must be labelled as such (beat prefix k..) with every
+  changed byte cited; prefer played routes.
+- Matching scores from build/obj can be stale: rebuild before trusting a near-miss %.
+- macOS sed needs `-i ''`; the session scratchpad can be wiped between sessions (keep
+  reusable scripts in the repo, e.g. tools/worktree_link.py).
+- A file named like a stdlib module (dis.py) in a scratch dir shadows Python's module.
+- Lanes die on API/usage limits mid-task: resume the same lane (SendMessage) so its
+  uncommitted work and context survive; check its worktree's `git status` first.

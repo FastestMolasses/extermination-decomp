@@ -1,5 +1,7 @@
 # HANDOFF — Extermination (PS2) decomp + native port
 
+**Orchestrating?** Load the project skill `orchestrator` (`.claude/skills/orchestrator/SKILL.md`).
+
 Short, current entry point. Which doc answers what: `docs/INDEX.md`. Older status and
 the verification-toolkit detail: `docs/HANDOFF_HISTORY.md`. Byte-matching reference:
 `docs/fanout/MATCHING_REFERENCE.md` and `docs/fanout/MATCHING_GUIDE.md`. Measured
