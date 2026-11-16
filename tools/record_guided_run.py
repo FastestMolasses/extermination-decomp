@@ -451,6 +451,14 @@ def take(args) -> int:
         res = record_try(name, seg, after, mode, folder, chain, n)
         rec = dict(take=name, try_=n, ok=res['ok'], reason=res['reason'], varied=getattr(seg, 'varied', ''),
                    checkpoint=res.get('checkpoint'), when=_dt.datetime.now().isoformat(timespec='seconds'))
+        tj = folder / 'threats.json'
+        if tj.exists():                    # the monitor's record survives the try's deletion
+            t = json.loads(tj.read_text())
+            rec['threats'] = dict(stats=t['stats'], min_hp=t['min_hp'],
+                                  hits=[(e['t'], e.get('at'), e['hp'], e['inf'], e['near'][:2])
+                                        for e in t['events'] if e['kind'] == 'hit'][:40],
+                                  infected=[(e['t'], e.get('at'), e['inf'], e['near'][:2])
+                                            for e in t['events'] if e['kind'] == 'infected'][:20])
         if res['reason'] in ('paused', 'interrupted'):
             rec['reason'] = 'paused mid-take'
             chain['tries'].append(rec)

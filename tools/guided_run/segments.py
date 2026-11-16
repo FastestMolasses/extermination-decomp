@@ -268,8 +268,14 @@ def s04_done(seg, r, s):
 
 
 # S05, AREA01 -> AREA02 (FOURTH_LEVEL_ROUTE.md a01r_00..03 with the side pickup a01r_s0, then
-# a02_00..05 to AREA04 entry 0). The bed a02_s0 is left out while infection is 0 (the vaccine
-# C64 0x20 from a01r_01's event is kept for later). Dog tag 5 (AREA02 sub 0 g[17] at (316, 15.9,
+# a02_00..05 to AREA04 entry 0). The bed a02_s0 is left out while infection is low (the chain
+# arrives from AREA00 at 10): the vaccine C64 0x20 from a01r_01's event is kept for a bed when
+# infection is high (the storage hall took it to 100 in the B1 scouting), so the floor here is
+# 80 / 30 instead of section 3.6's 80 / 0. NOT YET KEPT (GUIDED-2): every dry run ended with
+# infection 100 from bug bites, at a01r_02's bridge (0, 0, -553..-568) and in AREA02 sub 0
+# ((293, 0, 31), (287, 15, 38), (428, 15, 94)); with melee one run reached AREA04 at 58 / 100,
+# without melee or with the bugs shot (pistol lock) the bridge walk stalled under the bites.
+# FULL_RUN_PLAN section 11 has the options. Dog tag 5 (AREA02 sub 0 g[17] at (316, 15.9,
 # 96.4)) is not on the played line: scouting pending.
 S05 = ('a01r_00_to_train_room', 'a01r_01_event', 'a01r_s0_pickup', 'a01r_02_bridge', 'a01r_03_door16',
        'a02_00_duct', 'a02_01_switch', 'a02_02_ladder_escape', 'a02_03_over_wreck', 'a02_04_panel',
@@ -321,7 +327,7 @@ SEGMENTS = {
                                  'route_capture A01R_BEATS + A02_BEATS (FOURTH_LEVEL_ROUTE.md a01r_00..03, '
                                  's0, a02_00..05); threats.py monitor',
                                  beats(S05, S05_MAIN, guard={'rock', 'melee', 'heal'}), s05_done,
-                                 floor=(80.0, 0.0)),
+                                 floor=(80.0, 30.0)),
     's06_area04': Segment('s06_area04', 'S06 AREA04 sub 0, storage (first visit)',
                           'route_capture A04_BEATS (FIFTH_LEVEL_ROUTE.md a04_00..05, s2); threats.py monitor',
                           beats(S06, S06_MAIN, guard={'rock', 'melee', 'heal'}), area_done('16', 'the AREA22 arrival'),

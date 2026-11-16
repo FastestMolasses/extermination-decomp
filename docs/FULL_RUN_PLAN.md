@@ -994,3 +994,51 @@ bugs). Next: reach the strip from its south or north end (z -1660 / -1540) and w
 quad; the arena is then the way to the reader [19] (the guide's order: boss, then Security Room).
 
 **B4 (AREA14):** not scouted in this lane.
+
+**g02 re-recorded with the AREA11 pickups (fork back to g01).** The BRANCH pass's "ammunition"
+beats are healing items: br_00 takes recovery A (C64 0x1E, g[3] on the 220 ledge), br_12 recovery
+B (0x1F, g[2] on the 355 top); br_01 the map. Healing is what the B1 hall showed the run lacks, so
+the chain was forked back to g01 (`fork`; the old g02 moved to `_tries/` and deleted once the new
+one was kept) and S02 re-recorded with br_00, br_01, br_11..13. The plateau ladder's foot is cut
+from the crevice by two pipes (EMCL: top 280, z 360..385 and z 275..290): `_plateau_to_crevice`
+climbs onto the first facing -z and the second's end at (472, 291.5) facing -z (as
+11_crevice_prompt does), then 12_crevice_jump. The yard's recovery A (br_10) and the ledge magazine
+(br_05..08) start from 09_fence_door's end and stay out; the cage key (br_09) too.
+
+**Kept takes (all hidden from g02 on, Metal, exact replays):**
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Healing held |
+|---|---|---:|---|---|---|---|
+| g01_title_newgame | S01 | 1,897 | 1 (GUIDED-1, visible) | CP01 first control | 100 / 0 / 0 | - |
+| g02_area11 | S02 with br_00, br_01, br_11..13 | 17,403 | try 2 (try 1 on renderer 13 replayed off) | CP02 AREA01 entry 4 | 100 / 0 / 8 | A 1, B 1 |
+| g03_area01 | S03: a01_s0, s2, s5, out, a01_00, 01, s1, 02..07 | 22,514 | 1 | AREA00 sub 0 entry 0 | 100 / 0 / 8 | A 2, B 1 |
+| g04_area00 | S04: a00_00..10 (a full-stick walk to the cage door before a00_04) | 11,522 | 1 | AREA01 entry 0 (the shaft landing) | 100 / 10 / 8 | A 2, B 1 |
+
+No dog tag yet (tag 5 in AREA02 is the first, S05). chain.json state `paused` at g04.
+
+**S05 (AREA01 -> AREA02) is not kept: the bugs' bites.** Four dry runs from g04's end all ended
+with infection 100: bites (+10 each) at a01r_02's bridge, (0, 0, -553..-568), and in AREA02 sub
+0 at (293, 0, 31), (287, 15, 38), (428, 15, 94). With the monitor's melee one run reached the AREA04
+arrival at 58 / 100 (below the 80 floor), another failed at a02_04's panel Use; without melee, and
+with the bugs shot by the pistol lock (`shoot_bugs`: 47 rounds), a01r_02's walk stalled under the
+bites at the bridge. The bed (a02_s0, the vaccine from a01r_01's event) is in the supply room
+before sub 0, so it does not cure the sub-0 bites. **Two live runs of the same segment from the
+same state did not play the same** (the melee configuration reached AREA04 once and stopped at the
+panel once): the closed loop reads emulated state, and the tick-stepped live emulation is not
+repeatable run to run, while each take's own replay is exact. So a try that fails can succeed
+unchanged; the driver's tries are not a strict function of the input.
+
+**What the next lane does first:**
+
+1. S05: look at where the bridge's bugs come from (are they the a01r_s0 pickup's crate, or the
+   event's?) and whether variant 1 (no a01r_s0) avoids them; run past the bridge without stopping
+   (the beat's `walk_path` stalls when a bite interrupts it: push through with
+   `rc.sixteenth_run`-style rocking); in AREA02 sub 0 avoid the three bite spots or take the bed
+   *after* sub 0 (a detour back to the supply room), or accept 80 / 100 and cure at the next bed
+   (AREA07). Then S06 / S07 (segments written, not rehearsed).
+2. B1 from the chain's own CP19 with S09's shotgun: kill the leaper first, then the console [37] by
+   the north walk, the lift's platform from (377.5, 187) facing -z, the pillar from the platform's
+   east edge facing +x (pull up with the stick), then the strip and the balcony. B3: the strip's
+   south or north end into [30]'s quad. B4 not started.
+3. Dog tag 5's place in AREA02 sub 0 (316, 15.9, 96.4) is 112 units west of the third bite spot on
+   the y-15 platform: scout it with S05.
