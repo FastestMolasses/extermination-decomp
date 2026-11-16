@@ -228,6 +228,21 @@ What to change, by expected saving:
 | Opt-in incremental port build `INC=1` | port `Makefile`, branch `pipe1` | `cmp` of `build/extermination`: identical |
 | `tools/worktree_link.py` | port, branch `pipe1` | the same 1,279 asset links as port-p14c's hand-made mirror |
 
+Quiet output (port branch `quiet`, commit 9007a0e0, 2026-11-16): `make test-*` runs
+each recipe line through `tools/quiet.py` (one PASS/FAIL line per check cut to 130
+characters, warnings, a footer with the log path `build/quiet/<name>.log`, on a
+failure the first failing detail and the last 12 lines); `EM_VERBOSE=1` / `V=1`
+prints everything as before; exit codes and checks unchanged. Measured before ->
+after: `make test-level-smoke` 18,028 -> 4,252 bytes (41 -> 35 lines);
+`test-start-at` 2,261 -> 373; `test-status-models` 364 -> 235;
+newgame-control (new `make test-newgame-control`) 5,650 -> 277. Already small
+and unchanged in size: `mid_route_beats.py --single` PASS (~165 bytes; a FAIL
+now shows 3 problems), the `test-*-reference` targets (190-300 bytes). The
+`test-level-smoke-full` run (40 min) printed ~60 KB in the half that ran with the
+new Makefile; the ~1 M character figure above came from runs that were not
+re-measured here. Pass/fail identical on every command; a forced failure shows
+the traceback tail and the log keeps all of it.
+
 Recommended next lanes, in order: P1 (a user decision, minutes), a quiet-output
 pass on the capture and smoke tools, P2 (fork lane), P3 (port lane), P4, P5.
 
