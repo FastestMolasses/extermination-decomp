@@ -980,6 +980,25 @@ def a15_tag9(r):
         raise RuntimeError('dog tag 9 not taken: ' + rc.summary(r.rows[-1]))
 
 
+def a03b_tag3(r):
+    """Dog tag 3 (AREA03 sub 1 g[7], (641.5, 25.2, 676.7), free) 12 units south-west of g[3]'s Use
+    point (651.3, 684): EMCL walls (y 26..34) leave the pocket x 639..645, z 677..686 open from
+    the north; taken facing -z from (641.8, 679.6), back to the Use point."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    with r.guarded(allow={'rock', 'melee'}):
+        for x, z in [(647, 685), (642.5, 682)]:
+            rc.a19d_go_rock(r, x, z, tol=1.0, limit=200)
+        rc.a13d_go(r, 641.8, 679.6, tol=0.5, limit=120)
+    r.set_pad(0)
+    take_item(r, 641.8, 679.6, math.pi, 'dog tag 3')
+    with r.guarded(allow={'rock', 'melee'}):
+        for x, z in [(643, 684), (651.3, 686)]:
+            rc.a19d_go_rock(r, x, z, tol=1.0, limit=200)
+    r.set_pad(0)
+
+
 def a19d_alcove(r):
     """a19d_04_alcove without its three climb tries at x 795.4 (an exploration lead that starts
     no climb): straight along the lift's west side into the alcove. The bugs live there; the
@@ -991,6 +1010,7 @@ def a19d_alcove(r):
 
 
 EXTRA_BEATS = {
+    '_a03b_tag3': a03b_tag3,
     '_a19d_alcove': a19d_alcove,
     '_a15_tag9': a15_tag9,
     '_a19d_owners': a19d_owners,
@@ -1047,8 +1067,17 @@ S13 = ('a15_00_door14', 'a15_01_door51', 'a15b_00_event', 'a15b_01_return', 'a15
 # hall, the ceiling hang over the truck, the truck [46] opened with C64 0x25 from the EVENT page,
 # its g[0] (C64 0x1C, the battery: charge 0x24) and g[7] (C64 0x1F), door [49] to the tower, the
 # ladder 694 down, the panel [24] (charge 0x24 -> 4, D_00810854 bit 1), door [25] to AREA03.
+# Floor 50 / 60: the truck's Use point stands by a generator pad and a tendril field (0 -> 40
+# infection while the EVENT page is worked there; a dry run reached AREA03 at 80 / 50).
 S14 = ('a19e_00_hall', 'a19e_01_ceiling', 'a19e_02_truck', 'a19e_03_battery', 'a19e_04_tower', 'a19e_05_down',
        'a19e_06_panel24', 'a19e_07_door25')
+
+# S15, AREA03 tunnel D -> AREA08 (FIFTEENTH a03_00, SIXTEENTH a03b_00..06): the lift down, past the
+# leapers round the beam to door [13], the ducts, g[3]'s Use ([22]'s script: C64 0x2A), dog tag 3
+# beside it, back, the slider [29], sub 2's lift [7] to AREA08 entry 0. Tag 10 (sub 2 g[0]) is in
+# a room walled off from sub 2's entry (EMCL walls z 650 / 660); tags 6, 7, 13 are not scouted.
+S15 = ('a03_00_elevator', 'a03b_00_door13', 'a03b_01_duct_west', 'a03b_02_duct_east', 'a03b_03_item2a',
+       '_a03b_tag3', 'a03b_04_back', 'a03b_05_slider', 'a03b_06_lift')
 
 
 def area_done(area_hex: str, what: str):
@@ -1123,7 +1152,12 @@ SEGMENTS = {
     's14_area19_area03': Segment('s14_area19_area03', 'S14 AREA19 sub 1 -> sub 0 -> AREA03 entry 1',
                                  'route_capture A19E_BEATS (FIFTEENTH a19e_00..07); threats.py monitor',
                                  beats(S14, guard={'rock', 'melee', 'heal'}), area_done('03', 'the AREA03 arrival'),
-                                 floor=(50.0, 40.0)),
+                                 floor=(50.0, 60.0)),
+    's15_area03': Segment('s15_area03', 'S15 AREA03, tunnel D -> AREA08 entry 0',
+                          'route_capture A03_BEATS + A03B_BEATS (FIFTEENTH a03_00, SIXTEENTH a03b_00..06); '
+                          'dog tag 3: area_overview AREA03 sub 1 + EMCL; threats.py monitor',
+                          beats(S15, guard={'rock', 'melee', 'heal'}), area_done('08', 'the AREA08 arrival'),
+                          floor=(50.0, 70.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -1133,4 +1167,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g09_storage_boss', 's09_storage_boss'), ('g10_area13', 's10_area13'),
         ('g11_area19', 's11_area19'), ('g12_area19_area15', 's12_area19_area15'),
         ('g13_area15', 's13_area15'),
-        ('g14_area19_area03', 's14_area19_area03')]
+        ('g14_area19_area03', 's14_area19_area03'),
+        ('g15_area03', 's15_area03')]
