@@ -3,9 +3,9 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-6): the chain holds g01..g19 (title to CP19, AREA04 sub 1
+**Status (2026-11-16, lane GUIDED-7: no take kept; B1 scouted, section 15; the chain is unchanged): the chain holds g01..g19 (title to CP19, AREA04 sub 1
 entry 10 after AREA07, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25 set) at 100 / 0, charge 36; next S20, blocker B1 (section 14). Dog tags
+flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25 set) at 100 / 0, charge 36; next S20, blocker B1 (sections 14, 15). Dog tags
 11, 9, 10 are deferred (S21, S22, a later AREA03 visit); 6, 7, 13 are not scouted. B1..B3 are
 partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
@@ -1297,3 +1297,72 @@ recovery A g[2].
 **Next: S20, B1** from CP19 (AREA04 sub 1 entry 10, 100 / 0, charge 36, shells 4, recovery A 3 /
 B 2): a04e_00 to the hall, the leaper (100 HP: three shells at under 20) and the two gunners, the
 console [37], the lift [36], the pillar, the strip and the balcony to door [44] (section 11).
+
+## 15. Recording lane GUIDED-7 (2026-11-16): B1 scouted, no take kept
+
+No take was kept; the chain stays paused at g19 (CP19). Twenty-odd hidden scouts from g19's end
+(`scouts.py`: b1_up, b1_leaper, b1_fascia, b1_runclimb, b1_snipe, b1_platform, b1_balcony,
+b1_block69, b1_full; their output folders deleted) settled most of B1's geometry and rules; the
+last open step is how the upper level reaches the south ledge.
+
+**Code rules that decide B1 (decomp C and the port's PLAYER_* docs, read).**
+
+- 00160220 step 5: in AREA04 the ledge probes are skipped while the feet are in x 315..360, z
+  315..385, y 10..20: nothing under or beside the south ledge is climbable from the floor.
+- 0015DF10: a ledge top of attribute 0x46 is never a ledge. The crate pile under the ledge (top
+  42.9, x 343..362.6, z 340.7..380.8) is 0x46; the lower crates (28.9) are attribute 3.
+- 0015EC50: the running jump only enters with a landing more than 4.01 below the take-off.
+- The guided session refuses memory writes (by design): creatures cannot be switched off in a
+  scout; every geometry test runs under the hall's creatures.
+
+**Geometry (sub-1 EMCL, walked).** The south ledge is a deck (0x78, 55.95) x 318..351.5, z
+334..381 over a room at floor level (the 0x825040 polygon); door [44] at (320, 54.9, 360.5),
+yaw +pi/2 (Use facing -x; spawn entry 2 is (332, 54.9, 365.5)). Its east railing (0x50) leans from
+(350, 54.9) to (346.2, 65.4) along z 334.9..380; a player-only wall (0x51) stands over it to 82.8
+only for z 334.9..366.8, so the railing is open above at z 366.8..380. The beam (0x3D hang edge y
+90.3..91.6 at z 376, x 319.7..500) starts at the deck's step (0x3D floor, y 58, x 327..343, z
+373..379). North of the gap (floor 15, z 276..334) the second deck (0x78, x 318..351.5, z
+224..276) is the platform [68]'s place: the platform (0x825510 subtype 0x11, live node at (317,
+y, 260)) moves only in y, 14.9 <-> 55, in a pit x 316..351, z 245..275 (floor 9.9, walls about 5
+high).
+
+**Measured (hidden scouts from g19's end through a04e_00).**
+
+| Step | Result |
+|---|---|
+| console [37] by the north walk, Use (362.5, 151.8) facing +x | lift [36] up (as GUIDED-2) |
+| lift [36] from (377.5, 190) facing -z, Cross | grabbed, on top (379, 26.4, 180) (3 of 3) |
+| pillar from the lift's east edge (385.6, 26.4, 176..182) facing +x, stick held on the hang | on top (396.9, 53.9, 176..182), action 5 after the pull-up (3 of 3) |
+| pillar top north at x 397 | stopped at z 169 (the forklift crate [39], 0x825D60 at (397.2, 24.4, 167.7)); at x 392 the walk reached (380, 157) once, stopped at (393, 168) once; x 404 falls off the east side |
+| north balcony west at z 146 | to (330, 146), y 54.9 |
+| west balcony south at x 342 | stopped at (342, 190): the gap between the 69 block (x 321..339) and the railing (x 346.5) |
+| 69 block (top 68.9) from (330, 175) facing +z | grabbed, crossed to (330, 199) |
+| on south | stopped at (332.4, 54.9, 219.6): the deck ends there while the platform is down |
+| console [69] from the floor, Use (326.5, 342.5) facing -x | flag 0x65 = 1, counter 0x65 = 2, platform node y 14.9 -> 55 (about 400 ticks) |
+| the floor walk north with the platform up | the open pit is a trap: a walk at x 340..345 fell in (9.9) and died there; x 362 passes east of it |
+| crate 28.9 at its north-east corner from (364.6, 335.4..335.9) facing -x | grabbed (3 of 3 when not hit); from x 364.3 at z 358 or 370 no grab |
+| from the 28.9 top facing -x at the deck's fascia (x 351) | no grab; a push walks off its west edge under the deck |
+
+**The guide (lead; a public walkthrough on cheatcodes.com, paraphrased).** Later visits: climb
+the forklift's crates to the upper level, then jump to the door to the Information Area; the door over
+Gary's seat on the floor (door [44]) leads on to the level-2 lab. On the second visit (sub 0):
+climb the forklift's crates, jump a gap to a locked door, shimmy along a wall pipe (the beam) and
+drop into the cage. So the upper level reached by the lift [36] and the pillar is the guide's;
+the jump from there to door [44]'s deck is what is still unseen (the platform [68] raised first,
+then south over it to z 276, then the gap of 58 to z 334: a jump needs a take-off 4 above the
+landing, so look for one: the 69 block (68.9), the platform's real top when raised, the beam).
+
+**Combat facts (do not repeat).** The hall's two gunners (00147390) hit -10 from 30..36 units and
+the hits knock the player off the crates; the leaper (100 HP) wakes in about 150 ticks. Pistol
+from the pillar top: 5 hits of 23 rounds on the leaper (25 damage), none of 30 on a gunner (a
+scout spent all rounds). The shotgun's R1 lock took the bugs near the player before the leaper:
+one shell of three hit (42). The creatures do not hit the player on the pillar top and the north
+balcony (no hits in four scouts up there).
+
+**Next.** One scout of the whole upper route with the platform raised first (b1_full: console
+[69], north at x 362, console [37], the lift, the pillar, the balcony via x 392 / (380, 157), the
+69 block, south over the platform to z 276, then a running Use south); heal before the climb (the
+scout reached the pillar at 60 and died later). If no jump reaches the deck, S21's detour: the
+slider [41] -> AREA02 sub 2 -> AREA01 entry 3 -> AREA22 -> AREA04 entry 1 (the east balcony) ->
+the lift [57] -> AREA13 -> the hatch [63] -> AREA19 (S10..S12's line).
+

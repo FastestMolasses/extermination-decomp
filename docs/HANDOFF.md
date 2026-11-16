@@ -35,7 +35,7 @@ dog tags 5, 4, 1, 12, 3; FULL_RUN_PLAN sections 12..14). The plane (AREA18) and
 AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
 verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
-`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g19 (GUIDED-6; next: S20 = blocker B1 from CP19 at 100 / 0, charge 36, shells 4;
+`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g19 (GUIDED-6; GUIDED-7 kept no take: B1 scouted, FULL_RUN_PLAN section 15, the jump from the upper level to door [44]'s deck still unseen; next: S20 = blocker B1 from CP19 at 100 / 0, charge 36, shells 4;
 dog tags 11 / 9 / 10 deferred); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
