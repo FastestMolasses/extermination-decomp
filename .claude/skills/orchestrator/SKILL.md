@@ -146,3 +146,6 @@ measure or change something. Rules of thumb already learned:
 - Guided run: `record_guided_run.py take --dry` defaults to `--tries 3` and silently retries the
   same inputs after a failure; brief lanes to use `--dry --tries 1`. Fixed owner addresses in
   route beats break once the pool differs: find owners in the live pool (`_a19d_owners`).
+- Guided run blockers: brief the lane to READ THE CODE (decomp C, port docs, FINDINGS) before
+  scouting. GUIDED-7 spent ~20 scouts on a misread rule (the running-jump 4.01 test checks the
+  gap's floor, not the landing); GUIDED-8 read 0015EC50 and crossed B1 with one jump. Cap scouts.
