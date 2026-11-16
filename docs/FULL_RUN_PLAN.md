@@ -3,10 +3,11 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g12 (title to the AREA15 arrival,
+**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g13 (title to AREA19 sub 1 entry 4
+after AREA15,
 exact, all hidden from g02 on; dog tags 5, 4, 1, 12; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar) at 67 / 20 infection, charge 4; S13 (AREA15,
-dog tag 9) is next (section 13). Dog tag 11 is deferred to S21. B1..B3 are
+flamethrower, the cold protection, the crowbar) at 100 / 0 infection, charge 4; S14 (AREA19 ->
+AREA03) is next (section 13). Dog tags 11 and 9 are deferred to S21 / S22. B1..B3 are
 partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
@@ -1133,6 +1134,7 @@ take's `end.p2s` with `record_guided_run.py scout NAME --state ... --script beat
 | g10_area13 | S10: AREA13 (NINTH a13_00..03, ELEVENTH a13c, TWELFTH a13d, a19b_00) | 27,427 | 1 | AREA19 entry 10 | 85 / 0 / 4 | 5, 4, 1, 12; the flamethrower, the cold protection, the crowbar; napalm 3, shells 6 |
 | g11_area19 | S11: AREA19 sub 0 (TWELFTH a19b_01..02, THIRTEENTH a19c_00..07), recovery A g[14] | 20,025 | 1 | AREA19 sub 1 door [52] | 85 / 0 / 4 | 5, 4, 1, 12; recovery A 2 |
 | g12_area19_area15 | S12: AREA19 sub 1 -> sub 0 -> the stair tower -> AREA15 (FOURTEENTH a19d_00..20, `_a19d_alcove` for a19d_04) | 26,280 | 1 | AREA15 sub 0 arrival | 67 / 20 / 4 | 5, 4, 1, 12; recovery A 1 |
+| g13_area15 | S13: AREA15 (FOURTEENTH a15_00..01, FIFTEENTH a15b_00..04), the bed [16] | 22,655 | 1 | AREA19 sub 1 entry 4 | 100 / 0 / 4 | 5, 4, 1, 12; C64 0x06, 0x25 |
 
 **Booster B could not be taken first.** The AREA13 lobby around the arrival is walled in (the
 EMCL walk of section 12 does not exist in play) and its generator pad's bugs bit twice in a
@@ -1186,3 +1188,13 @@ skipped; a Use right after a pickup can be refused (wait 40 ticks, retry); find 
 owners in the live pool, never by recorded addresses; a dry run from a kept take repeats
 exactly (the same inputs give the same machine), so a failed dry run fails the same way until
 the beat changes.
+
+**S13 (AREA15): dog tag 9 deferred to S22.** The tag (AREA15 sub 1 g[6], (863.4, 290.1, 973.3),
+free) lies in the hall's north corridor (EMCL walls at y 291..300: z 955..975, x 765..895). A
+wall at z 939 closes the entry's area (x 891..930, z 900..936) to the north and a room stands
+under the mezzanine (x 780..860, z 870..950), so the walk goes round it (south through x
+865..885, west along z 850..865, north along x 765..775, east along the corridor). A scout from
+g12 stopped between the crates [10] / [11] (822.6, 849 / 863) at (834, 860) with a hit (67 ->
+57, nothing in the monitor's list) and a clip it did not leave in 600 ticks. `_a15_tag9` stays
+written; the second visit (S22, Cindy in the infirmary) passes the hall again. S13 is the
+route's a15_00..01 and a15b_00..04 (the bed [16] cures to 100 / 0).

@@ -955,22 +955,29 @@ def a19d_owners(r):
 
 def a15_tag9(r):
     """Dog tag 9 (AREA15 sub 1 g[6], 0015AFA0, (863.4, 290.1, 973.3), free; the crates [12] / [13]
-    stand 30 units west) on sub 1's y-290 floor (EMCL), from entry 0 before [4]'s event: north
-    east of the columns (x 864 / 888, z 940 / 964), taken facing -x, back to (898, 925)."""
+    stand 30 units west) on sub 1's y-290 floor, from entry 0 before [4]'s event. EMCL walls (y
+    291..300): a wall at z 939 closes the entry's area to the north and the room under the
+    mezzanine (x 780..860, z 870..950) stands between, so the walk goes round it: south through x
+    865..885, west along z 850..865, north along x 765..775, east along the corridor z 955..975 to
+    the tag, taken facing +x; back the same way to (898, 925)."""
     rc.use_a15b_sampler(r)
     rc.next_long_frames(r)
     rc.a19d_rock(r, 200)
     rc.a13_settle(r, 3)
+    loop = [(895, 920), (876, 915), (876, 890), (876, 858), (850, 857), (820, 857), (790, 858), (771, 862),
+            (770, 890), (770, 920), (770, 945), (772, 963), (800, 965), (830, 965), (852, 968)]
     with r.guarded(allow={'rock', 'melee'}):
-        for x, z in [(898, 930), (897, 972), (872, 974)]:
-            rc.a19d_go_rock(r, x, z)
-        rc.a13d_go(r, 866.6, 973.3, tol=0.6, limit=150)
+        for x, z in loop:
+            rc.a19d_go_rock(r, x, z, tol=1.5)
+        rc.a13d_go(r, 859.8, 973.3, tol=0.6, limit=150)
     r.set_pad(0)
-    take_item(r, 866.6, 973.3, -math.pi / 2, 'dog tag 9')
+    got = take_item(r, 859.8, 973.3, math.pi / 2, 'dog tag 9')
     with r.guarded(allow={'rock', 'melee'}):
-        for x, z in [(880, 974), (897, 970), (898, 925)]:
-            rc.a19d_go_rock(r, x, z)
+        for x, z in loop[::-1] + [(898, 925)]:
+            rc.a19d_go_rock(r, x, z, tol=1.5)
     r.set_pad(0)
+    if not got:
+        raise RuntimeError('dog tag 9 not taken: ' + rc.summary(r.rows[-1]))
 
 
 def a19d_alcove(r):
@@ -1028,10 +1035,12 @@ S12 = ('_a19d_owners', 'a19d_00_beastA', 'a19d_01_ceiling', 'a19d_02_lockB', 'a1
        'a19d_18_seal', 'a19d_19_flights', 'a19d_20_door50')
 
 # S13, AREA15 building B (FOURTEENTH a15_00..01, FIFTEENTH a15b_00..04): door [14] out to the
-# tower, its flights to door [51] (sub 1, the hall), dog tag 9 on the hall's floor, [4]'s event on
+# tower, its flights to door [51] (sub 1, the hall), [4]'s event on
 # the mezzanine (C64 0x06), the forced return to sub 0, [1] / [2]'s scripts (C64 0x25), the bed
-# [16] with C64 0x20 (health 100, infection 0), door [14] to AREA19 sub 1 entry 4.
-S13 = ('a15_00_door14', 'a15_01_door51', '_a15_tag9', 'a15b_00_event', 'a15b_01_return', 'a15b_02_scripts',
+# [16] with C64 0x20 (health 100, infection 0), door [14] to AREA19 sub 1 entry 4. Dog tag 9
+# (_a15_tag9) is left for S22: the walk round the room under the mezzanine stopped between the
+# crates [10] / [11] at (834, 860) with a hit (67 -> 57) and an unknown clip (a scout).
+S13 = ('a15_00_door14', 'a15_01_door51', 'a15b_00_event', 'a15b_01_return', 'a15b_02_scripts',
        'a15b_03_bed', 'a15b_04_door14')
 
 # S14, AREA19 sub 1 -> sub 0 -> AREA03 (FIFTEENTH a19e_00..07): the tower down, door [49] to the
@@ -1108,7 +1117,7 @@ SEGMENTS = {
                                  floor=(45.0, 50.0)),
     's13_area15': Segment('s13_area15', 'S13 AREA15, building B -> AREA19 sub 1 entry 4',
                           'route_capture A15_BEATS + A15B_BEATS (FOURTEENTH a15_00..01, FIFTEENTH a15b_00..04); '
-                          'dog tag 9: area_overview AREA15 sub 1 deferred group + EMCL; threats.py monitor',
+                          'threats.py monitor',
                           beats(S13, guard={'rock', 'melee', 'heal'}), area_done('13', 'AREA19 sub 1 entry 4'),
                           floor=(80.0, 10.0)),
     's14_area19_area03': Segment('s14_area19_area03', 'S14 AREA19 sub 1 -> sub 0 -> AREA03 entry 1',
