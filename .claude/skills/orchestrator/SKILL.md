@@ -65,7 +65,7 @@ reached. Rank candidates from a fresh build (tools/match/verify_batch.py).
 git -C ../extermination-port merge --no-ff <lane>     # message ends with the Co-Authored-By line
 # run the export commands the lane listed (assets are ignored, regenerated in main)
 make -j8 INC=1                                        # zero warnings
-EM_STARTUP_TEST=newgame-control ./build/extermination # displacement 9.599849
+make -s test-newgame-control                          # displacement 9.599849 (quiet wrapper)
 make -s test-start-at test-status-models test-level-smoke test-second-half-state-reference
 python3 tools/mid_route_beats.py --single <beats the lane bound>   # plus a19d_00 as regression
 git worktree remove --force ../port-<lane> && git branch -d <lane>
@@ -101,6 +101,8 @@ After merging, update HANDOFF.md "Latest" (short) and the area doc.
   and never ends); no windows unless the user asked.
 
 ## 6. Pipeline optimization (standing duty)
+Port `make test-*` output goes through tools/quiet.py (summary + log in build/quiet/;
+`V=1` / `EM_VERBOSE=1` for the full output).
 At each checkpoint ask: what is slowest, most CPU/RAM-hungry, or most token-hungry? Act.
 Measured costs and the ranked plan live in docs/PIPELINE_PERF.md — update it when you
 measure or change something. Rules of thumb already learned:
