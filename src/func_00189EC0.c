@@ -1,13 +1,4 @@
-// NEARMISS func_00189EC0  (vram 0x00189EC0, 0x118 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.93% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a single branch target:
-// Remaining differences: in the 0xE case the r = 0 arm branches to the if/else join (which then branches to the shared epilogue); mwcc here threads it straight to the epilogue. Every other instruction matches.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_00189EC0: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
 
@@ -51,6 +42,9 @@ int func_00189EC0(char *arg0) {
             r = 0;
         } else {
             r = 3;
+        }
+        if (r) {
+            break;
         }
         break;
     case 0x6:

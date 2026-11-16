@@ -143,7 +143,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x00107400,func_00107400,172,readable,0,lowmem
 0x001074B0,sub_odd_number_of_field_pictures,224,readable,2,lowmem
 0x00107590,func_00107590,184,readable,2,lowmem
-0x00107648,func_00107648,988,nearmiss,2,lowmem
+0x00107648,func_00107648,988,readable,2,lowmem
 0x00107A28,func_00107A28,156,readable,2,lowmem
 0x00107AC8,func_00107AC8,492,readable,2,lowmem
 0x00107CB8,func_00107CB8,56,readable,2,lowmem
@@ -211,7 +211,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x0010A368,func_0010A368,16,readable,1,lowmem
 0x0010A378,func_0010A378,44,readable,5,lowmem
 0x0010A3A8,func_0010A3A8,88,readable,22,lowmem
-0x0010A400,func_0010A400,212,nearmiss,1,lowmem
+0x0010A400,func_0010A400,212,readable,1,lowmem
 0x0010A4D8,func_0010A4D8,32,readable,1,lowmem
 0x0010A4F8,sub_vertical_size_2800,340,readable,1,lowmem
 0x0010A650,func_0010A650,836,readable,1,lowmem
@@ -1183,7 +1183,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001582E0,func_001582E0,336,readable,0,entity_logic
 0x00158430,func_00158430,344,readable,0,entity_logic
 0x00158590,func_00158590,632,readable,5,entity_logic
-0x00158810,func_00158810,948,nearmiss,0,entity_logic
+0x00158810,func_00158810,948,readable,0,entity_logic
 0x00158BD0,func_00158BD0,340,readable,0,entity_logic
 0x00158D30,func_00158D30,388,readable,0,entity_logic
 0x00158EC0,func_00158EC0,840,readable,0,entity_logic
@@ -1520,7 +1520,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001899C0,func_001899C0,92,readable,1,actor_anim
 0x00189A20,func_00189A20,780,readable,1,actor_anim
 0x00189D30,func_00189D30,396,readable,1,actor_anim
-0x00189EC0,func_00189EC0,280,nearmiss,2,actor_anim
+0x00189EC0,func_00189EC0,280,readable,2,actor_anim
 0x00189FE0,func_00189FE0,416,readable,1,actor_anim
 0x0018A180,func_0018A180,108,readable,1,actor_anim
 0x0018A1F0,func_0018A1F0,1208,readable,1,actor_anim
@@ -1623,7 +1623,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x0019E640,func_0019E640,748,readable,1,level_world
 0x0019E930,func_0019E930,1092,readable,1,level_world
 0x0019ED80,func_0019ED80,1048,readable,10,level_world
-0x0019F1A0,func_0019F1A0,388,nearmiss,11,level_world
+0x0019F1A0,func_0019F1A0,388,readable,11,level_world
 0x0019F330,func_0019F330,840,readable,1,level_world
 0x0019F680,func_0019F680,168,readable,2,level_world
 0x0019F730,func_0019F730,1816,readable,1,level_world

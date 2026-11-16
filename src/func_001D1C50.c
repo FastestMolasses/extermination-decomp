@@ -1,8 +1,8 @@
 // NEARMISS func_001D1C50  (vram 0x001D1C50, 0x248 bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 95.96% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// 95.96% mwcc233 near-miss (logic fully recovered). Residual = register coloring in the D_00275670 struct-write tail (target t0/t1 vs mwcc a4/a5 for the 0xB0 long-long + reloaded base), one commutative addu operand order, and one delay-slot nop in the func_001B0070 branch. sdata handled (gp-rel 275...
+// objdiff 99.93% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). Object similarity does not prove semantic equivalence.
+// Remaining differences in this candidate:
+// Residual = register coloring in the D_00275670 struct-write tail, one commutative addu operand order and one delay-slot nop; logic recovered.
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -26,7 +26,7 @@
 // off D_00275670: copies the 0xB0 qword to slot 0x360, writes the 0x10 command
 // pointer (byte3=0x30, +4=off, halfword=3, advance +0x10), issues func_001D2960,
 // copies two 4-qword blocks (D_70003A40/AC0) and finalizes via func_001D7C30/30A0.
-extern unsigned char D_70003B8D;                    /* PS2 scratchpad @ 0x70003B8D */
+extern unsigned char D_70003B8D[];                    /* PS2 scratchpad @ 0x70003B8D */
 
 extern void func_001D2830(int, int);
 extern int func_0015D2F0(void);
@@ -78,8 +78,8 @@ void func_001D1C50(void) {
         func_0021BA80(8, 8, 0x15);
         func_001D2830(6, 1);
     } else {
-        flag = 0;
-        if ((D_70003B8D == 0) || (D_70003B8D == 4)) {
+        if ((D_70003B8D[0] == 0) || (D_70003B8D[0] == 4)) {
+            flag = 0;
             if ((func_0015D2F0() == 2) && (D_008106C6[0] == 2)) {
                 flag = 1;
             }
@@ -91,8 +91,8 @@ void func_001D1C50(void) {
     }
     p = D_00275670;
     b = D_00275674;
+    *(long long *)(b + *(int *)(p + 0x9C) * 0x30 + 0x360) = *(long long *)(p + 0xB0);
     idx = *(int *)(p + 0x9C);
-    *(long long *)(b + idx * 0x30 + 0x360) = *(long long *)(p + 0xB0);
     p = D_00275670;
     b = D_00275674;
     idx = *(int *)(p + 0x9C);
