@@ -15,6 +15,7 @@ they are no-ops here.
 from __future__ import annotations
 
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -303,6 +304,313 @@ def take_item(r, x: float, z: float, yaw: float, what: str, require: bool = Fals
     if require and not got:
         raise RuntimeError(f'{what} not taken: ' + rc.summary(r.rows[-1]))
     return got
+
+
+HEAL_KINDS = {0x1E: 0, 0x1F: 1, 0x20: 2, 0x21: 3, 0x22: 4}
+
+
+def use_healing(r, item: int, move: str = 'DOWN') -> tuple:
+    """Use a healing item (C64 0x1E..0x22) from the status screen's HEALING page (002160B0, BM):
+    the page lists kinds 0..4 whose counts D_00810C82..86 are not 0, cursor 0 first; `move` is
+    pressed once per entry before the item's. Kind 3 (booster A, 0x21): health +30 and infection
+    -30 (floored at 0; unchanged while the infected latch D_00810707 is 1); kind 4 (booster B):
+    100 / 0. Then the confirm dialog (state 4: LEFT for yes, Cross) as sixteenth_heal_30.
+    Returns (health, infection) before and after; raises if the count did not drop."""
+    import struct
+    def heal_counts():
+        return r.s.read(0x810C80, 8)[2:7]
+    counts = heal_counts()
+    kinds = [k for k in range(5) if counts[k]]
+    if HEAL_KINDS[item] not in kinds:
+        raise RuntimeError(f'item {item:#x} not held')
+    idx = kinds.index(HEAL_KINDS[item])
+
+    def hi():
+        return tuple(round(v, 1) for v in struct.unpack('<2f', r.s.read(rc.PLAYER + 0x220, 4) + r.s.read(rc.PLAYER + 0x228, 4)))
+    before = hi()
+    with r.calm():
+        r.set_pad(0)
+        rc.settle(r, 10)
+        rc.a15b_status_open(r)
+        rc.a15b_status_pick(r, 0x00, 0x7F)            # ITEM
+        rc.a15b_status_pick(r, 0x00, 0x7F)            # ITEM hover 5: HEALING
+        r.step(20)
+        for _ in range(idx):
+            r.press(move, 2)
+            r.step(20)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['ui'][10:12] == '04', 200)
+        r.step(30)
+        r.press('LEFT', 2)
+        r.step(20)
+        r.press('CROSS', 2)
+        for _ in range(900):
+            r.step(1)
+            if heal_counts()[HEAL_KINDS[item]] < counts[HEAL_KINDS[item]]:
+                break
+        r.step(150)
+        for _ in range(8):
+            if r.rows[-1]['ui'][2:4] == '00' and r.rows[-1]['t130'][2:4] == '00':
+                break
+            r.press('TRIANGLE', 2)
+            r.step(30)
+        r.until(rc.in_control, 900)
+        rc.settle(r, 5)
+    after = hi()
+    now = heal_counts()
+    if now[HEAL_KINDS[item]] >= counts[HEAL_KINDS[item]]:
+        raise RuntimeError(f'item {item:#x} not used (counts {counts.hex()} -> {now.hex()}): {before} -> {after}')
+    if any(now[k] != counts[k] for k in range(5) if k != HEAL_KINDS[item]):
+        raise RuntimeError(f'another item used (counts {counts.hex()} -> {now.hex()})')
+    return before, after
+
+
+def a08_booster(r):
+    """S16's first act: booster A (C64 0x21, held since S08) at AREA08's lift arrival, where no
+    creature stands: 65 / 70 -> 95 / 40 by 002160B0's kind 3 (BM)."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    use_healing(r, 0x21)
+
+
+def a08_boxes(r):
+    """a08_01_magazine's first half: [41] broken from the east (0x7ACEB0), then the melee from
+    (325, 654) that breaks [38] / [42] and drops [40] / [43] (0x7AD490): the west room open."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(337.5, 651.5)], tol=1.0, limit=120)
+    r.set_pad(0)
+    r.step(4)
+    rc.a13_face(r, -math.pi / 2, tol=0.15)
+    rc.sixteenth_melee_until(r, 0x7ACEB0)
+    r.step(6)
+    rc.sixteenth_run(r, [(328, 653), (325, 654)], tol=1.0, limit=60, soft=True)
+    r.set_pad(0)
+    r.step(4)
+    rc.a13_face(r, -math.pi / 2, tol=0.15)
+    for _ in range(5):
+        if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+            rc.a19d_rock(r, 200)
+            rc.a13_face(r, -math.pi / 2, tol=0.15)
+        r.press('CIRCLE', 2)
+        for _ in range(45):
+            r.step(1)
+            if r.s.read(0x7AD490 + 4, 4)[0] != 4:
+                break
+        if r.s.read(0x7AD490 + 4, 4)[0] not in (4, 1):
+            break
+    r.step(30)
+
+
+def shells(r) -> int:
+    return struct.unpack('<H', r.s.read(0x810CA8, 4)[:2])[0]
+
+
+def a08_switch(r):
+    """a08_02_switch made calm (the monitor's melee at the Use point was answered with bites:
+    1,700 ticks and +30 infection there in a scout); grabs are still rocked off by the walk."""
+    with r.calm():
+        rc.a08_beat_switch(r)
+
+
+def a08_slider(r):
+    """a08_03_slider, calm: the gap between the boxes (z 653..661 at x 302..316) passes the bug
+    home 0x825100[9] (298.2, 658.9); a bug body stops the walk (about 5 units: the monitor's
+    'near bug 5.0'), so the gap is tried along three lines; with the monitor's melee a scout
+    stood there 180 ticks and took two bites."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        for path in ([(288, 661), (300, 658), (318, 655)], [(290, 659), (302, 657.5), (318, 655)],
+                     [(288, 661), (303, 659.5), (318, 655)]):
+            rc.sixteenth_run(r, path, tol=1.5, limit=150, soft=True)
+            if r.rows[-1]['pos'][0] > 312:
+                break
+        rc.sixteenth_run(r, [(318, 655), (335, 650), (350, 646)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 352.3, 645.5, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+    with r.guarded(allow={'rock'}):
+        rc.sixteenth_run(r, [(375, 625), (375, 580), (345, 578), (336, 545), (335, 538)], tol=1.2, limit=240)
+    r.set_pad(0)
+    with r.calm():
+        r.step(4)
+        rc.a19d_go_rock(r, 335, 535.5, tol=0.6)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        r.until(lambda row: row['area4'][:4] == '0802', 900)
+        rc.a19c_until_control(r, 1500)
+
+
+def a08_back(r):
+    """a08_06_back with the lift part calm and retried: the bug of the lift room (home
+    0x825100[8], (414.8, 673.1)) bit twice at the outer button [27] while the monitor swung at
+    it, and the walk into the car then stopped 3 units short of the inner button [28] (the car
+    not yet there): the walk to (367.5, 705) is retried after 60-tick waits."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        rc.sixteenth_run(r, [(166, 88), (172, 95.5), (174, 95.5)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 173.8, 95.3, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+    with r.guarded(allow={'rock', 'heal'}):
+        rc.sixteenth_run(r, [(190, 105), (190, 118), (160, 118), (146, 120), (150, 135), (188, 140), (190, 165),
+                             (197, 165)], tol=1.2, limit=300)
+    r.set_pad(0)
+    with r.calm():
+        r.step(4)
+        rc.a19d_go_rock(r, 197.5, 165, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        r.until(lambda row: row['area4'][:4] == '0802', 900)
+        rc.a19c_until_control(r, 1500)
+    with r.guarded(allow={'rock'}):
+        rc.sixteenth_run(r, [(250, 165), (330, 165), (350, 175), (351, 300), (351, 328)], tol=1.2, limit=500)
+    r.set_pad(0)
+    with r.calm():
+        r.step(4)
+        rc.a13_face(r, 0.0, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        r.until(lambda row: row['area4'][:4] == '0800', 900)
+        rc.a19c_until_control(r, 1500)
+        rc.sixteenth_run(r, [(345, 578), (375, 580), (375, 640), (392, 668), (395, 673)], tol=1.2, limit=300)
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 395, 674.5, tol=0.6)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, 0.0, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=4)
+        rc.a19c_until_control(r, 1500)
+        r.step(90)
+        for _ in range(8):
+            rc.sixteenth_run(r, [(385, 678), (380, 692), (372, 703)], tol=1.2, limit=240, soft=True)
+            r.set_pad(0)
+            r.step(4)
+            rc.a19d_go_rock(r, 367.5, 705, tol=0.5, limit=200)
+            r.set_pad(0)
+            px, _py, pz = r.rows[-1]['pos']
+            if math.hypot(px - 367.5, pz - 705) <= 0.8:
+                break
+            r.idle(60)
+        r.step(3)
+        rc.a13_face(r, -math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00', tries=6)
+        r.until(lambda row: row['area4'][:2] == '03', 1500)
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 10)
+
+
+def a08_ceiling(r):
+    """a08_04_ceiling made calm (the monitor's melee answered the sub-2 bugs at the slider [9]
+    with bites: a dry run stood there 2,000 ticks, 50 -> 100 infection); the beat rocks grabs
+    off itself (sixteenth_run, sixteenth_trav)."""
+    with r.calm():
+        rc.a08_beat_ceiling(r)
+
+
+MOUND_STAND = (283.0, 664.0)
+
+
+def a08_mound(r):
+    """The hive mound (001BF6B0, +0x34 = 80; it launches bugs every 300..660 frames while it tracks
+    the player: C) at (265, 227.6, 669.4) stands 5 units from the switch [21]'s Use point and 35
+    from the magazine's box: the bugs it sends bit 6 times there in a scout (40 -> 100 infection).
+    Killed first with the shotgun: from MOUND_STAND (about 19 units: 42 a pellet under 20, 35 under
+    50) facing it, R1 held and Square every 50 ticks until its +0x34 is 0 (a04b_fight's loop); a
+    grab is rocked off. Shells 6 at the start."""
+    rc.use_sixteenth_sampler(r)
+    mound = live_nodes(r, 0x1BF6B0)
+    if not mound:
+        return
+    node, (mx, _my, mz) = mound[0]
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.sixteenth_run(r, [(316, 656), (300, 659), MOUND_STAND], tol=1.2, limit=300)
+    r.set_pad(0)
+    with r.calm():
+        rc.a13_face(r, math.atan2(mx - r.rows[-1]['pos'][0], mz - r.rows[-1]['pos'][2]), tol=0.1)
+        tick = 0
+        for _ in range(1500):
+            hp = struct.unpack('<h', r.s.read(node + 0x34, 4)[:2])[0]
+            if hp <= 0 or r.s.u32(node + 0x10) != 0x1BF6B0:
+                break
+            if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                r.set_pad(0)
+                rc.a19d_rock(r, 200)
+                rc.a13_face(r, math.atan2(mx - r.rows[-1]['pos'][0], mz - r.rows[-1]['pos'][2]), tol=0.1)
+                tick = 0
+                continue
+            if r.s.read(0x810CA8, 4)[0] == 0:
+                raise RuntimeError('out of shells; the mound at ' + str(hp))
+            tick += 1
+            buttons = rc.PAD['R1']
+            if tick >= 30 and tick % 50 < 2:
+                buttons |= rc.PAD['SQUARE']
+            r.set_pad(buttons)
+            r.step(1)
+        else:
+            raise TimeoutError('the mound still alive: ' + rc.summary(r.rows[-1]))
+        r.set_pad(0)
+        r.step(20)
+
+
+def a08_magazine(r):
+    """a08_01_magazine's second half: [37] (0x7AC2F0) broken from the south facing +z and its g[3]
+    (item 0x10, +30 rounds), the bugs left to the monitor."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.sixteenth_run(r, [(300, 656)], tol=1.2, limit=200)
+    r.set_pad(0)
+    r.step(4)
+    rc.a13_face(r, 0.0, tol=0.15)
+    if r.s.read(0x7AC2F0 + 4, 4)[0] == 4 and r.s.u32(0x7AC2F0 + 0x10) == 0x1551B0:
+        rc.sixteenth_melee_until(r, 0x7AC2F0)
+        r.step(40)
+    rc.a19e_take(r, 299.7, 667.5, (299.7, 661.5))
+
+
+def a08_recharger(r):
+    """After a08_05 (the terminal [13], Use point (161.5, 81)): the recharger [8] (00159210 model
+    0x2C at (143.8, 257, 72.4), yaw 0, beside it on the same wall: area_overview AREA08 sub 3
+    placements) from (143.8, 79) facing -z, round the block x 146..152, z 77..83 (EMCL, y 260)
+    by z 86.5; the prompt's Yes: the 18-gauge pack's charge rises to
+    its capacity 0x24 (001C40B0). Back to the terminal's Use point for a08_06."""
+    rc.use_sixteenth_sampler(r)
+    rc.next_long_frames(r)
+    rc.a13_settle(r, 3)
+    cap = 0x24
+    with r.calm():
+        rc.sixteenth_run(r, [(156, 86.5), (143.8, 86.5)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
+        rc.a13_use(r, 143.8, 79.0, math.pi, lambda row: not rc.in_control(row) or row['spad'][2:4] != '00')
+        rc.next_prompt_yes(r)
+        r.until(lambda row: row['charge'] >= cap, 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+        rc.sixteenth_run(r, [(143.8, 86.5), (156, 86.5), (161.5, 84)], tol=1.2, limit=200)
+        r.set_pad(0)
+        r.step(4)
 
 
 def a06_booster(r):
@@ -1043,6 +1351,15 @@ def a19d_alcove(r):
 
 
 EXTRA_BEATS = {
+    '_a08_booster': a08_booster,
+    '_a08_boxes': a08_boxes,
+    '_a08_mound': a08_mound,
+    '_a08_switch': a08_switch,
+    '_a08_slider': a08_slider,
+    '_a08_back': a08_back,
+    '_a08_ceiling': a08_ceiling,
+    '_a08_magazine': a08_magazine,
+    '_a08_recharger': a08_recharger,
     '_a03b_item2a': a03b_item2a,
     '_a03b_tag3': a03b_tag3,
     '_a19d_alcove': a19d_alcove,
@@ -1112,6 +1429,23 @@ S14 = ('a19e_00_hall', 'a19e_01_ceiling', 'a19e_02_truck', 'a19e_03_battery', 'a
 # a room walled off from sub 2's entry (EMCL walls z 650 / 660); tags 6, 7, 13 are not scouted.
 S15 = ('a03_00_elevator', 'a03b_00_door13', 'a03b_01_duct_west', 'a03b_02_duct_east', '_a03b_item2a',
        '_a03b_tag3', 'a03b_04_back', 'a03b_05_slider', 'a03b_06_lift')
+
+
+# S16, AREA08, the level-2 lab (SIXTEENTH a08_00..06): booster A at the lift's arrival (65 / 70 ->
+# 95 / 40), door [17], the boxes broken ([41], then [38] / [42] / [40] / [43]), the switch [21]
+# (calm), the slider [19] (calm, the gap by the bug home), sub 2's live floor crossed on the
+# ceilings, sub 3's stair, door [16], the terminal [13] (flag 0x18), the recharger [8] beside it
+# (4 -> 36), back through subs 3, 2, 0 to the lift (calm at the buttons): AREA03 sub 2 entry 1.
+# Left out: the magazine g[3] (box [37] stands on the bug home 0x825100[9]: six bites there in a
+# scout, 40 -> 100) and the hive mound (killed with two shells in a scout, but the stand cost two
+# bites and its bugs stay; without it the switch is reached with no bite). The night vision g[2]
+# is in a box of the same row. Melee, the pistol lock and the shotgun lock all failed on the bugs
+# here (a scout: 66 swings, 30 rounds, 2 shells, no kill), and every swing invited a bite: the
+# monitor only rocks and heals in this segment. The boxes' fixed owners of a08_01
+# (0x7ACEB0, 0x7AD490) are the chain's own: AREA08's first load puts every sub-0 node where the
+# route's did (scouted: the 001551B0 nodes and their positions match the beat's comments).
+S16 = ('_a08_booster', 'a08_00_door17', '_a08_boxes', '_a08_switch', '_a08_slider', '_a08_ceiling',
+       'a08_05_terminal', '_a08_recharger', '_a08_back')
 
 
 def area_done(area_hex: str, what: str):
@@ -1192,6 +1526,11 @@ SEGMENTS = {
                           'dog tag 3: area_overview AREA03 sub 1 + EMCL; threats.py monitor',
                           beats(S15, guard={'rock', 'melee', 'heal'}), area_done('08', 'the AREA08 arrival'),
                           floor=(50.0, 70.0)),
+    's16_area08': Segment('s16_area08', 'S16 AREA08, the level-2 lab -> AREA03 sub 2 entry 1',
+                          'route_capture A08_BEATS (SIXTEENTH a08_00..06); booster A: 002160B0 kind 3 (BM); '
+                          'the recharger [8]: area_overview AREA08 sub 3; threats.py monitor',
+                          beats(S16, guard={'rock', 'heal'}), area_done('03', 'the AREA03 sub 2 arrival'),
+                          floor=(50.0, 80.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -1202,4 +1541,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g11_area19', 's11_area19'), ('g12_area19_area15', 's12_area19_area15'),
         ('g13_area15', 's13_area15'),
         ('g14_area19_area03', 's14_area19_area03'),
-        ('g15_area03', 's15_area03')]
+        ('g15_area03', 's15_area03'), ('g16_area08', 's16_area08')]

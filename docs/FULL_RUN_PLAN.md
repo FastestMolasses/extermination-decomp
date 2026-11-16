@@ -3,9 +3,9 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g15 (title to the AREA08 arrival,
-exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar) at 65 / 70 infection, charge 4; paused before S16 (AREA08; section 13). Dog tags
+**Status (2026-11-16, lane GUIDED-6): the chain holds g01..g16 (title to the AREA03 sub 2
+arrival from AREA08, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
+flamethrower, the cold protection, the crowbar; flag 0x18 set) at 85 / 75 infection, charge 36; next S17 (section 14). Dog tags
 11, 9, 10 are deferred (S21, S22, a later AREA03 visit); 6, 7, 13 are not scouted. B1..B3 are
 partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
@@ -1217,3 +1217,42 @@ infection 50 -> 70 in one touch near (377, 55, 663); floor 50 / 70.
 beats; the chain stands at 65 / 70, so a cure (a bed, booster B, the vaccine) is the first thing
 to look for in AREA08's overview. Then S17.. as section 2 and B1 from CP19 (section 11). AREA03's EMCL is in
 the port's `assets/levels/03/sub*/area03.emcl`.
+
+## 14. Recording lane GUIDED-6 (2026-11-16): S16 kept
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g16_area08 | S16: AREA08 (SIXTEENTH a08_00..06; booster A, the recharger [8]) | 12,624 | 1 | AREA03 sub 2 entry 1 | 85 / 75 / 36 | 5, 4, 1, 12, 3; booster A used; recovery A 1, B 2 |
+
+**Booster A is the cure in hand (C).** The HEALING page (002160B0, BM) lists the kinds 0..4
+whose counts D_00810C82..86 are not 0, cursor on the first; d-pad DOWN moves one entry (RIGHT
+does not: a scout used recovery A instead). Kind 3 (C64 0x21, booster A): health +30 and
+infection (D_0081085C) -30, floored at 0, unless the infected latch D_00810707 is set; kind 4
+(booster B): 100 / 0. `segments.use_healing(r, item)` picks any of them and checks the count.
+S16 opens with booster A at the lift's arrival: 65 / 70 -> 95 / 40.
+
+**AREA08's west room (sub 0).** The bugs (0012A5D0) there could not be killed: 66 light-melee
+swings, 30 pistol rounds (R1 lock) and 2 shotgun shells in three scouts killed none (they block
+the walk like a body about 5 units round: the monitor's "near bug 5.0"), and every swing was
+answered with a bite. The magazine g[3] is inside the box [37] at the bug home 0x825100[9]
+(298.2, 658.9): six bites there in a scout (40 -> 100). The hive mound (001BF6B0, 80 HP; it
+launches bugs every 300..660 frames while it tracks the player, C) died to two shells from
+(283, 664), but the stand cost two bites. Kept line: break the boxes, the switch [21] calm (no
+monitor melee), the slider [19] calm through the gap (z 653..661) on the route's line: one bite
+(door [17]) in all of sub 0. The magazine and the night vision scope g[2] (in a box of the same
+row) are left. **S16's monitor only rocks and heals** (no melee).
+
+**Sub 2 and 3.** The ceiling beat calm (with the monitor's melee the sub-2 bugs held the player
+at the slider [9] for 2,000 ticks, 50 -> 100). The recharger [8] (00159210 at (143.8, 257,
+72.4)) stands beside the terminal [13], behind a block at x 146..152, z 77..83 (EMCL y 260):
+reached by z 86.5, Use from (143.8, 79) facing -z: charge 4 -> 36. The way back is calm at the
+lift's buttons (the lift-room bug bit twice there under the monitor's melee) and retries the
+walk into the car (it stopped 3 units short while the car was still coming). Losses kept: one
+bite at door [17], the sub-0 creature's blow at (351, 577) (-10), a sub-2 bite, the sub-3
+creature (+15) at the slider [17]. The sub-3 pit (booster A g[4], napalm, shells; floor y 130)
+was not scouted.
+
+**Scouts are not dry runs.** A scout started from a scout's saved state does not continue the
+machine exactly as one take would (the save lands at a vsync boundary): the chained scouts
+reached sub 3 at 85 / 70 where the first full dry run of the same beats hit 100 at the sub-2
+slider. Judge a line by `take --dry` from the kept take.

@@ -333,6 +333,25 @@ def course(r, res, args) -> None:
     res['actors_end'] = [a for a in actors(r) if a['d'] < 80]
 
 
+def nodes(r, res, args) -> None:
+    """The live pool nodes of the behaviours in --arg ('0x1551B0,0x12A5D0'), with positions, the
+    player and the actors; then optional segment beats after '|' ('...|_a08_booster')."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    want, _, after = (args.arg or '').partition('|')
+    res['at0'] = where(r)
+    res['nodes'] = {b: [(hex(n), [round(v, 1) for v in p]) for n, p in segments.live_nodes(r, int(b, 16))]
+                    for b in want.split(',') if b}
+    res['actors0'] = actors(r)
+    if after:
+        class _Seg:
+            attempt = 0
+        segments.beats(tuple(after.split(',')), guard={'rock', 'melee', 'heal'})(_Seg, r, {'target': ''})
+        res['at_end'] = where(r)
+        res['hp_inf'] = (r.monitor.read().hp, r.monitor.read().inf)
+        res['c64_heal'] = r.s.read(0x810C80, 8)[2:7].hex()
+
+
 def beats(r, res, args) -> None:
     """Named beats of segments.beats' table (route beats and the segments' own '_' beats), in
     order, with the monitor as in a take (--arg 'name,name,...'); reports where each ended."""
@@ -349,6 +368,9 @@ def beats(r, res, args) -> None:
         res['last_beat'] = getattr(_Seg, 'at', None)
         res['at_end'] = where(r)
         res['inf'] = r.monitor.last.inf if r.monitor.last else None
+        sn = r.monitor.read()
+        res['rounds'] = (sn.mag, sn.reserve)
+        res['actors_end'] = [a for a in actors(r) if a['d'] < 60]
 
 
 def jump_debug(r, res, args) -> None:
