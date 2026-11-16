@@ -59,7 +59,7 @@ stages pass, boot ELF byte-identical, 19/19 overlays, matched_code 99.97%,
 
 ## 2026-10-28 — VU0 class, queue batch 47: build_trs_matrix byte-matched, 12 improved
 
-See MATCHING_GUIDE "Queue batch 47"; HANDOFF lists the VU0 class status and
+See MATCHING_GUIDE "Queue batch 47"; HANDOFF_HISTORY.md lists the VU0 class status and
 the three asm-rule questions left. Gate: fresh build + verify_all all six
 stages pass, boot ELF byte-identical, 19/19 overlays, matched_code 99.97%,
 2769/2771 units; provenance clean.
@@ -83,7 +83,7 @@ compiled_object_inline_assembly, as func_001DB480).
 
 ## 2026-10-28 — matching wave, queue batch 44: 2 more byte-matched, 4 improved; 82 callee signatures reconciled
 
-See MATCHING_GUIDE "Queue batch 44" and HANDOFF (end-of-wave status, what is
+See MATCHING_GUIDE "Queue batch 44" and HANDOFF_HISTORY.md (end-of-wave status, what is
 left, and the old-C behaviour errors the wave found). Gate: fresh build +
 verify_all all six stages pass, boot ELF byte-identical, 19/19 overlays,
 matched_code 99.97%, 2759/2761 units; audit_link_provenance clean (2309
@@ -875,7 +875,7 @@ byte-identical, 19/19 overlays, matched_code 99.35%, 2275/2279 units (was
 - Write-up: FINDINGS.md "The field D_00810E88 across the main loop, movies and empty
   lists" and "The sound-bank SIF DMA's first status query"; receipts in PCSX2_FORK.md
   "Field timing probes"; corrections in PCSX2_FORK_GS_DIFF.md 5.1 and 5.3a.
-- Port status (HANDOFF.md): NODRAW 72fee14 and SIFDMA 92786d2 are committed; FIELD
+- Port status (HANDOFF_HISTORY.md): NODRAW 72fee14 and SIFDMA 92786d2 are committed; FIELD
   (movies on the vblank clock) waits for a lead decision.
 - No source change; the matched counts are unchanged.
 
@@ -1039,7 +1039,7 @@ byte-identical, 19/19 overlays, matched_code 99.35%, 2275/2279 units (was
   (`build/startup-reference/fork-states/`, 640fac0). Fork vs v2.6.3 field
   differences explained by the game's frame and field phase
   (`docs/PCSX2_FORK_GS_DIFF.md`). Status, rules and the 2.6.3 retirement
-  checklist: `docs/PCSX2_FORK.md`; the day's summary: `docs/HANDOFF.md`.
+  checklist: `docs/PCSX2_FORK.md`; the day's summary: `docs/HANDOFF_HISTORY.md`.
 
 ## 2026-09-25 — AREA01 overlay: 32 functions byte-matched from C (a01-decomp-match lane)
 
@@ -1356,7 +1356,7 @@ emulator/backup: the user cancelled that work with "Ok dont move it".
 Continue autonomously with parallel agents. Current checkpoint is New Game,
 correct first-level cutscenes, and player interaction. Old port is an authorized
 read-only reference; original executable/runtime evidence remains authoritative.
-See HANDOFF.md for exact lanes, paths and current limitations.
+See HANDOFF_HISTORY.md for exact lanes, paths and current limitations.
 
 Native full opening-to-gameplay GPU run now completes (frame1304, capture1400).
 Native source checkpoints through3de0882 now record the integrated work; the user's
@@ -1420,7 +1420,7 @@ PS2261596a also corrects both arbiter float arguments, remaining100% ordinary
 compiled C after all six full gates. PS2fd8ca8e makes initializer212bytes and749A072bytes
 actual compiled C; all6freshgates/provenancepass. Native589895c integrates actual
 flame particles, UI blend modes and SDK camera rotation with original-reference,
-ASan and GPU evidence; see HANDOFF.md for remaining sound/contact/RNG limitations.
+ASan and GPU evidence; see HANDOFF_HISTORY.md for remaining sound/contact/RNG limitations.
 Commit9034edf corrects two face-render semantics (D3E40 DMA channel argument,
 D0720 unknown-state talk fallback), keeps both assembly-backed NEARMISS, and
 passes the full gate. Native scenery removes the fabricated grate slide/blocker
@@ -6285,7 +6285,7 @@ build architecture".
   + qemu-user + MIPS binutils, built with Apple's `container` CLI) and
   `build-wibo.sh` (cross-builds the 32-bit wibo).
 - `docs/` — project state and findings (committed): `HANDOFF.md` (short
-  cross-repo entry point + matching-workflow reference), `PROGRESS.md` (this
+  cross-repo entry point; history in HANDOFF_HISTORY.md, matching reference in fanout/MATCHING_REFERENCE.md), `PROGRESS.md` (this
   file), `FINDINGS.md` (technical format reference), `NEARMISS.md` (near-miss
   registry), `CAPTURES_C7.md` (original PCSX2 capture reference),
   `CURIOSITIES.md` (cut/unused content; the Enhanced profile's source),

@@ -137,7 +137,7 @@ universal format. The repacker labels resident leaves by these corrected
 IDs and names upload sections separately. It does not rename anything
 under the legacy `extract/` tree.
 
-Evidence: decomp `docs/HANDOFF.md` (systemic extraction label shift), port
+Evidence: decomp `docs/HANDOFF_HISTORY.md` (systemic extraction label shift), port
 `docs/AREA22_ASSETS.md` and `docs/AREA06_ASSETS.md`, and the loader behavior
 at `func_001FFCD0`, `func_00200360`, `func_001FF590`, and `func_00200780`.
 No source or exporter changes are needed for this independent tool.

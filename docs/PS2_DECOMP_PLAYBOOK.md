@@ -456,7 +456,7 @@ ordinary C worth attempting. Related triage trap: `sub_*` names that look like m
 (e.g. an MPEG "macroblock type" string) are splat labels derived from a nearby SDK string;
 they identify Sony library code (sceMpeg, libpad, libkernel) in the low-memory region, so
 they route to the ee-gcc lane, not mwcc. (From the s86 stub inventory, deleted 2026-09-27;
-the current stub list is HANDOFF.md §9(d).)
+the current stub list is fanout/MATCHING_REFERENCE.md §9(d).)
 
 ---
 

@@ -1402,7 +1402,7 @@ departure movie ends on field 1 at host speed, and the fork's d4 chain left
 it one field late through emulated IOP timing ("fb2 points on the port's
 field phase"). The port's field after that movie is still its hard-coded
 relation (port FIRST_LEVEL_AUDIT 1b F1; the FIELD change is pending,
-HANDOFF.md).
+HANDOFF_HISTORY.md).
 
 ### Re-recording plan, set by set
 
