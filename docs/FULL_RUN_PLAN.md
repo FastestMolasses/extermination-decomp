@@ -3,10 +3,11 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-3): the chain holds g01..g09 (title to the AREA13 arrival
-after the storage boss, exact, all hidden from g02 on; dog tags 5, 4, 1; the shotgun and the
-zoom scope) and is paused before S10 at 100 / 80 infection: S10 takes booster B first (section
-12). B1..B3 are partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-5): the chain holds g01..g11 (title to AREA19 sub 1 door [52],
+exact, all hidden from g02 on; dog tags 5, 4, 1, 12; the shotgun, the zoom scope, the
+flamethrower, the cold protection, the crowbar) at 85 / 0 infection, charge 4; S12 (AREA19 ->
+AREA15) is next, its owners found live (section 13). Dog tag 11 is deferred to S21. B1..B3 are
+partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1122,3 +1123,53 @@ take's `end.p2s` with `record_guided_run.py scout NAME --state ... --script beat
 `tools/guided_run/heightmap.py` EMCL map (floors, `--walls y0,y1`) before writing a beat; use
 `--dry` before each take. Then S11.. and B1 from CP19 with the shotgun (section 11).
 
+
+## 13. Recording lanes GUIDED-4 and GUIDED-5 (2026-11-16): S10 kept, S11, S12
+
+**Kept takes (hidden, Metal, exact replays):**
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g10_area13 | S10: AREA13 (NINTH a13_00..03, ELEVENTH a13c, TWELFTH a13d, a19b_00) | 27,427 | 1 | AREA19 entry 10 | 85 / 0 / 4 | 5, 4, 1, 12; the flamethrower, the cold protection, the crowbar; napalm 3, shells 6 |
+| g11_area19 | S11: AREA19 sub 0 (TWELFTH a19b_01..02, THIRTEENTH a19c_00..07), recovery A g[14] | 20,025 | 1 | AREA19 sub 1 door [52] | 85 / 0 / 4 | 5, 4, 1, 12; recovery A 2 |
+
+**Booster B could not be taken first.** The AREA13 lobby around the arrival is walled in (the
+EMCL walk of section 12 does not exist in play) and its generator pad's bugs bit twice in a
+scout that stood at the lobby's north wall. Booster B g[3] is taken where the original order
+reaches it: the roof stair after the blast (`_a13_cure_napalm`, 100 / 0).
+
+**AREA13 is loaded once in the chain** (from the AREA04 lift, as NINTH's a13_00 did), while
+ELEVENTH / TWELFTH (a13c, a13d) were recorded on its second load, where later nodes sit lower:
+their owner addresses are wrong here. `find_node` / `g13_owners` find [44] (0x823E90) and the
+hatch [63] (0x826850) in the live pool by behaviour and position.
+
+**Outdoors.** Outdoor pickups need `a13_take` (the idle player plays the cold clips, which
+break the approach and settle of a plain take); full-stick walks circle a waypoint (`a13d_go`
+eases the stick near it).
+
+**Skipped on purpose.** Missile launcher A g[0]: two 00141D20 beasts at x 590..640, z 770..830
+grabbed a scout twice (100 -> 45). The flamethrower detour (napalm g[1], flamethrower g[2])
+cost 1,160 ticks and met no creature, so it stays. AREA13 crates g[4], g[6], g[7], g[8]
+(generator pads). **Dog tag 11** (AREA19 sub 0 g[10], the y-190 platform under the walkway) is
+deferred to S21: two scouts met the bugs and a generator pad there (one jumped off the
+platform's west edge under a bug; one took the tag, then went 0 -> 100 infection while the bugs
+held it near the ladder). `_a19_tag11` stays written for that visit.
+
+**S11 (AREA19 sub 0 -> sub 1 door [52]).** TWELFTH a19b_01..02 and THIRTEENTH a19c_00..07, with
+recovery A g[14] ((956.8, 210.4, 826.1), free, on the y-210 floor) taken on the way to the
+ladder at z 859.5 (`_a19c_ladder959_g14`). Battery 24 g[4] (877.2, 210, 976) and missile
+launcher B g[3] (850, 210, 1013) lie in sub 0 at about (850..877, 210, 976..1013): checked
+when scouting S12 (S12's west part passes sub 0).
+
+**S12 owners.** The FOURTEENTH beats read fixed node addresses of the route's own sub-1 load
+(A19D_OWNERS: creature A 0x7A7980, creature B 0x7A7C70, the bugs, [34]..[40], [46], the seal
+[48], door [49]). `_a19d_owners` (the segment's first beat) finds each in the live pool:
+the static owners by behaviour and their position in the route's a19c_07 end snapshot, the
+two creatures (0012E3A0) by the nearest to where the route met them (A west of the fire near
+(819.5, 909.2), B south near (809.8, 843.0)), then rebuilds A19D_SPANS.
+
+**Lessons (both lanes).** Never stand still near a generator pad; crate items near pads are
+skipped; a Use right after a pickup can be refused (wait 40 ticks, retry); find enemies and
+owners in the live pool, never by recorded addresses; a dry run from a kept take repeats
+exactly (the same inputs give the same machine), so a failed dry run fails the same way until
+the beat changes.

@@ -897,7 +897,64 @@ def a19c_ladder959_g14(r):
     rc.a19c_until_control(r, 3000)
 
 
+def live_nodes(r, beh: int) -> list:
+    """Every live pool node running `beh`, with its position."""
+    import struct
+    from threats import POOL, STRIDE
+    out = []
+    for node in range(POOL, POOL + STRIDE * 256, STRIDE):
+        if r.s.u32(node + 0x10) == beh:
+            out.append((node, struct.unpack('<3f', r.s.read(node + 0xB0, 12))))
+    return out
+
+
+# A19D_OWNERS' static owners: behaviour and position in the route's sub-1 load (a19c_07's end
+# snapshot); [34] (0x8279E0) stands at the origin, found by behaviour alone.
+A19D_STATIC = (('r35_827430', 0x827430, 831.4, 877.8), ('r36_826C10', 0x826C10, 835.5, 878.5),
+               ('r37_826840', 0x826840, 819.0, 836.2), ('r38_826570', 0x826570, 890.0, 836.2),
+               ('r39_823D10', 0x823D10, 848.0, 920.0), ('r40_823780', 0x823780, 870.0, 910.0),
+               ('r46_829A70', 0x829A70, 841.4, 956.3), ('seal48_1581A0', 0x1581A0, 980.7, 940.6),
+               ('door49_1BC350', 0x1BC350, 973.0, 940.0))
+
+
+def a19d_owners(r):
+    """The FOURTEENTH beats (a19d) read fixed node addresses of the route's own sub-1 load; the
+    chain's load puts them elsewhere. Each owner is found in the live pool by behaviour and
+    position: the creatures (0012E3A0) by the nearest to where the route met them (A west of
+    the fire near (819.5, 909.2), B south near (809.8, 843.0)); an owner not found is dropped
+    (the row decoder then skips it)."""
+    found = {}
+    for key, beh, x, z in A19D_STATIC:
+        try:
+            found[key] = find_node(r, beh, x, z)
+        except RuntimeError:
+            pass
+    r34 = live_nodes(r, 0x8279E0)
+    if r34:
+        found['r34_8279E0'] = r34[0][0]
+    beasts = live_nodes(r, 0x12E3A0)
+    for key, x, z in (('beastA_12E3A0', 819.5, 909.2), ('beastB_12E3A0', 809.8, 843.0)):
+        left = [(math.hypot(p[0] - x, p[2] - z), n) for n, p in beasts if n not in found.values()]
+        if left:
+            found[key] = min(left)[1]
+    bugs = sorted(live_nodes(r, 0x12A5D0))
+    for key, (n, _p) in zip(('bugA_12A5D0', 'bugB_12A5D0', 'bugC_12A5D0'), bugs):
+        found[key] = n
+    for key in ('beastA_12E3A0', 'beastB_12E3A0', 'r36_826C10', 'r37_826840'):
+        if key not in found:
+            raise RuntimeError(f'a19d owner {key} not in the live pool')
+    rc.A19D_OWNERS.clear()
+    rc.A19D_OWNERS.update(found)
+    spans = [sp for sp in rc.A19D_SPANS if ':' not in sp[0]]
+    for name, base in found.items():
+        spans += [(name + ':h', base, 0x10), (name + ':p', base + 0xB0, 0x10), (name + ':s', base + 0x1F0, 0x10),
+                  (name + ':t', base + 0x2DC, 0x14), (name + ':c', base + 0x10, 0x4), (name + ':r', base + 0xC0, 0x10),
+                  (name + ':k', base + 0x30, 0x10)]
+    rc.A19D_SPANS[:] = spans
+
+
 EXTRA_BEATS = {
+    '_a19d_owners': a19d_owners,
     '_a19c_ladder959_g14': a19c_ladder959_g14,
     '_a19_tag11': a19_tag11,
     '_a13_flamethrower': a13_flamethrower,
@@ -933,7 +990,7 @@ S11 = ('a19b_01_ledge', 'a19b_02_ladder1023', 'a19c_00_bar840', 'a19c_01_bar841'
 # across the fire, the valve [38] and the ceiling hang, creature B, the valve [37] (the lift [36]),
 # the cage ladder down, sub 0's west part, the bars 858 / 1195, the ladders, the seal [48] broken
 # from inside, door [50] and AREA15 sub 0's [0] scene.
-S12 = ('a19d_00_beastA', 'a19d_01_ceiling', 'a19d_02_lockB', 'a19d_03_beastB', 'a19d_04_alcove', 'a19d_05_valve37',
+S12 = ('_a19d_owners', 'a19d_00_beastA','a19d_01_ceiling', 'a19d_02_lockB', 'a19d_03_beastB', 'a19d_04_alcove', 'a19d_05_valve37',
        'a19d_06_g3', 'a19d_07_cage', 'a19d_08_west', 'a19d_09_westdeck', 'a19d_10_area82E050', 'a19d_11_bar858',
        'a19d_12_post', 'a19d_13_bar1195', 'a19d_14_roof', 'a19d_15_deckB', 'a19d_16_ladder694', 'a19d_17_seal_far',
        'a19d_18_seal', 'a19d_19_flights', 'a19d_20_door50')
