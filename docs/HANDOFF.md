@@ -65,8 +65,9 @@ Standing facts (still true):
 - Every launcher option and pending decision: port `docs/LAUNCHER_OPTIONS.md`.
 
 ## How to start (toolkit pointers)
-- Decomp gate: `tools/decomp/build.py build` (~7 min; parallel since 4c64258), then
-  `tools/verify_all.py` (its match stage reads whatever is in build/obj).
+- Decomp gate: `tools/decomp/build.py build` (incremental: seconds after a unit change,
+  ~2 min cold, `--force` rebuilds all), then `.venv/bin/python tools/verify_all.py` (~1 min;
+  its match stage reads whatever is in build/obj).
 - Original runtime: the debugging PCSX2 fork (`../pcsx2-fork`, MCP server `pcsx2-agent`),
   driven by `tools/pcsx2_session.py` (`ForkSession`, hidden, exact one-frame steps, run
   lock `build/.pcsx2.lock`; start only your own, stop only your own). States:
