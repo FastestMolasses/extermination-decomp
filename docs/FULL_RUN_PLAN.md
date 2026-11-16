@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g32 (title to CP30, AREA00 sub 2 entry 0, by AREA22 (the reader [9] with the Alpha card opened door [10]: booster B held), AREA04's conveyor, the slider [41], AREA02 sub 2's seal, AREA01 sub 1's drawbridge (flat: B2 crossed) and the tunnel; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 55 / 60, charge 48, shells 26, napalm 4, recovery A 0 / B 0, booster B 1; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (section 21 "Next"). Dog tags 7, 11, 10 are deferred; B1 and B2 are crossed, B3 is partly scouted, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-14: no take kept; B3 crossed in scouts and the Section A boss read and measured, section 22; before it GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g32 (title to CP30, AREA00 sub 2 entry 0, by AREA22 (the reader [9] with the Alpha card opened door [10]: booster B held), AREA04's conveyor, the slider [41], AREA02 sub 2's seal, AREA01 sub 1's drawbridge (flat: B2 crossed) and the tunnel; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 55 / 60, charge 48, shells 26, napalm 4, recovery A 0 / B 0, booster B 1; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (section 22's plan: the fight by R2 at bone 28's x5 records). Dog tags 7, 11, 10 are deferred; B1 and B2 are crossed, B3 is crossed in scouts (the Section A boss fight is open, section 22), B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -284,7 +284,7 @@ with C64 0x24 (001576E0, BM: D_00810841 bit 4), the slider [20], g[3] (C64 0x26)
 -48.9, -1477.9), [28] (0x826790) with C64 0x26 used from the EVENT page (00184D20: class 4 model
 0x49 -> +0x0B = 5) at its Use point (33.9, -47, -1630.4), yaw about 1.92, script 0x82D070, AREA14
 entry 0. Played: constructed (k01_01, k01_02: the slab, the ledge climb onto [23], the EVENT page
-on its second entry; reusable waypoints only). CP26 AREA14 entry 0.
+on its second entry; reusable waypoints only). CP26 AREA14 entry 0. **Scouted (GUIDED-14, section 22):** the strip by its east face, the trigger, the creature's reach and hull; the fight is next.
 
 **S27 AREA14, the power reactor area.** Code (EIGHTEENTH 7c and section 8): entry 0's valley (y
 390); C64 0x19 (the climbing spikes) is g[1] at (394.7, 448.5, 1375.5) on the bench (y 430..450),
@@ -443,7 +443,7 @@ gun scan), the attacks of the AREA21 creatures, 00153950's attacks.
   at under 20 when it closes, pistol in first person on the spot otherwise. Kill its bugs first
   with melee or a shell (guide). Our fork recordings (boss_fight_20261030, shotgun 4,444 rows and
   pistol 5,194 rows) are the tactics' source.
-- **Section A boss (S26; 0014D260, 1200 HP; guide-led).** The grenade launcher unit (AREA00 sub 2
+- **Section A boss (S26; 0014D260, 1200 HP; read and measured in section 22: x5 only on bone 28's two hull records, about 13 below the R1 lock point, so aim in R2; an x5 hit buys 255 ticks of immunity).** The grenade launcher unit (AREA00 sub 2
   g[9], cond 4) is picked up in the arena (guide); keep moving to dodge the tentacle, keep to the
   wall beside the core, avoid the wall's gas, fire at the core when it opens. 1200 HP at 20 per
   grenade is about 60 hits without a x5: plan the core (x5) and carry grenades (pools below).
@@ -625,7 +625,7 @@ the same chain. A side take from the title (New Game on a fresh card) is not nee
 | D4 | The truck's battery pack | 16 slots | C64 0x1C capacity 0x24 half-units (001C40B0 case 0x1C, NM; measured) | the guide's number is wrong or counts differently |
 | D5 | First way into the filtration plant | the detonator's bridge and a hatch; the tool shed's hatch "for later" | hatch [63] behind door [20] (played) first; hatch [62] leads to entry 9 rooms whose door [22] needs C64 0x24 | agree; our ninth / tenth levels took [62] first as a detour |
 | B2 / D6 | The drawbridge on the way to AREA00 sub 2 | crossed | 0x826200 (C): tilted 60 degrees while flag 0x08 is set, flat when flag 0x2C is set; a01w_s0 fell; flag 0x2C = 1 set in S22 (g23, the infirmary script; 0x826200 reads it at AREA01's next load) | **crossed (g32): flat at the load after flag 0x2C = 1** |
-| B3 / D7 | AREA00 sub 2's arrival corridor | a boss arena | player-only walls 1584..1586 and a hive mound close it; [30] 0x825E80 (counter 0x2B) is the lead | **open** |
+| B3 / D7 | AREA00 sub 2's arrival corridor | a boss arena | player-only walls 1584..1586 and a hive mound close it; the strip is reached by a ledge grab on its east face (0x3 face 1763) from (-17.5, -1565); [30]'s quad is the only way off its west edge, so the fight cannot be skipped (section 22) | **crossed in scouts; the fight is open (x5 records on bone 28, R2 aim)** |
 | B4 | AREA14 valley -> bench (C64 0x19) | a box by a sentry gun | lane CAP3 (port EIGHTEENTH 7d, k01_03): the crate 1791 (y 404) and a hang climb onto the block 1453 | **lead (played from a constructed start, not yet in the chain)** |
 | D8 | Dog tag 1's place | a cheat list: "on the treadmill" | fixed (544.9, 55, 255.7), past the conveyor's top (CURIOSITIES 40) | code decides |
 | D9 | Roger's dog tags | Roger leaves his tags and knife | Roger's death drops only C64 0x2C; tags 14 / 15 are on the roof from the arrival | code decides; take all three |
@@ -1749,3 +1749,83 @@ and recovery A on the way.
   -12; floors at -44..-34 at x -44..-21, z -1634..-1607). Next: from the step, small steps north-west hugging x
   -24 (or a jump) onto the strip's floor at z <= -1640, then west / north along x -45 to the gap and the quad.
   Health at the step was 45 / 60 (the scouts' cost: the drop's pad and pod).
+
+## 22. Recording lane GUIDED-14 (2026-11-16): B3 crossed in scouts, the Section A boss read; no take kept
+
+No take was kept: the chain still pauses at g32 (CP30). All work below is hidden scouting from CP30 (scouts.py
+`g14_*`), with the boss's code read first (port `em_area00s2_creature*.c` and `em_area00_overlay.c`, both
+translations of byte-matched decomp C; decomp `src/func_001A6440.c`, `func_00183C40.c`, `func_001B41F0.c`).
+
+**B3 is crossed: onto the strip by its east face.** Attribute 0x50 never collides (section 16), so the x -48.5
+"wall" is not what bounds the strip; the collision is the 0x3 faces: 1763 (the strip's east face, x -20, y -47..-44),
+1761 (its west face, x -50) and two 4-high curbs on top (1753 / 1760 at x -49.1, z -1539.9..-1580.6; 1756 / 1757 at
+z -1622.9..-1642.5) with a 0x3 lip 1755 / 1758 along the south edge. **A ledge grab from (-17.5, -60, -1565)
+facing -x lands on the strip at (-22.5, -44, -1565)** (two scouts, same result). The line from CP30: (-40, -1311),
+(-26, -1311) (the drop), (-28, -1336), (-5, -1346), (3, -1365), (6, -1420), (2, -1500), (-8, -1540), (-14, -1565)
+(`G14_EAST2`): the drop still costs -5 (the pad at 7.9) and the pod (-15.2, -1321.2) hits from 16 (-5). On the strip
+the player-only walls 1604..1607 (0x51) fence the mound's pentagon (x -48..-20, z -1645..-1608): the step of
+GUIDED-13 enters that pentagon, which is why its walks fell back. The walk (-35, -1575), (-38, -1598) and
+recovery A g[5] (`take_item` from (-39, -1602.5) facing -z, C64 0x1E) works; the monitor then used it at 45 -> 75.
+The strip's g[7] (-46.7, -1620.8) lies in [30]'s quad.
+- **The boss cannot be skipped.** [30]'s quad (read from RAM 0x82B740: x -60..-48, z -1622..-1581, a 2D test of
+  D_00810350) is exactly the gap between the curbs, the only way off the strip's west edge; the curbs stop walks
+  (the player stops at x -44) and a running Cross at x -42 did not jump. The NE ramp of the arena (x -66..-51,
+  z -1503..-1566) is closed from the east floor by 1540 / 1541 (0x0, y -57..-50 at x -48.5). Without the trigger
+  the creature stays in move 4 (header 2, ctl+0x52 = 100: immune, no attacks).
+- **The trigger.** Entering the quad starts script 0x82ABC0 (about 730 ticks, action 0x41); it puts the player at
+  (-94, -59, -1543), 50 from the creature, D_00810803 = 2 then 3, spawns 0x827F50 (the grenade launcher, C64 0x02,
+  at (-108.6, -59.5, -1597.5), 21 from the creature). From then the player cannot get farther than about 70..78
+  from the creature (walks stop at (-61.2, -1594.6), (-80.4, -1639), (-79.9, -1518.6); no EMCL wall there: a live
+  bound, not read).
+
+**The creature (0014D260; 1200 HP, 2000 on New Game+).** It never moves from (-129, -40.5, -1579). Moves: 0 idle
+(ctl+0x50 drawn 0..255 between attacks); 1 three lashes (clip windows; damage 20, 25 in phase 2 or NG+); 2 a side
+sweep (15); 3 a 13-way fan of effect 3 (the gas) only when the player is within 25 of it; 4 the pre-fight wait.
+The hits are hull contacts (001A7B80: its records with mask 0x10 against the player's 0x20), not range bands: the
+bone tips reach 78.6 from its centre (bone 39 in the sweep, 61.5 in the lashes), so **every point of the arena is
+in reach**: each attack cycle (300..500 ticks) hit once for 15 / 20 in every scout (45 -> 30 -> 10 -> 0 when
+standing; knockback state 0x3E / 62). Bugs (0012A5D0) join (one bite -10 and infection 60 -> 100 in one scout).
+
+**How it takes damage (code + measured).**
+- The tilt (0014E670): ctl+0x58 (node +0x248) toggles about every 60..200 ticks; while it is set, +0x5D gains bit
+  0x80 and 001B4810 runs. The hull chain (+0x58, 44 records, 001A6440's layout) has **two x5 records on bone 28**
+  (second mask byte 0x80, centroid about (-128, -53, -1579), y -51..-54 through a whole cycle, normals facing
+  south-east and south-west): a hit there while +0x5D has 0x80 stores 0x8000 (001B41F0) and counts x5. Other
+  records: six on bone 11 (the top, y about -16) and the tentacles (bones 27, 32, 34..38).
+- **The R1 lock aims at the node's centre** (00183C40 mode 9: +0xB0, y -40.5; lock radius 110, D_008106E0 =
+  the creature from 61..77 measured), 13 above the x5 records: locked rifle rounds took 5 each (about 85 % hit
+  at 50..77; 1200 -> 1115 for 19 rounds), never 25. Shotgun shells (R1) at 32: one of four hit (42), the rest
+  missed (the centre ray passes between records). 80 rounds x 5 + 23 shells is under 1200.
+- **R2 (first person) has no lock** (D_008106E0 = 0, action 50) and **the left stick pitches the gun: ly 0xFF
+  pitches UP** (gun +0xC0 y from 0.005 to 0.96 in 90 ticks, about 0.012 a tick), so ly 0x00 pitches down. Six R2
+  rounds at +0.96 (aimed too high) missed. Next: R2, ly 0 until the gun's direction y is about (core y - muzzle y)
+  / distance (the R1 muzzle is 15 above the feet: about -0.16 at 50), the yaw at bone 28.
+- **An x5 hit costs time:** 0014E9C0 leaves ctl+0x52 = 255 after a 0x8000 hit (hits ignored for 255 ticks) and
+  0014E420 closes the tilt for 240 (ctl+0x56); ordinary hits leave ctl+0x52 = 0. So x5 rifle rounds give 25 per
+  ~300 ticks; the x5 shotgun (35 x 5 = 175 under 50, 42 x 5 = 210 under 20) is the lever: seven x5 shells kill.
+  The mailbox +0x36 keeps the last pellet's value, so the centre pellet on bone 28 is not enough when a later
+  pellet hits a tentacle.
+
+**Plan for the next lane (S26 fight).** (1) Measure an R2 shotgun shell (Square in R2 is untested: it may be the
+light switch; then the R2 rifle) aimed at bone 28 from 30..50 while the tilt is set; keep the result per shell
+(x5 or not). (2) If x5 shells land at least one time in three, the fight is: R2 shells at bone 28 when open,
+healing at 35 (recovery A, then booster B), between shells keep the 255-tick immunity in mind (nothing to do;
+reposition). (3) Otherwise read the grenade launcher's ammo (C64 0x02 at the launcher's spot; no grenades are
+held) and 0x827F50. Health budget: CP30 55 + recovery A 30 + booster B 100; every attack cycle costs 15..20.
+Scout states: build/guided_scout/g14_a/end.p2s (the intro running, 45 / 60, recovery A held) was the base of every
+fight scout; scratch, deleted at this lane's end, so the next lane re-makes it with `g14_onstrip` + a walk into the
+quad (or `g14_strip`).
+
+**After the boss (from the code; unplayed).** The corridor at the arena's north-west (x -185..-145, z -1515..-1485)
+leads to the reader [19] at (-185, -45, -1499.1) facing +x (C64 0x24 held) and the slider [20] (-185.7, -60,
+-1492.2) into the room x -228.8..-188.5, z -1512.5..-1473: item 0x26 g[3] (-214.3, -48.9, -1477.9), g[4] (-207.9,
+-51.4, -1507.3), g[10] (-228.1, -45, -1491.2) and **a save terminal [22] (00159B90) at (-219.9, -49, -1476.4)**.
+[28]'s block [23] (34.6, -60, -1628.9) holds five bugs (group 0x828060 records 11..15) beside a pad (14.1, -1632.9)
+and tendril fields. Booster A g[8] (106.3, -73.7, -1598.5) lies on the track bed (y -79 / -69 platforms): not taken.
+
+**Points of no return (S26..S35, from section 2's routes).** (1) [28]'s train ride leaves AREA00 sub 2 for good
+(only its pickups stay: booster A g[8], C64 0x15 g[0] at y 42, the strip's g[7]); (2) AREA14's [6] -> AREA17 (S29):
+**dog tag 2** (AREA14 g[10]) first; (3) AREA17's cable ride [38] -> AREA11 (S30): **dog tags 14, 15 and Roger's
+knife** first; (4) AREA20's [32] -> AREA21 (S34): **dog tag 8** first; (5) the ending (S35). Tags 7 and 10 (AREA03
+subs 1 / 2) and 11 (AREA19 sub 0) stay reachable on S31's way back through AREA03 and AREA19 (section 2 S31): no
+remaining tag is lost at S26..S29 by taking the train now.
