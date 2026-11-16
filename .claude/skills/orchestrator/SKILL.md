@@ -73,8 +73,9 @@ git worktree remove --force ../port-<lane> && git branch -d <lane>
 State-only checks (watch_takes --check, mid_route_beats) skip drawing via `EM_NO_RENDER=1`
 (port 2daca930, ~1.9x faster on take checks); after a change to render or frame code also run
 `make -s test-norender-equal` (per-frame state digests must stay identical with and without it).
-Decomp gate when src/ changed: `tools/decomp/build.py build` (~3 min, 8 jobs) then
-`tools/verify_all.py` (~1.5 min). Long sweeps / full level smoke only at milestones.
+Decomp gate when src/ changed: `tools/decomp/build.py build` (incremental: seconds after a unit change,
+~2 min cold; `--force` rebuilds all; cache build/.unitcache.json) then
+`.venv/bin/python tools/verify_all.py` (~1 min). Long sweeps / full level smoke only at milestones.
 After merging, update HANDOFF.md "Latest" (short) and the area doc.
 
 ## 5. Hard rules block (paste into every brief)

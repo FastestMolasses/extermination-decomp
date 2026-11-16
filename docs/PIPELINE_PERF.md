@@ -120,15 +120,54 @@ a01u_00. `tools/watch_takes.py --check test1` (no trace, same machine, loaded):
 recording both ways); `mid_route_beats --single a19d_00`: 8.8 s -> 6.2 s wall,
 10.3 -> 6.2 CPU-s. A draw fault is not detected under the switch.
 
-**P4. Decomp incremental compile (decomp tools lane, medium risk).** Skip a
-unit whose inputs are unchanged: a hash of `src/<unit>.c`, its includes, the
-per-file flags and compiler, the TU_STATIC callees and `build/.asmnorm`
-inputs, keyed to the post-processed object (`inject_relocs`, renormalize and
-`rel_order` rewrite objects in place, so the cache must store the final
-bytes). A matching iteration then rebuilds a handful of units: seconds
-instead of 2-3 min. Verify with a clean build diff of `build/obj` and
-`build/expected` (as done for the parallel build). Also profile `link.py`
-(~50 s of the gate).
+**P4. Decomp incremental build (DONE 2026-11-16).** `tools/decomp/build.py build`
+now rebuilds only the units whose inputs changed; `build --force` rebuilds all
+(deleting `build/.unitcache.json` does the same). The per-unit key (sha256) covers
+the source file and every file it `#include`s, transitively (the TU_STATIC
+includes); the `// COMPILER:`, `// CFLAGS:`, `// EEGCC_AS:`, `// TU_STATIC:`
+directives and `// SPAD:` (through the source bytes); the compiler install (the
+whole `tools/mwccps2*` or ee-gcc tree, `wibo32`, `ee-compile.sh`) and the container
+image digest; the code of `build.py`, `inject_relocs.py`, `reloc_normalize.py`,
+`rel_order.py` (plus `tu_static.py`, `rodata_pin.py` and the boot ELF for TU_STATIC
+units); and the expected side: the splat `.s`, `build/jtblrodata/<n>.s`,
+`macro.inc`, `asm_prelude.inc`, and for a TU_STATIC unit each callee's same inputs
+and source. A unit is also rebuilt when its three outputs (`build/obj/<n>.o`,
+`build/expected/<n>.o`, `build/.asmnorm/<n>.s`) no longer hash to what the cache
+recorded (something else rewrote or deleted them). The cache stores the post-processed
+bytes' hashes. A dirty unit's pipeline is the full one (normalize, assemble,
+delete the old object, compile, `inject_relocs <names>`, renormalize, `rel_order`);
+a TU_STATIC unit's callees get their expected object rebuilt from scratch too, since
+`tu_static.py` reads it before it is respelled. `compile` and `expected` stay full
+runs. Units that left `units()` (stubs, NEARMISS) no longer keep old objects around:
+the first cold build dropped 128 stale `build/obj` and 178 stale `build/expected`
+files, and every file still present is byte-identical to the previous full build.
+
+Measured (machine load average 60-90 from other lanes, so wall numbers are
+inflated; `/usr/bin/time -l`):
+
+| Build of 2,777 units | wall | CPU (user+sys) |
+|---|---|---|
+| cold (empty cache = `--force`) | 118.7 s | 5.5 s host (the work is in the container VM) |
+| no-op | 1.5 s | 1.5 s |
+| one unit touched | 4.6 s | 1.7 s |
+| one shared included file touched (4 units) | 4 s | |
+
+Equality: after the cold build, a one-unit touch, and a touch of an included file
+(plus the reverts), `diff -rq` of `build/obj`, `build/expected`, `build/.asmnorm`
+against the cold build was empty each time and `objdiff.json` was byte-identical;
+`tools/verify_all.py` (venv Python) passes all six stages (boot ELF byte-identical,
+19/19 overlays, matched_code 99.97% = 2775/2777).
+
+`link.py` / the boot-elf stage (55.7 s of verify_all's 63 s): `fill_unmatched.py
+--clean` ~26 s (8 jobs, re-assembles every filler object by design: the gate's clean
+proof), `link.py` ~29 s of which `mwldmips` under qemu is ~22 s (single threaded, no
+safe speedup) and the Python part ~7 s: 4.7 s is `read_text` of 17.9k files, 3.8 s
+of that in `_load_abs_syms` (scans every splat and `.asmnorm` `.s` plus all `src/*.c`
+for address-named symbols). Findings, not implemented: a content-keyed cache of that
+scan would save ~3 s of ~63 s; dropping `--clean` from the gate would save most of the
+26 s but trades the clean-fill proof for an mtime test (`_needs_rebuild`) that does
+not see edits to fill_unmatched's own force lists, so it is only suitable for a
+local quick check, not for the gate.
 
 **P5. Python oracle core (oracle tools lane, low risk, for full sweeps).**
 - A C version of `ee_float_model` behind the same functions, checked bit for
@@ -244,7 +283,7 @@ re-measured here. Pass/fail identical on every command; a forced failure shows
 the traceback tail and the log keeps all of it.
 
 Recommended next lanes, in order: P1 (a user decision, minutes), a quiet-output
-pass on the capture and smoke tools, P2 (fork lane), P3 (port lane), P4, P5.
+pass on the capture and smoke tools, P2 (fork lane), P3 (port lane), P5 (P4 done).
 
 ## 7. Model-tier trial for byte matching (2026-11-16)
 

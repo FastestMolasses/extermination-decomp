@@ -19,6 +19,7 @@ See docker/Dockerfile. Run setup with the project venv's Python (for splat):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -621,9 +622,190 @@ def renormalize_expected(names: list[str]) -> None:
     print(f"[rel-order] reordered relocations in {len(ordered)} target object(s)")
 
 
+# ---- incremental build (docs/PIPELINE_PERF.md P4) -------------------------------
+#
+# A unit's final objects (build/obj/<n>.o after inject_relocs, build/expected/<n>.o
+# after renormalize + rel_order, and build/.asmnorm/<n>.s) are a pure function of
+# the inputs hashed by unit_key(). `build` rebuilds only the units whose key
+# differs from build/.unitcache.json, or whose recorded output hashes no longer
+# match the files on disk (something else rewrote them, or they were deleted).
+# `build --force` rebuilds every unit. `compile` and `expected` stay full runs.
+
+CACHE_FILE = BUILD / ".unitcache.json"
+CACHE_VERSION = 1
+_TOOL_CODE = ["tools/decomp/build.py", "tools/decomp/inject_relocs.py",
+              "tools/decomp/reloc_normalize.py", "tools/decomp/rel_order.py"]
+_TU_CODE = ["tools/decomp/tu_static.py", "tools/decomp/rodata_pin.py"]
+_MWCC_DIRS = {"mwcc233": "tools/mwccps2-233", "mwcc24": "tools/mwccps2-24",
+              "mwcc30": "tools/mwccps2-30", "mwcc301": "tools/mwccps2-301"}
+_hash_memo: dict[str, str] = {}
+
+
+def _h_file(path: Path) -> str:
+    """sha256 of a file ('-' if absent), memoized for the run."""
+    k = str(path)
+    if k not in _hash_memo:
+        try:
+            _hash_memo[k] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            _hash_memo[k] = "-"
+    return _hash_memo[k]
+
+
+def _h_tree(rel: str) -> str:
+    """One hash over every file under a directory (a compiler's install)."""
+    k = "tree:" + rel
+    if k not in _hash_memo:
+        h = hashlib.sha256()
+        for p in sorted((ROOT / rel).rglob("*")):
+            if p.is_file():
+                h.update(str(p.relative_to(ROOT)).encode())
+                h.update(_h_file(p).encode())
+        _hash_memo[k] = h.hexdigest()
+    return _hash_memo[k]
+
+
+def _image_id() -> str:
+    """The toolchain image's digest (qemu, wibo, binutils live in it)."""
+    if "image" not in _hash_memo:
+        try:
+            out = subprocess.run(["container", "image", "inspect", IMAGE],
+                                 capture_output=True, text=True, check=True).stdout
+            _hash_memo["image"] = json.loads(out)[0]["index"]["digest"]
+        except Exception:
+            _hash_memo["image"] = "unknown-" + os.urandom(8).hex()  # never cache-hit
+    return _hash_memo["image"]
+
+
+def _source_closure(name: str) -> list[Path]:
+    """src/<name>.c plus every file it #includes, transitively (quoted includes
+    resolve against the repo root, as the compilers' cwd, then the includer's dir)."""
+    seen: list[Path] = []
+    todo = [SRC / f"{name}.c"]
+    while todo:
+        p = todo.pop()
+        if p in seen:
+            continue
+        seen.append(p)
+        try:
+            text = p.read_text(errors="replace")
+        except OSError:
+            continue
+        for m in re.finditer(r'^\s*#\s*include\s*["<]([^">]+)[">]', text, re.M):
+            for base in (ROOT, p.parent):
+                q = base / m.group(1)
+                if q.is_file():
+                    todo.append(q)
+                    break
+    return seen
+
+
+def expected_inputs(name: str) -> str:
+    """Hash of everything build/.asmnorm/<n>.s and build/expected/<n>.o (before
+    the compiled object's respelling) are made from."""
+    h = hashlib.sha256()
+    for p in (ROOT / ASM_DIR / f"{name}.s", ROOT / "build" / "jtblrodata" / f"{name}.s",
+              ROOT / "build" / "macro.inc", CONFIG / "asm_prelude.inc"):
+        h.update(_h_file(p).encode())
+    return h.hexdigest()
+
+
+def unit_key(name: str) -> str:
+    comp = file_compiler(name)
+    h = hashlib.sha256()
+    def add(*xs: str) -> None:
+        for x in xs:
+            h.update(x.encode())
+            h.update(b"\0")
+    add(f"v{CACHE_VERSION}", _image_id(), comp, file_cflags(name), file_eegcc_as(name),
+        *file_tu_statics(name))
+    add(*(_h_file(ROOT / t) for t in _TOOL_CODE))
+    for p in _source_closure(name):
+        add(str(p.relative_to(ROOT)), _h_file(p))
+    if comp == "eegcc":
+        add(_h_file(ROOT / "tools/eegcc/ee-compile.sh"),
+            _h_tree("tools/eegcc/ee-gcc2.9-991111-01"),
+            _h_tree("tools/eegcc/ee-gcc2.96") if file_eegcc_as(name) == "2.96" else "")
+    else:
+        add(_h_tree(_MWCC_DIRS.get(comp, "tools/mwccps2")), _h_file(ROOT / "tools/bin/wibo32"))
+    statics = file_tu_statics(name)
+    if statics:
+        add(*(_h_file(ROOT / t) for t in _TU_CODE), _h_file(CONFIG / "SCUS_971.12"))
+        for c in statics:  # the callee's expected object is read at compile time
+            add(c, expected_inputs(c), _h_file(SRC / f"{c}.c"))
+    add(expected_inputs(name))
+    return h.hexdigest()
+
+
+def _outputs(name: str) -> dict[str, str]:
+    return {k: _h_file(p) for k, p in (("obj", ROOT / "build" / "obj" / f"{name}.o"),
+                                       ("expected", ROOT / "build" / "expected" / f"{name}.o"),
+                                       ("asmnorm", ROOT / "build" / ".asmnorm" / f"{name}.s"))}
+
+
+def _load_cache() -> dict:
+    try:
+        d = json.loads(CACHE_FILE.read_text())
+        return d if d.get("version") == CACHE_VERSION else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _unlink_own(path: Path) -> None:
+    """Remove one generated object (literal path under build/)."""
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        pass
+
+
 def cmd_build(a: argparse.Namespace) -> None:
-    cmd_expected(a)
-    cmd_compile(a)
+    names = units()
+    if not names:
+        print("[build] no src/*.c — nothing to build")
+        return
+    cache = _load_cache().get("units", {})
+    keys = {n: unit_key(n) for n in names}
+    dirty = []
+    for n in names:
+        ent = cache.get(n)
+        if (getattr(a, "force", False) or not ent or ent.get("key") != keys[n]
+                or "-" in (outs := _outputs(n)).values() or ent.get("outs") != outs):
+            dirty.append(n)
+    if not dirty:
+        print(f"[build] {len(names)} unit(s) up to date (cache {CACHE_FILE.name}); nothing rebuilt")
+        write_objdiff()
+        return
+    # A TU_STATIC compile reads each callee's freshly assembled (not yet
+    # respelled) expected object, exactly as a full build provides: rebuild the
+    # callees' expected objects too, from scratch, so the result is the same.
+    exp = set(dirty)
+    for n in dirty:
+        exp.update(c for c in file_tu_statics(n) if c in keys)
+    exp_names = sorted(exp)
+    print(f"[build] {len(dirty)} of {len(names)} unit(s) changed"
+          + (f" (+{len(exp_names) - len(dirty)} TU_STATIC callee target(s))" if len(exp_names) > len(dirty) else ""))
+    for n in exp_names:
+        normalize_asm(n)
+    _run_chunked("mkdir -p build/expected build/.asmnorm", [assemble_cmd(n) for n in exp_names])
+    for n in dirty:
+        _unlink_own(ROOT / "build" / "obj" / f"{n}.o")  # a failed compile must not leave a stale object
+    _run_chunked("mkdir -p build/obj", [compile_cmd(n) for n in dirty])
+    subprocess.run([sys.executable, str(ROOT / "tools/decomp/inject_relocs.py"), *dirty],
+                   cwd=ROOT, check=False)
+    renormalize_expected(exp_names)
+    write_objdiff()
+    _hash_memo.clear()  # outputs changed on disk
+    new = dict(cache)
+    for n in exp_names:
+        outs = _outputs(n)
+        if n in keys and "-" not in outs.values():
+            new[n] = {"key": keys[n], "outs": outs}
+        else:
+            new.pop(n, None)
+    new = {n: v for n, v in new.items() if n in keys}
+    CACHE_FILE.write_text(json.dumps({"version": CACHE_VERSION, "units": new}, indent=0, sort_keys=True) + "\n")
+    print(f"[build] cache updated ({len(new)} unit(s))")
 
 
 def cmd_objdiff(_a: argparse.Namespace) -> None:
@@ -653,7 +835,8 @@ def main(argv: list[str]) -> int:
     sub.add_parser("setup", help="run splat over the boot ELF + write objdiff.json")
     sub.add_parser("expected", help="assemble splat disassembly -> target objects")
     sub.add_parser("compile", help="compile src/*.c -> base objects")
-    sub.add_parser("build", help="expected + compile")
+    pb = sub.add_parser("build", help="incremental: rebuild only units whose inputs changed")
+    pb.add_argument("--force", action="store_true", help="rebuild every unit (ignore the cache)")
     sub.add_parser("objdiff", help="(re)write objdiff.json from src/")
 
     args = p.parse_args(argv)
