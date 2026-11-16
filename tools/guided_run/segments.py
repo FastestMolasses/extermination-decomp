@@ -1697,6 +1697,203 @@ def a19d_alcove(r):
     rc.a19d_walk13(r, [(792, 890), (795.5, 878), (797, 855), (812, 850), (819, 842)])
 
 
+# -- S20: AREA04 sub 1's hall to the upper level and door [44] (B1; GUIDED-8, FULL_RUN_PLAN 16) --
+# The line found by scouts (scouts.py b1_upper, b1_crate, b1_west, jump_south): the console [69]
+# raises the platform [68] (flag 0x65), the console [37] the lift [36]; the lift, the pillar, the
+# forklift crate [39] (0x825D60, top 68.9; it closes the strip north of the pillar), down onto the
+# north balcony, round the boxes (001551B0) to the static crates, the two west-balcony boxes broken
+# by melee, south onto the raised platform, the running jump south from its edge (0015EC50 reads
+# the gap's floor, not the landing: 60 units, landed at z 334.5 in the scout), door [44].
+
+def heal_a(r, below: float = 70.0) -> None:
+    """Recovery A (C64 0x1E, +30) when health is at or under `below` (else B, if no A)."""
+    hp = r.monitor.read().hp
+    if hp > below:
+        return
+    counts = r.s.read(0x810C80, 8)[2:7]
+    item = 0x1E if counts[0] else (0x1F if counts[1] else None)
+    if item is not None:
+        use_healing(r, item)
+
+
+B1_LEAPERS = {0x13D2D0}
+POLICY_ANSWERED = {0x13D2D0, 0x147390, 0x12A5D0, 0x128C10}   # leaper, gunners, bugs
+
+
+B1_SHOOT = False   # g20 try 1 fired 7 shells at the leaper for one hit (42): standing costs more
+
+
+def b1_answer(r, radius: float = 15.0) -> bool:
+    """The hall's leaper (0013D2D0, 100 HP; a hit -10 and +15 infection) inside `radius` on the
+    player's level and the nearest creature by 3 or more: the shotgun (shotgun_near: up to three
+    shells, none kept). The R1 lock takes the nearest target: a scout's shells with a gunner
+    (00147390) nearer than the leaper all missed it (one of four landed, 42). True when fired."""
+    if not B1_SHOOT or shells(r) <= 0:
+        return False
+    sn = r.monitor.read()
+    near = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), b) for _s, b, hp, p in sn.actors
+                  if hp > 0 and abs(p[1] - sn.pos[1]) < 8.0 and b in POLICY_ANSWERED)
+    if not near or near[0][1] not in B1_LEAPERS or near[0][0] > radius:
+        return False
+    if len(near) > 1 and near[1][0] - near[0][0] < 3.0:
+        return False
+    return shotgun_near(r, B1_LEAPERS, radius, keep=0, per=1) > 0
+
+
+def b1_walk(r, pts, tol: float = 1.5, limit: int = 1500) -> None:
+    """The hall's floor walks under the monitor (rock, heal, shoot): the leaper answered by the
+    shotgun when it closes, a grab rocked, and a body in the way stepped round (a dry run stood
+    700 ticks at (382, 187) against one, 60 -> 0, the walk calm). Ticks are counted here: a
+    beat's first row carries f = 0 in a take, so rows' f cannot time a beat's first walk."""
+    for x, z in pts:
+        n, side, last, mark = 0, 1.0, None, 0
+        while True:
+            row = r.rows[-1]
+            if row['hp'] <= 0:
+                raise RuntimeError('dead: ' + rc.summary(row))
+            px, _py, pz = row['pos']
+            d = math.hypot(x - px, z - pz)
+            if d <= tol:
+                break
+            if n > limit:
+                raise TimeoutError(f'not reached ({x}, {z}): ' + rc.summary(row))
+            if b1_answer(r):
+                n += 20
+                continue
+            if row['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+                n += 30
+                continue
+            if n - mark >= 40:
+                if last is not None and last - d < 1.0:      # stuck: a sidestep of 7, alternating
+                    ux, uz = (x - px) / d, (z - pz) / d
+                    sx, sz = px - uz * 7.0 * side, pz + ux * 7.0 * side
+                    side = -side
+                    for _ in range(25):
+                        r.stick_toward(sx, sz, 1.0)
+                        r.step(1)
+                    n += 25
+                last, mark = d, n
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+            n += 1
+        r.set_pad(0)
+
+
+def b1_wait(r, pred, limit: int) -> None:
+    """Stand until `pred` (rows), the leaper answered meanwhile."""
+    for _ in range(limit):
+        if pred(r.rows[-1]):
+            return
+        if not b1_answer(r):
+            r.set_pad(0)
+            r.step(1)
+
+
+def b1_use(r, x: float, z: float, yaw: float, tries: int = 3) -> None:
+    """l18_use at a console, retried with the leaper answered between (a dry run stood 1,000
+    ticks at the console [37] under the creatures when one Use was not taken: 70 -> 0)."""
+    for k in range(tries):
+        try:
+            with r.calm():
+                rc.l18_use(r, x, z, yaw, lambda row: row['spad'][2:4] != '00')
+                r.until(lambda row: rc.in_control(row), 900)
+            return
+        except (TimeoutError, RuntimeError):
+            if k == tries - 1:
+                raise
+            b1_answer(r)
+            b1_walk(r, [(x, z)], tol=1.0, limit=200)
+
+
+def b1_console69(r):
+    """From the hall's entry 8 by the west walk (a04e_01's line) to the console [69] (0x825510 cls
+    0x88 at (320, 29.9, 342.5)); counter 0x65 = 1 (script 0x82BD60) is enough: the platform's own
+    script 0x82C060 raises it and sets flag 0x65 without the player (C); leave at once."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    b1_walk(r, sc.B1_WEST[:-3] + [(338, 300), (330, 333)])
+    b1_use(r, 326.5, 342.5, -math.pi / 2)
+    if r.s.read(0x81083C, 4)[1] == 0:
+        raise RuntimeError('the console [69] did not take the Use: ' + rc.summary(r.rows[-1]))
+    heal_a(r, 60.0)          # the status screen stops the game: a heal costs no exposure
+
+
+def b1_console37(r):
+    """East of the pit (the raised platform leaves it open) north to the console [37] (0x825880
+    at (368.1, 29.9, 151.8)): the lift [36] rises 10 after its countdown (0x825B00, C)."""
+    rc.use_sixteenth_sampler(r)
+    b1_walk(r, [(345, 330), (362, 300), (362, 240), (365, 205), (360, 178), (357, 160)])
+    b1_use(r, 362.5, 151.8, math.pi / 2)
+    heal_a(r, 60.0)
+    b1_wait(r, lambda row: r.s.read(0x810834, 4)[0] == 1, 400)
+
+
+def b1_lift_pillar(r):
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    res = {}
+    if r.s.read(0x810834, 4)[0] != 1:
+        raise RuntimeError('the lift [36] is not up (D_00810834): ' + rc.summary(r.rows[-1]))
+    b1_walk(r, [(358, 165), (358, 180), (366, 191), (377.5, 190)], tol=1.2)
+    if not sc.climb_until(r, res, 'clift', [((377.5, 190), (377.5, 182, math.pi))], 24):
+        raise RuntimeError('the lift [36] not climbed: ' + rc.summary(r.rows[-1]))
+    heal_a(r, 60.0)          # the gunners still reach the lift's top
+    if not sc.climb_until(r, res, 'cpillar', [((383.5, 177), (390, 177, math.pi / 2))], 50, push=15):
+        raise RuntimeError('the pillar not climbed: ' + rc.summary(r.rows[-1]))
+    heal_a(r, 45.0)          # up here only the gunners' shots reach: keep the items
+
+
+def b1_crate39(r):
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res = {}
+    if not sc.climb_until(r, res, 'c39', [((396, 171.5), (396, 166, math.pi))], 56, rounds=2, push=10):
+        raise RuntimeError('the crate [39] not climbed: ' + rc.summary(r.rows[-1]))
+    # off its west side onto the north balcony; round the boxes at (370.6, 149.2) and (341.2,
+    # 161.9) by z 160 and the west edge; to the passage east of the static crates (69)
+    sc.walk_report(r, res, 'w', [(396, 160), (388, 150), (383, 160), (360, 161), (352, 150), (330, 147),
+                                 (328, 175), (339, 178), (339, 190.5)], tol=1.0, limit=250)
+    row = r.rows[-1]
+    if row['pos'][1] < 50 or math.hypot(row['pos'][0] - 339, row['pos'][2] - 190.5) > 2.0:
+        raise RuntimeError('the west balcony not reached: ' + rc.summary(row))
+    heal_a(r, 45.0)
+
+
+def b1_boxes(r):
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    res = {}
+    for bx, bz, sx, sz in sc.B1_BOXES:
+        sc.break_box(r, res, 'boxes', bx, bz, sx, sz)
+    sc.walk_report(r, res, 'w', [(340, 212), (336, 228), (335, 240)], tol=1.2, limit=250)
+    if abs(r.rows[-1]['pos'][2] - 240) > 2 or r.rows[-1]['pos'][1] < 50:
+        raise RuntimeError('the raised platform not reached: ' + rc.summary(r.rows[-1]))
+    heal_a(r, 45.0)
+
+
+def b1_jump(r):
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    if r.s.read(0x8107BC, 4)[1] != 1:
+        raise RuntimeError('the platform [68] is not up (flag 0x65): ' + rc.summary(r.rows[-1]))
+    sc.jump_south(r, {}, 'jump', 335.0, 240.0, 274.0)
+    row = r.rows[-1]
+    if row['pos'][1] < 50 or row['pos'][2] < 330:
+        raise RuntimeError('the jump did not reach door [44]\'s deck: ' + rc.summary(row))
+
+
+def b1_door44(r):
+    """Door [44] (001BC350 model 3 at (320, 54.9, 360.5), yaw +pi/2): Use facing -x: AREA03 entry 0
+    sub 1."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        rc.sixteenth_run(r, [(334, 345), (325, 360.5)], tol=0.8, limit=200, soft=True)
+        rc.l18_door(r, 325.0, 360.5, -math.pi / 2, '03')
+
+
 EXTRA_BEATS = {
     '_a08_booster': a08_booster,
     '_a08_boxes': a08_boxes,
@@ -1727,6 +1924,13 @@ EXTRA_BEATS = {
     '_a13_cure_napalm': a13_cure_napalm,
     '_a13_recharger': a13_recharger,
     '_a13_to_machine_tag12': a13_to_machine_tag12,
+    '_b1_console69': b1_console69,
+    '_b1_console37': b1_console37,
+    '_b1_lift_pillar': b1_lift_pillar,
+    '_b1_crate39': b1_crate39,
+    '_b1_boxes': b1_boxes,
+    '_b1_jump': b1_jump,
+    '_b1_door44': b1_door44,
 }
 
 # S10, AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..06, TWELFTH a13d_00..07, a19b_00): door [8] and
@@ -1822,6 +2026,14 @@ S18 = ('a04d_00_event', '_a04d_door73', 'a04d_02_lift')
 # crawl, the bed [21] behind sub 0's slider [8] (vaccine: 100 / 0), the lift to AREA04 entry 10.
 S19 = ('a07b_00_switch', 'a07b_01_sub2', 'a07b_02_duct', 'a07b_03_sub3', 'a07b_04_terminal', '_a07b_back_door11',
        '_a07_vaccine', '_a07b_duct_back', '_a07_bed', 'a07b_07_lift')
+
+
+# S20, AREA04 sub 1: the north room to the hall (EIGHTEENTH a04e_00), B1 (GUIDED-8): the consoles
+# [69] / [37], the lift [36], the pillar, the crate [39], the north balcony, the west balcony's
+# boxes, the raised platform [68], the running jump onto door [44]'s deck, door [44]: AREA03 sub 1
+# entry 0.
+S20 = ('a04e_00_hall', '_b1_console69', '_b1_console37', '_b1_lift_pillar', '_b1_crate39', '_b1_boxes',
+       '_b1_jump', '_b1_door44')
 
 
 def area_done(area_hex: str, what: str):
@@ -1921,6 +2133,12 @@ SEGMENTS = {
                           'area_overview AREA07 subs 0 / 3 + EMCL; threats.py monitor',
                           beats(S19, guard={'rock', 'heal', 'shoot'}), area_done('04', 'AREA04 sub 1 entry 10'),
                           floor=(70.0, 30.0)),
+    's20_area04_b1': Segment('s20_area04_b1', 'S20 AREA04 sub 1, the hall to door [44] (B1) -> AREA03 sub 1 entry 0',
+                             'route_capture A04E_BEATS (EIGHTEENTH a04e_00); B1 scouted hidden (FULL_RUN_PLAN 15, '
+                             '16): 0x825510 / 0x825880 / 0x825B00 (C), 0015EC50 (C), the sub-1 EMCL, the live pool; '
+                             'threats.py monitor',
+                             beats(S20, guard={'rock', 'heal'}), area_done('03', 'AREA03 sub 1 entry 0'),
+                             floor=(40.0, 95.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -1933,4 +2151,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g14_area19_area03', 's14_area19_area03'),
         ('g15_area03', 's15_area03'), ('g16_area08', 's16_area08'),
         ('g17_area03_area04', 's17_area03_area04'), ('g18_area04', 's18_area04'),
-        ('g19_area07', 's19_area07')]
+        ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1')]

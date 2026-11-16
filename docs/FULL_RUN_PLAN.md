@@ -3,9 +3,10 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-7: no take kept; B1 scouted, section 15; the chain is unchanged): the chain holds g01..g19 (title to CP19, AREA04 sub 1
-entry 10 after AREA07, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
-flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25 set) at 100 / 0, charge 36; next S20, blocker B1 (sections 14, 15). Dog tags
+**Status (2026-11-16, lane GUIDED-8: B1 crossed, g20 kept, section 16): the chain holds g01..g20 (title to CP20, AREA03 sub 1
+entry 0 through AREA04's door [44], exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3; the shotgun, the zoom scope, the
+flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25, 0x65 set) at 50 / 30, charge 36, shells 4, recovery
+A 3 / B 2; next S21 (AREA03 -> AREA19 -> the tower's [53], item 0x24). Dog tags
 11, 9, 10 are deferred (S21, S22, a later AREA03 visit); 6, 7, 13 are not scouted. B1..B3 are
 partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
@@ -229,7 +230,10 @@ up 10 to y 24.9 beside the pillar (top 53.9, at the balcony's unfenced edge x 39
 stack (tops 28.9 / 42.9) meets the south ledge (y 55) under a fence of attribute 0x50 (EIGHTEENTH
 sections 2 and 7b). Leads, in order: [37] then [36] as a step onto the pillar and the north strip;
 the platform [68] up then a jump; the box stack and the fence (attribute 0x50: test whether it
-is a ledge-climb face). Scout it from the chain's own CP19 state (section 9). CP20 AREA03 sub 1.
+is a ledge-climb face). Scout it from the chain's own CP19 state (section 9). CP20 AREA03 sub 1. **Recorded (GUIDED-8,
+g20, section 16):** the consoles [69] then [37], the lift, the pillar, the forklift crate [39], the
+north and west balconies (two boxes broken), the raised platform, a running jump south onto the
+deck, door [44].
 
 **S21 AREA03 -> AREA19 -> the tower: item 0x24.** AREA03 sub 1 door [25] to sub 0 (entry 0),
 sub 0's slider [15] to AREA19 entry 0 (the y-265 deck), the ladder 694 to sub 1 entry 8 (the
@@ -1366,3 +1370,64 @@ scout reached the pillar at 60 and died later). If no jump reaches the deck, S21
 slider [41] -> AREA02 sub 2 -> AREA01 entry 3 -> AREA22 -> AREA04 entry 1 (the east balcony) ->
 the lift [57] -> AREA13 -> the hatch [63] -> AREA19 (S10..S12's line).
 
+## 16. Recording lane GUIDED-8 (2026-11-16): B1 crossed, S20 kept
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g20_area04_b1 | S20: AREA04 sub 1, the hall to door [44] (EIGHTEENTH a04e_00, then B1) | 5,795 | 1 | AREA03 sub 1 entry 0 (CP20) | 50 / 30 / 36 | flag 0x65 (the platform up), lift [36] up; shells 4, recovery A 3 / B 2 (none used) |
+
+**What the code said (read before scouting).**
+
+- **0015EC50 is not a landing test.** Its 4.01 rule reads the floor column 4.5 units past the
+  edge face it finds ahead (the gap's floor), with +254 = that floor minus the feet; the jump
+  enters when it is more than 4.01 below the take-off. The landing's height is not tested: a
+  level-to-level jump over a lower gap enters (AREA13's a13d jump, 280 -> 280 over 40). Section
+  15's "the take-off must be 4 above the landing" was a misreading. Tier 3 (running) launches with
+  a 6.3 lunge and then speed 1.8 at about 38 degrees, back to the take-off height after 38 frames
+  (the port's PLAYER_RUNNING_JUMP.md); AREA11's tower jump covered 61.8 from the Cross to the
+  landing. The raised platform's south edge (z 275) to the deck's north fascia (z 335, y
+  49.9..54.9, no railing on that side) is 60.
+- **Attribute 0x78 floors are not collision** (the grid gate: kinds 0x5A and above never pass,
+  FINDINGS "surface attr"). The 55.9 floors over the platform's pit, the deck and the strip are
+  markers; what stopped section 15's walks were live boxes and the forklift crate.
+- **Attribute 0x50 never collides** (the railings), 0x51 only for the player (query id 0).
+- 0x825510 subtype 0x11 (C): the platform's own script 0x82C060 raises it once counter 0x65 is
+  set by the console [69]'s script 0x82BD60, and it sets flag 0x65 itself: the player need not
+  wait at the console. 0x825B00 (C): the lift [36] stays raised (D_00810834 = 1).
+- The forklift crate [39] (0x825D60, C) is a static owner; its model is a box with top 68.9 at
+  (397.2, 167.7) that closes the strip north of the pillar. 0x8260C0 (the reel that rolls down the
+  conveyor, flag 0x3B) is sub 0's.
+
+**The line (scouts, then the take; segments.py S20, `_b1_*`).**
+
+| Step | How | Measured |
+|---|---|---|
+| console [69] | B1_WEST south, Use from (326.5, 342.5) facing -x, leave at once | counter 0x65 = 1; the platform rose by itself |
+| console [37] | east of the open pit north, Use from (362.5, 151.8) facing +x | D_00810834 = 1 after about 170 ticks |
+| lift [36], pillar | as section 15 | on the pillar top (396.9, 53.9, 182.3) |
+| crate [39] | from (396, 171.5) facing -z, Cross | on its top (395.6, 68.9, 162.0) |
+| north balcony | off its west side: (396, 160), (388, 150) drops to 54.9; round the boxes (370.6, 149.2) and (341.2, 161.9) by (383, 160), (360, 161), (352, 150), (330, 147), (328, 175), (339, 178), (339, 190.5) | live boxes (001551B0, 14 wide, tops 68.9) stand on the upper level: (401.7, 157.5), (370.6, 149.2), (341.2, 161.9), (337.6, 201.6), (334.0, 232.4) |
+| west balcony | the boxes (337.6, 201.6) from (339, 191) and (334.0, 232.4) from (334, 222.5) broken by the light melee | then (340, 212), (336, 228), (335, 240) on the raised platform |
+| jump | from (335, 225) run +z, Cross at z >= 274 (pressed at 274.6), stick held, released at the landing | (scout g8_west) take-off at z 276.2, apex y 65.0 at z 310.8, landed (342.9, 54.9, 334.5): 0.5 inside the deck |
+| door [44] | (334, 345), (325, 360.5), Use facing -x | AREA03 sub 1 entry 0 (257, 55, 636.5) |
+
+**Combat (the hall's floor phase decides the cost).** The leaper (0013D2D0, 100 HP) wakes at
+once and follows the player to both consoles and the lift; the gunners (00147390) hit -10 from
+afar, also on the lift's top. The shotgun is a poor answer here: the R1 lock takes the nearest
+lockable creature (001AA4E0: types 1, 2, 4..8, 0xC with +2 = 2: gunners and the leaper; bugs and
+boxes do not qualify), and a dry run fired seven shells for one hit (42); standing to shoot costs
+more than it saves. The first kept g20 (9,000 ticks, 100 / 0) spent every healing item and every
+shell; it was forked away (`fork g19_area07`) and S20 re-recorded without shooting, leaving the
+consoles at once, the heals only on the floor and the lift (recovery A at 60 or under; the status
+screen stops the game) and at 45 or under up top: 5,795 ticks, 50 / 30, nothing used. The walks
+(`b1_walk`) run under the monitor (rock, heal) and step round a body in the way.
+
+**Tool fixes.** A take's beat starts its rows at f 0 while later rows carry the session's frame
+count, so a walk timed by rows' f inside a beat's first walk ended at once (`b1_walk` and
+`scouts.walk_report` now count their own ticks). Pine reads are 32-bit aligned (`r.s.read(addr,
+4)`).
+
+**Next: S21** from CP20 (AREA03 sub 1 entry 0, 50 / 30, charge 36, shells 4, recovery A 3 / B 2):
+heal first; door [25] to sub 0, the slider [15] to AREA19 entry 0, the ladder 694 to the tower, the
+y-450 landing's [53] (flag 0x25 set, flag 0x26 clear: item 0x24). Dog tags 7 and 13 (AREA03 sub
+1) are on this visit's way (section 14).

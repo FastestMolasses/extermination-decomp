@@ -30,13 +30,15 @@ guided run of the whole game on the original as one continuous chain
 headless allowed since 2026-11-16; nothing from the user's takes). Done: the six areas'
 static exports, overlay state and shared boot code; AREA00 sub 2; AREA14 (port 382282c5:
 em_area14_overlay, beats k01_02..k01_05 pass from their cards; k01_01 fails on vitals
-only, rand-dependent); the guided run's g01..g19 (exact, title to CP19: AREA04 sub 1 entry 10 after AREA07;
-dog tags 5, 4, 1, 12, 3; FULL_RUN_PLAN sections 12..14). The plane (AREA18) and
+only, rand-dependent); the guided run's g01..g20 (exact, title to CP20: AREA03 sub 1 entry 0 through door [44];
+dog tags 5, 4, 1, 12, 3; FULL_RUN_PLAN sections 12..16). The plane (AREA18) and
 AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
 verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
-`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g19 (GUIDED-6; GUIDED-7 kept no take: B1 scouted, FULL_RUN_PLAN section 15, the jump from the upper level to door [44]'s deck still unseen; next: S20 = blocker B1 from CP19 at 100 / 0, charge 36, shells 4;
-dog tags 11 / 9 / 10 deferred); the byte-matching model trial
+`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g20 (GUIDED-8: B1 crossed by a running jump from the raised platform
+[68] onto door [44]'s deck, FULL_RUN_PLAN section 16; CP20 at 50 / 30, charge 36, shells 4,
+recovery A 3 / B 2; next: S21 AREA03 -> AREA19 -> the tower's [53] (item 0x24); dog tags
+11 / 9 / 10 deferred); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
 take checks without the render path.

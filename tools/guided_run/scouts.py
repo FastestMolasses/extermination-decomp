@@ -509,12 +509,13 @@ def walk_report(r, res, key, pts, tol=1.2, limit=300):
     rocked, counted in the budget), one report per point: where the walk stood."""
     out = res.setdefault(key, [])
     for x, z in pts:
-        f0 = r.rows[-1]['f']
+        n = 0                       # ticks counted here (a take's beat starts its rows at f 0)
         with r.calm():
-            while r.rows[-1]['f'] - f0 < limit:
+            while n < limit:
                 row = r.rows[-1]
                 if row['m1F0'] in rc.A19D_GRABS:
                     rc.a19d_rock(r, 60)
+                    n += 30
                     continue
                 if row['hp'] <= 0:
                     break
@@ -522,6 +523,7 @@ def walk_report(r, res, key, pts, tol=1.2, limit=300):
                     break
                 r.stick_toward(x, z, 1.0)
                 r.step(1)
+                n += 1
             r.set_pad(0)
         out.append(dict(to=[x, z], at=where(r)))
         if r.rows[-1]['hp'] <= 0:
@@ -885,6 +887,307 @@ def b1_full(r, res, args) -> None:
         walk_report(r, res, 'w5', [(330, 199), (332, 222), (335, 245), (335, 265), (335, 273)], tol=1.2)
         res['jump'] = run_climb(r, (335, 262), (335, 340), 273.0, axis=2, sign=1.0)
         res['after_jump'] = where(r)
+    finally:
+        r.step = orig
+    res['end'] = where(r)
+
+
+# GUIDED-8 (2026-11-16). 0015EC50's 4.01 test reads the floor column 4.5 past the edge face
+# (the gap's floor), not the landing: a same-level running jump over a lower gap enters (AREA13's
+# a13d jump 280 -> 280 over 40). Tier 3 launches with a 6.3 lunge, then 1.8 at 38 degrees, 38
+# frames back to the take-off height (port PLAYER_RUNNING_JUMP.md); AREA11's tower jump covered
+# 61.8 from the Cross (x 411.5) to the landing (x 349.7). The raised platform [68]'s south edge
+# (z 275) to door [44]'s deck (fascia z 335, y 49.9..54.9, no railing on the north side) is 60.
+def jump_south(r, res, key: str, sx: float, sz: float, press_z: float, run_z: float = 225.0,
+               tz: float = 400.0) -> dict:
+    """From (sx, run_z) on the west balcony run south (+z) and press Cross once z >= press_z;
+    hold the stick through the jump (0x0C), pull up on a hang (0x10), release at the landing
+    (0x0F). Logs every tick from the press: f, pos, m1F0."""
+    log = []
+    with r.calm():
+        rc.sixteenth_run(r, [(sx, run_z)], tol=0.6, limit=200, soft=True)
+        r.set_pad(0)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 0.0, tol=0.05)
+        start = where(r)
+        pressed = None
+        for _ in range(200):
+            row = r.rows[-1]
+            if row['pos'][2] >= press_z:
+                break
+            r.stick_toward(sx, tz, 1.0)
+            r.step(1)
+        pressed = where(r)
+        r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+        r.step(2)
+        r.set_pad(0, r.pad_state[1], r.pad_state[2])
+        for _ in range(400):
+            row = r.rows[-1]
+            m = row['m1F0']
+            log.append((row['f'], [round(v, 2) for v in row['pos']], hex(m)))
+            if m == 0x0F or (len(log) > 20 and rc.in_control(row) and m not in (0x0C, 8, 0x10, 0x11)):
+                r.set_pad(0)
+            else:
+                r.stick_toward(sx, tz, 1.0)
+            if len(log) > 30 and rc.in_control(row) and m == 0 and row['clip'] == 0:
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.idle(10)
+    out = dict(start=start, pressed=pressed, log=log[::3] + [log[-1]] if log else [], at=where(r))
+    res[key] = out
+    return out
+
+
+def b1_upper(r, res, args) -> None:
+    """b1_full's line (GUIDED-7) up to the raised platform: the console [69], east of the pit, the
+    console [37], the lift [36], the pillar, the north balcony, the 69 block, south to (335, 230);
+    heal; then (unless --arg 'stop') jump_south with --arg 'press_z' (default 274); --arg 'pillar'
+    stops on the pillar top after healing to 85."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    orig = stepping(r, res)
+    try:
+        walk_report(r, res, 'w1', B1_WEST[:-3] + [(338, 300), (330, 330)], tol=1.5)
+        with r.calm():
+            rc.l18_use(r, 326.5, 342.5, -math.pi / 2, lambda row: row['spad'][2:4] != '00')
+            for _ in range(900):
+                r.step(1)
+                if r.s.read(0x8107BC, 4)[1] == 1 and rc.in_control(r.rows[-1]):
+                    break
+        res['platform'] = (r.s.read(0x8107BC, 4)[1], where(r))
+        heal_if(r, res)
+        walk_report(r, res, 'w2', [(345, 330), (362, 300), (362, 240), (365, 205), (360, 178),
+                                   (357, 160)], tol=1.5)
+        with r.calm():
+            rc.l18_use(r, 362.5, 151.8, math.pi / 2, lambda row: row['spad'][2:4] != '00')
+            r.until(lambda row: rc.in_control(row), 900)
+            r.idle(150)
+        heal_if(r, res)
+        walk_report(r, res, 'w3', [(358, 165), (358, 180), (366, 191), (377.5, 190)], tol=1.2)
+        res['lift'] = climb_until(r, res, 'clift', [((377.5, 190), (377.5, 182, math.pi))], 24)
+        res['pillar'] = climb_until(r, res, 'cpillar', [((383.5, 177), (390, 177, math.pi / 2))], 50, push=15)
+        heal_if(r, res, 85.0)
+        heal_if(r, res, 85.0)
+        if (args.arg or '') == 'pillar':
+            return
+        walk_report(r, res, 'w4', [(392, 169), (380, 157), (345, 144), (330, 146), (330, 175)], tol=1.2)
+        res['b69'] = climb_until(r, res, 'c69', [((330, 175), (330, 182, 0.0))], 65)
+        walk_report(r, res, 'w5', [(330, 199), (332, 215), (335, 228)], tol=1.2)
+        heal_if(r, res, 80.0)
+        res['plat_nodes'] = [(hex(n), [round(v, 1) for v in p]) for n, p in segments.live_nodes(r, 0x825510)]
+        res['upper'] = where(r)
+        if (args.arg or '') not in ('stop', 'pillar') and r.rows[-1]['pos'][1] > 50:
+            jump_south(r, res, 'jump', 335.0, 228.0, float(args.arg or 274.0))
+    finally:
+        r.step = orig
+    res['end'] = where(r)
+
+
+def b1_jump(r, res, args) -> None:
+    """From a state on the west balcony above z 220 (b1_upper 'stop'): jump_south;
+    --arg 'x:press_z' (default 335:274)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    x, pz = (float(v) for v in (args.arg or '335:274').split(':'))
+    orig = stepping(r, res)
+    try:
+        res['at0'] = where(r)
+        jump_south(r, res, 'jump', x, r.rows[-1]['pos'][2], pz)
+    finally:
+        r.step = orig
+    res['end'] = where(r)
+
+
+def b1_paths(r, res, args) -> None:
+    """From the pillar top (b1_upper 'pillar'): walk --arg 'x:z;x:z;...' (calm, reported per
+    point; stops at the first point not reached), then the actors near."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['at0'] = where(r)
+    pts = [tuple(float(v) for v in p.split(':')) for p in args.arg.split(';')]
+    orig = stepping(r, res)
+    try:
+        for x, z in pts:
+            walk_report(r, res, 'walk', [(x, z)], tol=1.0, limit=200)
+            row = r.rows[-1]
+            if math.hypot(row['pos'][0] - x, row['pos'][2] - z) > 1.0 or row['pos'][1] < 50:
+                break
+    finally:
+        r.step = orig
+    res['end'] = where(r)
+
+
+def b1_crate(r, res, args) -> None:
+    """From the pillar top: the forklift crate [39] (0x825D60 at (397.2, 24.4, 167.7)) stops every
+    walk north at z 168..169 (x 391..402; the 0x78 floors are no collision: kind >= 0x5A); its
+    nodes, then a climb facing -z from --arg 'x:z' (default 396:170), then walk on north/west."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['crate'] = [(hex(n), [round(v, 1) for v in p], r.s.read(n, 8).hex()) for n, p in segments.live_nodes(r, 0x825D60)]
+    head, _, tail = (args.arg or '396:170').partition('|')
+    x, z = (float(v) for v in head.split(':'))
+    pts = [tuple(float(v) for v in p.split(':')) for p in tail.split(';')] if tail else \
+        [(x, 160), (385, 155), (370, 154)]
+    orig = stepping(r, res)
+    try:
+        res['up'] = climb_until(r, res, 'c39', [((x, z + 1.5), (x, z - 4, math.pi))], 56, rounds=2, push=10)
+        res['on'] = where(r)
+        if r.rows[-1]['pos'][1] > 50:
+            walk_report(r, res, 'walk', pts, tol=1.0, limit=200)
+        if tail and r.rows[-1]['pos'][1] > 50:
+            res['b69'] = climb_until(r, res, 'c69', [((330, 175), (330, 182, 0.0))], 65)
+            if r.rows[-1]['pos'][1] > 50:
+                walk_report(r, res, 'w5', [(330, 199), (332, 215), (335, 228)], tol=1.2)
+    finally:
+        r.step = orig
+    res['end'] = where(r)
+
+
+def pool_box(r, res, args) -> None:
+    """Every live pool node (+0 != 0) whose position lies in --arg 'x0,z0,x1,z1': node,
+    behaviour, the bytes +0..+7 and the position (a lead for what stops a walk)."""
+    import struct
+    from threats import POOL, STRIDE
+    x0, z0, x1, z1 = (float(v) for v in args.arg.split(','))
+    out = []
+    for node in range(POOL, POOL + STRIDE * 256, STRIDE):
+        head = r.s.read(node, 8)
+        if head[0] == 0:
+            continue
+        p = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+        if x0 <= p[0] <= x1 and z0 <= p[2] <= z1:
+            out.append((hex(node), hex(r.s.u32(node + 0x10)), head.hex(), [round(v, 1) for v in p]))
+    res['pool'] = out
+    res['at'] = where(r)
+
+
+# The west balcony's boxes (001551B0, about 14 wide, tops 68.9; pool_box from g8_crate2's end):
+# (337.6, 201.6) closes the passage between the static 69 crates (x 321..336, z 180..193) and the
+# railing (x 346.5); (334.0, 232.4) stood where GUIDED-7's walk south stopped (z 219.6).
+B1_BOXES = ((337.6, 201.6, 339.0, 191.0), (334.0, 232.4, 334.0, 222.5))
+
+
+def break_box(r, res, key, bx, bz, sx, sz) -> None:
+    """Walk to (sx, sz), face the box at (bx, bz), light melee until it breaks (calm)."""
+    import segments
+    try:
+        node = segments.find_node(r, 0x1551B0, bx, bz, radius=4.0)
+    except Exception:  # noqa: BLE001  (already broken)
+        res.setdefault(key, []).append(('gone', bx, bz))
+        return
+    with r.calm():
+        rc.sixteenth_run(r, [(sx, sz)], tol=0.8, limit=200, soft=True)
+        r.set_pad(0)
+        r.step(4)
+        rc.a13_face(r, math.atan2(bx - r.rows[-1]['pos'][0], bz - r.rows[-1]['pos'][2]), tol=0.12)
+        try:
+            rc.sixteenth_melee_until(r, node, tries=8)
+            ok = True
+        except TimeoutError:
+            ok = False
+        r.step(20)
+    res.setdefault(key, []).append((bx, bz, ok, where(r)))
+
+
+def b1_west(r, res, args) -> None:
+    """From the west balcony north of the boxes (g8_crate2's end, (339.4, 54.9, 190.1)): heal, break
+    the two boxes, walk south onto the raised platform (335, 240); --arg 'jump:press_z' also jumps."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    orig = stepping(r, res)
+    try:
+        res['at0'] = where(r)
+        heal_if(r, res, 80.0)
+        for bx, bz, sx, sz in B1_BOXES:
+            break_box(r, res, 'boxes', bx, bz, sx, sz)
+        walk_report(r, res, 'w', [(340, 212), (336, 228), (335, 240)], tol=1.2, limit=250)
+        heal_if(r, res, 80.0)
+        res['on_platform'] = where(r)
+        if (args.arg or '').startswith('jump'):
+            jump_south(r, res, 'jump', 335.0, 240.0, float(args.arg.split(':')[1]))
+    finally:
+        r.step = orig
+    res['end'] = where(r)
+
+
+def dbg_beats(r, res, args) -> None:
+    """beats with a trace of every 20th step (pos, m1F0, pad) into res['trace2'] (debugging)."""
+    log = res.setdefault('trace2', [])
+    orig = r.step
+    n = [0]
+
+    def step(k=1):
+        out = orig(k)
+        n[0] += 1
+        if n[0] % 20 == 0:
+            row = r.rows[-1]
+            log.append((row['f'], [round(v, 1) for v in row['pos']], row['m1F0'], row['m1F1'], list(r.pad_state),
+                        row['spad'], row['ui']))
+        return out
+    r.step = step
+    try:
+        beats(r, res, args)
+    finally:
+        r.step = orig
+
+
+def b1_fight(r, res, args) -> None:
+    """From the hall's entry 8: stand at --arg 'x,z,limit' (default 438,140,900) under the monitor
+    (rock, melee, heal: the bugs by the entry), the leaper answered by segments.b1_answer (the
+    shotgun when it is the nearest creature inside 15); leaper and player tracked."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    x, z, limit = (float(v) for v in (args.arg or '438,140,900').split(','))
+    orig = stepping(r, res, key='tracks')
+    try:
+        walk_report(r, res, 'walk', [(x, z)], tol=1.0)
+        with r.guarded(allow={'rock', 'melee', 'heal'}):
+            n = 0
+            while n < limit:
+                sn = r.monitor.read()
+                if not [1 for _s, b, h, _p in sn.actors if b == 0x13D2D0 and h > 0]:
+                    res['leaper_dead'] = where(r)
+                    break
+                if segments.b1_answer(r):
+                    res.setdefault('shots', []).append((where(r), [h for _s, b, h, _p in r.monitor.read().actors
+                                                                    if b == 0x13D2D0]))
+                    n += 60
+                    continue
+                r.set_pad(0)
+                r.step(1)
+                n += 1
+    finally:
+        r.step = orig
+    res['end'] = where(r)
+    res['shells'] = segments.shells(r)
+
+
+def b1_diamond(r, res, args) -> None:
+    """B1 short way up (GUIDED-8): after the console [69] (segments.b1_console69), the diamond crate
+    (attribute 3, top 28.9, x 345..364.8, z 186.8..206.6, west corner under the west balcony's
+    fascia x 350, y 49.9..54.9; the railing above is attribute 0x50, which never collides) from
+    its south-east face, then from its top facing -x the balcony (dy 26, as the pillar's 27.5)."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    orig = stepping(r, res)
+    try:
+        with r.guarded(allow={'rock', 'heal'}):
+            if '69' in (args.arg or '69'):
+                segments.b1_console69(r)
+                res['console'] = where(r)
+            segments.b1_walk(r, [(345, 330), (362, 300), (366, 240), (368, 212)])
+        res['at_crate'] = where(r)
+        res['crate'] = climb_until(r, res, 'c29', [((367, 209), (360, 202, -2.36)), ((367, 186), (360, 191, -0.79))], 27)
+        res['on_crate'] = where(r)
+        if r.rows[-1]['pos'][1] > 27:
+            res['balcony'] = climb_until(r, res, 'c55', [((352.5, 196.8), (348, 196.8, -math.pi / 2)),
+                                                          ((353, 200), (348, 200, -math.pi / 2))], 50, push=8)
+        res['up'] = where(r)
     finally:
         r.step = orig
     res['end'] = where(r)
