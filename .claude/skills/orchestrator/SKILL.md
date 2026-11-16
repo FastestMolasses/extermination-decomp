@@ -33,9 +33,9 @@ Do not reread big docs (FINDINGS.md, route docs) yourself; brief lanes to grep t
 | Lane | Model |
 |---|---|
 | run a gate and report, cleanup, conflict-free merge, log triage | haiku |
-| docs/index upkeep, exporters, reconciliation, single-function matching | sonnet (see matching trial results in PIPELINE_PERF.md) |
+| docs/index upkeep, exporters, reconciliation, integrating matches + running the gate | sonnet |
 | fidelity decisions, oracle design, new reverse engineering, capture/route design | opus |
-| hardest matching residuals | fable (trial pending) |
+| byte matching (all near-misses) | fable — trial 2026-11-16: 5 of 7 hardest vs sonnet 1, haiku 0 (PIPELINE_PERF.md section 7); integrate + gate on sonnet |
 
 **Brief template** (every brief is the lane's only context; keep it < ~1.5k words):
 goal in one line + the user's instruction quoted; state with exact commits/paths;

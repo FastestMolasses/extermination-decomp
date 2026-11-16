@@ -213,3 +213,21 @@ What to change, by expected saving:
 
 Recommended next lanes, in order: P1 (a user decision, minutes), a quiet-output
 pass on the capture and smoke tools, P2 (fork lane), P3 (port lane), P4, P5.
+
+## 7. Model-tier trial for byte matching (2026-11-16)
+
+Same brief (build/match_ab/BRIEF.md), 25 compiles per function, scratch only, on a
+stratified random set of 15 NEARMISS functions (build/match_ab/set.txt; seed 20261116).
+
+| Arm | Functions | Byte-identical | Tokens (subagent total) | Tokens per match |
+|---|---|---|---|---|
+| haiku | 15 | 0 | 146k | - |
+| sonnet | 15 | 1 (func_0010A400; func_001D1C50 96.6 -> 99.93) | 185k | 185k |
+| fable | the 7 hardest (< 95%) | 5 (0019F1A0, 0010A400, 00158810, 00107648, 00189EC0) | 393k | 79k |
+
+On the same 7 functions: haiku 0, sonnet 1, fable 5. Decision: matching waves go to
+fable (scratch-only, one compile per probe, multi-variant probe files); integration
+and the gate go to a sonnet lane. Haiku is not used for matching. Lessons from the
+arms: build/obj is often stale (rebuild before ranking); `// SPAD:` files must be
+scored against the SPAD-symbolized expected object; objdiff-cli can under-report
+mismatched rows, so confirm a 100% with a reloc-masked word compare and size check.
