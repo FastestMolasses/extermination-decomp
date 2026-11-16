@@ -113,13 +113,16 @@ def probe_done(seg, r, s):
 
 # -- S02: AREA11, the rear entrance --------------------------------------------------
 
-def beats(*variants, lead_in=0):
+def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
     """route_capture beat functions by name, in order (closed loop). With several
     variants, try n plays variant min(n, last) (seg.varied records which).
     lead_in: neutral ticks first (after the opening the player cannot move until
     about 72 ticks past first control, measured: a walk started earlier reads as
     stuck)."""
-    table = {n: fn for n, _src, fn in rc.BEATS + rc.BR_BEATS}
+    table = {n: fn for n, _src, fn in rc.BEATS + rc.BR_BEATS + rc.A01_BEATS + rc.A00_BEATS}
+    table['_settle'] = settle_beat
+    table['_plateau_to_crevice'] = plateau_to_crevice
+    table['_a01_out'] = a01_out
 
     def run(seg, r, info):
         names = variants[min(seg.attempt, len(variants) - 1)]
@@ -135,8 +138,66 @@ def beats(*variants, lead_in=0):
             sampler = rc.Sampler(r.s)
             r.sampler, r.now = sampler, (lambda sm=sampler: rc.decode(sm.raw()))
             r.rows = [dict(r.now(), f=r.frame_index)]
-            table[n](r)
+            if guard is not None and hasattr(r, 'guarded'):
+                with r.guarded(heal_below=heal_below, allow=guard):
+                    table[n](r)
+            else:
+                table[n](r)
     return run
+
+
+def settle_beat(r):
+    """Between two beats: out of a ledge or ladder action (8, 0x10, 0x11) and back to
+    plain control (the ladder foot left the player in action 8 in g02's try 1)."""
+    for _ in range(600):
+        row = r.rows[-1]
+        if rc.in_control(row) and row['clip'] == 0:
+            break
+        if row['m1F0'] in (8, 0x10):
+            r.set_pad(0, 0x7F, 0xFF)             # stick back: let go of the ledge
+        else:
+            r.set_pad(0)
+        r.step(1)
+    r.set_pad(0)
+    rc.settle(r, 20)
+
+
+def a01_out(r):
+    """Out of AREA01's control room by its door (route_capture a01_door_out_of_control)."""
+    rc.use_a01_sampler(r)
+    rc.a01_door_out_of_control(r)
+
+
+def plateau_to_crevice(r):
+    """From the plateau ladder's foot (477.5, 270, 403; br_13's end) south over the 270
+    plateau to where 12_crevice_jump starts (its walk begins at (485, 275)): the points of
+    11_crevice_prompt's own plateau walk (the prompt itself plays once, before br_11)."""
+    rc.walk_path(r, [(476, 396), (478, 388)], tol=1.2)
+    r.set_pad(0)
+    rc.settle(r, 5)
+    # the pipe (top 280) crosses the plateau diagonally (z 360..385 at x 470..490; the
+    # EMCL height map): onto it facing south, then off its south side back to 270
+    for _ in range(40):
+        r.stick_toward(478, 340, 0.6)
+        r.step(1)
+    r.set_pad(0)
+    if r.rows[-1]['pos'][1] < 276:
+        rc.settle(r, 5)
+        rc.climb(r, math.pi)
+    rc.walk_path(r, [(478, 352), (474, 320), (470, 292)], tol=1.5)
+    r.set_pad(0)
+    rc.settle(r, 5)
+    # the second pipe (280, z 275..290): its end climbed facing -z at (470, 292), then along
+    # it as 11_crevice_prompt does ((475, 284), (490, 286))
+    if r.rows[-1]['pos'][1] < 276:
+        rc.approach(r, 472.0, 291.5, tol=0.6)
+        rc.face(r, math.pi)
+        rc.use_press(r, lambda row: row['m1F0'] == 8, tries=4, wait=30)
+        r.until(rc.in_control, 300)
+        rc.settle(r, 10)
+    rc.walk_path(r, [(475, 284), (490, 286)], tol=1.5)
+    r.set_pad(0)
+    rc.settle(r, 10)
 
 
 # The main line (FIRST_LEVEL_ROUTE.md beats 01..08, 10..15), with the BRANCH pass's
@@ -154,7 +215,8 @@ S02_MAIN = ('01_battery', '02_elevator_refusal', '03_panel_power', '04_elevator_
 S02_PICKUPS = ('01_battery', '02_elevator_refusal', '03_panel_power', '04_elevator_ride', '05_boxes',
                'br_00_ledge_ammo', '06_hill_slide', 'br_01_map_item', '07_truck_preview', '08_truck_crossing',
                '10_cage_roof_roger', '11_crevice_prompt', 'br_11_plateau_ladder_up',
-               'br_12_tower_ammo', 'br_13_plateau_ladder_down', '11_crevice_prompt', '12_crevice_jump', '13_east_tower',
+               'br_12_tower_ammo', 'br_13_plateau_ladder_down', '_settle', '_plateau_to_crevice', '12_crevice_jump',
+               '13_east_tower',
                '14_roger_encounter', '15_level_exit')
 
 
@@ -164,15 +226,53 @@ def s02_done(seg, r, s):
     return ok, 'AREA01 arrival' if ok else f'not at the AREA01 arrival: {rc.summary(row)}'
 
 
+# S03, AREA01 sub 0 (SECOND_LEVEL_ROUTE.md a01_00..07 with the side beats a01_s0 (the NPC's
+# first talk), a01_s2 (the control room's two pickups), a01_s5 (the duct's item) and a01_s1
+# (the DATA BASE pickup in the tunnel)); the threat monitor rocks grabs, melees bugs and
+# heals under 50.
+S03 = ('a01_s0_npc_first_talk', 'a01_s2_control_room_items', 'a01_s5_duct', '_a01_out', 'a01_00_train_room',
+       'a01_01_tunnel', 'a01_s1_sentry_doc', 'a01_02_shaft_landing', 'a01_03_shaft_locked', 'a01_04_return_north',
+       'a01_05_npc_bridge_talk', 'a01_06_return_south', 'a01_07_level_exit')
+S03_MAIN = ('a01_00_train_room', 'a01_01_tunnel', 'a01_02_shaft_landing', 'a01_03_shaft_locked',
+            'a01_04_return_north', 'a01_05_npc_bridge_talk', 'a01_06_return_south', 'a01_07_level_exit')
+
+
+def s03_done(seg, r, s):
+    row = r.rows[-1]
+    ok = row['area'][:2] == '00' and rc.in_control(row)
+    return ok, 'AREA00 arrival' if ok else f'not at the AREA00 arrival: {rc.summary(row)}'
+
+
+# S04, AREA00 subs 0 / 1 (THIRD_LEVEL_ROUTE.md a00_00..10) back to AREA01.
+S04 = ('a00_00_descend', 'a00_01_door51_locked', 'a00_02_south_route', 'a00_03_padlock', 'a00_04_cage_terminal',
+       'a00_05_ferry_deck', 'a00_06_cab_roof', 'a00_07_duct_to_ne_room', 'a00_08_switch', 'a00_09_ne_room_out',
+       'a00_10_progression_exit')
+
+
+def s04_done(seg, r, s):
+    row = r.rows[-1]
+    ok = row['area'][:2] == '01' and rc.in_control(row)
+    return ok, 'AREA01 arrival from AREA00' if ok else f'not back in AREA01: {rc.summary(row)}'
+
+
 SEGMENTS = {
     'probe': Segment('probe', 'probe', 'fork_states.title_inputs + a synthetic pad', probe_run, probe_done),
     's01_title_newgame': Segment('s01_title_newgame', 'S01 title, New Game, first control',
                                  'fork_states.title_inputs; route_capture dmg_beat_new_game flow', s01_run, s01_done),
     's02_area11': Segment('s02_area11', 'S02 AREA11, the rear entrance',
-                          'route_capture BEATS 01..08, 10..15 (FIRST_LEVEL_ROUTE.md) + BR_BEATS pickups (CAPTURES_C10.md)',
+                          'route_capture BEATS 01..08, 10..15 (FIRST_LEVEL_ROUTE.md) + BR_BEATS pickups (CAPTURES_C10.md); '
+                          'plateau walk: 11_crevice_prompt\'s points',
                           beats(S02_PICKUPS, S02_MAIN, lead_in=60), s02_done,
                           floor=(80.0, 0.0)),
+    's03_area01': Segment('s03_area01', 'S03 AREA01 sub 0, tunnel B',
+                          'route_capture A01_BEATS (SECOND_LEVEL_ROUTE.md a01_00..07, side a01_s0, s1, s2, s5); '
+                          'threats.py monitor (FULL_RUN_PLAN 3.1, 3.2)',
+                          beats(S03, S03_MAIN, guard={'rock', 'melee', 'heal'}), s03_done, floor=(70.0, 30.0)),
+    's04_area00': Segment('s04_area00', 'S04 AREA00 subs 0 / 1, tunnel A',
+                          'route_capture A00_BEATS (THIRD_LEVEL_ROUTE.md a00_00..10); threats.py monitor',
+                          beats(S04, guard={'rock', 'melee', 'heal'}), s04_done, floor=(70.0, 30.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
-PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')]
+PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11'), ('g03_area01', 's03_area01'),
+        ('g04_area00', 's04_area00')]

@@ -914,3 +914,83 @@ cage floor where br_09 ends, so the cage key is left out until a way back up is 
    before its visible take; add the dog tags and section 3.4 items as small beats.
 3. The threat monitor of 8.2 is not written: the reused beats carry their own (route-era)
    handling; build it before S09 (the boss) and S15 (the AREA03 stair).
+
+## 11. Recording lane GUIDED-2 (2026-11-16): pacing, the threat monitor, scouting
+
+**Pacing (re-measured, load average 14 to 19 while the port lane built):** visible 18.3 ticks per
+second (0.31x real time; the same with the host display's vsync off in the window's present,
+17.7), hidden 89.6 ticks per second (1.5x). The user then asked for hidden takes (2026-11-16,
+going to sleep): from g03 on the chain is recorded `--hidden` and watched later with `show` or the
+port's `watch_takes --root`. `probe --from-chain --shifts ''` measures the rate in gameplay from the
+chain's last end (throwaway, deleted).
+
+**Hidden takes run on Metal (renderer 17), not the software renderer.** A hidden take stepped tick
+by tick with renderer 13 did **not** replay exact: g02's first hidden try and two 30 s probes from
+g01's end diverged at the first tick the player moves (the low bits of the position; the applied
+pads in `input.log` and `replay_input.log` byte-equal), with or without the threat monitor's
+reads. The same probe hidden with renderer 17 (no window, uncapped, muted) replays exact at 86
+ticks per second. GUIDED-1's hidden-equals-visible check only covered the title and the opening,
+where the pad does not move the player. `GuidedSession.take_renderer`: 17 for every live take
+(`GUIDED_HIDDEN_RENDERER` / `GUIDED_VISIBLE_RENDERER` override it), 13 for the continuous replay.
+
+**The threat monitor** (`tools/guided_run/threats.py`, section 8.2): `GuidedRoute` (a
+route_capture `Route`) calls `Monitor.before_step` before every tick of a beat. One Pine request
+per tick reads the whole actor pool (0x100 records: +0x00 status, +0x10 behaviour, +0x34 hit
+points, +0xB0 position) and the player (health, infection, action, position, yaw, the selector and
+status bytes, magazine, reserve, the healing items C64 0x1E / 0x1F / 0x20). Its policy table is
+section 3.2's (bugs and worms: melee; leapers, flyers, beasts: R1 lock and Circle bursts; large
+creatures and gunners: evade, the beat runs on; pods, pads, tendrils, mounds, strikers: hazards,
+logged). It acts only in free control (selector 0, no status page, action 0) and only with what the
+segment allows (`r.guarded(allow=...)`; `r.calm()` for precise sequences): rock the stick out of a
+grab (0x3B / 0x3C / 0x3D), melee a bug in front (turn, Circle, up to four swings), a burst of at
+most 8 rounds that stops after three rounds without damage or when the player is hit (rule 3.1.1:
+never a stand), heal from the HEALING page (START, ITEM, HEALING, LEFT, Cross) under the floor when
+no creature is within 40, or at once under 35. Every take writes its log (`threats.json`: hits taken
+with the creatures near, actions, minimum health). Tested hidden on a04e_00's hall: the heal took
+health 55 -> 85 with recovery A; the pistol bursts on the leaper landed 9 of 72 rounds (100 -> 55
+HP) before the burst limit was added: **the pistol does not hold a leaper**; the monitor's bursts are
+for flyers and finishing, the leaper needs the shotgun (S09's room).
+
+**B1 (AREA04 sub 1's hall to the upper level), scouted hidden from a04e_00 (health 55, infection
+85, pistol only):**
+
+- **Height map (the port's sub-1 EMCL, highest floor per point):** the machine blocks are x
+  370..382 and 391..403, z 139..170, top 47; above them the north strip (x 385..406, z 139..169) at
+  56 and the north balcony (x 340..382, z 142..172) at 55; the pillar x 391..403, z 172..182 top 54
+  joins the strip at z 170; the floor round them is 13..15 (the gap between the blocks, x 383..390,
+  is floor). So pillar, strip and balcony are one upper level, 40 above the floor.
+- **The lift [36]'s platform** (raised by the console [37], y 24.9; its top 26.4) stands north of
+  block 1 (x about 370..385, z 170..184). Measured: from (377.5, 13.7, 187) facing -z, Cross grabs
+  its edge and the pull-up stands the player at (377.5, 26.4, 180). Once, from the platform's east
+  edge (385.6, 26.4, 174) facing +x, Cross grabbed the pillar's face (hang at y 33.4, action 0x10);
+  that try had no stick on the hang (fixed since), so the pull-up onto the pillar top (54) is the
+  next thing to see.
+- **The hall's creatures decide it:** the leaper (0013D2D0, 100 HP, resting at (495.7, 218.9))
+  wakes as soon as the player walks (about 250 ticks after the start, whatever the path) and the two
+  gunners (00147390, 180 HP) follow; at 55..85 health with the pistol every try ended under 20 or
+  dead before the pillar. B1 is to be finished from the chain's own CP19 state, armed with S09's
+  shotgun and shells (kill the leaper first: shotgun under 20), healed to the floor first.
+- Walk that reaches the console without passing south of the pillar: (409, 150), (409, 186), (386,
+  186), (366, 182), (361, 165), (360, 155), then `l18_use` at (362.5, 151.8) facing +x (new).
+
+**B2 (AREA01's drawbridge), code (byte-matched C):** the bridge 0x826200 sets its tilt only at its
+load (state 0): 10 degrees with flag 0x06, 60 with flag 0x08, and **flat (0) whenever flag 0x2C is
+non-zero**, so the value 1 from AREA15 is enough, at the next AREA01 load. AREA15 sub 0's 0x824E50
+(func_overlay_AREA15_00824E10) stays (state 1) only while flag 0x2C is not 0xFF and flag 0x26 is
+0xFF (001BA1C0 tests 0xFF); it starts script 0x829330 when the arrival entry byte D_00810702 is 1
+and D_00810784 (flag 0x2C) is 0. Flag 0x26 = 0xFF comes from AREA19 sub 1's [53] script 0x82D590
+(item 0x24, S21; the constructed k00 card's derivation). So S21 then an AREA15 sub 0 arrival at
+entry 1 opens the bridge; which door gives entry 1 is the next read. (AREA14's [5] arrival script
+also sets flag 0x2C = 0xFF, k01_02: after the power plant the bridge is flat anyway.)
+
+**B3 (AREA00 sub 2's boss), code + one hidden try from k01_00 (constructed, information only):**
+[30] 0x825E80 (its caller 0x825D70 stays while flag 0x2B is not 0xFF) starts script 0x82ABC0
+when the player enters the quad at 0x82B740, read from RAM: **x -60..-48, z -1622..-1581 (y -45)**;
+at the script's end counter 0x2B = 3, it spawns the group 0x827F50 (the boss) and starts music 0x17.
+The height map shows the quad beside a strip at y -44 (x -48..-24, z -1660..-1540) over the -60
+floor that runs west to the reader's floor; the try walked k01_01's east line to (0, -60, -1578)
+and west to x -15.5, where a wall stopped it (the strip's east face; a grab was not taken under the
+bugs). Next: reach the strip from its south or north end (z -1660 / -1540) and walk west into the
+quad; the arena is then the way to the reader [19] (the guide's order: boss, then Security Room).
+
+**B4 (AREA14):** not scouted in this lane.

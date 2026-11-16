@@ -191,9 +191,19 @@ class GuidedSession(session.ForkSession):
             shutil.copyfile(guard(self.card), cards / 'Mcd001.ps2')
             over.update({'Folders': {'MemoryCards': str(cards)}, 'MemoryCards': {'Slot2_Enable': 'false'}})
         return LaunchConfig(app=self.app, iso=self.iso, statefile=self.state, rtc=rop.RTC,
-                            renderer=int(os.environ.get('GUIDED_VISIBLE_RENDERER', '17')) if visible else 13, present=visible, unlimited=not self.limiter,
+                            renderer=self.take_renderer(), present=visible, unlimited=not self.limiter,
                             audio_backend='Cubeb' if visible else 'Null', lease_s=self.lease_s,
                             mtvu=False, ini_overrides=over)
+
+    def take_renderer(self) -> int:
+        """Metal (17) for every live take, hidden or visible; the software renderer (13)
+        only for the continuous replay. A hidden take stepped tick by tick under the
+        software renderer did not replay exact (GUIDED-2, 2026-11-16: the first moving
+        tick differs in the low bits of the position, the pads equal), under Metal it does."""
+        if self.mode == 'replay':
+            return 13
+        env = 'GUIDED_VISIBLE_RENDERER' if self.mode == 'visible' else 'GUIDED_HIDDEN_RENDERER'
+        return int(os.environ.get(env, '17'))
 
     def card_path(self) -> Path:
         return Path(os.path.realpath(self._fs.dir / 'cards')) / 'Mcd001.ps2'
@@ -353,7 +363,9 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
                      card='card_start.ps2', segment=seg.name, stretch=seg.stretch, src=seg.src, mode=mode,
                      guided=True)
         (folder / 'start.json').write_text(json.dumps(start, indent=1) + '\n')
-        r = rc.Route(s)
+        sys.path.insert(0, str(Path(__file__).resolve().parent / 'guided_run'))
+        threats = importlib.import_module('threats')
+        r = threats.GuidedRoute(s)                 # the threat monitor watches every tick
         r.begin()
         info = {'target': ''}
         t0 = time.monotonic()
@@ -381,6 +393,9 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
         except Exception as exc:  # noqa: BLE001  a failed try is a record, not a crash
             result.update(reason=f'at {getattr(seg, "at", "?")}: {type(exc).__name__}: {exc}'[:400])
         print('', flush=True)
+        m = r.monitor
+        (folder / 'threats.json').write_text(json.dumps(dict(stats=m.stats, min_hp=m.min_hp, events=m.events),
+                                                         indent=0) + '\n')
         if result['reason'] in ('paused', 'interrupted'):
             rop.disarm(s._client, s.root, folder)
             return result
@@ -412,11 +427,14 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
 
 def take(args) -> int:
     chain = load_chain()
-    if args.after and args.after != last_kept(chain):
-        sys.exit(f'--after {args.after}: the chain stays one line; fork with `fork` first')
     after = last_kept(chain)
+    if args.after and args.after != after:
+        if not args.dry or args.after not in [t['name'] for t in chain['takes']]:
+            sys.exit(f'--after {args.after}: the chain stays one line; fork with `fork` first '
+                     '(a --dry rehearsal may start from any kept take)')
+        after = args.after
     name = args.take
-    if take_dir(name).exists():
+    if take_dir(name).exists() and not args.dry:
         sys.exit(f'{take_dir(name)} exists: kept takes are never overwritten')
     seg = segment_module().SEGMENTS[args.segment]
     mode = 'hidden' if args.hidden or args.dry else 'visible'
@@ -561,17 +579,60 @@ def probe(args) -> int:
         remove_try(folder)
     seg = segment_module().SEGMENTS['probe']
     seg.seconds = args.seconds
-    res = record_try('_probe', seg, None, mode, folder, {}, 1)
+    after = last_kept(load_chain()) if args.from_chain else None
+    res = record_try('_probe', seg, after, mode, folder, {}, 1)
     print(json.dumps({k: res.get(k) for k in ('ok', 'reason', 'pacing', 'checkpoint')}, indent=1))
     recs = rop.records(folder)
     sources = sorted({struct.unpack_from('<B', (folder / "input.log").read_bytes(), i + 15)[0]
                       for i in range(0, len(recs) * 32, 32)})
     print(f'input.log: {len(recs)} records, sources {sources}, '
           f'{len({r[2:] for r in recs})} distinct pads', flush=True)
-    for shift in [int(x) for x in args.shifts.split(',')]:
+    for shift in [int(x) for x in args.shifts.split(',') if x.strip()]:
         if replay(folder, shift)['exact']:
             print(f'shift {shift}: exact')
             break
+    if args.from_chain:                  # a pacing measurement: throwaway
+        remove_try(folder)
+    return 0
+
+
+def scout(args) -> int:
+    """Hidden scouting (FULL_RUN_PLAN 8.4, 9 step 3): a function of
+    tools/guided_run/scouts.py from one of our own states (the chain's takes, our
+    fork_refs beats, an earlier scouting state), with the threat monitor; output in
+    build/guided_scout/<name>/ (scratch, deleted once its findings are written)."""
+    out = guard(ROOT / 'build/guided_scout' / args.name)
+    if out.exists():
+        remove_try(out)
+    out.mkdir(parents=True)
+    state = guard(Path(args.state).resolve())
+    allowed = [ROOT / 'build/fork_refs', ROOT / 'build/guided_scout', GP, session.FORK_STATES]
+    if not any(Path(os.path.realpath(a)) in state.parents for a in allowed):
+        sys.exit(f'{state}: scouting starts only from our own states')
+    sys.path.insert(0, str(Path(__file__).resolve().parent / 'guided_run'))
+    threats = importlib.import_module('threats')
+    scouts = importlib.import_module('scouts')
+    res: dict = dict(script=args.script, state=str(state))
+    with GuidedSession(state, out, None, 'hidden') as s:
+        r = threats.GuidedRoute(s)
+        r.begin()
+        try:
+            getattr(scouts, args.script)(r, res, args)
+        except Exception as exc:  # noqa: BLE001
+            res['error'] = f'{type(exc).__name__}: {exc}'[:600]
+        r.set_pad(0)
+        res['player'] = player(s)
+        m = r.monitor
+        res['monitor'] = dict(stats=m.stats, min_hp=m.min_hp, events=m.events[-300:])
+        res['trace'] = [dict(f=row['f'], pos=[round(v, 1) for v in row['pos']], m=row['m1F0'],
+                             hp=round(row.get('hp', -1), 1)) for row in r.rows[::15]]
+        if args.save:
+            s.to_vsync()
+            s._client.call('state_save', path='end.p2s', exact=True, timeout=300)
+            shutil.copyfile(s.root / 'end.p2s', out / 'end.p2s')
+    (out / 'result.json').write_text(json.dumps(res, indent=1) + '\n')
+    print(json.dumps({k: v for k, v in res.items() if k not in ('trace', 'monitor')}, indent=1))
+    print('monitor:', json.dumps(dict(stats=res['monitor']['stats'], min_hp=res['monitor']['min_hp'])))
     return 0
 
 
@@ -584,7 +645,7 @@ def selftest(_args) -> int:
         return 1
     except PermissionError:
         pass
-    for f in (Path(__file__), Path(__file__).parent / 'guided_run/segments.py'):
+    for f in (Path(__file__), *sorted((Path(__file__).parent / 'guided_run').glob('*.py'))):
         text = f.read_text()
         n = text.count('human' + '_play')
         if n:
@@ -630,8 +691,17 @@ def main() -> int:
     p = sub.add_parser('probe')
     p.add_argument('--seconds', type=float, default=120)
     p.add_argument('--hidden', action='store_true')
-    p.add_argument('--shifts', default='-1,0,-2,1')
+    p.add_argument('--shifts', default='-1,0,-2,1', help="'' skips the replay check")
+    p.add_argument('--from-chain', action='store_true',
+                   help='start from the last kept take (a pacing measurement in gameplay; deleted after)')
     p.set_defaults(run=probe)
+    p = sub.add_parser('scout')
+    p.add_argument('name')
+    p.add_argument('--state', required=True)
+    p.add_argument('--script', required=True)
+    p.add_argument('--save', action='store_true', help='keep end.p2s for a later scout')
+    p.add_argument('--arg', default='')
+    p.set_defaults(run=scout)
     sub.add_parser('selftest').set_defaults(run=selftest)
     args = ap.parse_args()
     return args.run(args)

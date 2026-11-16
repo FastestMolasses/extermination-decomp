@@ -1,0 +1,213 @@
+"""scouts.py - hidden scouting scripts of the guided run (FULL_RUN_PLAN 9 step 3).
+
+Run by `record_guided_run.py scout NAME --state S --script FN`: FN(r, res, args)
+gets a threats.GuidedRoute on a hidden session started from one of our own
+states, and fills `res` with what it found. Scratch only: the output folder is
+deleted once its findings are written into FULL_RUN_PLAN.md. Sources: our route
+beats (route_capture), our code reads, and what these scouts measure ("new").
+"""
+from __future__ import annotations
+
+import math
+
+import route_capture as rc
+from threats import POLICY
+
+
+def actors(r) -> list:
+    sn = r.monitor.read()
+    return [dict(slot=s, what=POLICY[b][0], beh=hex(b), hp=h, pos=[round(v, 1) for v in p],
+                 d=round(math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])), 1)) for s, b, h, p in sn.actors]
+
+
+def where(r) -> dict:
+    row = r.rows[-1]
+    return dict(f=row['f'], pos=[round(v, 2) for v in row['pos']], m=row['m1F0'], hp=row.get('hp'),
+                area=row.get('area4', row.get('area')))
+
+
+def survey(r, res, args) -> None:
+    """The actors and the player where the state stands, then N idle ticks (monitor on)."""
+    rc.use_sixteenth_sampler(r)
+    res['actors0'] = actors(r)
+    res['at0'] = where(r)
+    with r.guarded():
+        r.idle(int(args.arg or 300))
+    res['actors1'] = actors(r)
+    res['at1'] = where(r)
+
+
+def b1_console(r, res, args) -> None:
+    """B1 (FULL_RUN_PLAN 2 S20, 10): from a04e_00's end (the hall, entry 8), with the
+    monitor acting: heal, the south walk to the console [37], Use, wait for the lift [36]."""
+    rc.use_sixteenth_sampler(r, owners=rc.A04E_HOIST)
+    rc.a13_settle(r, 3)
+    res['actors0'] = actors(r)
+    res['at0'] = where(r)
+    with r.guarded(heal_below=80):
+        r.idle(int(args.arg or 60))
+        res['after_heal'] = where(r)
+        path = B1_PATHS[getattr(r, 'b1_path', 'north')]
+        rc.sixteenth_run(r, path, tol=1.5, limit=400)
+    res['at_console'] = where(r)
+    with r.calm():
+        rc.l18_use(r, 362.5, 151.8, math.pi / 2, lambda row: row['spad'][2:4] != '00')
+    with r.guarded():
+        r.idle(420)
+    res['lift'] = r.rows[-1]['lift36']['pos']
+    res['at_end'] = where(r)
+    res['actors1'] = actors(r)
+
+
+def try_climb(r, yaw: float, push: int = 40) -> dict:
+    """Push along body yaw `yaw` for `push` ticks, face it, Cross (twice at most): a
+    ledge grab (action 8 / 0x10) is followed to its end. Reports the height change."""
+    y0 = r.rows[-1]['pos'][1]
+    px, _py, pz = r.rows[-1]['pos']
+    tx, tz = px + 60 * math.sin(yaw), pz + 60 * math.cos(yaw)
+    for _ in range(push):
+        r.stick_toward(tx, tz, 0.5)
+        r.step(1)
+    r.set_pad(0)
+    r.step(4)
+    grabbed = False
+    for _ in range(2):
+        r.press('CROSS', 2)
+        for _ in range(30):
+            r.step(1)
+            if r.rows[-1]['m1F0'] in (8, 0x10, 0x11):
+                grabbed = True
+                break
+        if grabbed:
+            break
+    if grabbed:
+        for _ in range(300):
+            if r.rows[-1]['m1F0'] == 0x10:      # hanging: the stick toward the wall pulls up
+                r.stick_toward(tx, tz, 1.0)
+            r.step(1)
+            if r.rows[-1]['m1F0'] not in (8, 0x10, 0x11):
+                break
+        r.set_pad(0)
+        r.idle(20)
+    return dict(yaw=round(yaw, 2), grabbed=grabbed, y0=y0, at=where(r))
+
+
+def b1_lift(r, res, args) -> None:
+    """B1: the console [37], then at once onto the raised lift [36] from its west face,
+    then a climb to each side from its top (calm: the monitor watches only)."""
+    b1_console_only(r, res)
+    with r.calm():
+        rc.sixteenth_run(r, [(366, 167.7)], tol=1.0, limit=200, soft=True)
+        res['lift_climb'] = try_climb(r, math.pi / 2)
+        res['tries'] = []
+        if res['lift_climb']['at']['pos'][1] > 20:
+            for yaw in [float(a) for a in (args.arg or '0,1.5708,3.1416,-1.5708').split(',')]:
+                t = try_climb(r, yaw)
+                res['tries'].append(t)
+                if t['at']['pos'][1] > 30:
+                    break
+    res['at_end'] = where(r)
+
+
+B1_PATHS = {
+    # GUIDED-1's south walk (passes 70 units from the leaper's rest at (495.7, 218.9))
+    'south': [(436, 150), (430, 192), (400, 192), (375, 190), (360, 178), (357, 160)],
+    # new (EMCL height map): east of block 2 (x 406..412), north of the pillar (z 186),
+    # west along z 186 / 180 and south to the console, 100+ units from the leaper
+    'north': [(409, 150), (409, 186), (386, 186), (366, 182), (361, 165), (360, 155)],
+}
+
+
+def b1_console_only(r, res) -> None:
+    rc.use_sixteenth_sampler(r, owners=rc.A04E_HOIST)
+    rc.a13_settle(r, 3)
+    r.idle(4)
+    if 'noheal' not in getattr(r, 'scout_arg', ''):
+        r.monitor.heal(r, r.monitor.last)
+    with r.calm():
+        path = B1_PATHS[getattr(r, 'b1_path', 'north')]
+        rc.sixteenth_run(r, path, tol=1.5, limit=400)
+        rc.l18_use(r, 362.5, 151.8, math.pi / 2, lambda row: row['spad'][2:4] != '00')
+        r.until(lambda row: row['lift36']['pos'][1] > 24.5 and rc.in_control(row), 900)
+    res['console_done'] = where(r)
+
+
+def b1_lift_north(r, res, args) -> None:
+    """B1: the console [37], round to the lift [36]'s north side, climb it facing -z,
+    then a climb to each side from its top."""
+    b1_console_only(r, res)
+    with r.calm():
+        rc.sixteenth_run(r, [(357, 160), (360, 178), (375, 190), (376, 180)], tol=1.5, limit=300, soft=True)
+        res['north_of_lift'] = where(r)
+        res['lift_climb'] = try_climb(r, math.pi)
+        res['tries'] = []
+        if res['lift_climb']['at']['pos'][1] > 20:
+            for yaw in [float(a) for a in (args.arg or '3.1416,1.5708,-1.5708,0').split(',')]:
+                t = try_climb(r, yaw)
+                res['tries'].append(t)
+                if t['at']['pos'][1] > 30:
+                    break
+    res['at_end'] = where(r)
+
+
+def b1_pillar(r, res, args) -> None:
+    """B1: the console [37]; the lift [36]'s platform (y 26.4) from its north side; the
+    pillar (x 391..403, z 172..182, top 54) from the platform's east edge facing +x;
+    then onto the 56 / 55 surfaces (the north strip and balcony; EMCL height map)."""
+    r.scout_arg = args.arg
+    b1_console_only(r, res)
+    with r.calm():
+        rc.sixteenth_run(r, [(361, 165), (366, 182), (377.5, 188)], tol=1.0, limit=400)
+        res['lift_climb'] = try_climb(r, math.pi)
+        res['on_lift'] = where(r)
+        rc.sixteenth_run(r, [(384, 177)], tol=0.8, limit=200, soft=True)
+        res['pillar_climb'] = try_climb(r, math.pi / 2, push=15)
+    res['after'] = where(r)
+    if r.rows[-1]['pos'][1] > 50:
+        with r.calm():
+            rc.sixteenth_run(r, [(397, 176), (397, 160), (380, 155), (360, 155)], tol=1.5, limit=300, soft=True)
+        res['on_top'] = where(r)
+
+
+def peek(r, res, args) -> None:
+    """Read words / floats at ADDR:LEN[,ADDR:LEN...] (overlay data: quads, tables) and
+    list the actors; no input."""
+    import struct
+    rc.use_sixteenth_sampler(r)
+    res['at0'] = where(r)
+    res['flags'] = r.rows[-1]['fl']
+    for spec in args.arg.split(','):
+        a, n = (int(x, 16) for x in spec.split(':'))
+        b = r.s.read(a, n)
+        res[f'{a:#x}'] = dict(f=[round(v, 2) for v in struct.unpack(f'<{n // 4}f', b)], hex=b.hex())
+    res['actors0'] = actors(r)
+
+
+def b3_arena(r, res, args) -> None:
+    """B3: AREA00 sub 2 from entry 0: k01_01's line down the east floor (AREA00_EAST) to z
+    -1580, then west over the y -44 strip (x -48..-24) into [30]'s quad (x -60..-48, z -1622..
+    -1581, data 0x82B740): does counter 0x2B (D_00810803) start, and is the west floor (the
+    reader's, x -182..-130) reachable from there."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        rc.sixteenth_run(r, rc.AREA00_EAST[:10], tol=2.0, limit=300)
+        res['east_floor'] = where(r)
+        rc.sixteenth_run(r, [(-18, -1585)], tol=1.0, limit=300, soft=True)
+        res['strip_east_face'] = where(r)
+        res['strip_climb'] = try_climb(r, -math.pi / 2, push=20)
+        rc.sixteenth_run(r, [(-44, -1600), (-54, -1600)], tol=1.5, limit=300, soft=True)
+    res['in_quad'] = where(r)
+    res['ct2B'] = [(row['f'], row['d2'][0x2B * 2:0x2B * 2 + 2]) for row in r.rows[-1:]]
+    trace = []
+    with r.calm():
+        for _ in range(900):
+            r.step(1)
+            c = r.rows[-1]['d2'][0x2B * 2:0x2B * 2 + 2]
+            if not trace or trace[-1][1] != c:
+                trace.append((r.rows[-1]['f'], c, rc.in_control(r.rows[-1])))
+            if c == '03' and rc.in_control(r.rows[-1]):
+                break
+    res['ct2B_trace'] = trace
+    res['after_script'] = where(r)
+    res['actors1'] = [a for a in actors(r) if a['d'] < 120]
