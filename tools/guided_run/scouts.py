@@ -1244,3 +1244,306 @@ def g9_junction_probe(r, res, args) -> None:
     r.step(10)
     log.append(dict(t='west', pos=[round(v, 2) for v in r.rows[-1]['pos']], yaw=round(r.rows[-1]['yaw'], 3),
                     m=r.rows[-1]['m1F0']))
+
+
+def flags(r) -> dict:
+    """The flag bytes D_00810758[id] that are set (aligned read), and CC3 0x15."""
+    raw = r.s.read(0x810758, 0x60)
+    cc3 = r.s.read(0x810CC0, 0x60)
+    return dict(set={hex(i): raw[i] for i in range(0x60) if raw[i]}, cc3_15=cc3[3 + 0x15])
+
+
+def g10_door50(r, res, args) -> None:
+    """GUIDED-10: CP21's door [50] (a19d_20) into AREA15 sub 0: the arrival, 0x824E50's gate
+    (flag 0x26 = 0xFF, 0x2C clear, D_00810702 == 1), the flags and the actors; then idle."""
+    import segments
+    res['flags0'] = flags(r)
+
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        rc.a19d_go_rock(r, 905, 950)
+        rc.a19d_go_rock(r, 903, 947, tol=0.6)
+
+    class _Seg:
+        attempt = 0
+    segments.beats(('a19d_20_door50',), guard={'rock', 'heal', 'shoot'})(_Seg, r, {'target': ''})
+    res['arrive'] = where(r)
+    res['e702'] = r.s.read(0x810700, 4)[2]
+    res['flags1'] = flags(r)
+    res['actors1'] = actors(r)
+    with r.guarded():
+        r.idle(int(args.arg or 200))
+    res['flags2'] = flags(r)
+    res['at2'] = where(r)
+    res['actors2'] = actors(r)
+
+
+def g10_sub0(r, res, args) -> None:
+    """GUIDED-10: AREA15 sub 0 from entry 0: the slider [13] to entry 1 (D_00810702 = 1: 0x824E50's
+    script 0x829330 if flag 0x26 is set and 0x2C clear), the scripts' pages closed; recovery A g[2]
+    (971.7, 258.4, 930.7) from the infirmary; the vaccine g[4] (863.9, 248.8, 854.5) tries."""
+    import segments
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        rc.a15b_walk(r, [(910, 930)])
+        rc.a19d_go_rock(r, 916.3, 928.4, tol=0.5)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 2.48, tol=0.1)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00' or row['area4'][4:6] == '01')
+    res['slider'] = where(r)
+    res['e702'] = r.s.read(0x810700, 4)[2]
+    seen = []
+    for n in range(4000):
+        row = r.step(1)
+        if row['ui'][2:4] == '03':
+            seen.append(('page', row['f'], row['ui']))
+            r.idle(60)
+            r.press('TRIANGLE', 2)
+            continue
+        if n > 200 and len(r.rows) > 60 and all(rc.in_control(x) for x in r.rows[-60:]):
+            break
+    res['pages'] = seen[:10]
+    res['after_script'] = where(r)
+    res['flags'] = flags(r)
+    res['actors'] = actors(r)
+    try:
+        with r.guarded(allow={'rock', 'melee'}):
+            rc.a15b_walk(r, [(945, 915), (965, 920), (971.7, 925)], tol=1.0)
+        res['recA'] = segments.take_item(r, 971.7, 925.0, 0.0, 'recovery A')
+    except Exception as exc:  # noqa: BLE001
+        res['recA_err'] = str(exc)[:300]
+    res['at_recA'] = where(r)
+    res['vac'] = []
+    for sx, sz, yaw in [(872.0, 856.0, -math.pi / 2), (884.0, 852.0, -math.pi / 2), (864.0, 848.0, 0.0)]:
+        try:
+            with r.guarded(allow={'rock', 'melee'}):
+                rc.a15b_walk(r, [(950, 880), (930, 856), (900, 853)], tol=1.5)
+            walk_report(r, res, 'vac_walk', [(sx, sz)], tol=1.0, limit=250)
+            got = segments.take_item(r, sx, sz, yaw, 'vaccine')
+            res['vac'].append(dict(at=where(r), got=got))
+            if got:
+                break
+        except Exception as exc:  # noqa: BLE001
+            res['vac'].append(dict(err=str(exc)[:300], at=where(r)))
+    res['c64_20'] = segments.c64(r, 0x20)
+    res['hp_inf'] = (r.monitor.read().hp, r.monitor.read().inf)
+
+
+def g10_cindy(r, res, args) -> None:
+    """GUIDED-10: the slider [13] to entry 1, then idle (no presses) logging every change of the
+    player's action, ui, spad and D_00810804 until control holds 120 ticks (0x829330's length)."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        rc.a15b_walk(r, [(910, 930)])
+        rc.a19d_go_rock(r, 916.3, 928.4, tol=0.5)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 2.48, tol=0.1)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00' or row['area4'][4:6] == '01')
+    log, last, n_ctl = [], None, 0
+    press = args.arg == 'press'
+    for n in range(int(9000)):
+        row = r.step(1)
+        key = (row['m1F0'], row['ui'], row['spad'], r.s.read(0x810804, 4)[0])
+        if key != last:
+            log.append((n, round(row['pos'][0], 1), round(row['pos'][2], 1)) + key)
+            last = key
+        if press and row['ui'][2:4] not in ('00',):
+            r.idle(40)
+            r.press('CROSS', 2)
+        n_ctl = n_ctl + 1 if rc.in_control(row) else 0
+        if n > 300 and n_ctl > 120:
+            break
+    res['log'] = log[:80]
+    res['flags'] = flags(r)
+    res['end'] = where(r)
+
+
+def g10_vac(r, res, args) -> None:
+    """GUIDED-10: the vaccine g[4] (node from --arg, e.g. 0x7a6200) from several stances: its node's
+    bytes +0..+0x10 and floats +0x80..+0xD0, then Use tries (calm) facing the item."""
+    import struct
+    rc.use_a15b_sampler(r)
+    node = int(args.arg, 16)
+    raw = r.s.read(node, 0x100)
+    res['head'] = raw[:0x10].hex()
+    res['floats'] = {hex(o): round(struct.unpack('<f', raw[o:o + 4])[0], 3) for o in range(0x80, 0xE0, 4)}
+    ix, iz = 863.9, 854.5
+    res['tries'] = []
+    for sx, sz in [(858.0, 851.0), (860.0, 850.5), (855.0, 852.5), (857.0, 849.0)]:
+        with r.calm():
+            out = take_item(r, sx, sz, math.atan2(ix - sx, iz - sz))
+        res['tries'].append(out)
+        if out.get('changed'):
+            break
+
+
+def g10_box(r, res, args) -> None:
+    """GUIDED-10: the box at --arg 'node,yaw' (001551B0): its state byte (+4) and the player per light
+    melee (Circle), then a take facing the yaw; the inventory change."""
+    rc.use_a15b_sampler(r)
+    node_s, yaw_s = args.arg.split(',')
+    node, yaw = int(node_s, 16), float(yaw_s)
+    log = res.setdefault('log', [])
+    with r.calm():
+        rc.a13_face(r, yaw, tol=0.1)
+        for k in range(6):
+            r.press('CIRCLE', 2)
+            for _ in range(45):
+                r.step(1)
+            log.append((k, r.s.read(node, 8).hex(), where(r)['pos'], r.rows[-1]['clip']))
+        res['take'] = take_item(r, r.rows[-1]['pos'][0] - 1.0, r.rows[-1]['pos'][2], -math.pi / 2)
+
+
+def g10_boxwait(r, res, args) -> None:
+    """GUIDED-10: idle beside a hit box (--arg node) logging its bytes +0..+8 every 100 ticks, then a
+    walk west along z 864 (where it stops) and a take of the shells g[7]."""
+    rc.use_a15b_sampler(r)
+    node = int(args.arg, 16)
+    log = res.setdefault('log', [])
+    with r.calm():
+        r.set_pad(0)
+        for k in range(12):
+            r.step(100)
+            log.append((k, r.s.read(node, 8).hex()))
+    walk_report(r, res, 'west', [(815.0, 864.0)], tol=1.0, limit=200)
+    with r.calm():
+        res['take'] = take_item(r, 826.0, 864.0, -2.4)
+
+
+def g10_facings(r, res, args) -> None:
+    """GUIDED-10: takes of a pickup from one stance at 8 facings (--arg 'x,z,node'): the node's bytes
+    +0..+0x10 and +0xC4 first; stops at the first that changes the inventory."""
+    import struct
+    rc.use_a15b_sampler(r)
+    x, z, node = args.arg.split(',')
+    x, z, node = float(x), float(z), int(node, 16)
+    raw = r.s.read(node, 0xD0)
+    res['head'] = raw[:0x10].hex()
+    res['yaw'] = round(struct.unpack('<f', raw[0xC4:0xC8])[0], 3)
+    res['tries'] = []
+    for k in range(8):
+        with r.calm():
+            out = take_item(r, x, z, -math.pi + k * math.pi / 4)
+        res['tries'].append((out['use'], out.get('changed'), out.get('error', '')[:40]))
+        if out.get('changed'):
+            break
+
+
+def g10_aura(r, res, args) -> None:
+    """GUIDED-10: stances round a pickup (--arg 'ix,iz'): at each, face the item and read the use
+    scan's mark (spad byte 1, 3 = an item qualifies) without pressing; then a take where it is 3."""
+    rc.use_a15b_sampler(r)
+    ix, iz = (float(v) for v in args.arg.split(','))
+    out = res.setdefault('stances', [])
+    for d in (3.0, 5.0, 6.5, 8.5):
+        for k in range(8):
+            a = k * math.pi / 4
+            sx, sz = ix + d * math.sin(a), iz + d * math.cos(a)
+            with r.calm():
+                rc.approach(r, sx, sz, tol=0.8, limit=150)
+                px, _py, pz = r.rows[-1]['pos']
+                rc.face(r, math.atan2(ix - px, iz - pz))
+                r.step(6)
+            row = r.rows[-1]
+            out.append((round(d, 1), k, [round(px, 1), round(pz, 1)], row['spad'][2:4], row['clip']))
+            if row['spad'][2:4] == '03':
+                with r.calm():
+                    res['take'] = take_item(r, px, pz, math.atan2(ix - px, iz - pz))
+                return
+
+
+def g10_near(r, res, args) -> None:
+    """GUIDED-10: every live pool node (behaviour, position, +4 state) within --arg 'x,z,radius'."""
+    import struct
+    from threats import POOL, STRIDE
+    x, z, rad = (float(v) for v in args.arg.split(','))
+    out = res.setdefault('near', [])
+    for node in range(POOL, POOL + STRIDE * 256, STRIDE):
+        beh = r.s.u32(node + 0x10)
+        if not beh:
+            continue
+        p = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+        if math.hypot(p[0] - x, p[2] - z) <= rad:
+            out.append((hex(node), hex(beh), [round(v, 1) for v in p], r.s.read(node, 8).hex()))
+
+
+def g10_mound(r, res, args) -> None:
+    """GUIDED-10: AREA15 sub 1's north corridor east to the pocket north of the mound (x 862..892, z
+    943..965, y up to 305), ledge-climb tries onto it, its top to (876, 944), a drop south over the
+    wall row z 939..941 at x 876, and the walk to the entry (906, 925)."""
+    rc.use_a15b_sampler(r)
+    walk_report(r, res, 'w0', [(834, 958), (852, 966), (870, 967), (884, 964)], tol=1.2, limit=400)
+    res['climbs'] = []
+    for x, z, yaw in [(884, 958, math.pi), (878, 960, math.pi), (870, 962, math.pi), (888, 958, math.pi)]:
+        with r.calm():
+            c = climb_at(r, x, z, yaw)
+        res['climbs'].append(c)
+        if r.rows[-1]['pos'][1] > 298:
+            break
+    if r.rows[-1]['pos'][1] > 298:
+        walk_report(r, res, 'w1', [(878, 950), (876, 944)], tol=1.0, limit=300)
+        walk_report(r, res, 'w2', [(876, 934), (890, 934), (906, 926)], tol=1.2, limit=300)
+
+
+def g10_slider(r, res, args) -> None:
+    """GUIDED-10: the slider [13] from entry 0's side: half-stick approach to (916.3, 928.4), face 2.48,
+    Cross; each try's stance and whether the room move came."""
+    rc.use_a15b_sampler(r)
+    res['tries'] = []
+    for k, (x, z) in enumerate([(916.3, 928.4), (915.5, 927.0), (917.0, 926.0)]):
+        with r.calm():
+            rc.approach(r, x, z, tol=0.3, magnitude=0.4, limit=300) if False else None
+            for _ in range(300):
+                if r.stick_toward(x, z, 0.4) <= 0.3:
+                    break
+                r.step(1)
+            r.set_pad(0)
+            rc.a13_settle(r, 5)
+            rc.a13_face(r, 2.48, tol=0.08)
+            st = where(r)
+            ok = False
+            try:
+                rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00' or row['area4'][4:6] == '01')
+                ok = True
+            except Exception as exc:  # noqa: BLE001
+                st['err'] = str(exc)[:80]
+        res['tries'].append((st, ok))
+        if ok:
+            break
+
+
+def g10_bed(r, res, args) -> None:
+    """GUIDED-10: the bed [16] (972, 240, 844.5) from stances round it: approach, face the bed, Cross;
+    the first stance whose press opens the HEALING prompt (ui state 4) is answered Yes."""
+    rc.use_a15b_sampler(r)
+    res['tries'] = []
+    for x, z in [(968.4, 855.0), (962.0, 852.0), (961.0, 845.0), (976.0, 856.0), (962.0, 838.0)]:
+        with r.calm():
+            for _ in range(250):
+                if r.stick_toward(x, z, 0.5) <= 0.4:
+                    break
+                r.step(1)
+            r.set_pad(0)
+            rc.a13_settle(r, 5)
+            px, _py, pz = r.rows[-1]['pos']
+            rc.a13_face(r, math.atan2(972.0 - px, 844.5 - pz), tol=0.08)
+            st = where(r)
+            r.press('CROSS', 2)
+            got = False
+            for _ in range(120):
+                r.step(1)
+                if r.rows[-1]['ui'][2:4] == '03' and r.rows[-1]['ui'][10:12] == '04':
+                    got = True
+                    break
+            res['tries'].append((st['pos'], got, r.rows[-1]['ui']))
+            if got:
+                r.idle(30)
+                r.press('LEFT', 2, after=20)
+                r.press('CROSS', 2)
+                r.until(lambda row: row['hp'] >= 99.9 and row['inf'] == 0.0, 1500)
+                r.until(rc.in_control, 1500)
+                res['healed'] = where(r)
+                return
+            r.until(rc.in_control, 600)

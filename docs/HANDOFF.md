@@ -35,10 +35,11 @@ dog tags 5, 4, 1, 12, 3; FULL_RUN_PLAN sections 12..16). The plane (AREA18) and
 AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
 verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
-`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g22 (GUIDED-9: S21 kept as g21, AREA03 sub 1 -> sub 0 -> AREA19 with
-dog tags 13 and 6, and g22, the tower's [53]: C64 0x24, FULL_RUN_PLAN section 17; CP21 at 70 / 30,
-charge 36, shells 1, recovery A 0 / B 2, tags 1, 3, 4, 5, 6, 12, 13; next: S22 door [50] from the
-y-450 landing to AREA15 sub 0; dog tags 7 (S23), 11, 9, 10 deferred); the byte-matching model trial
+`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g23 (GUIDED-10: S22 kept as g23, AREA15 subs 0 / 1: the
+infirmary script (flag 0x2C = 1, B2's bridge flag; CC3 0x15), dog tag 9, shells, the bed, FULL_RUN_PLAN section
+18; CP22 on the tower's y-450 landing at 100 / 0, charge 36, shells 7, recovery A 0 / B 2, tags 1, 3, 4, 5, 6, 9,
+12, 13; next: S23, battery 24 behind AREA19 sub 0's reader [21], reached only from AREA13's hatch [62]: section
+18 "Next" weighs the plan's AREA03 / AREA04 way against entry 10's ladder; dog tags 7, 11, 10 deferred); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
 take checks without the render path.

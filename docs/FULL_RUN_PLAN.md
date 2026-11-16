@@ -3,12 +3,13 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-9: S21 kept as g21 + g22, section 17): the chain holds g01..g22 (title to CP21, the
-tower's y-450 landing in AREA19 sub 1 with C64 0x24, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6; the
-shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; flags 0x18, 0x15, 0x25, 0x65 set) at 70 / 30,
-charge 36, shells 1, recovery A 0 / B 2; next S22 (door [50] from the landing: AREA15 sub 0, Cindy, the bed). Dog tags
-7 (S23, AREA03 sub 1), 11, 9, 10 are deferred; B1 is crossed; B2, B3 are partly scouted, B4 is not (section 11).
-Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-10: S22 kept as g23, section 18): the chain holds g01..g23 (title to CP22, the
+tower's y-450 landing in AREA19 sub 1 after AREA15, exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6, 9;
+the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25,
+0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 100 / 0, charge 36, shells 7, recovery A 0 / B 2; next
+S23 (battery 24: AREA19 sub 0's g[4] behind the reader [21] / slider [22], reached only from entry 9; section 18
+"Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; B2's flag is set (the bridge not yet seen flat), B3 is
+partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -249,7 +250,10 @@ deferred.
 sub 0's 0x824E50 (owners [8] / [9]) sets counter 0x2C = 1 and its script 0x829330 sets flag 0x2C
 = 1 and gives CC3 0x15; flag 0x2C is the flag that lays AREA01's drawbridge flat (0x826200, C;
 EIGHTEENTH 7b item 5). Whether 1 is enough for the bridge, and what gates 0x824E50, is not read
-(D6). The bed [16] again if infection is up. Unplayed: code.
+(D6). The bed [16] again if infection is up. Unplayed: code. **Recorded (GUIDED-10, g23, section 18):** the gate is flag
+0x26 = 0xFF (S21's [53]) with flag 0x2C clear, and the script starts at entry 1 (the slider [13]), not at
+door [50]'s entry 0; flag 0x2C = 1 and CC3 0x15 after it; recovery A g[2], the vaccine g[4], sub 1 (dog tag 9,
+shells, napalm, magazines), the bed: 100 / 0.
 
 **S23 To AREA13 by the storage's upper level and lift; the tool-shed hatch [62] -> AREA19
 entry 9 -> the 24-gauge pack.** The guide: back up to the storage's upper level, the lift to
@@ -556,7 +560,7 @@ public count of 15 holds. Every one is 0015AFA0 with library model 0x57.
 | 6 (0x32) | AREA03 s0 g[1] | (357.8, 0.2, 502.3) | not taken | S21 (taken, g21) | none: from (357.8, 506.5) facing -z beside the stair 32's foot |
 | 7 (0x33) | AREA03 s1 g[2] | (452.2, 25.2, 718.2) | not taken | S23 (deferred by GUIDED-9) | about 95 units from door [13]'s arrival; the block's leaper and two pods guard the room (section 17) |
 | 8 (0x34) | AREA20 g[6] | (27.7, 90.8, 231.2) | not taken | S34 | unknown |
-| 9 (0x35) | AREA15 s1 g[6] | (863.4, 290.1, 973.3) | not taken | S13 (the roof) | unknown (not walked) |
+| 9 (0x35) | AREA15 s1 g[6] | (863.4, 290.1, 973.3) | not taken | **taken in S22 (g23)** | the lower floor's loop round the room under the mezzanine, two boxes broken (section 18) |
 | 10 (0x36) | AREA03 s2 g[0] | (763.3, 25.1, 629.9) | not taken | S15, at sub 2's entry 0 (770, 25, 672) | very small |
 | 11 (0x37) | AREA19 s0 g[10] | (1071.1, 190.2, 990.8) | not taken | S11 (or S21) | small (lead): the east y-190 platform of a19b_01 |
 | 12 (0x38) | AREA13 g[10] | (772.5, 215.3, 1232.6) | not taken | S10 (the roof) | small: 6 units from a13b_s0's end |
@@ -626,7 +630,7 @@ the same chain. A side take from the title (New Game on a fresh card) is not nee
 | D3 | Leaving the level-2 lab | an air vent and a pipe to the residential area | AREA08's only area exit is the lift [8] to AREA03 sub 2 (WORLD_GRAPH section 6); sub 0's door [6] (0x823870, flag 0x17 scenes) is unplayed | the plan uses the lift and AREA03's [15]; door [6] to be looked at |
 | D4 | The truck's battery pack | 16 slots | C64 0x1C capacity 0x24 half-units (001C40B0 case 0x1C, NM; measured) | the guide's number is wrong or counts differently |
 | D5 | First way into the filtration plant | the detonator's bridge and a hatch; the tool shed's hatch "for later" | hatch [63] behind door [20] (played) first; hatch [62] leads to entry 9 rooms whose door [22] needs C64 0x24 | agree; our ninth / tenth levels took [62] first as a detour |
-| B2 / D6 | The drawbridge on the way to AREA00 sub 2 | crossed | 0x826200 (C): tilted 60 degrees while flag 0x08 is set, flat when flag 0x2C is set; a01w_s0 fell; flag 0x2C = 1 by AREA15's 0x824E50 script 0x829330 (S22) is the lead | **open** |
+| B2 / D6 | The drawbridge on the way to AREA00 sub 2 | crossed | 0x826200 (C): tilted 60 degrees while flag 0x08 is set, flat when flag 0x2C is set; a01w_s0 fell; flag 0x2C = 1 set in S22 (g23, the infirmary script; 0x826200 reads it at AREA01's next load) | **flag set; the bridge not yet seen** |
 | B3 / D7 | AREA00 sub 2's arrival corridor | a boss arena | player-only walls 1584..1586 and a hive mound close it; [30] 0x825E80 (counter 0x2B) is the lead | **open** |
 | B4 | AREA14 valley -> bench (C64 0x19) | a box by a sentry gun | not found (walls, pockets at y 410 / 425) | **open** |
 | D8 | Dog tag 1's place | a cheat list: "on the treadmill" | fixed (544.9, 55, 255.7), past the conveyor's top (CURIOSITIES 40) | code decides |
@@ -1484,3 +1488,54 @@ shells. Recovery B 2 remain. S22 leads to AREA15 sub 0 (vaccine g[4], recovery A
 facing -z (a19d_20) to AREA15 sub 0; the plan's S22 (Cindy, 0x824E50, flag 0x2C) is unplayed: read 0x824E50's gate
 first. Tags 9 (`_a15_tag9`, AREA15 sub 1) and 11 (AREA19 sub 0) are on the later AREA15 / AREA19 visits.
 
+## 18. Recording lane GUIDED-10 (2026-11-16): S22 kept (g23)
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g23_area15 | S22: AREA15 subs 0 / 1 (Cindy, dog tag 9, the bed) | 20,290 | 1 | AREA19 sub 1 entry 4, the y-450 landing (CP22) | 100 / 0 / 36 | tag 9; flag 0x2C = 1, CC3 0x15; shells 1 -> 7, napalm 3 -> 4, magazine +30; recovery A g[2] taken and used, the vaccine g[4] used at the bed |
+
+**Code read before scouting.** func_overlay_AREA15_00824E10 (runtime 0x824E50, C): at its load it stays only
+while flag 0x2C is not 0xFF and flag 0x26 is 0xFF (S21's [53] sets 0x26); it starts script 0x829330 when the
+arrival entry byte D_00810702 is 1 and flag 0x2C is 0. Door [50] gives entry 0 (scouted: no script); the
+slider [13] from entry 0's side gives entry 1 and the script plays with no input for about 7,640 ticks (flag
+0x2C = 1, CC3 0x15, D_00810804 = 1; the player is left at (969, 240, 918.5) in the infirmary). On the second
+arrival flag 0x2C is 1, so the script does not replay. 0x826200 (the drawbridge, C) lays flat at its load
+whenever flag 0x2C is non-zero: B2's flag is set; the bridge is seen at S25. 001551B0 (C), state 2: a box hit by
+the light melee spawns its group's records, swaps to its broken model and stays while three or four corner
+probes find floor; the walk passes it. The use scan (FINDINGS item system section 3): within 10 in x/z,
+facing within pi/4 beyond 7, no wall test.
+
+**Measured.**
+
+- **Sub 0.** The vaccine g[4] (863.9, 248.8, 854.5) lies on a bed in the south-west room, reached from entry 0
+  by the north and west rooms (`heightmap.py --path`, new: a BFS over an EMCL's floors and walls); the
+  approach stops at (856.5, 848.5), 9.5 away: facing 0.88 (the bearing) was refused, 1.04 taken. After the
+  script a live clip by the bed [16] stops every walk on z 855.5 (S13's stance (966, 846) is closed); the press
+  from (964.25, 855.5) facing the bed opens the HEALING prompt after more than 120 ticks. The slider's press is
+  taken from (918.05, 925.0); (916.3, 928.4) was not reachable on the second visit.
+- **Sub 1** (entry 0 (906, 290.1, 925.3), no creatures on the lower floor). The south (z 843..868) and north
+  (z 951..976) corridors run round the walled room under the mezzanine; four boxes (001551B0, 14 wide) close
+  them: (822.6, 849) and (822.6, 863) (S13's stop; the shells g[7] inside), (820.2, 957) and (834.2, 971) (the
+  napalm g[5]). Three are broken by the light melee. Near a broken box the idle player plays clip 75, so
+  `rc.settle` (clip 0) never ends: the takes use `a13_take`. Three hits (-10 each, action 0x3E, no listed
+  creature near) on the way out: (849, 864), (772, 913), (771, 946); none on the way back. 0x219870 nodes stand
+  at (854.9, 299.9, 837) and on the west corridor's wall at (762.1, 300, 910) / (762.1, 300, 940) (not read).
+  The east way to the tag over the mound (x 862..894, z 943..965, y up to 305) has 8..12-unit edges; a walk
+  from the north corridor to the mound's north pocket stopped at walls.
+- Door [9] (the node at (911, 290, 940.3)) from (911, 936) facing +z gives AREA19 sub 1 entry 5 on the y-500
+  landing; one flight down, door [50] again, the slider, the bed (100 / 0), the slider back, door [14].
+
+**Tool changes.** `heightmap.py --path x0,z0,x1,z1` (with `--box`, `--step`, `--walls`, `--below`, optional
+`--slope`): grid BFS waypoints over an EMCL (scouting leads: live boxes are not in the EMCL). Scouts
+`g10_*` in scouts.py (the door / slider / bed / box / use-scan probes).
+
+**Next: S23** from CP22 (AREA19 sub 1, the y-450 landing, 100 / 0, charge 36, shells 7, recovery B 2). Battery 24
+(C64 0x1D) is sub 0's g[4] at (877.2, 210, 976) on the y-210 walkway north of the [32] rooms; a BFS over the
+sub-0 EMCL links it to neither the y-210 floor by g[14] nor the [32] room (only through the slider [22], whose
+lock bit 0 the reader [21] sets with C64 0x24), and WORLD_GRAPH 8c's scan links the entry-9 rooms to neither
+entry 0 nor 10. So the way in is AREA13's hatch [62] (entry 9). Two ways to AREA13: the plan's (AREA19 door
+[25] -> AREA03 entry 1 (dog tag 7 beside it) -> AREA04 -> lift [57] -> AREA13 entry 0), or AREA19 entry 10's
+ladder (00196970: the circle at entry 10 gives AREA13 entry 7, by hatch [63]) and AREA13 back from door [20]'s
+side to the [62] room (S10 came the other way by a stair, ladders and a running jump: read whether it reverses
+before scouting). Shells g[2] (12) are in the [32] room; g[7] in sub 0. Tag 11 (sub 0's y-190 platform, S11's
+bugs) is on the way to entry 10.

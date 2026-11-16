@@ -2324,7 +2324,244 @@ def a19f_tower53(r):
     rc.a13_settle(r, 5)
 
 
+
+# -- S22: AREA15 sub 0 (Cindy, flag 0x2C), sub 1 (dog tag 9, shells), the bed (GUIDED-10, FULL_RUN_PLAN 18) --
+# Code read first: AREA15 sub 0's 0x824E50 (func_overlay_AREA15_00824E10, C) stays at its load while flag
+# 0x2C is not 0xFF and flag 0x26 is 0xFF (S21's [53]), then starts script 0x829330 once D_00810702 (the
+# arrival entry) is 1: door [50] gives entry 0 (no script; scouted), the slider [13] from entry 0's side
+# gives entry 1 and the script (about 7,640 ticks with no input; flag 0x2C = 1, CC3 0x15, D_00810804 = 1;
+# the player is left at (969, 918.5) in the infirmary). The use scan (00183EF0 archetype 3): within 10
+# in x/z, facing within pi/4 beyond 7, no wall test. Walks: heightmap.py --path over the sub-0 EMCL.
+
+A15C_SW = [(899.0, 927.5), (872.0, 954.5), (852.5, 954.5), (851.0, 953.0), (851.0, 915.5), (827.0, 891.5),
+           (827.0, 882.5), (821.0, 876.5), (821.0, 863.0), (830.0, 854.0), (834.5, 854.0), (843.5, 845.0),
+           (856.5, 845.5), (858.0, 849.5)]
+
+
+def a15c_slider(r, east: bool) -> None:
+    """The slider [13] (001BB860, room move id 1): from entry 0 / 2's side (916.3, 928.4) facing 2.48
+    to entry 1, or from entry 1's side (927.3, 913.7) facing -0.66 to entry 2 (a15b_03 / a15_00)."""
+    with r.calm():
+        if east:
+            lw_walk(r, [(910, 930)], answer=False)
+            for _ in range(300):                 # half stick: (916.3, 928.4) is not reachable on the
+                if r.stick_toward(918.0, 925.0, 0.4) <= 0.3:   # second visit (stops at 913.9);
+                    break                        # the press is taken from (918.05, 925.0) (g10_slider)
+                r.step(1)
+            r.set_pad(0)
+            rc.a13_settle(r, 5)
+            yaw, room = 2.48, '01'
+        else:
+            lw_walk(r, [(935, 911)], answer=False)
+            rc.a19d_go_rock(r, 927.3, 913.7, tol=0.5)
+            yaw, room = -0.66, '02'
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, yaw, tol=0.1)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00' or row['area4'][4:6] == room)
+
+
+def a15c_door50(r):
+    """CP21 (the y-450 landing) to door [50] (903, 947) facing -z (a19d_20): AREA15 sub 0 entry 0."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        rc.a19d_go_rock(r, 905, 950)
+        rc.a19d_go_rock(r, 903, 947, tol=0.6)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, math.pi)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00')
+        r.until(lambda row: row['area4'][:2] == '0f', 4000)
+        rc.a19c_until_control(r, 30000)
+
+
+def a15c_cindy(r):
+    """The slider [13] to entry 1: 0x824E50's script 0x829330 plays by itself (no input; pages, if
+    any, closed with Triangle) until control holds 120 ticks; CC3 0x15 must be held after."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    a15c_slider(r, east=True)
+    ctl = 0
+    with r.calm():
+        for n in range(12000):
+            row = r.step(1)
+            if row['ui'][2:4] == '03':
+                r.idle(60)
+                r.press('TRIANGLE', 2)
+                ctl = 0
+                continue
+            ctl = ctl + 1 if rc.in_control(row) else 0
+            if n > 300 and ctl > 120:
+                break
+        else:
+            raise TimeoutError('the infirmary script did not end: ' + rc.summary(r.rows[-1]))
+    if not r.s.read(0x810CC0, 0x60)[3 + 0x15]:
+        raise RuntimeError('CC3 0x15 not given: ' + rc.summary(r.rows[-1]))
+
+
+def a15c_recA(r):
+    """Recovery A g[2] (971.7, 258.4, 930.7) on the infirmary's shelf, from (971.7, 925.3) facing +z."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(969, 922)], answer=False)
+    take_item(r, 971.7, 925.3, 0.0, 'recovery A', require=True)
+
+
+def a15c_vaccine(r):
+    """The slider to entry 2, round by the north and west rooms to the south-west room (A15C_SW, a
+    heightmap.py path), the vaccine g[4] (863.9, 248.8, 854.5) on the bed beside it, aimed at (858,
+    851) facing 1.04: the approach stops at (856.5, 848.5) (a clip), 9.5 away; facing 0.88 there
+    (the bearing) was refused, 1.04 taken (scout g10_vac), then back to the slider's west side."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    a15c_slider(r, east=False)
+    rc.a19c_until_control(r, 2000, pred=lambda row: row['area4'][4:6] == '02')
+    lw_walk(r, A15C_SW, answer=False)
+    take_item(r, 858.0, 851.0, 1.04, 'the vaccine', require=True)
+    lw_walk(r, A15C_SW[::-1], answer=False)
+
+
+def a15c_door14(r):
+    """Door [14] (902, 935) facing +z (a15_00): AREA19 sub 1 entry 4, the y-450 landing."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        lw_walk(r, [(905, 932)], answer=False)
+        rc.a19d_go_rock(r, 902, 935, tol=0.6)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 0.0)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00')
+        r.until(lambda row: row['area4'][:2] == '13', 4000)
+        rc.a19c_until_control(r, 4000)
+
+
+
+# AREA15 sub 1 (entry 0 (906, 290.1, 925.3) from door [51]): the lower floor's south corridor (z 843..868)
+# and north corridor (z 951..976) run round the walled room under the mezzanine (x 781..856, z 870..950;
+# heightmap.py). Four boxes (001551B0, 14 wide) stand in them: (822.6, 849) and (822.6, 863) close the
+# south corridor (S13's walk stopped there), (820.2, 957) and (834.2, 971) the north one; the shells g[7]
+# lie in (822.6, 863), the napalm g[5] in (834.2, 971). A box hit by the light melee (state 2) turns into
+# its broken model and stays (0x1551B0 state 2 sub 1 keeps it while 3 or 4 of its corner probes find a
+# floor), but the walk passes it. Near it the idle player plays clip 75, so rc.settle (clip 0) never
+# ends: the takes use a13_take. A hit (-10, action 0x3E) came at (849, 864) from no listed creature
+# (0x219870 stands at (854.9, 299.9, 837); S13's scout took one there too). The east way to the tag over the mound (x 862..894,
+# z 943..965, y up to 305) has 8-unit edges. Door [9] (0x82: AREA19 sub 1 entry 5) is the node at
+# (911, 290, 940.3).
+A15D_SOUTH = [(906.5, 917.5), (885.5, 896.5), (885.5, 890.5), (861.5, 866.5), (845.0, 865.0)]
+# the west corridor (x 765..777) on its centre line: a return along the BFS line by its east wall
+# (x 777.5) thrashed at (774.5, 951) (a scout); 0x219870 nodes stand on its west wall at (762.1, 300,
+# 910) and (762.1, 300, 940): a hit (-10) each as the walk passed z 915 and z 948 (a scout)
+A15D_WEST = [(800.0, 865.0), (785.0, 865.0), (771.0, 872.0), (771.0, 948.0), (785.0, 955.0), (800.0, 957.0)]
+
+
+def a15d_box(r, bx: float, bz: float, sx: float, sz: float) -> None:
+    import scouts as sc
+    res: dict = {}
+    sc.break_box(r, res, 'b', bx, bz, sx, sz)
+    if not res['b'][-1][0] == 'gone' and not res['b'][-1][2]:
+        raise RuntimeError(f'box ({bx}, {bz}) not broken: ' + rc.summary(r.rows[-1]))
+
+
+def a15d_items(r):
+    """Sub 1: south, the box (822.6, 863) broken from the east and its shells; round the west, the
+    box (820.2, 957) broken from the west, the box (834.2, 971) from the south and its napalm, the
+    magazines g[0] (852.5, 961.2), dog tag 9 g[6] (863.4, 973.3) from the west; back the same way."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, A15D_SOUTH, answer=False)
+    a15d_box(r, 822.6, 863.0, 836.0, 864.0)
+    a13_take(r, 828.0, 864.5, -1.75, 'shells', require=False)
+    lw_walk(r, A15D_WEST, answer=False)
+    a15d_box(r, 820.2, 957.0, 806.0, 957.0)
+    lw_walk(r, [(822.0, 956.0), (834.0, 958.0)], answer=False)
+    a15d_box(r, 834.2, 971.0, 834.2, 959.0)
+    a13_take(r, 834.5, 966.0, 0.0, 'napalm', require=False)
+    lw_walk(r, [(845.0, 958.0)], answer=False)
+    a13_take(r, 848.0, 958.0, 0.95, 'magazines', require=False)
+    lw_walk(r, [(852.0, 970.0)], answer=False)
+    a13_take(r, 859.8, 973.3, math.pi / 2, 'dog tag 9')
+    lw_walk(r, [(845.0, 958.0), (822.0, 956.0)] + A15D_WEST[::-1] + A15D_SOUTH[::-1], answer=False)
+
+
+
+def a15d_door9(r):
+    """Sub 1's door [9] (001BC350, id 0x82; the node at (911, 290, 940.3)) from (911, 936) facing +z:
+    AREA19 sub 1 entry 5 (the tower's y-500 landing)."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        lw_walk(r, [(910, 930)], answer=False)
+        rc.a19d_go_rock(r, 911, 936, tol=0.6)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 0.0)
+        rc.a19_press_until(r, lambda row: row['spad'][2:4] != '00')
+        r.until(lambda row: row['area4'][:2] == '13', 4000)
+        rc.a19c_until_control(r, 4000)
+
+
+def a15e_door50(r):
+    """The y-500 landing down one flight (a15_01's points reversed) to door [50] (903, 947) facing -z:
+    AREA15 sub 0 entry 0."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(905, 955), (905, 975), (912, 975), (930, 975), (960, 975), (977, 975), (977, 952), (964, 952),
+                (940, 952), (918, 952), (907, 952)], answer=False)
+    a15c_door50(r)
+
+
+def a15e_bed(r):
+    """The slider [13] to entry 1 (0x824E50's script does not play again: flag 0x2C is set), the bed
+    [16] (00159620, (972, 240, 844.5)) from (966, 846) facing +x with the vaccine (C64 0x20): the
+    HEALING page's prompt, Yes (LEFT, Cross): health 100, infection 0 (a15b_03)."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    a15c_slider(r, east=True)
+    rc.a19c_until_control(r, 2000, pred=lambda row: row['area4'][4:6] == '01')
+    # heightmap.py --path from entry 1 (a desk stands at x 942..948, z 901..909)
+    lw_walk(r, [(939.0, 910.0), (943.5, 912.5), (948.0, 912.5), (952.0, 908.0), (952.5, 900.5), (967.5, 885.5),
+                (966.0, 862.0)], tol=0.8, answer=False)
+    # S13's stance (966, 846) is closed now: every walk stops on z 855.5 (a live clip by the bed; Cindy
+    # lies there after 0x829330). From (964.25, 855.5) facing the bed the press opens the prompt
+    # (after more than 120 ticks; scout g10_bed); (968.4, 855.5) did not.
+    with r.calm():
+        for _ in range(250):
+            if r.stick_toward(962.0, 852.0, 0.5) <= 0.4:
+                break
+            r.step(1)
+        r.set_pad(0)
+        rc.a13_settle(r, 5)
+        px, _py, pz = r.rows[-1]['pos']
+        rc.a13_face(r, math.atan2(972.0 - px, 844.5 - pz), tol=0.08)
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03' and row['ui'][10:12] == '04', 1500)
+        r.idle(30)
+        r.press('LEFT', 2, after=20)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['hp'] >= 99.9 and row['inf'] == 0.0, 1500)
+        r.until(rc.in_control, 1500)
+        rc.a13_settle(r, 10)
+
+
+def a15e_door14(r):
+    """Back west to the slider (entry 2) and door [14]: AREA19 sub 1 entry 4, the y-450 landing."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(966.0, 862.0), (967.5, 885.5), (967.5, 893.0), (948.0, 912.5), (935.0, 912.5)], answer=False)
+    a15c_slider(r, east=False)
+    rc.a19c_until_control(r, 2000, pred=lambda row: row['area4'][4:6] == '02')
+    a15c_door14(r)
+
+
 EXTRA_BEATS = {
+    '_a15d_door9': a15d_door9,
+    '_a15e_door50': a15e_door50,
+    '_a15e_bed': a15e_bed,
+    '_a15e_door14': a15e_door14,
+    '_a15d_items': a15d_items,
+    '_a15c_door50': a15c_door50,
+    '_a15c_cindy': a15c_cindy,
+    '_a15c_recA': a15c_recA,
+    '_a15c_vaccine': a15c_vaccine,
+    '_a15c_door14': a15c_door14,
     '_a19f_ladder694': a19f_ladder694,
     '_a19f_tower53': a19f_tower53,
     '_a03f_sub0': a03f_sub0,
@@ -2488,6 +2725,24 @@ S21B = ('_a19f_ladder694', '_a19f_tower53')
 S21 = ('_a03e_heal', '_a03e_passage', '_a03e_tag13', '_a03e_door26', '_a03e_door25', '_a03f_sub0', '_a03f_lift')
 
 
+# S22, AREA15 (GUIDED-10, FULL_RUN_PLAN 18): door [50] to sub 0 entry 0, the slider [13] to entry 1 and
+# 0x824E50's script 0x829330 (flag 0x2C = 1: B2's bridge; CC3 0x15), recovery A g[2], the slider back,
+# the vaccine g[4] in the south-west room, door [14] to the y-450 landing, the flight up and door [51]
+# to sub 1, the south corridor's box broken (shells), the west corridor, the north corridor's two boxes
+# broken (napalm), the magazines, dog tag 9, back round to door [9] (AREA19 sub 1 entry 5), the flight
+# down, door [50] again, the slider, the bed [16] with the vaccine (100 / 0), door [14]: CP22 on the
+# y-450 landing.
+S22 = ('_a15c_door50', '_a15c_cindy', '_a15c_recA', '_a15c_vaccine', '_a15c_door14', 'a15_01_door51',
+       '_a15d_items', '_a15d_door9', '_a15e_door50', '_a15e_bed', '_a15e_door14')
+
+
+def s22_done(seg, r, s):
+    row = r.rows[-1]
+    ok = row['area'][:2] == '13' and rc.in_control(row) and c64(r, 0x35) != 0 and \
+        r.s.read(0x810CC0, 0x60)[3 + 0x15] != 0
+    return ok, 'AREA19 sub 1 entry 4, dog tag 9, CC3 0x15' if ok else 'not done: ' + rc.summary(row)
+
+
 def done_item(item: int, what: str):
     def done(seg, r, s):
         row = r.rows[-1]
@@ -2610,6 +2865,11 @@ SEGMENTS = {
                            '(C) and its polygon 0x82F820; threats.py monitor',
                            beats(S21B, guard={'rock', 'heal', 'shoot'}), done_item(0x24, 'C64 0x24 held'),
                            floor=(35.0, 90.0)),
+    's22_area15': Segment('s22_area15', 'S22 AREA15 subs 0 / 1: Cindy (flag 0x2C), dog tag 9, the bed',
+                          'scouted hidden (FULL_RUN_PLAN 18): func_overlay_AREA15_00824E10 (C), 001551B0 (C), the '
+                          'use scan (FINDINGS item system 3), the sub-0 / sub-1 EMCL (heightmap.py --path), the '
+                          'live pool; route_capture a19d_20, a15_00, a15_01, a15b_03; threats.py monitor',
+                          beats(S22, guard={'rock', 'heal', 'shoot'}), s22_done, floor=(70.0, 30.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -2623,4 +2883,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g15_area03', 's15_area03'), ('g16_area08', 's16_area08'),
         ('g17_area03_area04', 's17_area03_area04'), ('g18_area04', 's18_area04'),
         ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1'), ('g21_area03', 's21_area03'),
-        ('g22_area19_tower', 's21b_area19')]
+        ('g22_area19_tower', 's21b_area19'), ('g23_area15', 's22_area15')]
