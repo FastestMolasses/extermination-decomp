@@ -103,6 +103,23 @@ and without the switch, as an oracle-style test. Gain: up to ~1.9x on
 `watch_takes --check` (run1 ~18 -> ~10 min, estimate). Independent takes can
 also run side by side (one core and ~0.83 GB each).
 
+*P3 status (2026-11-16, port lane NORENDER, branch `norender`; not merged):* built as
+the developer switch `EM_NO_RENDER=1` (port `src/game/em_norender.h`; honoured only
+headless, with no picture or digest variable and no tick log). It skips the world
+flush's picture-only work (the VU1 object kernels, the static-world, background and
+chain-page packet walks, the shadow passes' draws) and keeps every consume/reset a
+draw does; the render context's own packet building (001C1D00, ~60 % of the
+remaining main thread: it owns the scratch matrices and the chain cursors) still
+runs, so the gain is largest where drawing dominates (test1) and ~1.4x on short beats. Proof
+(`tools/test_norender_equal.py`): per-frame digests of the render-context storage,
+scene state, actor pool and AREA01 actor view, rand(), player and camera, plus the
+take's input/position log or the beat's start-at trace, identical switch off and on:
+test1 18,875 frames and 18,881 log rows; newgame 2,999 frames; beats a19d_00, k01_02,
+a01u_00. `tools/watch_takes.py --check test1` (no trace, same machine, loaded):
+102 s wall / 127 CPU-s -> 55 s / 57 CPU-s (1.86x, 17,212 of 17,212 ticks on the
+recording both ways); `mid_route_beats --single a19d_00`: 8.8 s -> 6.2 s wall,
+10.3 -> 6.2 CPU-s. A draw fault is not detected under the switch.
+
 **P4. Decomp incremental compile (decomp tools lane, medium risk).** Skip a
 unit whose inputs are unchanged: a hash of `src/<unit>.c`, its includes, the
 per-file flags and compiler, the TU_STATIC callees and `build/.asmnorm`
