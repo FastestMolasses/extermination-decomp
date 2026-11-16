@@ -2629,6 +2629,9 @@ EXTRA_BEATS = {
     '_g28_duct_back': lambda r: g28_duct_back(r),
     '_g28_button15': lambda r: g28_button15(r),
     '_g28_lift10': lambda r: g28_lift10(r),
+    '_g28_hall': lambda r: g28_hall(r),
+    '_g29_door43': lambda r: g29_door43(r),
+    '_g29_door8': lambda r: g29_door8(r),
 }
 
 # S10, AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..06, TWELFTH a13d_00..07, a19b_00): door [8] and
@@ -3288,8 +3291,15 @@ def g28_lift10(r):
         rc.a13_settle(r, 5)
         rc.a13_face(r, -math.pi / 2)
         rc.a19_press_until(r, lambda row: r.s.read(outer, 16)[5] != 0 or not rc.in_control(row))
-        r.until(lambda row: r.s.read(lift, 16)[11] == 3 and rc.in_control(row), 1500)
-        rc.a13_settle(r, 10)
+        r.until(lambda row: rc.in_control(row), 600)
+    # away from the generator pad (662.5, 1233.5) while the car comes: a scout that waited at the button
+    # took two bites from its bugs (+20 infection)
+    rc.a04_go(r, [(660, 1250), (680, 1252)], limit=200)
+    for _ in range(1500):
+        if r.s.read(lift, 16)[11] == 3 and rc.in_control(r.rows[-1]):
+            break
+        r.set_pad(0)
+        r.step(1)
     how = rc.a04_go(r, [(656, 1252), (650, 1258), (638, 1260), (638, 1272)], limit=200)
     if how != 'ok':
         raise RuntimeError('the car not reached (' + how + '): ' + rc.summary(r.rows[-1]))
@@ -3301,6 +3311,54 @@ def g28_lift10(r):
 
 
 S24B = ('a13b_01_door17', '_g28_button15', 'a13b_03_door8', '_g28_lift10')
+
+
+def g28_hall(r):
+    """AREA04 sub 1 entry 7 (the east balcony, y 55) down to the hall floor (y 15) and the slider [41]:
+    south along the balcony to z 340, west over its edge at x 533 (the railing there is attribute 0x50,
+    which did not collide in AREA04; a 0x3 face x 532 below it), the floor west to a04e_01's last points,
+    the slider [41] (440, 374.5) facing +z: AREA02 entry 4."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(552, 250), (545, 300), (545, 340)], tol=2.0, limit=300)
+    rc.sixteenth_run(r, [(515, 344)], tol=2.0, limit=300, soft=True)
+    r.set_pad(0)
+    with r.calm():
+        rc.a19c_until_control(r, 600, need=10)
+    if r.rows[-1]['pos'][1] > 30:
+        raise RuntimeError('not down on the hall floor: ' + rc.summary(r.rows[-1]))
+    rc.sixteenth_run(r, [(480, 360), (450, 366), (440, 368)], tol=2.0, limit=300)
+    rc.l18_door(r, 440, 374.5, 0.0, '02')
+
+
+S24C = ('_g28_hall',)
+
+
+def g29_door43(r):
+    """AREA04 sub 1 entry 7 south along the east balcony (x 536..552) to door [43] (001BC350 at (540.5,
+    54.9, 410), AREA22 entry 0): the hall floor is closed from here (the balcony's railing x 533.5
+    stopped a walk at x 538; the conveyor holds two hive mounds), so S24 goes by AREA22 (S07's
+    a22_00..02) to AREA01 entry 6, as S32 will."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(552, 250), (545, 300), (545, 380), (541, 398)], tol=2.0, limit=300)
+    rc.l18_door(r, 540.5, 403.5, 0.0, '16')
+
+
+def g29_door8(r):
+    """a22_02_progression_exit with its check for this AREA01 load: door [8] gives AREA01 sub 1 entry 6
+    (119, 60, -349.1), not S07's sub 0."""
+    rc.use_a22_sampler(r)
+    rc.next_long_frames(r)
+    rc.a04_use(r, 120.0, 84.0, math.pi, rc.a04_program)
+    r.until(lambda row: row['area4'][:2] == '01', 2500)
+    rc.next_control_kept(r, 12000, 60)
+    rc.settle(r, 30)
+    if r.rows[-1]['area4'][:2] != '01' or r.rows[-1]['area4'][4:6] != '06':
+        raise RuntimeError('not at AREA01 entry 6: ' + rc.summary(r.rows[-1]))
+
+
+S24D = ('_g29_door43', 'a22_00_door7', 'a22_01_corridor', '_g29_door8')
 S23F = ('_g27_creature', '_g27_items')
 
 
@@ -3468,6 +3526,18 @@ SEGMENTS = {
                             'monitor',
                             beats(S23D2, guard={'rock', 'heal', 'shoot'}), done_item(0x1D, 'battery 24 held'),
                             floor=(40.0, 30.0)),
+    's24a_area19_area13': Segment('s24a_area19_area13', 'S24 (1) AREA19 the battery floor -> door [22] -> the duct -> '
+                                  'the ladder -> AREA13 doors [17] / [14] / [8] -> the lift [10] -> AREA04 entry 7',
+                                  'route_capture a19_02, a13b_00..05 (TENTH) with live owners; scouted hidden '
+                                  '(FULL_RUN_PLAN 20); threats.py monitor',
+                                  beats(S24A + S24B, guard={'rock', 'heal', 'shoot'}),
+                                  area_done('04', 'AREA04 sub 1 entry 7'), floor=(60.0, 60.0)),
+    's24b_area04_area22': Segment('s24b_area04_area22', 'S24 (2) AREA04 the east balcony -> door [43] -> AREA22 -> '
+                                  'door [8] -> AREA01 sub 1 entry 6',
+                                  'route_capture a22_00 / a22_01 (SIXTH), a22_02 with its sub check; the sub-1 EMCL '
+                                  '(heightmap.py), the live pool; scouted hidden (FULL_RUN_PLAN 20); threats.py monitor',
+                                  beats(S24D, guard={'rock', 'heal', 'shoot'}),
+                                  area_done('01', 'AREA01 sub 1 entry 6'), floor=(60.0, 60.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -3483,4 +3553,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1'), ('g21_area03', 's21_area03'),
         ('g22_area19_tower', 's21b_area19'), ('g23_area15', 's22_area15'),
         ('g24_area19_door25', 's23a_area19'), ('g25_area03_area04', 's23b_area03_area04'),
-        ('g26_area13_hatch62', 's23c_area13'), ('g28_area19_battery24', 's23d2_area19')]
+        ('g26_area13_hatch62', 's23c_area13'), ('g28_area19_battery24', 's23d2_area19'),
+        ('g29_area19_area04', 's24a_area19_area13'), ('g30_area04_area01', 's24b_area04_area22')]

@@ -35,7 +35,7 @@ dog tags 5, 4, 1, 12, 3; FULL_RUN_PLAN sections 12..16). The plane (AREA18) and
 AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
 verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
-`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g28 (GUIDED-12: S23 (4) kept, FULL_RUN_PLAN section 20; g27 kept then abandoned by a fork to g26: its creature fight cost +60 infection; CP26 at AREA19 sub 0 entry 6 (the battery floor) with battery 24 and missile launcher B, 100 / 20, charge 48, shells 14, recovery A 0 / B 0, tags 1, 3, 4, 5, 6, 9, 12, 13; next S24, scouted to AREA04 sub 1 entry 7 (S24A / S24B in segments.py); infection is the limiting resource (no cure near); dog tags 7, 11, 10 deferred); the byte-matching model trial
+`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g30 (GUIDED-12: S23 (4) as g28 and S24 as g29 / g30, FULL_RUN_PLAN section 20; g27 kept then abandoned by a fork to g26: its creature fight cost +60 infection; CP28 at AREA01 sub 1 entry 6 (the upper floor, by AREA13's lift, AREA04's door [43] and AREA22: the hall floor is closed from AREA04's east balcony), 100 / 50, charge 48, shells 14, recovery A 0 / B 0, battery 24 and missile launcher B held, tags 1, 3, 4, 5, 6, 9, 12, 13; next S25 (down to the drawbridge, door [9] to AREA00 sub 2); infection is the limiting resource (no cure near); dog tags 7, 11, 10 deferred); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
 take checks without the render path.
