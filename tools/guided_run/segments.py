@@ -2619,6 +2619,16 @@ EXTRA_BEATS = {
     '_g25_lift57': lambda r: g25_lift57(r),
     '_g26_doors': lambda r: g26_doors(r),
     '_g26_hatch62': lambda r: g26_hatch62(r),
+    '_g27_pickup_g2': lambda r: g27_pickup_g2(r),
+    '_g27_reader21': lambda r: g27_reader21(r),
+    '_g27_door22': lambda r: g27_door22(r),
+    '_g27_creature': lambda r: g27_creature(r),
+    '_g27_items': lambda r: g27_items(r),
+    '_g28_creature_peek': lambda r: g28_creature_peek(r),
+    '_g28_door22_back': lambda r: g28_door22_back(r),
+    '_g28_duct_back': lambda r: g28_duct_back(r),
+    '_g28_button15': lambda r: g28_button15(r),
+    '_g28_lift10': lambda r: g28_lift10(r),
 }
 
 # S10, AREA13 (NINTH a13_00..03, ELEVENTH a13c_00..06, TWELFTH a13d_00..07, a19b_00): door [8] and
@@ -3009,8 +3019,289 @@ S23B = ('_g25_lift_down', '_g25_door13', '_g25_door24', '_g25_jump_north', '_g25
 # S23 (part 3), AREA13 -> the hatch [62] -> AREA19 entry 9.
 S23C = ('_g26_doors', '_g26_hatch62', 'a13_05_shaft')
 
-# S23 (part 4, unfinished): the duct and the [32] room (TENTH a19_00 / a19_01), then the reader [21].
-S23D = ('a19_00_duct', 'a19_01_pickup_g2')
+# S23 (part 4): the duct and the [32] room (TENTH a19_00 / a19_01), then the reader [21] (GUIDED-12).
+
+def g27_pickup_g2(r):
+    """a19_01_pickup_g2 (TENTH) with its check on the pool's rise: on this second visit the shells
+    go 7 -> 19, not the first visit's 0 -> 12."""
+    before = shells(r)
+    try:
+        rc.a19_beat_pickup_g2(r)
+    except RuntimeError:
+        if shells(r) <= before:
+            raise
+    if shells(r) <= before:
+        raise RuntimeError(f'g[2] not taken (shells {before} -> {shells(r)}): ' + rc.summary(r.rows[-1]))
+
+
+def g27_reader21(r):
+    """The ramp (z 1022..1030, x 740..755: 209 -> 220) onto the y-220 platform's west part (x 756..771,
+    z 1020..1048; heightmap.py), the reader [21] (00158810 model 0x13 at (770, 235, 1044)) from (765,
+    1044) facing +x with C64 0x24 held: 001576E0 (C) returns 1, then [21]'s state 2 ORs bit 0 into
+    D_00810854 (00158810, C)."""
+    rc.use_a19_sampler(r)
+    how = rc.a04_go(r, [(725, 1038), (725, 1025), (752, 1025), (760, 1026), (765, 1044)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the reader platform not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    for _ in range(4):
+        _g26_use(r, 765.0, 1044.0, math.pi / 2,
+                 lambda row: not rc.in_control(row) or int(row['l854'], 16) & 1, 'the reader [21]')
+        with r.calm():
+            for _ in range(600):
+                row = r.step(1)
+                if int(row['l854'], 16) & 1:
+                    break
+            rc.a13_control(r, 1500, 30)
+            rc.a13_settle(r, 10)
+        if int(r.rows[-1]['l854'], 16) & 1:
+            return
+    raise RuntimeError('D_00810854 bit 0 not set: ' + rc.summary(r.rows[-1]))
+
+
+def g27_door22(r):
+    """Door [22] (001BB860 model 0x16 at (771.5, 220, 1035.8), room move e6 / e5; the doorway z
+    1030..1038 at x 772) from (767, 1034.5) facing +x; then east along the y-220 corridor."""
+    rc.use_a19_sampler(r)
+    e0 = r.rows[-1]['area4'][:6]
+    rc.a04_go(r, [(765, 1034.5)], tol=1.0, limit=150)
+    _g26_use(r, 767.0, 1034.5, math.pi / 2, lambda row: row['spad'][2:4] != '00' or row['area4'][:6] != e0,
+             'door [22]')
+    with r.calm():
+        rc.a13_control(r, 3000, 30)
+        rc.a13_settle(r, 10)
+
+
+def g27_creature(r):
+    """The creature (0012E3A0, 180 HP here) on the battery floor (y 210) is woken by a step onto the
+    floor (x 846 at z 1003; from the ramp's foot it stayed); back up the ramp (x 832..838) to (835,
+    1019) facing -z, then shotgun_near (face it, R1 30 ticks, Square) while it is inside 40 on
+    any level within 12: a scout killed it with 9 shells (5 hit: 42 under 20, 35 under 50; 001B41F0
+    refuses only a model-1 creature with +0xD == 3, this one has 0x81) for one bite (-28) and two
+    spits (+25 infection each). Standing on the floor instead cost 28..39 a bite and two scouts died."""
+    rc.use_a19_sampler(r)
+    how = rc.a04_go(r, [(830, 1033), (835, 1022), (835, 1003), (846, 1003)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the floor not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a04_go(r, [(835, 1003), (835, 1019)], tol=1.0, limit=300)
+    with r.calm():
+        rc.a13_face(r, math.pi)
+    for _ in range(3000):
+        sn = r.monitor.read()
+        c = [(math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), hp) for s_, b, hp, p in sn.actors if b == 0x12E3A0]
+        if not c or min(c)[1] <= 0:
+            return
+        if shells(r) <= 2:
+            break
+        if min(c)[0] < 40.0 and shotgun_near(r, {0x12E3A0}, radius=40.0, keep=2, per=1, dy=12.0):
+            continue
+        r.set_pad(0)
+        r.step(1)
+    raise RuntimeError('the creature is not dead: ' + rc.summary(r.rows[-1]))
+
+
+def g28_creature_peek(r, hx: float = 816.0, pz: float = 1021.0, wait: int = 60):
+    """The creature by peeks (GUIDED-12; g27's ramp stand cost +60 infection: two spits at 28..32 units
+    from the corridor, and the chain then reached 100 in S24's scouts): wake it from (846, 1003), hide
+    in the y-220 corridor at (hx, 1033), where the ramp's walls (x 828..831 and 840) leave it no sight
+    line; while it stands inside 45 of the ramp top, step to (835, pz), face it, R1 30 ticks, Square,
+    and back. A scout: five shells, five hits (180 -> 0), no spit (infection stays), two bites at 15..22
+    units during the peeks and one on the wake walk."""
+    rc.use_a19_sampler(r)
+    how = rc.a04_go(r, [(830, 1033), (835, 1022), (835, 1003), (846, 1003)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the floor not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a04_go(r, [(835, 1003), (835, 1022), (830, 1033), (hx, 1033)], tol=1.0, limit=300)
+    for _ in range(30):
+        sn = r.monitor.read()
+        c = [(hp, p) for s_, b, hp, p in sn.actors if b == 0x12E3A0]
+        if not c or c[0][0] <= 0:
+            return
+        if shells(r) <= 2:
+            break
+        if math.hypot(c[0][1][0] - 835, c[0][1][2] - pz) > 45:
+            r.idle(wait)
+            continue
+        rc.a04_go(r, [(830, 1033), (835, pz)], tol=1.0, limit=200)
+        sn = r.monitor.read()
+        c = [p for s_, b, hp, p in sn.actors if b == 0x12E3A0]
+        if c:
+            p = c[0]
+            with r.calm():
+                rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.25, limit=20)
+                r.set_pad(rc.PAD['R1'])
+                r.step(30)
+                r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                r.step(20)
+                r.set_pad(0)
+            r.monitor.log('shotgun', slot=-1, hp=next((a[2] for a in r.monitor.read().actors if a[1] == 0x12E3A0), None))
+        rc.a04_go(r, [(830, 1033), (hx, 1033)], tol=1.0, limit=200)
+        r.idle(wait)
+    raise RuntimeError('the creature is not dead: ' + rc.summary(r.rows[-1]))
+
+
+def g27_take(r, x: float, z: float, yaw: float, item: int, what: str) -> None:
+    """A pickup on the battery floor: the press calm (a13c_take's), the item page closed calm (the
+    world waits), then control back with the monitor on: a scout's flyer hold (action 0x3C) right
+    after g[3]'s page ran 600 ticks under a13_take's calm (-30, infection 60 -> 100)."""
+    before = c64(r, item)
+    with r.calm():
+        rc.a13c_take(r, x, z, yaw)
+        r.until(lambda row: row['ui'][2:4] == '03' or rc.in_control(row), 900)
+        if row_ui(r) == '03':
+            r.idle(90)
+            r.press('TRIANGLE', 2)
+            r.until(lambda row: row['ui'][2:4] != '03', 900)
+    n = 0
+    for _ in range(1500):
+        row = r.step(1)
+        n = n + 1 if rc.in_control(row) else 0
+        if n >= 20:
+            break
+    if c64(r, item) <= before:
+        raise RuntimeError(f'{what} not taken: ' + rc.summary(r.rows[-1]))
+
+
+def row_ui(r) -> str:
+    return r.rows[-1]['ui'][2:4]
+
+
+def g27_items(r):
+    """Missile launcher B g[3] (C64 0x0D, (850, 210, 1013.4)) from (850, 1007) facing +z, battery 24
+    g[4] (C64 0x1D, (877.2, 210, 976), at the 0x51 fence's line) from (877.2, 985) facing -z."""
+    rc.use_a19_sampler(r)
+    how = rc.a04_go(r, [(835, 1022), (835, 1000), (846, 1000)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the floor not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    g27_take(r, 850.0, 1007.0, 0.0, 0x0D, 'missile launcher B g[3]')
+    rc.a04_go(r, [(865, 995), (877.2, 986)], tol=1.0, limit=300)
+    g27_take(r, 877.2, 985.0, math.pi, 0x1D, 'battery 24 g[4]')
+
+
+S23D = ('a19_00_duct', '_g27_pickup_g2', '_g27_reader21', '_g27_door22', '_g27_creature', '_g27_items')
+S23E = ('_g27_reader21', '_g27_door22')
+S23D2 = ('a19_00_duct', '_g27_pickup_g2', '_g27_reader21', '_g27_door22', '_g28_creature_peek', '_g27_items')
+
+
+# S24, back to AREA04 (GUIDED-12): the battery floor -> door [22] from the east (room move to entry 5) -> the
+# ramp down -> the duct back (TENTH a19_02) -> the ladder up (a13b_00) -> AREA13 entry 6.
+
+def g28_door22_back(r):
+    """The floor west, the ramp (x 832..838) up, the y-220 corridor west, door [22] from (776, 1034.5)
+    facing -x (room move: entry 5), then down the ramp (z 1022..1030) into the room behind door [32]
+    to the duct exit's approach (a19_02's first point)."""
+    rc.use_a19_sampler(r)
+    how = rc.a04_go(r, [(846, 1000), (835, 1000), (835, 1022), (830, 1033), (785, 1034.5)], tol=1.0, limit=400)
+    if how != 'ok':
+        raise RuntimeError('door [22] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    e0 = r.rows[-1]['area4'][:6]
+    _g26_use(r, 776.0, 1034.5, -math.pi / 2, lambda row: row['spad'][2:4] != '00' or row['area4'][:6] != e0,
+             'door [22] from the east')
+    with r.calm():
+        rc.a13_control(r, 3000, 30)
+        rc.a13_settle(r, 10)
+    how = rc.a04_go(r, [(765, 1034), (760, 1026), (752, 1025), (725, 1025), (725, 1038), (735, 1060)], tol=1.0,
+                    limit=300)
+    if how != 'ok':
+        raise RuntimeError('the room not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+
+
+BUG = 0x12A5D0
+
+
+def g28_bugs(r, radius: float = 16.0, quiet: int = 90, limit: int = 900) -> None:
+    """The room's two bugs (0012A5D0, 15 HP) came onto the platform west of door [22]: stand in the
+    doorway and shoot each that comes inside `radius` on this level (one shell kills: 42 > 15); the
+    monitor's melee there let two bites through (+20 infection, scout) and infection is the run's
+    limit here (77 / 70 after the creature)."""
+    calm, tries = 0, {}
+    for _ in range(limit):
+        sn = r.monitor.read()
+        near = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, p) for s_, b, hp, p in sn.actors
+                      if b == BUG and hp > 0 and abs(p[1] - sn.pos[1]) < 8.0)
+        if near and near[0][0] < radius and tries.get(near[0][1], 0) < 3:
+            d, slot, p = near[0]
+            tries[slot] = tries.get(slot, 0) + 1
+            with r.calm():
+                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                    rc.a19d_rock(r, 200)
+                rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.25, limit=20)
+            r.monitor.shoot(r, slot, BUG, reach=radius / 2.0, limit=6)
+            r.step(1)
+            calm = 0
+            continue
+        r.set_pad(0)
+        r.step(1)
+        calm = calm + 1 if nearest_bug(r) > radius + 10 else 0
+        if calm >= quiet:
+            return
+
+
+def g28_duct_back(r):
+    """a19_02_duct_back, its approach repeated when a press is not taken (a bug's grab moved a scout
+    out of the exit square, z 1064..1072)."""
+    for n in range(3):
+        try:
+            rc.a19_beat_duct_back(r)
+            return
+        except TimeoutError:
+            if n == 2 or r.rows[-1]['m1F0'] in (0x2C, 0x2D):
+                raise
+            with r.calm():
+                rc.a13_settle(r, 10)
+
+
+S24A = ('_g28_door22_back', '_g28_duct_back', 'a13b_00_ladder_up')
+
+
+# AREA13 again (TENTH a13b_01..05) with the live owners: in this chain's load the button / lift nodes sit
+# 0x2F0 * n away from A13B_OWNERS (door [8] 0x7AA880, lift [10] 0x7AAE60, buttons [12] 0x7AB440, [13]
+# 0x7AB730, [15] 0x7ABD10: scout 2026-11-16), so these beats wait on the area bytes and read the lift and
+# its buttons found by behaviour and position.
+
+def g28_button15(r):
+    """a13b_02's walk outside to door [14], its button [15] facing +z: entry 3."""
+    rc.use_a13b_sampler(r)
+    how = rc.a04_go(r, rc.A13B_OUT_TO_DOOR14, limit=300)
+    if how != 'ok':
+        raise RuntimeError('door [14] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    _g26_use(r, 665.7, 1151.5, 0.0, lambda row: row['area4'][:6] == '0d0003', 'the button [15]')
+    with r.calm():
+        r.until(lambda row: row['area4'][:6] == '0d0003', 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+
+
+def g28_lift10(r):
+    """a13b_04 / a13b_05 with the live lift [10] (001BD560 near (644.6, 1258.1)) and its buttons [12]
+    (001BC960 at (647.7, 1238.9), outer) and [13] ((644.7, 1276.1), inner): the call facing -x, the
+    lift's +0x0B 0 -> 2 -> 3, into the car, the inner button facing +x: AREA04 entry 7."""
+    rc.use_a13b_sampler(r)
+    lift = find_node(r, 0x1BD560, 644.6, 1258.1, radius=8.0)
+    outer = find_node(r, 0x1BC960, 647.7, 1238.9, radius=3.0)
+    inner = find_node(r, 0x1BC960, 644.7, 1276.1, radius=3.0)
+    how = rc.a04_go(r, [(672, 1224), (680, 1228), (680, 1250), (660, 1250), (653, 1243)], limit=200)
+    if how != 'ok':
+        raise RuntimeError('button [12] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a13_settle(r, 5)
+        rc.a13_face(r, -math.pi / 2)
+        rc.a19_press_until(r, lambda row: r.s.read(outer, 16)[5] != 0 or not rc.in_control(row))
+        r.until(lambda row: r.s.read(lift, 16)[11] == 3 and rc.in_control(row), 1500)
+        rc.a13_settle(r, 10)
+    how = rc.a04_go(r, [(656, 1252), (650, 1258), (638, 1260), (638, 1272)], limit=200)
+    if how != 'ok':
+        raise RuntimeError('the car not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a13_use(r, 639.7, 1276.1, math.pi / 2, lambda row: r.s.read(inner, 16)[5] != 0 or not rc.in_control(row))
+        r.until(lambda row: row['area4'][:2] == '04', 6000)
+        rc.a19c_until_control(r, 6000)
+        rc.a13_settle(r, 10)
+
+
+S24B = ('a13b_01_door17', '_g28_button15', 'a13b_03_door8', '_g28_lift10')
+S23F = ('_g27_creature', '_g27_items')
 
 
 def s22_done(seg, r, s):
@@ -3163,6 +3454,20 @@ SEGMENTS = {
                            '(FULL_RUN_PLAN 19); threats.py monitor',
                            beats(S23C, guard={'rock', 'heal'}), area_done('13', 'AREA19 entry 9'),
                            floor=(60.0, 40.0)),
+    's23d_area19': Segment('s23d_area19', 'S23 (4) AREA19 entry 9 -> the duct -> reader [21] -> door [22] -> '
+                           'the creature -> missile launcher B, battery 24',
+                           'route_capture a19_00 / a19_01 (TENTH); scouted hidden (FULL_RUN_PLAN 20): 00158810 / '
+                           '001576E0 (C), 001B41F0 (C), the sub-0 EMCL (heightmap.py), the live pool; threats.py '
+                           'monitor',
+                           beats(S23D, guard={'rock', 'heal', 'shoot'}), done_item(0x1D, 'battery 24 held'),
+                           floor=(50.0, 70.0)),
+    's23d2_area19': Segment('s23d2_area19', 'S23 (4) AREA19 entry 9 -> the duct -> reader [21] -> door [22] -> '
+                            'the creature by peeks -> missile launcher B, battery 24',
+                            'route_capture a19_00 / a19_01 (TENTH); scouted hidden (FULL_RUN_PLAN 20): 00158810 / '
+                            '001576E0 (C), 001B41F0 (C), the sub-0 EMCL (heightmap.py), the live pool; threats.py '
+                            'monitor',
+                            beats(S23D2, guard={'rock', 'heal', 'shoot'}), done_item(0x1D, 'battery 24 held'),
+                            floor=(40.0, 30.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -3178,4 +3483,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g19_area07', 's19_area07'), ('g20_area04_b1', 's20_area04_b1'), ('g21_area03', 's21_area03'),
         ('g22_area19_tower', 's21b_area19'), ('g23_area15', 's22_area15'),
         ('g24_area19_door25', 's23a_area19'), ('g25_area03_area04', 's23b_area03_area04'),
-        ('g26_area13_hatch62', 's23c_area13')]
+        ('g26_area13_hatch62', 's23c_area13'), ('g28_area19_battery24', 's23d2_area19')]

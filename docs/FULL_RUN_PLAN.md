@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-11: S23's first three takes kept as g24..g26, section 19): the chain holds g01..g26 (title to CP25, AREA19 sub 0 entry 9 by AREA13's hatch [62], exact, all hidden from g02 on; dog tags 5, 4, 1, 12, 3, 13, 6, 9; the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25, 0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 95 / 10, charge 36, shells 7, napalm 4, recovery A 0 / B 2; next S23's rest (the duct, the [32] room's shells, the reader [21], door [22], battery 24; section 19 "Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; the west -> east balcony link of AREA04 sub 1 is two running jumps (section 19); B2's flag is set (the bridge not yet seen flat), B3 is partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-12: S23 finished as g28, section 20): the chain holds g01..g26 and g28 (title to CP26, AREA19 sub 0's battery floor (entry 6) with battery 24 (C64 0x1D) and missile launcher B (C64 0x0D), exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26: its creature fight cost +60 infection; dog tags 5, 4, 1, 12, 3, 13, 6, 9; the shotgun, the zoom scope, the flamethrower, the cold protection, the crowbar; C64 0x24; flags 0x18, 0x15, 0x25, 0x65 set, flag 0x2C = 1 (B2's bridge lead) and CC3 0x15) at 100 / 20, charge 48, shells 14, napalm 4, recovery A 0 / B 0; next S24 (the way back to AREA04, scouted: section 20 "Next"). Dog tags 7, 11, 10 are deferred; B1 is crossed; B2's flag is set (the bridge not yet seen flat), B3 is partly scouted, B4 is not (section 11). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1596,3 +1596,44 @@ D_00810854 bit 0) on the y-220 platform east of the room, door [22] (room move),
 missile launcher B g[3] (850, 210, 1013). Unplayed: code beyond a19_01. Then S24 (back by entry 9's ladder: AREA13
 entry 6, door [17], button [15], door [8], the lift [10] to AREA04 entry 7; or AREA13's hatch [63] for entry 10's rooms,
 dog tag 11).
+
+## 20. Recording lane GUIDED-12 (2026-11-16): S23 (4) kept (g28)
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g28_area19_battery24 | S23 (4): the duct, the [32] room's shells, the reader [21], door [22], the creature by peeks, missile launcher B g[3], battery 24 g[4] | 7,018 | 1 | AREA19 sub 0 entry 6, the battery floor (CP26) | 100 / 20 / 48 | C64 0x0D, 0x1D; shells 7 -> 19 -> 14; recovery B 2 -> 0 |
+
+**The [32] room and the reader.** a19_01 is wrapped (`_g27_pickup_g2`: the pool rose 7 -> 19). The y-220 platform
+(x 756..771, z 1020..1048) is reached only by the ramp (z 1021..1029, y 202 -> 219) from its low west end (x 721..730):
+a wall along z 1030 closes the ramp from the room east of x 732 (a walk to (738, 1026) stopped at (735.8, 1035.2)). The
+reader [21] (00158810, (770, 235, 1044)) from (765, 1044) facing +x with C64 0x24 sets D_00810854 bit 0; door [22]
+(001BB860 at (771.5, 220, 1035.8), doorway z 1030..1038) from (767, 1034.5) facing +x: entry 6 (783.5, 220, 1035.8) on
+the y-220 corridor (x 774..837, z 1026..1040), whose ramp (x 832..838, z 994..1021, 218 -> 210) leads down to the
+battery floor (x 840..970, z 985..1012).
+
+**The creature (0012E3A0, 180 HP; +0xD = 0x81, so 001B41F0 does not refuse its hits).** It stands at (917, 210, 993)
+and wakes when the player steps onto the floor (x about 846; the ramp's foot at (835, 1003) did not wake it); it bites
+for 28 / 39 inside about 22 and spits (+25 infection) from 28..32 units. Scouts: the items taken past it (two bites,
+one recovery B); fights on the floor (two deaths: the R1 lock fired few shells when R1 was released between shots;
+`shotgun_near`'s face / R1 30 ticks / Square works); a stand on the ramp (g27, kept then abandoned: 9 shells, one
+bite, two spits, 77 / 70, and S24's scouts then reached infection 100: the platform's bug +10, the AREA13 lift lobby's
+generator-pad bugs +20). **The kept way (`_g28_creature_peek`):** wake it at (846, 1003), hide in the corridor at (816,
+1033) (the ramp's walls leave it no sight line), and while it stands inside 45 of the ramp top step to (835, 1021),
+face it, R1 30 ticks, Square, back: five shells, five hits, no spit; the bites on the wake walk and the peeks cost
+the two recovery B (the monitor heals under 35 near a creature, under 50 otherwise). Recovery B (0x1F) restores
+health only; infection falls only by boosters (0x21, 0x22) and a bed with a vaccine, none of which is near: keep
+infection low from here.
+
+**Flyers and bugs here.** The flyers (001383C0) hold the player (action 0x3C) and bite (-10 / -18); a hold that starts
+inside a calm wrapper runs its full length (a scout under `a13_take`'s calm: -30 and infection 60 -> 100), so the
+battery floor's takes (`g27_take`) press and close the page calm and wait for control with the monitor on. The [32]
+room's two bugs (0012A5D0, 15 HP) follow onto the platform; neither the monitor's melee (13 swings), the shotgun (5
+shells) nor pistol bursts (15 rounds) hit them, and standing near them costs +10 a bite: walk past.
+
+**Next: S24** from CP26 (scouted from g27's end, section-20 tools in segments.py `S24A` / `S24B`): `_g28_door22_back`
+(the ramp, the corridor, door [22] from the east facing -x: entry 5; the ramp down into the room), `_g28_duct_back`
+(a19_02 with its approach repeated), a13b_00 (AREA13 entry 6), a13b_01, `_g28_button15` and a13b_03 (waits on the area
+bytes: in this load door [8], the lift [10] and its buttons sit at other nodes than A13B_OWNERS), `_g28_lift10` (the lift
+and its buttons found live): AREA04 sub 1 entry 7 (570.7, 54.9, 244.6). The AREA13 lobby's generator-pad bugs at the
+button [12] took +20 infection in the scout: pass quickly. Unscouted: the east balcony down to the hall floor and the
+slider [41] (a04e_01's end).

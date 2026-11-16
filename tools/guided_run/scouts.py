@@ -1880,7 +1880,9 @@ def g11_seg(r, res, args) -> None:
     class _Seg:
         attempt = 0
     try:
-        segments.beats(tuple(names), guard={'rock', 'heal'})(_Seg, r, {'target': ''})
+        guard = {'g12_seg': {'rock', 'heal', 'shoot'}, 'g12_segm': {'rock', 'heal', 'shoot', 'melee'}}.get(
+            getattr(args, 'script', ''), {'rock', 'heal'})
+        segments.beats(tuple(names), guard=guard)(_Seg, r, {'target': ''})
     finally:
         res['at_beat'] = getattr(_Seg, 'at', None)
         res['end'] = where(r)
@@ -1941,3 +1943,234 @@ def g11_call(r, res, args) -> None:
             if row['area4'][:2] == '0d' and rc.in_control(row) and all(rc.in_control(x) for x in r.rows[-60:]):
                 break
     res['end'] = where(r)
+
+
+def g12_nodes(r, res, args) -> None:
+    """GUIDED-12: every live pool node within R of (x, z) (arg 'x,z,R'): behaviour, position, header."""
+    import struct
+    from threats import POOL, STRIDE
+    x, z, rad = (float(v) for v in (args.arg or '800,1020,150').split(','))
+    out = []
+    for node in range(POOL, POOL + STRIDE * 256, STRIDE):
+        beh = r.s.u32(node + 0x10)
+        if not beh:
+            continue
+        p = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+        if math.hypot(p[0] - x, p[2] - z) <= rad:
+            out.append((hex(node), hex(beh), [round(v, 1) for v in p], r.s.read(node, 16).hex()))
+    res['nodes'] = sorted(out, key=lambda t: t[1])
+    res['actors'] = actors(r)
+
+
+def g12_items(r, res, args) -> None:
+    """GUIDED-12: from door [22]'s east side (entry 6): the y-220 corridor east, the ramp south
+    (x 832..838) to the y-210 floor, missile launcher B g[3] (850, 1013.4), then battery 24 g[4]
+    (877.2, 976) behind the 0x51 fence's line; the creature 0012E3A0 near (917, 993) logged."""
+    import segments
+    rc.use_a19_sampler(r)
+    hook = track(r, res, 'creature', beh=(0x12E3A0,), every=20)
+    step0 = r.step
+
+    def step(n=1):
+        row = None
+        for _ in range(n):
+            row = step0(1)
+            hook()
+        return row
+    r.step = step
+    mode = args.arg or 'both'
+    with r.guarded(allow={'rock', 'heal', 'shoot'}):
+        res['walk1'] = rc.a04_go(r, [(830, 1033), (835, 1022), (835, 1000), (846, 1000)], tol=1.0, limit=300)
+        res['at1'] = where(r)
+        if mode in ('both', 'g3'):
+            res['g3'] = segments.a13_take(r, 850.0, 1007.0, 0.0, 'g[3]', require=False)
+            res['inv_g3'] = [segments.c64(r, i) for i in (0x0D, 0x1D)]
+        if mode in ('both', 'g4'):
+            res['walk2'] = rc.a04_go(r, [(865, 995), (877.2, 986)], tol=1.0, limit=300)
+            res['g4'] = segments.a13_take(r, 877.2, 985.0, math.pi, 'g[4]', require=False)
+            res['inv_g4'] = [segments.c64(r, i) for i in (0x0D, 0x1D)]
+        if mode in ('both', 'crate'):
+            sh = segments.shells(r)
+            inv0 = r.s.read(0x810C60, 0x60)
+            res['walk3'] = rc.a04_go(r, [(868, 1000), (868, 1006)], tol=1.0, limit=300)
+            res['crate'] = segments.a13_take(r, 868.0, 1006.0, 0.0, 'crate', require=False)
+            inv1 = r.s.read(0x810C60, 0x60)
+            res['crate_inv'] = {hex(i - 4): (a, b) for i, (a, b) in enumerate(zip(inv0, inv1)) if a != b}
+            res['crate_shells'] = (sh, segments.shells(r))
+        res['end0'] = where(r)
+        r.idle(int(args.arg2) if hasattr(args, 'arg2') else 120)
+    res['actors'] = [a for a in actors(r) if a['d'] < 120]
+
+
+def g12_fight(r, res, args) -> None:
+    """GUIDED-12: from door [22]'s east side: the ramp's foot, then R1 held toward the creature
+    (0012E3A0) and Square every `every` ticks while it is inside `rng` (arg 'x,z,rng,every')."""
+    import segments
+    rc.use_a19_sampler(r)
+    sx, sz, rng, every = (float(v) for v in (args.arg or '838,1000,45,50').split(','))
+    hook = track(r, res, 'creature', beh=(0x12E3A0,), every=20)
+    with r.guarded(allow={'rock', 'heal'}):
+        res['walk1'] = rc.a04_go(r, [(830, 1033), (835, 1022), (835, sz), (sx, sz)], tol=1.0, limit=300)
+    res['at1'] = where(r)
+    res['shots'] = []
+    last = -999
+    with r.guarded(allow={'rock', 'heal'}):
+        for t in range(2400):
+            sn = r.monitor.read()
+            c = [(math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, hp, p) for s_, b, hp, p in sn.actors
+                 if b == 0x12E3A0]
+            if not c or c[0][2] <= 0:
+                res['dead_at'] = r.rows[-1]['f']
+                break
+            d, slot, hp, p = min(c)
+            if d < rng:
+                if t - last >= every and segments.shells(r) > 2:
+                    r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                    r.step(2)
+                    last = t
+                    res['shots'].append((r.rows[-1]['f'], round(d, 1), hp))
+                else:
+                    r.set_pad(rc.PAD['R1'])
+                    r.step(1)
+            else:
+                yaw = math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2])
+                diff = (yaw - r.rows[-1]['yaw'] + math.pi) % (2 * math.pi) - math.pi
+                if abs(diff) > 0.2:
+                    r.stick_toward(sn.pos[0] + 100 * math.sin(yaw), sn.pos[2] + 100 * math.cos(yaw), 0.3)
+                else:
+                    r.set_pad(rc.PAD['R1'])
+                r.step(1)
+            hook()
+    r.set_pad(0)
+    r.step(5)
+    res['end0'] = where(r)
+    res['shells'] = segments.shells(r)
+    res['actors'] = [a for a in actors(r) if a['d'] < 120]
+
+
+def g12_fight2(r, res, args) -> None:
+    """GUIDED-12: the ramp's foot facing +x; when the creature (0012E3A0) comes inside `rad`, the
+    shotgun by shotgun_near (face, R1 30 ticks, Square, R1 30); its +0x34 logged after each shell."""
+    import segments
+    rc.use_a19_sampler(r)
+    rad = float(args.arg or 25)
+    hook = track(r, res, 'creature', beh=(0x12E3A0,), every=20)
+    with r.guarded(allow={'rock', 'heal'}):
+        res['walk1'] = rc.a04_go(r, [(830, 1033), (835, 1022), (835, 1002), (840, 1002)], tol=1.0, limit=300)
+    with r.calm():
+        rc.a13_face(r, math.pi / 2)
+    res['at1'] = where(r)
+    res['log'] = []
+    with r.guarded(allow={'rock', 'heal'}):
+        for t in range(1500):
+            sn = r.monitor.read()
+            c = [(math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, hp, p) for s_, b, hp, p in sn.actors
+                 if b == 0x12E3A0]
+            if not c or min(c)[2] <= 0:
+                res['dead_at'] = r.rows[-1]['f']
+                break
+            if segments.shells(r) <= 4:
+                break
+            if min(c)[0] < rad:
+                n = segments.shotgun_near(r, {0x12E3A0}, radius=rad, keep=4, per=1, dy=6.0)
+                c2 = [a for a in r.monitor.read().actors if a[1] == 0x12E3A0]
+                res['log'].append((r.rows[-1]['f'], n, round(min(c)[0], 1), c2[0][2] if c2 else None,
+                                   r.rows[-1]['hp'], segments.shells(r)))
+            else:
+                r.set_pad(0)
+                r.step(1)
+            hook()
+    res['end0'] = where(r)
+    res['actors'] = [a for a in actors(r) if a['d'] < 60]
+
+
+def g12_fight3(r, res, args) -> None:
+    """GUIDED-12: wake the creature at the ramp's foot (835, `low`), back up the ramp to (835, `high`)
+    facing -z, then shotgun_near (radius `rad`, dy 12) while it is in reach (arg 'low,high,rad')."""
+    import segments
+    rc.use_a19_sampler(r)
+    low, high, rad, wx = (float(v) for v in (args.arg or '1003,1018,40,835').split(','))
+    hook = track(r, res, 'creature', beh=(0x12E3A0,), every=20)
+    with r.guarded(allow={'rock', 'heal', 'shoot'}):
+        res['walk1'] = rc.a04_go(r, [(830, 1033), (835, 1022), (835, low), (wx, low)], tol=1.0, limit=300)
+        res['walk1b'] = rc.a04_go(r, [(835, low)], tol=1.0, limit=300)
+        res['walk2'] = rc.a04_go(r, [(835, high)], tol=1.0, limit=300)
+    with r.calm():
+        rc.a13_face(r, math.pi)
+    res['at1'] = where(r)
+    res['log'] = []
+    with r.guarded(allow={'rock', 'heal', 'shoot'}):
+        for t in range(2400):
+            sn = r.monitor.read()
+            c = [(math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, hp, p) for s_, b, hp, p in sn.actors
+                 if b == 0x12E3A0]
+            if not c or min(c)[2] <= 0:
+                res['dead_at'] = r.rows[-1]['f']
+                break
+            if segments.shells(r) <= 4:
+                break
+            if min(c)[0] < rad:
+                n = segments.shotgun_near(r, {0x12E3A0}, radius=rad, keep=4, per=1, dy=12.0)
+                c2 = [a for a in r.monitor.read().actors if a[1] == 0x12E3A0]
+                res['log'].append((r.rows[-1]['f'], n, round(min(c)[0], 1), c2[0][2] if c2 else None,
+                                   [round(v) for v in c2[0][3]] if c2 else None, r.rows[-1]['hp'],
+                                   segments.shells(r), [round(v, 1) for v in r.rows[-1]['pos']]))
+                if not n:
+                    r.step(1)
+            else:
+                r.set_pad(0)
+                r.step(1)
+            hook()
+    res['end0'] = where(r)
+    res['actors'] = [a for a in actors(r) if a['d'] < 60]
+
+
+def g12_seg(r, res, args) -> None:
+    """GUIDED-12: g11_seg under the guard {'rock', 'heal', 'shoot'}."""
+    g11_seg(r, res, args)
+
+
+def g12_segm(r, res, args) -> None:
+    """GUIDED-12: g11_seg under the guard {'rock', 'heal', 'shoot', 'melee'}."""
+    g11_seg(r, res, args)
+
+
+def g12_peek(r, res, args) -> None:
+    """GUIDED-12: wake the creature at (846, 1003), hide in the corridor at (hx, 1033) (no sight line
+    past the ramp's walls), then peek to the ramp top (835, pz), one shell, back (arg 'hx,pz,wait')."""
+    import segments
+    rc.use_a19_sampler(r)
+    hx, pz, wait = (float(v) for v in (args.arg or '816,1021,60').split(','))
+    hook = track(r, res, 'creature', beh=(0x12E3A0,), every=20)
+    res['log'] = []
+    with r.guarded(allow={'rock', 'heal', 'shoot'}):
+        rc.a04_go(r, [(830, 1033), (835, 1022), (835, 1003), (846, 1003)], tol=1.0, limit=300)
+        rc.a04_go(r, [(835, 1003), (835, 1022), (830, 1033), (hx, 1033)], tol=1.0, limit=300)
+        for k in range(14):
+            sn = r.monitor.read()
+            c = [(hp, p) for s_, b, hp, p in sn.actors if b == 0x12E3A0]
+            if not c or c[0][0] <= 0 or segments.shells(r) <= 2:
+                break
+            hp0, p = c[0]
+            if math.hypot(p[0] - 835, p[2] - pz) > 45:
+                r.idle(int(wait))
+                continue
+            rc.a04_go(r, [(830, 1033), (835, pz)], tol=1.0, limit=200)
+            sn = r.monitor.read()
+            p = [p for s_, b, hp, p in sn.actors if b == 0x12E3A0][0]
+            with r.calm():
+                rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.25, limit=20)
+                r.set_pad(rc.PAD['R1'])
+                r.step(30)
+                r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                r.step(20)
+                r.set_pad(0)
+            c2 = [hp for s_, b, hp, p in r.monitor.read().actors if b == 0x12E3A0]
+            rc.a04_go(r, [(830, 1033), (hx, 1033)], tol=1.0, limit=200)
+            res['log'].append((r.rows[-1]['f'], hp0, c2[0] if c2 else None, [round(v) for v in p],
+                               r.rows[-1]['hp'], r.monitor.read().inf))
+            r.idle(int(wait))
+    res['end0'] = where(r)
+    res['inf'] = r.monitor.read().inf
