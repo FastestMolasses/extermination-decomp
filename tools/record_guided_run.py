@@ -5,7 +5,10 @@ One continuous play from the title (New Game) to the ending and into the second
 playthrough, as a chain of takes in build/guided_play/ (docs/FULL_RUN_PLAN.md,
 section 8). A take is exactly a user take of tools/record_original_play.py
 (input.log, rows.tbl, movie.tbl, start.json, end.json, end.p2s, the cards,
-verify.json, take.rec), so the port's tools/watch_takes.py --root plays the chain.
+verify.json, take.rec), so the port's tools/watch_takes.py --root plays the chain;
+plus timeline.json (when each beat ran, what it was for, and the events: places,
+pickups, scenes, fights; tools/guided_run/timeline.py, FULL_RUN_PLAN 8.8) and ev.tbl
+(the per-tick items and vitals it is built from).
 
 The difference from a user take: the pad comes only from this script. The fork
 window's own keyboard and controller inputs are off; a segment of
@@ -32,6 +35,9 @@ Rosetta):
   .venv/bin/python tools/record_guided_run.py verify g01_title_newgame
   .venv/bin/python tools/record_guided_run.py show g01_title_newgame   # watch a take (read-only)
   .venv/bin/python tools/record_guided_run.py list
+  .venv/bin/python tools/record_guided_run.py timeline g02_area11     # its beats and events, mm:ss
+  .venv/bin/python tools/record_guided_run.py chapters                # the chain's chapter timestamps
+  .venv/bin/python tools/record_guided_run.py backfill [take ...]     # timeline.json for kept takes
   .venv/bin/python tools/record_guided_run.py probe --seconds 120 [--hidden]
   .venv/bin/python tools/record_guided_run.py selftest
 
@@ -61,6 +67,7 @@ import importlib
 import json
 import math
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -75,6 +82,8 @@ import ps2_card  # noqa: E402
 
 sys.path.insert(0, str(session.FORK_PY))
 from pcsx2dbg import launcher  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'guided_run'))
+import timeline as tl  # noqa: E402  (timeline.json: beats and events, FULL_RUN_PLAN 8.8)
 from pcsx2dbg.launcher import LaunchConfig, Session  # noqa: E402
 
 ROOT = session.ROOT
@@ -83,6 +92,7 @@ TRIES_DIR = GP / '_tries'
 CHAIN = GP / 'chain.json'
 PAUSE = GP / 'PAUSE'
 TITLE = session.FORK_STATES / 'slot01_title/state.p2s'
+TIMELINE_SCRATCH = ROOT / 'build/guided_timeline'     # backfill re-runs (deleted per take once written)
 PORT = ROOT.parent / 'extermination-port'
 LOCK_WAIT = 1800
 REPLAY_TRIES = 3
@@ -125,12 +135,14 @@ def take_dir(name: str) -> Path:
 
 def remove_try(path: Path) -> None:
     """The checked remover: one absolute folder strictly inside build/guided_play/_tries
-    (or a scouting scratch folder under build/guided_scout), no symlink, no wildcard."""
+    (or a scouting scratch folder under build/guided_scout, or a backfill re-run under
+    build/guided_timeline), no symlink, no wildcard."""
     p = Path(path)
     if not p.is_absolute():
         raise ValueError(f'{p}: absolute paths only')
     real = Path(os.path.realpath(p))
-    allowed = [Path(os.path.realpath(TRIES_DIR)), Path(os.path.realpath(ROOT / 'build/guided_scout'))]
+    allowed = [Path(os.path.realpath(TRIES_DIR)), Path(os.path.realpath(ROOT / 'build/guided_scout')),
+               Path(os.path.realpath(TIMELINE_SCRATCH))]
     if p.is_symlink() or not any(a in real.parents for a in allowed) or any('*' in part or '?' in part
                                                                          for part in p.parts):
         raise PermissionError(f'{p}: not a try or scouting folder')
@@ -171,9 +183,10 @@ class GuidedSession(session.ForkSession):
     the run is pad input only."""
 
     def __init__(self, state: Path, take: Path, card: Path | None, mode: str = 'hidden', limiter: bool = False,
-                 **kw):
+                 events: bool = False, **kw):
         assert mode in ('visible', 'hidden', 'replay')
         self.mode, self.take, self.card, self.limiter = mode, take, card, limiter
+        self.events = events                   # arm the timeline's ev table (timeline.EV_SPANS)
         self.tick_times: list[float] = []
         self._pace0 = None
         self.status = None                     # a callable printing the status line
@@ -240,11 +253,21 @@ class GuidedSession(session.ForkSession):
                 time.sleep(0.1)
         self.root = Path(self._inst.info().get('root') or self._inst.scratch / 'root')
         rop.arm(c)                         # halt, tick PC, input log, rows / movie tables
+        if self.events:                    # read inside the emulator per tick: no effect on the game
+            c.call('table_add', name='ev', path='ev.tbl', trigger='tick', spans=tl.EV_SPANS)
         self._ee_cycle = c.call('state').get('ee_cycle')
         self.start_machine = rop.machine(c)
         if self.mode == 'visible':
             rop.show(self.pid)             # once; no later focus stealing
         return self
+
+    def collect_events(self, folder: Path) -> None:
+        """The ev table into `folder` (after rop.disarm)."""
+        if not self.events:
+            return
+        self._client.call('table_remove', name='ev')
+        for name in ('ev.tbl', 'ev.tbl.json'):
+            shutil.copyfile(self.root / name, folder / name)
 
     def write(self, address: int, data: bytes) -> None:
         raise PermissionError(f'the guided run writes no memory (attempted {address:#x})')
@@ -343,8 +366,38 @@ def segment_module():
     return importlib.import_module('segments')
 
 
-def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain: dict, tri: int) -> dict:
-    """One try of a segment into `folder`. Returns its result record."""
+class Diverged(BaseException):
+    """A backfill re-run left the kept take's line (BaseException: no beat's own
+    `except Exception` swallows it)."""
+
+
+def checked_route(threats, s, expected: dict):
+    """threats.GuidedRoute that compares every tick's position with the kept take's
+    (by main-loop counter) and stops at the first difference."""
+    class CheckedRoute(threats.GuidedRoute):
+        def raw_step(self):
+            row = super().raw_step()
+            want = expected.get(row['counter'])
+            if want is not None and any(abs(a - b) > 0.01 for a, b in zip(row['pos'], want)):
+                raise Diverged(f'counter {row["counter"]} (tick {row["counter"] - min(expected)}): '
+                               f'pos {[round(v, 2) for v in row["pos"]]} != kept {[round(v, 2) for v in want]}')
+            return row
+    return CheckedRoute(s)
+
+
+def write_timeline(folder: Path, marks: list, source: str) -> None:
+    """timeline.json from the try's marks and ev table; a failure here never fails a take."""
+    try:
+        doc = tl.build(folder, marks, source, folder / 'ev.tbl', source, segment_module().OBJECTIVES)
+        print(f'[{folder.name}] timeline.json: {len(doc["beats"])} beats, {len(doc["events"])} events', flush=True)
+    except Exception as exc:  # noqa: BLE001
+        print(f'[{folder.name}] timeline.json not written: {type(exc).__name__}: {exc}', flush=True)
+
+
+def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain: dict, tri: int,
+               expected: dict | None = None) -> dict:
+    """One try of a segment into `folder`. Returns its result record. `expected`
+    (counter -> kept position): a backfill re-run, stopped where it leaves the kept take."""
     if not getattr(seg, 'src', None):
         raise ValueError(f'segment {seg.name} has no src: refused (FULL_RUN_PLAN 8.6)')
     state = take_dir(after) / 'end.p2s' if after else TITLE
@@ -360,16 +413,16 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
         print(f'\n*** {name}: the PCSX2 window is about to appear (visible take, 59.94 Hz, sound on) ***\n',
               flush=True)
     t_launch = time.time()
-    with GuidedSession(state, folder, folder / 'card_start.ps2', mode) as s:
+    with GuidedSession(state, folder, folder / 'card_start.ps2', mode, events=True) as s:
         start = dict(s.start_machine, state=str(state.relative_to(ROOT)), state_abs=str(state), after=after,
                      card='card_start.ps2', segment=seg.name, stretch=seg.stretch, src=seg.src, mode=mode,
                      guided=True)
         (folder / 'start.json').write_text(json.dumps(start, indent=1) + '\n')
         sys.path.insert(0, str(Path(__file__).resolve().parent / 'guided_run'))
         threats = importlib.import_module('threats')
-        r = threats.GuidedRoute(s)                 # the threat monitor watches every tick
-        r.begin()
-        info = {'target': ''}
+        r = threats.GuidedRoute(s) if expected is None else checked_route(threats, s, expected)
+        r.begin()                                  # the threat monitor watches every tick
+        info = {'target': '', 'marks': []}         # marks: (beat, counter) where each beat began
         t0 = time.monotonic()
 
         def status():
@@ -392,12 +445,15 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
             result.update(reason='paused')
         except KeyboardInterrupt:
             result.update(reason='interrupted')
+        except Diverged as exc:
+            result.update(reason=f'diverged at {getattr(seg, "at", "?")}: {exc}'[:400], diverged=True)
         except Exception as exc:  # noqa: BLE001  a failed try is a record, not a crash
             result.update(reason=f'at {getattr(seg, "at", "?")}: {type(exc).__name__}: {exc}'[:400])
         print('', flush=True)
         m = r.monitor
         (folder / 'threats.json').write_text(json.dumps(dict(stats=m.stats, min_hp=m.min_hp, events=m.events),
                                                          indent=0) + '\n')
+        result['marks'] = info['marks']
         if result['reason'] in ('paused', 'interrupted'):
             rop.disarm(s._client, s.root, folder)
             return result
@@ -405,6 +461,7 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
         s.to_vsync()
         end = rop.machine(s._client)
         rop.disarm(s._client, s.root, folder)
+        s.collect_events(folder)
         s._client.call('state_save', path='end.p2s', exact=True, timeout=300)
         shutil.copyfile(s.root / 'end.p2s', folder / 'end.p2s')
         shutil.copyfile(s.card_path(), folder / 'card_end.ps2')
@@ -424,6 +481,8 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
           f'hp {p["hp"]} inf {p["inf"]} charge {p["charge"]} area {p["area"]} tags {p["tags"]}', flush=True)
     if result['ok']:
         rop.write_rec(folder, '')
+    write_timeline(folder, info['marks'], 'live')
+    result['end'] = end
     return result
 
 
@@ -481,6 +540,12 @@ def take(args) -> int:
         if args.dry:
             chain['tries'][-1]['reason'] = f'dry run (hidden, deleted): {rec["reason"]}'
             save_chain(chain)
+            if (folder / 'timeline.json').exists():
+                for b in json.loads((folder / 'timeline.json').read_text())['beats']:
+                    print(f'  {tl.clock(b["start_vsync"] / TICK_HZ):>7}  {b["objective"]} ({b["beat"]})')
+            if args.compare_with and (folder / 'input.log').exists():
+                print(f'{name}: inputs against {args.compare_with}: '
+                      f'{json.dumps(same_inputs(take_dir(args.compare_with), folder))}', flush=True)
             remove_try(folder)
             if not any(tries_root.iterdir()):
                 tries_root.rmdir()
@@ -508,6 +573,130 @@ def take(args) -> int:
         print(f'{name}: try {n} not kept ({rec["reason"]}{"" if exact or not res["ok"] else ", replay differs"})',
               flush=True)
     return 1
+
+
+def same_inputs(kept: Path, other: Path) -> dict:
+    """The pad logs of two takes: every record (vsync, tick, pad) and every byte."""
+    a, b = (t / 'input.log' for t in (kept, other))
+    ra, rb = rop.records(kept), rop.records(other)
+    return dict(records=len(ra), records_equal=ra == rb, bytes_equal=a.read_bytes() == b.read_bytes())
+
+
+def kept_variant(chain: dict, name: str) -> int:
+    """The beats() variant the kept try played (its chain.json try record)."""
+    recs = [t for t in chain['tries'] if t['take'] == name and t.get('exact')
+            and not str(t.get('reason', '')).startswith('dry')]
+    m = re.match(r'variant (\d+)', recs[-1].get('varied', '')) if recs else None
+    return int(m.group(1)) if m else 0
+
+
+def backfill_one(chain: dict, name: str) -> dict:
+    """A kept take's segment played again from its start state, hidden, into
+    build/guided_timeline/<take> (the take's own code path, record_try), stopped at the
+    first tick whose position leaves the kept take. Its pad log identical to the kept
+    input.log: the beat marks are the kept take's (source 'rerun'). Else the marks
+    before the divergence stand and the rest are derived offline (timeline.py), and
+    the events come from a replay of the kept pad log. Only timeline.json is added
+    to the kept take."""
+    t = take_dir(name)
+    start = json.loads((t / 'start.json').read_text())
+    seg = segment_module().SEGMENTS[start['segment']]
+    seg.attempt = kept_variant(chain, name)
+    rows = tl._table(t / 'rows.tbl')
+    expected = {struct.unpack('<I', r['counter'].tobytes())[0]: struct.unpack('<3f', r['pos'].tobytes())
+                for r in rows}
+    folder = guard(TIMELINE_SCRATCH / name)
+    if folder.exists():
+        remove_try(folder)
+    TIMELINE_SCRATCH.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    res = record_try(name, seg, start.get('after'), 'hidden', folder, chain, 0, expected=expected)
+    proof = dict(variant=seg.attempt, seconds=round(time.time() - t0, 1), reason=res['reason'])
+    if (folder / 'input.log').exists():
+        proof.update(same_inputs(t, folder))
+    end = json.loads((t / 'end.json').read_text())
+    got = res.get('end') or {}
+    proof['end_machine_equal'] = got.get('hashes') == end['hashes'] and got.get('ee_cycle') == end['ee_cycle']
+    marks = res.get('marks') or []
+    objectives = segment_module().OBJECTIVES
+    if proof.get('records_equal') and proof['end_machine_equal'] and not res.get('diverged'):
+        tl.build(t, marks, 'rerun', folder / 'ev.tbl', 'rerun', objectives, extra=dict(proof=proof))
+        proof['result'] = 'rerun'
+    else:
+        # every recorded mark began before the divergence (the re-run stops there): those
+        # starts are the kept take's; the beats after the last mark are derived offline
+        ev = replay_events(t)
+        planned = segment_beats(seg)
+        last = marks[-1][0] if marks else None
+        rest = planned[planned.index(last) + 1:] if last in planned else planned[len(marks):]
+        tk = tl.take_ticks(t)
+        beats = tl.beats_from_marks(tk, marks, objectives, 'rerun') if marks else []
+        beats = tl.derive_rest(tk, beats, rest, objectives, tl.pickups(tk, ev))
+        tl.build(t, None, 'rerun+derived' if marks else 'derived', ev, 'replay', objectives,
+                 extra=dict(proof=proof), beats=beats)
+        proof['result'] = 'derived'
+    remove_try(folder)
+    print(f'[{name}] timeline.json: {proof["result"]} ({json.dumps(proof)})', flush=True)
+    return proof
+
+
+def segment_beats(seg) -> list:
+    """The beat names a beats() segment plays (its variant), else []."""
+    import inspect
+    cv = inspect.getclosurevars(seg._run).nonlocals if seg._run.__name__ == 'run' else {}
+    variants = cv.get('variants') or ()
+    return list(variants[min(seg.attempt, len(variants) - 1)]) if variants else []
+
+
+def replay_events(take: Path) -> Path:
+    """The kept pad log replayed (hidden, exact) with the ev table; the table's path."""
+    out = guard(TIMELINE_SCRATCH / f'{take.name}_replay')
+    if out.exists():
+        remove_try(out)
+    out.mkdir(parents=True)
+    start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
+    card = take / 'card_start.ps2'
+    with GuidedSession(Path(start['state_abs']), out, card if card.exists() else None, 'replay', events=True) as s:
+        c = s._client
+        c.call('input_timeline', entries=timeline(rop.records(take), start['vsync']), index='vsync', mode='replace')
+        c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
+        got = rop.machine(c)
+        rop.disarm(c, s.root, out)
+        s.collect_events(out)
+    if got['hashes'] != end['hashes']:
+        print(f'[{take.name}] the events replay does not end on the kept machine', flush=True)
+    keep = guard(TIMELINE_SCRATCH / f'{take.name}_ev.tbl')
+    shutil.copyfile(out / 'ev.tbl', keep)
+    shutil.copyfile(out / 'ev.tbl.json', keep.with_name(keep.name + '.json'))
+    remove_try(out)
+    return keep
+
+
+def backfill(args) -> int:
+    """timeline.json for kept takes that have none (FULL_RUN_PLAN 8.8), one at a time, hidden."""
+    chain = load_chain()
+    names = args.takes or [t['name'] for t in chain['takes']]
+    log = TIMELINE_SCRATCH / 'backfill.jsonl'
+    for name in names:
+        if PAUSE.exists():
+            print('paused (build/guided_play/PAUSE)')
+            return 2
+        if (take_dir(name) / 'timeline.json').exists() and not args.force:
+            print(f'[{name}] has a timeline.json: skipped')
+            continue
+        proof = backfill_one(chain, name)
+        TIMELINE_SCRATCH.mkdir(parents=True, exist_ok=True)
+        with log.open('a') as f:
+            f.write(json.dumps(dict(take=name, **proof)) + '\n')
+    return 0
+
+
+def timeline_cmd(args) -> int:
+    return tl.show(args.take, not args.beats_only)
+
+
+def chapters_cmd(args) -> int:
+    return tl.print_chapters(args.all)
 
 
 def resume(args) -> int:
@@ -681,12 +870,13 @@ def main() -> int:
     p.add_argument('--tries', type=int, default=3)
     p.add_argument('--pause-after-take', action='store_true')
     p.add_argument('--dry', action='store_true', help='a hidden rehearsal: not verified, not kept, deleted')
+    p.add_argument('--compare-with', help='with --dry: compare its pad log with this kept take\'s')
     p.set_defaults(run=take)
     p = sub.add_parser('resume')
     p.add_argument('--hidden', action='store_true')
     p.add_argument('--tries', type=int, default=3)
     p.add_argument('--pause-after-take', action='store_true')
-    p.set_defaults(run=resume, after=None, dry=False)
+    p.set_defaults(run=resume, after=None, dry=False, compare_with=None)
     p = sub.add_parser('verify')
     p.add_argument('take')
     p.add_argument('--shift', type=int, default=SHIFT)
@@ -698,6 +888,17 @@ def main() -> int:
     p.add_argument('take')
     p.set_defaults(run=fork)
     sub.add_parser('list').set_defaults(run=listing)
+    p = sub.add_parser('timeline', help="a take's beats and events with times (timeline.json)")
+    p.add_argument('take')
+    p.add_argument('--beats-only', action='store_true')
+    p.set_defaults(run=timeline_cmd)
+    p = sub.add_parser('chapters', help='YouTube-style chapter timestamps over the kept chain')
+    p.add_argument('--all', action='store_true', help='every event kind')
+    p.set_defaults(run=chapters_cmd)
+    p = sub.add_parser('backfill', help='timeline.json for kept takes (re-run, hidden)')
+    p.add_argument('takes', nargs='*')
+    p.add_argument('--force', action='store_true', help='rewrite an existing timeline.json')
+    p.set_defaults(run=backfill)
     p = sub.add_parser('probe')
     p.add_argument('--seconds', type=float, default=120)
     p.add_argument('--hidden', action='store_true')

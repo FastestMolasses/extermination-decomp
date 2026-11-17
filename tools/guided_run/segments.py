@@ -78,11 +78,14 @@ def title_to_new_game(r, info, budget=None):
 
 
 def s01_run(seg, r, info):
+    mark(r, info, '_title')
     title_to_new_game(r, info)
     info['target'] = 'the New Game movie and the AREA11 opening (the movie plays inside one tick)'
+    mark(r, info, '_opening')
     r.until(rc.cutscene, 4000)
     r.until(rc.in_control, 8000)
     info['target'] = 'first control'
+    mark(r, info, '_first_control')
     r.idle(30)
 
 
@@ -148,6 +151,7 @@ def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
         seg.varied = f'variant {min(seg.attempt, len(variants) - 1)}: ' + ','.join(names)
         if lead_in:
             info['target'] = f'{lead_in} idle ticks'
+            mark(r, info, '_lead_in')
             r.idle(lead_in)
         for n in names:
             info['target'] = n
@@ -157,12 +161,20 @@ def beats(*variants, lead_in=0, guard=None, heal_below=50.0):
             sampler = rc.Sampler(r.s)
             r.sampler, r.now = sampler, (lambda sm=sampler: rc.decode(sm.raw()))
             r.rows = [dict(r.now(), f=r.frame_index)]
+            mark(r, info, n)
             if guard is not None and hasattr(r, 'guarded'):
                 with r.guarded(heal_below=heal_below, allow=guard):
                     table[n](r)
             else:
                 table[n](r)
     return run
+
+
+def mark(r, info, beat: str) -> None:
+    """The timeline (timeline.py): a beat starts at the main-loop counter of the
+    route's newest row. It reads nothing and sends nothing, so the take's pad is
+    the same with or without it."""
+    info.setdefault('marks', []).append((beat, r.rows[-1]['counter']))
 
 
 def settle_beat(r):
@@ -4116,6 +4128,185 @@ def area_done(area_hex: str, what: str):
         ok = row['area'][:2] == area_hex and rc.in_control(row)
         return ok, what if ok else f'not at {what}: {rc.summary(row)}'
     return done
+
+
+# The timeline's objectives (timeline.py; FULL_RUN_PLAN 8.8): beat name -> one plain line, the
+# caption a viewer reads while the beat plays. Every new beat gets a line here (a missing one
+# falls back to a readable form of its name). Plain words: no addresses, no code.
+OBJECTIVES = {
+    '_title': 'Start a New Game', '_opening': 'Watch the opening', '_first_control': 'Take control',
+    '_lead_in': 'Wait for control', '_settle': 'Steady the footing',
+    # S02 AREA11
+    '01_battery': 'Take the battery', '02_elevator_refusal': 'Try the elevator: no power',
+    '03_panel_power': 'Power the panel with the battery', '04_elevator_ride': 'Ride the elevator down',
+    '05_boxes': 'Get past the boxes', 'br_00_ledge_ammo': 'Grab the ammunition on the ledge',
+    '06_hill_slide': 'Slide down the hill', 'br_01_map_item': 'Pick up the map',
+    '07_truck_preview': 'Look over the truck', '08_truck_crossing': 'Cross by the truck',
+    '10_cage_roof_roger': 'Climb onto the cage roof: Roger', '11_crevice_prompt': 'Walk to the crevice',
+    'br_11_plateau_ladder_up': 'Climb the plateau ladder', 'br_12_tower_ammo': 'Grab the ammunition by the tower',
+    'br_13_plateau_ladder_down': 'Climb back down the ladder',
+    '_plateau_to_crevice': 'Cross the plateau to the crevice',
+    '12_crevice_jump': 'Jump the crevice', '13_east_tower': 'Head for the east tower',
+    '14_roger_encounter': 'Meet Roger', '15_level_exit': 'Leave the rear of the compound',
+    # S03 AREA01
+    'a01_s0_npc_first_talk': 'Talk to the survivor', 'a01_s2_control_room_items': 'Take the control room items',
+    'a01_s5_duct': 'Search the duct', '_a01_out': 'Leave the control room',
+    'a01_00_train_room': 'Cross the train room',
+    'a01_01_tunnel': 'Into the tunnel', 'a01_s1_sentry_doc': 'Pick up the document by the sentry',
+    'a01_02_shaft_landing': 'Down to the shaft landing', 'a01_03_shaft_locked': 'The shaft is locked',
+    'a01_04_return_north': 'Head back north', 'a01_05_npc_bridge_talk': 'Talk to the survivor at the bridge',
+    'a01_06_return_south': 'Head back south', 'a01_07_level_exit': 'Leave Section B',
+    # S04 AREA00
+    'a00_00_descend': 'Climb down into Section A', 'a00_01_door51_locked': 'Door 51 is locked',
+    'a00_02_south_route': 'Take the south route', 'a00_03_padlock': 'Break the padlock',
+    '_a00_cage_door': 'Get to the cage door', 'a00_04_cage_terminal': 'Use the cage terminal',
+    'a00_05_ferry_deck': 'Onto the ferry deck', 'a00_06_cab_roof': 'Climb onto the cab roof',
+    'a00_07_duct_to_ne_room': 'Crawl the duct to the north-east room', 'a00_08_switch': 'Throw the switch',
+    'a00_09_ne_room_out': 'Leave the north-east room', 'a00_10_progression_exit': 'Leave Section A',
+    # S05 AREA01 -> AREA02
+    'a01r_00_to_train_room': 'Back to the train room', 'a01r_01_event': 'The survivor\'s event',
+    'a01r_s0_pickup': 'Take the pickup', 'a01r_02_bridge': 'Cross the bridge', 'a01r_03_door16': 'Through door 16',
+    'a02_s0_mts_bed': 'Use the MTS bed', 'a02_00_duct': 'Crawl through the duct', 'a02_01_switch': 'Throw the switch',
+    'a02_02_ladder_escape': 'Escape up the ladder', 'a02_03_over_wreck': 'Climb over the wreck',
+    '_a02_tag5': 'Find dog tag 5', '_a02_panel': 'Clear the bugs and use the panel',
+    'a02_05_progression_exit': 'Leave Section C',
+    # S06 AREA04
+    'a04_00_door45_event': 'Door 45', 'a04_01_door40': 'Through door 40', 'a04_s2_pickup': 'Take the pickup',
+    'a04_02_console': 'Use the console', 'a04_03_back_to_hall': 'Back to the hall',
+    'a04_04_conveyor': 'Ride the conveyor',
+    'a04_05_progression_exit': 'Leave the storage',
+    # S07 AREA22 -> AREA01 -> AREA06
+    'a22_00_door7': 'Through door 7', 'a22_01_corridor': 'Down the corridor',
+    'a22_02_progression_exit': 'Leave the corridor',
+    'a01u_00_gap_jump': 'Jump the gap', 'a01u_01_catwalk_event': 'Cross the catwalk',
+    'a01u_02_progression_exit': 'On to the control tower',
+    # S08 AREA06
+    'a06_00_beam': 'Cross the beam', 'a06_01_crate_door2': 'The crate, then door 2',
+    '_a06_crate_south_door2': 'The crate, the south corridor (dog tag 4), door 2',
+    'a06_02_keypad': 'Open the keypad door', '_a06_booster': 'Take booster A',
+    'a06_03_room_out': 'Leave the keypad room',
+    '_a06b_jump': 'Clear the bugs and make the jump', 'a06b_01_door1': 'Through door 1',
+    # S09 storage boss
+    'a01v_00_catwalk_east': 'East along the catwalk', 'a01v_01_gap_jump': 'Jump the gap',
+    'a01v_02_door18': 'Through door 18',
+    'a22b_00_to_door7': 'To door 7', 'a22b_01_door6': 'Through door 6', '_a04b_door45': 'Open door 45',
+    'a04b_01_npc': 'Talk to the survivor', '_a04b_shotgun': 'Take and fit the shotgun unit',
+    '_a04b_room_items': 'Take the zoom scope and shells', 'a04b_02_door45_out': 'Back out through door 45',
+    '_a04b_reader': 'Use the card reader', '_a04b_fight': 'Fight the storage boss',
+    '_a04b_drop': 'Take dog tag 1, ride the lift',
+    # S10 AREA13
+    'a13_00_door8': 'Through door 8', 'a13_01_door14': 'Through door 14', 'a13_02_door17': 'Through door 17',
+    'a13_03_item27': 'Take the crowbar', '_a13_recharger': 'Recharge at the recharger',
+    '_a13_to_machine_tag12': 'Over the roof to the machine: dog tag 12', 'a13c_02_battery': 'Fit the battery',
+    'a13c_03_blast': 'Set off the blast', '_a13_cure_napalm': 'Cure the infection, take the napalm',
+    'a13c_05_boom': 'The explosion', 'a13c_06_south': 'Head south', '_a13_flamethrower': 'Take the flamethrower unit',
+    'a13d_00_stair': 'Up the stairs', 'a13d_01_ladder405': 'Climb the ladder', 'a13d_02_block890': 'Over the block',
+    'a13d_03_jump': 'Make the jump', 'a13d_04_ladder426': 'Climb the next ladder',
+    'a13d_05_ladder432': 'Climb the third ladder',
+    'a13d_06_door20': 'Through door 20', 'a13d_07_hatch63': 'Down the hatch',
+    'a19b_00_arrival': 'Arrive at the filtration plant',
+    # S11 AREA19
+    'a19b_01_ledge': 'Along the ledge', 'a19b_02_ladder1023': 'Climb the ladder',
+    'a19c_00_bar840': 'Hand over hand along the bar',
+    'a19c_01_bar841': 'Along the next bar', 'a19c_02_use7': 'Use the valve', 'a19c_03_slide': 'Slide down',
+    'a19c_04_walkway': 'Along the walkway', 'a19c_05_door27': 'Through door 27',
+    '_a19c_ladder959_g14': 'Take recovery A, climb the ladder', 'a19c_07_door52': 'Through door 52',
+    # S12 AREA19 -> AREA15
+    '_a19d_owners': 'Look around', 'a19d_00_beastA': 'Get past the first beast',
+    'a19d_01_ceiling': 'Along the ceiling',
+    'a19d_02_lockB': 'Open the second lock', 'a19d_03_beastB': 'Get past the second beast',
+    '_a19d_alcove': 'Into the alcove',
+    'a19d_05_valve37': 'Turn the valve', 'a19d_06_g3': 'Take the pickup', 'a19d_07_cage': 'Through the cage',
+    'a19d_08_west': 'Head west', 'a19d_09_westdeck': 'Onto the west deck', 'a19d_10_area82E050': 'Cross the area',
+    'a19d_11_bar858': 'Along the bar', 'a19d_12_post': 'Past the post', 'a19d_13_bar1195': 'Along the long bar',
+    'a19d_14_roof': 'Over the roof', 'a19d_15_deckB': 'Onto the lower deck', 'a19d_16_ladder694': 'Climb the ladder',
+    'a19d_17_seal_far': 'To the seal', 'a19d_18_seal': 'Open the seal', 'a19d_19_flights': 'Up the stair tower',
+    'a19d_20_door50': 'Through door 50 into B Wing',
+    # S13 AREA15
+    'a15_00_door14': 'Through door 14', 'a15_01_door51': 'Through door 51', 'a15b_00_event': 'The B Wing event',
+    'a15b_01_return': 'Head back', 'a15b_02_scripts': 'The scenes play', 'a15b_03_bed': 'Use the bed',
+    'a15b_04_door14': 'Back through door 14',
+    # S14 AREA19 -> AREA03
+    'a19e_00_hall': 'Through the hall', 'a19e_01_ceiling': 'Along the ceiling', 'a19e_02_truck': 'Open the truck',
+    'a19e_03_battery': 'Take the battery', 'a19e_04_tower': 'Up the tower', 'a19e_05_down': 'Back down',
+    'a19e_06_panel24': 'Use the panel', 'a19e_07_door25': 'Through door 25 to Section D',
+    # S15 AREA03
+    'a03_00_elevator': 'Ride the elevator', 'a03b_00_door13': 'Through door 13',
+    'a03b_01_duct_west': 'West through the duct',
+    'a03b_02_duct_east': 'East through the duct', '_a03b_item2a': 'Take the metal plate',
+    '_a03b_tag3': 'Find dog tag 3',
+    'a03b_04_back': 'Head back', 'a03b_05_slider': 'Through the sliding door', 'a03b_06_lift': 'Ride the lift',
+    # S16 AREA08
+    '_a08_booster': 'Use booster A', 'a08_00_door17': 'Through door 17', '_a08_boxes': 'Break the boxes',
+    '_a08_switch': 'Throw the switch', '_a08_slider': 'Through the sliding door', '_a08_ceiling': 'Along the ceiling',
+    'a08_05_terminal': 'Use the terminal', '_a08_recharger': 'Recharge', '_a08_back': 'Head back to the lift',
+    # S17 AREA03 -> AREA04
+    'a03c_00_slider': 'Through the sliding door', '_a03c_duct': 'Through the duct',
+    '_a03d_seal': 'Fight past the leapers to the seal',
+    '_a03d_door24': 'Through door 24 to the storage',
+    # S18 AREA04
+    'a04d_00_event': 'The storage event', '_a04d_door73': 'Through door 73',
+    'a04d_02_lift': 'Ride the lift to the LV1 lab',
+    # S19 AREA07
+    'a07b_00_switch': 'Throw the switch', 'a07b_01_sub2': 'Into the security corridor',
+    'a07b_02_duct': 'Through the duct',
+    'a07b_03_sub3': 'Into the restricted area', 'a07b_04_terminal': 'Use the terminal',
+    '_a07b_back_door11': 'Back through door 11',
+    '_a07_vaccine': 'Take the MTS vaccine', '_a07b_duct_back': 'Back through the duct', '_a07_bed': 'Use the bed',
+    'a07b_07_lift': 'Ride the lift back',
+    # S20 B1
+    'a04e_00_hall': 'Into the hall', '_b1_console69': 'Use the first console',
+    '_b1_console37': 'Use the second console',
+    '_b1_lift_pillar': 'Ride the lift pillar', '_b1_crate39': 'Push the crate', '_b1_boxes': 'Over the boxes',
+    '_b1_jump': 'Make the jump', '_b1_door44': 'Through door 44',
+    # S21 AREA03 -> AREA19
+    '_a03e_heal': 'Heal up', '_a03e_passage': 'Through the passage', '_a03e_tag13': 'Crawl the duct for dog tag 13',
+    '_a03e_door26': 'Through door 26', '_a03e_door25': 'Past the leapers to door 25',
+    '_a03f_sub0': 'Across Section D',
+    '_a03f_lift': 'Ride the lift up', '_a19f_ladder694': 'To the stair tower ladder',
+    '_a19f_tower53': 'Up the stair tower: take the Beta card',
+    # S22 AREA15
+    '_a15c_door50': 'Through door 50 into B Wing', '_a15c_cindy': 'Meet Cindy in the infirmary',
+    '_a15c_recA': 'Take recovery A from the shelf', '_a15c_vaccine': 'Take the MTS vaccine',
+    '_a15c_door14': 'Back through door 14',
+    '_a15d_items': 'Break the boxes on the roof: dog tag 9', '_a15d_door9': 'Through door 9',
+    '_a15e_door50': 'Back down to door 50', '_a15e_bed': 'Use the infirmary bed',
+    '_a15e_door14': 'Back through door 14',
+    # S23
+    'a19e_s0_down694': 'Down the ladder', '_g24_door25': 'Across the deck to door 25',
+    '_g25_lift_down': 'Ride the lift down',
+    '_g25_door13': 'Through door 13', '_g25_door24': 'Through door 24 into the storage',
+    '_g25_jump_north': 'Jump north',
+    '_g25_strip': 'Along the strip', '_g25_machine': 'Past the machine', '_g25_east': 'East on the upper level',
+    '_g25_lift57': 'Ride the lift up to the Front of Compound', '_g26_doors': 'Through doors 8, 14 and 17',
+    '_g26_hatch62': 'Down the tool shed hatch', 'a13_05_shaft': 'Down the shaft', 'a19_00_duct': 'Through the duct',
+    '_g27_pickup_g2': 'Take the pickup', '_g27_reader21': 'Use the Beta card at the reader',
+    '_g27_door22': 'Through door 22',
+    '_g28_creature_peek': 'Shoot the creature from cover', '_g27_items': 'Take missile launcher B and battery 24',
+    # S24
+    '_g28_door22_back': 'Back through door 22', '_g28_duct_back': 'Back through the duct',
+    'a13b_00_ladder_up': 'Climb the ladder',
+    'a13b_01_door17': 'Through door 17', '_g28_button15': 'Press the button', 'a13b_03_door8': 'Through door 8',
+    '_g28_lift10': 'Ride the lift down to the storage', '_g29_door43': 'Through door 43',
+    '_g29_door8': 'Through door 8 to Section B',
+    # S25
+    '_g31_door14': 'Through door 14', '_g31_ladder': 'Climb the ladder', '_g31_reader9': 'Use the card reader',
+    '_g31_door10': 'Through door 10', '_g31_items': 'Take booster B and the shells',
+    '_g31_back': 'Through door 6 to the storage',
+    '_g32_conveyor': 'Ride the conveyor', '_g33_seal': 'Open the seal', '_g33_door22': 'Through door 22',
+    '_g34_bridge': 'Lower the drawbridge and cross', '_g34_tunnel': 'Through the tunnel to Section A',
+    # S26
+    '_g35_strip': 'Across to the strip', '_g35_quad': 'Into the arena: the boss wakes',
+    '_g36_fight': 'Fight the Section A boss',
+    '_g37_reader': 'Use the Beta card at the reader', '_g37_item26': 'Take the train key',
+    '_g37_back': 'Back over the strip',
+    '_g38_go': 'Use the train key: ride the train',
+    # S27 / S28 AREA14
+    'k01_03_item19': 'Climb to the bench: take the climbing spikes',
+    '_g39_tag2': 'Take dog tag 2 at the foot of the ice wall',
+    '_g40_face': 'Climb the ice wall', '_g40_booster': 'Use booster A, take recovery A',
+    '_g41_plateau': 'Take recovery A from the box', '_g41_plane': 'Climb into the plane',
+}
 
 
 SEGMENTS = {

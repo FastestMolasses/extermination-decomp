@@ -701,7 +701,8 @@ the `after` links of `start.json` and plays it tick for tick (rand and clock col
   name the kept chain only).
 - Kept takes: `build/guided_play/g01_title_newgame`, `g02_area11`, ... (`g` + two digits +
   stretch slug); `start.json` `after` names the previous kept take; the first take's `after` is
-  null and its state is the title state.
+  null and its state is the title state. Each also holds `timeline.json` (its beats, events and
+  times, 8.8) and, from the TIMELINE lane on, `ev.tbl` (the per-tick items and vitals).
 - Failed tries: `build/guided_play/_tries/<take>/try01`, `try02`, ... each a complete take
   folder while it exists (useful for looking at why it failed). **The recording lane deletes a
   stretch's `_tries/<take>/` once that stretch's kept take is verified exact, and the whole
@@ -792,6 +793,56 @@ stretch to the emulator's uncapped speed (the checks run at about 3.5x real time
    driver takes the lock again for each take and waits for it like any job. While the run is
    paused, between takes, or waiting, capture lanes take the lock normally; the guided run never
    stops a session it did not start.
+
+### 8.8 The timeline: beats, events and chapters for the video (lane TIMELINE, 2026-11-16)
+
+The user will publish the finished run as a video with captions of what Claude is trying and
+chapter timestamps (user, 2026-11-16). Every take therefore carries `timeline.json`
+(`tools/guided_run/timeline.py`, format `guided-timeline/1`):
+
+- **Beats:** `{beat, objective, start_tick, end_tick, start_vsync, end_vsync, source}` in run
+  order. The segment marks where each beat began (`segments.mark`: the main-loop counter of the
+  route's newest row, which it already holds: nothing is read or sent, so the pad is the same);
+  the counter maps to the take's tick. `objective` is the caption: `segments.OBJECTIVES` (beat
+  -> one plain line; **every new beat gets a line**), else a readable form of the beat name.
+- **Events:** `{tick, vsync, kind, label, source}`: `location` (an area / sub change that holds
+  30 ticks, named by section 1's guide names, `AREA nn sub n` otherwise), `pickup` (key items,
+  weapons and parts, dog tags, Roger's knife), `use` (a key item spent), `supply` (ammunition,
+  healing items), `heal` (health up 20 or more, or a healing item used), `movie` (movie.tbl),
+  `scene` (the selector set outside a load for 12 s or more; a door's own stretch is about
+  8.7 s), `fight` (start and end of a fight beat, `timeline.FIGHTS`), `save` (the take's card
+  changed; tick unknown, so derived). Pickups, uses and heals come from the take's `ev.tbl`, a
+  per-tick fork table (C64 items and pools, health, infection) armed beside rows.tbl: read
+  inside the emulator, no effect on the game.
+- **Ticks:** `tick` is the take's game-tick index (rows.tbl's row; take.rec's tick rows, its M
+  rows not counted); threats.json's `t` is `tick + 3`. Time is `vsync / 59.94` (a movie or a
+  load runs many vsyncs inside one tick).
+- **Sources:** `live` (a new take), `rerun` (backfill: the kept take's segment played again from
+  its start state through the same `record_try` path, hidden, stopped at the first tick whose
+  position leaves the kept take; kept only when its whole input.log is byte-identical and its
+  last vsync's machine hashes and EE cycle equal the kept end.json), `derived` (the beats after a
+  re-run's divergence: a passage beat (door, lift, ladder, ...) ends at the next area / sub /
+  entry change, the others split the rest evenly; their events then come from a `replay` of the
+  kept pad log), `take` (locations, movies, scenes from the take's own tables).
+
+Commands: `record_guided_run.py timeline gNN` (beats and events, take time and chain time),
+`chapters` (YouTube-style list over the kept chain, first chapter 0:00, chapters at least 10 s
+apart, scenes only from 20 s, a movie and a scene of one beat merged, `*` = derived time),
+`backfill [gNN ...]` (kept takes without a timeline.json; only that file is added to a kept
+take; scratch in `build/guided_timeline/`, removed per take), `take ... --dry --compare-with
+gNN` (a rehearsal's pad log against a kept take's); `timeline.py refresh` re-derives the
+take-table events of every timeline.json offline after a rule in timeline.py changes (beats and
+ev-table events stay). New takes write `timeline.json` and `ev.tbl` themselves. The caption and
+subtitle renderer comes after the run (user: the video is made once the run is finished in the
+port).
+
+**Backfill (2026-11-16): 38 of 39 kept takes are exact re-runs** (input.log byte-identical, the
+last vsync's machine hashes and EE cycle equal end.json; 1.3 h hidden): g01..g07, g09..g40.
+**g08 is derived:** its re-run left the kept line at tick 1039 inside `_a06_crate_south_door2`
+(a 0.05 difference in z: a shared helper changed after g08 was kept); `a06_00_beam` is exact,
+the six later beats are derived (anchored on the dog tag 4 / booster A pickups and the area
+changes), and its events come from an exact replay of the kept pad log. The chain so far is
+1:59:52 at 59.94 Hz, about 110 chapters.
 
 ## 9. What the recording lane does first
 

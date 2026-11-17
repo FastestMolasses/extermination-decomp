@@ -37,6 +37,10 @@ verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDO
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
 `.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g40 (GUIDED-17: S27 (2), (3) and S28 (1) kept as g38..g40: dog tag 2 by one Cross where the walk stops (the old tries timed out waiting for idle clip 0; outdoors the player plays the cold clip 20), the face, booster A g[2] used (100 / 66), recovery A g[4] / g[6], then the plane: the pit is fenced by 0x53 walls and the panel 1531 is 0x50 (never solid), but the hull walls (0x51) stop at the cabin floor (y 705), a 15-unit ledge from the ground, so a ledge climb into the cabin and the cargo ramp reach 00190F20's XZ quad: AREA18 entry 0 at 100 / 66, FULL_RUN_PLAN section 25; next S28 (2): item 0x28 in AREA18 (Gunners, bugs; survey in section 25), back to AREA14 entry 1, S29; GUIDED-16 / -15: sections 24 / 23); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
+Guided-run timeline (lane TIMELINE, FULL_RUN_PLAN 8.8): every take writes `timeline.json` (beats with
+ticks and a plain objective each, events: places, pickups, movies, scenes, fights) for the video's
+captions and chapters; g01..g40 backfilled (38 exact re-runs, g08 derived);
+`record_guided_run.py timeline gNN` / `chapters`.
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
 take checks without the render path.
 
