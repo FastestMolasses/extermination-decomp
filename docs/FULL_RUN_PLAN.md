@@ -3506,3 +3506,26 @@ and flag 0x31 = 0xFF. Then booster A g[9] by the pit ladder if cheap, back up (e
 switch), the corridor, sub 1's [0] to sub 0 entry 1, launcher C at the slider [3] (columns built after the event have
 no child, C), sub 0's [7] to AREA06 entry 3 (D_00810845 bit 4). Split it into segments at the bed room, the booth, and
 sub 0.
+
+## 44. Lane GUIDED-42 (2026-11-17): S35 (3) registered and recorded (s35c / g63_area16_recharge); S35 (4) the booth
+
+Marks as section 3 (**C** code, **M** measured).
+
+**S35 (3), the recharger (M).** GUIDED-41's way (section 43) as two beats: `_g65_bedroom` (the entry corridor west
+to (121, 281), the slider [1] from (120, 276) facing -z, the stairs (110, 250) (98, 233) (60, 233) (35, 232), south along
+x 35, east along z 157 to (122, 156), door [3] from (125.5, 155.5) facing +x) and `_g65_recharge` (to (153, 195), the
+recharger [6] from (155, 209.5) facing +z, one Use, the prompt's Yes, its program (about 13 s): charge 0 -> 48; back to
+(145, 160) and door [3] out from (138.1, 155.5) facing -x: sub 1 entry 6 (116.8, 123.5, 160.5)). The database page
+0x69 did not open on this line (it is on the y-200 level). One step-list scout (`g64_steps`, g65_a) and the straight
+scout (`scout g65_s35c --save`, script `g61_run`, arg `_g65_bedroom,_g65_recharge|rock,heal`) from g62's `end.p2s`:
+no hit, no creature met.
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s35c_area16_recharge` (`g63_area16_recharge`) | `_g65_bedroom`, `_g65_recharge` | about 3,160 ticks, no hit | AREA16 sub 1 entry 6 (116.8, 123.5, 160.5), 50 / 44, charge 48 |
+
+**Recorded.** g63_area16_recharge kept: the dry run (`--tries 1`) reached its end in 3,163 ticks, the take kept try 1,
+3,163 ticks (0:52), replay exact at vsync 3163 (canonical blocks, shift -1), `verify` exact. End: AREA16 sub 1 entry 6
+(116.8, 123.5, 160.5), 50 / 44, charge 48, recovery B 1, tags 13, shells 7, napalm 4; chain 62 takes, g63 starts at
+2:33:45. The recharger's program is a scene event: `timeline.SCENES` ('g63_area16_recharge', 0) 'The bed room charger
+refills the battery'.

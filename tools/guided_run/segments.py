@@ -6156,6 +6156,54 @@ EXTRA_BEATS.update({'_g64_panel': lambda r: g64_panel(r), '_g64_room': lambda r:
 # [1]: sub 1 entry 0.
 S35B = ('_g64_panel', '_g64_room', '_g64_west')
 
+# -- S35 (3) (GUIDED-42, FULL_RUN_PLAN 44): AREA16 sub 1 entry 0 -> the slider [1], the west stairs down to the bed
+# room's level (y 123.5), the hinged door [3] (001BC350), the recharger [6] (charge 0 -> 48, the prompt's Yes), back
+# out through door [3]. The way measured by GUIDED-41 (FULL_RUN_PLAN 43) and scouted straight (scouts g65_a..).
+def g65_bedroom(r):
+    """Sub 1 entry 0 (228.4, 200, 325.5) west along the entry corridor to (121, 281); the slider [1] from (120, 276)
+    facing -z (room move to the south room (120, 256.5)); west down the stairs (x 98 -> 60 at z 233, the landing (35,
+    232)), south along x 35, east along z 157 to (122, 156); door [3] from (125.5, 155.5) facing +x: the bed room."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(200, 326), (130, 325), (121, 295), (121, 281)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the slider [1] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.l18_door(r, 120.0, 276.0, math.pi, '1001')
+        how = rc.a04_go(r, [(110, 250), (98, 233), (60, 233), (35, 232), (35, 180), (35, 157), (100, 157),
+                            (122, 156)], tol=1.0, limit=300)
+    if how != 'ok' or r.rows[-1]['pos'][1] > 130:
+        raise RuntimeError('door [3] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.l18_door(r, 125.5, 155.5, math.pi / 2, '1001')
+    if r.rows[-1]['pos'][0] < 138:
+        raise RuntimeError('not in the bed room: ' + rc.summary(r.rows[-1]))
+
+
+def g65_recharge(r):
+    """The recharger [6] (155, 130.5, 216) from (155, 209.5) facing +z: one Use, the prompt's Yes, its program (about
+    13 s): charge 0 -> 48. Back out through door [3] from (138.1, 155.5) facing -x."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.a04_go(r, [(145, 162), (153, 195)], tol=1.0, limit=300)
+    with r.calm():
+        rc.a04_use(r, 155.0, 209.5, 0.0,
+                   lambda row: not rc.in_control(row) or row['spad'][2:4] != '00' or row['m1F0'] == 0x41)
+        rc.next_prompt_yes(r)
+        r.until(rc.in_control, 3000)
+        rc.a13_settle(r, 10)
+    if r.rows[-1]['charge'] != 48:
+        raise RuntimeError(f"the recharger [6] gave no charge ({r.rows[-1]['charge']}): " + rc.summary(r.rows[-1]))
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.a04_go(r, [(153, 190), (145, 160)], tol=1.0, limit=300)
+        rc.l18_door(r, 138.1, 155.5, -math.pi / 2, '1001')
+    if r.rows[-1]['pos'][0] > 132:
+        raise RuntimeError('not back out of the bed room: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g65_bedroom': lambda r: g65_bedroom(r), '_g65_recharge': lambda r: g65_recharge(r)})
+S35C = ('_g65_bedroom', '_g65_recharge')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6398,6 +6446,8 @@ OBJECTIVES = {
     '_g64_panel': 'Power the door panel with the battery, out of reach of the tendrils',
     '_g64_room': 'Through the sliding door: a recovery item beside the launcher machine',
     '_g64_west': 'Back along the upper corridor past the pod and west to the next block',
+    '_g65_bedroom': 'West through the sliding door and down the stairs to the bed room door',
+    '_g65_recharge': 'Recharge the battery at the bed room charger, then back out of the door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6761,6 +6811,13 @@ SEGMENTS = {
                                 'FULL_RUN_PLAN 42',
                                 beats(S35B, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 entry 0'),
                                 floor=(30.0, 70.0)),
+    's35c_area16_recharge': Segment('s35c_area16_recharge', 'S35 (3) AREA16 sub 1 entry 0: west, the slider [1], the '
+                                    'west stairs down, door [3] into the bed room, the recharger [6] (charge 0 -> 48), '
+                                    'back out through door [3]',
+                                    'the sub-1 placements and the live grid (FULL_RUN_PLAN 43, GUIDED-41); scouts.g64_steps '
+                                    '(g65_a); FULL_RUN_PLAN 44',
+                                    beats(S35C, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 by door [3]'),
+                                    floor=(30.0, 70.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6812,4 +6869,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g55_area03_area19', 's32c_area03_area19'), ('g56_area15_cindy', 's33a_area15_cindy'),
         ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01'),
         ('g59_area01_area06', 's34a_area01_area06'), ('g60_area06_area16', 's34b_area06_area16'),
-        ('g61_area16_water', 's35a_area16_water'), ('g62_area16_sub1', 's35b_area16_sub1')]
+        ('g61_area16_water', 's35a_area16_water'), ('g62_area16_sub1', 's35b_area16_sub1'),
+        ('g63_area16_recharge', 's35c_area16_recharge')]
