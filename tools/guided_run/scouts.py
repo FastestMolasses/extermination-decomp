@@ -7154,3 +7154,63 @@ def g68_booth(r, res, args) -> None:
         res['wait_ticks'] = len(r.rows) - t0
         res['c31'] = segments.a16_c31(r)
         res['end'] = snap()
+
+
+def g68_rifle(r, res, args) -> None:
+    """GUIDED-44: the column leaper (382.7, 104.9, 176.5) at g64's end with the rifle. Arg 'D,period,limit[,x,z]':
+    wait for it, (walk to (x, z) or) walk at it to D, face it, R1 30 ticks, then Circle (2 ticks) every `period`
+    ticks with R1 held until it dies or `limit` ticks; log every press (distance, its hp, ours)."""
+    import segments
+    a = [float(v) for v in (args.arg or '20,8,900').split(',')]
+    dmax, period, limit = a[0], int(a[1]), int(a[2])
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    with r.calm():
+        slot = None
+        for _ in range(400):
+            sn = r.monitor.read()
+            near = [s_ for s_, b, hp, q in sn.actors if b == segments.LEAPER and hp > 0
+                    and math.hypot(q[0] - 382.7, q[2] - 176.5) < 6]
+            if near:
+                slot = near[0]
+                break
+            r.set_pad(0)
+            r.step(1)
+        res['appear'] = (len(r.rows), slot)
+        if slot is None:
+            return
+        if len(a) > 4:
+            rc.a04_go(r, [(a[3], a[4])], tol=1.0, limit=300)
+        else:
+            for _ in range(400):
+                sn = r.monitor.read()
+                p = next(x[3] for x in sn.actors if x[0] == slot)
+                if math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]) <= dmax:
+                    break
+                r.stick_toward(p[0], p[2], 1.0)
+                r.step(1)
+        r.set_pad(0)
+        r.step(1)
+        sn = r.monitor.read()
+        p = next(x[3] for x in sn.actors if x[0] == slot)
+        segments.face_c(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.15, limit=20)
+        r.set_pad(rc.PAD['R1'])
+        r.step(30)
+        for t in range(limit):
+            sn = r.monitor.read()
+            act = next((x for x in sn.actors if x[0] == slot), None)
+            if act is None or act[2] <= 0:
+                log.append(('dead', len(r.rows)))
+                break
+            if t % period == 0:
+                r.set_pad(rc.PAD['R1'] | rc.PAD['CIRCLE'])
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                q = act[3]
+                log.append((len(r.rows), round(math.hypot(q[0] - sn.pos[0], q[2] - sn.pos[2]), 1), act[2],
+                            r.rows[-1].get('hp'), r.rows[-1].get('inf'), r.rows[-1]['m1F0']))
+                continue
+            r.step(1)
+        r.set_pad(0)
+        r.step(4)
+    res['end'] = where(r)

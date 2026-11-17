@@ -6322,10 +6322,10 @@ def a16_st(r) -> tuple:
 
 
 def g67_ladder(r):
-    """g64's end (413.4, 254.3) south along x 405, west round the platform's walls, down x 380 to the ladder foot
-    (379, 66); the ladder (Cross facing -z) to its top (feet 163.0, +5 0x0C +6 0x01); the sidestep right (+6 0x34);
-    Cross with the stick right: the hang strip; shimmy right to its end (x 401.7); release, drop: the platform at
-    (401.7, 150, 68.5)."""
+    """g64's end (413.4, 254.3) south along x 405, west round the
+    platform's walls, down x 380 to the ladder foot (379, 66); the ladder (Cross facing -z) to its top (feet 163.0,
+    +5 0x0C +6 0x01); the sidestep right (+6 0x34); Cross with the stick right: the hang strip; shimmy right to its
+    end (x 401.7); release, drop: the platform at (401.7, 150, 68.5)."""
     rc.use_sixteenth_sampler(r)
     with r.guarded(allow={'rock', 'melee'}):
         how = rc.a04_go(r, [(405, 240), (405, 135), (380, 125), (380, 75)], tol=1.0, limit=300)
@@ -6364,16 +6364,31 @@ def g67_vaccine(r):
 def g67_exit(r):
     """Off the platform onto D by the diagonal block (x 410..420, z 80..90, top 146.8, 0x51 slopes): walking west
     over it slides the player down onto D at about (386..397, 100, 94..102) (+1F0 0x0B then 0x0F; 50 down, no damage
-    measured); then (380, 100). Not north: a leaper waits on D by the columns at (382.6, 176.5 / 206.6) (scout g67_f:
-    its grab took 50 health while a calm take stood there)."""
+    measured); then (380, 100).
+    GUIDED-44: after the booth's dialogue played out, a leaper (0013D2D0) appears on the column top (382.7, 104.9,
+    176.5) about 120 ticks into the take (scout g68_ec), wakes as the player walks down x 405, comes down to D and
+    roams x 338..397, z 116..158 (g68_eg); it meets the slide at the landing. On the column top neither the shotgun
+    nor the rifle (R1 + Circle) took anything off it (g68_ef / g68_ra); on D a shotgun hit takes 42 and stuns it.
+    Waiting on the platform did not lose it (g68_eh: it came to the landing and spat from 18.8, out of reach), nor did
+    a stand at (405, 130) (the worm pad's lash) or (380, 95) (spit and grab: 5 left). Measured best (g68_eb): the
+    shotgun stance at once after the landing; the grab (-25) and one spit (+20 infection) land before it dies (three
+    hits). The bed (S35 (6)) restores 100 / 0 next."""
     rc.use_sixteenth_sampler(r)
-    hp0 = r.rows[-1]['hp']
     with r.guarded(allow={'rock', 'melee'}):
-        how = rc.a04_go(r, [(415, 84), (395, 102), (380, 100)], tol=1.0, limit=300)
+        rc.a04_go(r, [(415, 84), (395, 102)], tol=1.0, limit=300)
+    with r.calm():
+        r.until(lambda row: row['pos'][1] < 101 and row['m1F0'] in (0, 1, 2), 300)
+    sn = r.monitor.read()
+    near = [s_ for s_, b, hp, q in sn.actors if b == LEAPER and hp > 0 and q[1] < 105
+            and math.hypot(q[0] - sn.pos[0], q[2] - sn.pos[2]) < 40]
+    if near:
+        leaper_fight(r, live_leaper(r, sn.pos[0], sn.pos[2], 40.0, 105.0), 19.0, 900)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(380, 100)], tol=1.0, limit=300)
     if how != 'ok' or r.rows[-1]['pos'][1] > 101:
         raise RuntimeError('not down on D (' + how + '): ' + rc.summary(r.rows[-1]))
-    if r.rows[-1]['hp'] < hp0:
-        raise RuntimeError('hurt on the way down: ' + rc.summary(r.rows[-1]))
+    if r.rows[-1]['hp'] < 20.0:
+        raise RuntimeError('too hurt after the landing fight: ' + rc.summary(r.rows[-1]))
     with r.calm():
         rc.a13_settle(r, 10)
 
@@ -6632,7 +6647,7 @@ OBJECTIVES = {
     '_g66_booth': 'Ride the observation booth up to the giant tank, then step out',
     '_g67_ladder': 'Up the ladder, along the hand rail at its top and drop onto the vaccine platform',
     '_g67_vaccine': 'Take the vaccine on the platform',
-    '_g67_exit': 'Slide down off the platform to the bottom level',
+    '_g67_exit': 'Slide down off the platform and shoot the leaper waiting below',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7014,12 +7029,13 @@ SEGMENTS = {
                                  floor=(30.0, 70.0)),
     's35e_area16_vaccine': Segment('s35e_area16_vaccine', 'S35 (5) AREA16 sub 1 from east of the booth: x 405 south, '
                                    'the ladder (0x3B) up, the sidestep, the hang strip (0x3D) east, the drop onto the '
-                                   'y-150 platform, the vaccine g[7], the slide down the diagonal block to D (380, 100)',
+                                   'y-150 platform, the vaccine g[7], the slide down the diagonal block to D, the column leaper shot at the '
+                                   'landing, (380, 100)',
                                    'the ladder / hang states 0015D4C0, 00180460, 001662D0, 001809B0, 001647D0, '
                                    '0017E7C0, 0017C580 (C, lane VACCINE-READ); the live grid; scouts.g64_steps '
                                    '(g67_a..f); FULL_RUN_PLAN 45',
                                    beats(S35E, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 D (380, 100)'),
-                                   floor=(30.0, 70.0)),
+                                   floor=(20.0, 70.0)),   # GUIDED-44: the landing fight ends at 25 / 64; the bed (S35 (6)) restores 100 / 0 next
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',

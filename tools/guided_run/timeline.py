@@ -113,6 +113,7 @@ FIGHTS = {
     '_g36_fight': ('Section A boss fight', 'Section A boss defeated'),
     '_g48_fight': ('Roger fight', 'Roger defeated'),
     '_g55_leapers': ('Leapers by the corridor', 'Both leapers down'),
+    '_g67_exit': ('The leaper at the platform\'s foot', 'The leaper down'),
 }
 # Named movies and scenes: (take, n-th movie or scene of that take) -> label.
 MOVIES = {('g01_title_newgame', 0): 'Opening movie'}
