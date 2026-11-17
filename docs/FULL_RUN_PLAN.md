@@ -3538,14 +3538,15 @@ sets 0xFF at its script's end only with counter 1 or 2), so the line walks into 
 
 **The booth's stall (C + M).** With charge 48 the booth's script 0x829970 stops in the same place as GUIDED-41's charge-0
 try: no battery prompt, no charge used. The blk PC (node +0x1F8) stays on record 24, op 0x0A sub 3 (wait for the
-player's anim-done bit, +0x200 & 0x1000), after record 22 set anim 5 with mode 1; the player's anim rate (+0x1F8 of the
-player block) is 0.0, so the anim never ends. Cross does nothing there. Record 17 (op 0x13 sub 1) has set the
+player's anim-done bit, +0x200 & 0x1000), after record 22 set anim 5 with mode 1. (Corrected in section 46: the rate is
++0x1F4 = 0.5, not +0x1F8, and clip 5 holds, so the wait ends by itself after about 9,236 ticks while Falken's dialogue
+plays; it is not a stall.) Cross does nothing there. Record 17 (op 0x13 sub 1) has set the
 script-pause gate (spad 0x70003B91), and START skips to the end marker (record 25, op 0x18): the script ends with counter
 0x31 = 2 and 0x824690 sets counter and flag 0x31 = 0xFF (measured 1 -> 0xFF, 0 -> 0xFF). Control comes back in the booth
 at (360.4, 100.1, 242.1). Idling there drew two lashes (action 0x3E, +12 each: 44 -> 68) about 480 and 800 ticks after
 control; the straight line east is blocked, the way out is its north-east side (375, 252), (390, 250), and the stick is
 not taken for about 30 ticks after the skip. Whether the rate-0 stall also happens in ordinary play (a different anim
-rate left over from before the event) is open.
+rate left over from before the event) is answered in section 46: there is no stall.
 
 **S35 (4), the booth (M).** Beats `_g66_middle` (the stairs up, (132, 240), (137, 228), south until the scene's action
 0x41, then control: (170, 200, 202), counter 0x31 = 1), `_g66_slider2` (the east room south-west through the gap at z
@@ -3679,3 +3680,64 @@ alternative of walking against the belts is wanted, compare it on ticks.
 
 **Tool changes.** segments.py `A16_PLAYER`, `a16_st`, `g67_ladder`, `g67_vaccine`, `g67_exit`, `S35E`,
 `s35e_area16_vaccine`; a PLAN row for g65; OBJECTIVES.
+
+## 46. Lane GUIDED-44 (2026-11-17): the booth re-recorded with Falken's dialogue (g64), the vaccine re-recorded (g65); S35 (6) the bed not started
+
+Marks as section 3 (**C** code, **M** measured). The user's decision (2026-11-17): story scenes play out, no START.
+
+**The booth's wait is not a stall (C + M).** Section 44's "the player's anim rate (+0x1F8) is 0.0, the anim never
+ends" was wrong. Record 22 of script 0x829970 (op 0x0A sub 1, clip 5, rec +0xC = 0.5): func_001B9A00 writes the
+player's +0x1F4 = 0.5 (not +0x1F8). func_0015BA50 (state 4, +5 = 0) advances the clip with anim_advance_time(p,
++0x1F4); +0x1F8 is zeroed by func_00182D70 on every scripted takeover and is not used on this path. Record 24 waits for
++0x200 & 0x1000, which anim_advance_time (0x1C64F0) sets when +0x3C <= 1 and the clip header's +4 is -1 (loop) or -2
+(hold); a clip index there would chain (0x4000) and never set it. Record 16 starts MUSIC.DAT cue 56 (Falken's
+dialogue). The check (scout `g68_check`, `scouts.g68_booth`, from g63's end): at record 24 the player record shows
++0x2C = 5, +0x2F3 = 2, +4 / +5 = 4 / 0, +0x1F4 = 0.5, +0x3C = 4618.0 falling 0.5 a tick; clip 5's header (bank
+D_0028A490[0x96], entry 6) has +4 = -2 (hold). The wait ended by itself 9,236 ticks after record 24 (+0x3C 1.0, 0x1000
+set), control came back at (360.4, 98.3, 242.1) with counter and flag 0x31 = 0xFF, 10,557 ticks after action 0x41.
+Nothing hit the player during the scene (50 / 44 throughout). No original quirk: START is no longer used.
+
+**S35 (4) re-recorded (M).** `_g66_booth` now waits (pad neutral, budget 11,000) for control with counter and flag 0x31 =
+0xFF instead of START. Chain forked back to g63 (`fork g63_area16_recharge`), straight scout `g68_s35d` (same end as
+before), then the take. g64_area16_booth kept: dry run and take try 1, 13,535 ticks (3:45), replay exact at vsync 13535
+(canonical blocks, shift -1), `verify` exact. End: AREA16 sub 1 (413.4, 100, 254.3), 50 / 44, charge 48, recovery B 1,
+tags 13, shells 7, napalm 4, counter and flag 0x31 = 0xFF. `timeline.SCENES` ('g64_area16_booth', 0) "Falken at the
+hydraulic booth" (176 s; timeline backfilled, rerun exact).
+
+**The column leaper (M).** With the dialogue played, the take after the booth starts about 140 ticks after the event's
+end (the old g64 ended about 470 ticks after it). A leaper (0013D2D0, slot 95) appears on the column top (382.7, 104.9,
+176.5) about 120 ticks in (`g68_ec`), wakes as the player walks down x 405, comes down to D and roams x 338..397, z
+116..158 (`g68_eg`); it meets the platform slide at the landing. Its attacks: a spit (action 0x3E: -20 health or +20
+infection, from up to about 19) and a grab (0x3C, -25). Tries:
+- No fight (`g68_ea`): blocked at the landing, then the grab: 25.
+- Asleep on the column, walked at to 16, shotgun (`g68_ef`): all 7 shells, nothing taken off (100) until it came down;
+  the rifle (R1 + Circle every 8 ticks, `g68_rifle` / `g68_ra`): 100 throughout. Neither weapon touches it on the column top.
+- The stance at (405, 130): the worm pad (396, 127.6) lashed (-5), then the grab: 5 left (`g68_ed`). At (380, 95) facing
+  +z (`g68_ee`): spit and grab, 5 left.
+- Waiting on the platform until it is 50 from the landing (`g68_eh`): it came to the landing anyway and spat from 18.8,
+  out of the shotgun's reach: 35 / 84, 1 shell.
+- The shotgun stance at once after the landing (`g68_eb`, kept): the grab (-25) and one spit (+20 infection) land, then
+  three hits of 42 kill it: 25 / 64, shells 4.
+
+**S35 (5) re-recorded (M).** `_g67_exit` is the kept line above (`leaper_fight` when a leaper is within 40 of the
+landing); the segment's floor is (20, 70) since the bed (S35 (6)) restores 100 / 0 next. g65_area16_vaccine kept: dry
+run and take try 1, 3,027 ticks (0:50), replay exact at vsync 3027, `verify` exact. End: AREA16 sub 1 D (372.4, 100,
+93.0), 25 / 64, charge 48, recovery B 1, the MTS vaccine, tags 13, shells 4, napalm 4; the leaper dead; chain 64 takes,
+g65 starts at 2:38:23. Timeline: "Got MTS vaccine", fight "The leaper at the platform's foot" / "The leaper down"
+(`timeline.FIGHTS['_g67_exit']`). The old g64 / g65 were deleted (checked remover) after their replacements verified.
+
+**Other leapers (M).** At g65's end four more leapers sit on column tops: (370, 104.9, 294.1) on D's north part, (165.5,
+154.9, 299.2) and (225, 154.9, 299.1) on B by the shells g[8] (195, 155, 299.2), and (205, 204.9, 349.1). Skip g[8];
+keep the escalator line at z <= 250 on B.
+
+**S35 (6), the bed: not started (context budget).** Plan unchanged from section 45, from g65's end (372.4, 100, 93.0):
+(380, 70) or straight west along the south strip, (225, 68), (222, 90), (222, 110), switch [46] at (227, 100, 117) (Use
+point unscouted: (221, 117) facing +x or (227, 111) facing +z; or walk against the belts: 0x827030 moves the player's z
+by only 1/6 a tick, so walking up against a belt may cost less than the switch: compare); escalator 2 up to B (stay
+south of z 250), escalator 1 up to the switch area, slider [2] west (from the east side: Use point unscouted, about
+(144, 130) facing -x), the west room, the middle room (no scene: counter 0x31 = 0xFF), the south room, the stairs down,
+door [3] from (125.5, 155.5) facing +x, the bed [7] (161, 123.5, 147): Use, LEFT, Cross as `g51_bed`: 100 / 0.
+
+**Tool changes.** segments.py `A16_BOOTH_WAIT` comment, `g66_booth` (no START), `s35d` text, `g67_exit` (the landing
+fight), `s35e` text and floor, OBJECTIVES `_g67_exit`; scouts.py `g68_booth` (the booth check), `g68_rifle`;
+timeline.py SCENES (g64, 0), FIGHTS `_g67_exit`.
