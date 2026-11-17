@@ -2165,25 +2165,103 @@ def a03e_door26(r):
 
 
 def a03e_tag7(r):
-    """(Not in S21: kept for S23, which arrives at entry 1 beside the room; FULL_RUN_PLAN 17.) Dog tag 7 (AREA03 sub 1 g[2], (452.2, 25.2, 718.2)) in the y-25 room north of the corridor
-    (EMCL: the room x 440..496, z 700..716 is entered by x 484..496 from the band z 660..676,
-    itself open to the south at x 460..496); from the corridor west, taken facing +z, then back
-    south past the pods ((456, 640.5), (478.6, 619.2): zones of 17) to door [25]'s side."""
+    """Dog tag 7 (AREA03 sub 1 g[2], (452.2, 25.2, 718.2)) in the y-25 room north of the corridor (EMCL: the room
+    x 440..496, z 700..716 is entered by the lane x 484..496 from the band z 658..676). GUIDED-31: run after
+    `_g55_leapers` (both of the band's leapers dead), from about (498, 650): the lane, the box 001551B0 at (486.5, 25,
+    687) broken by melee from (489, 677) (GUIDED-29), the tag facing +z, then straight back south-east to (497, 652)
+    (not through the band's west part)."""
     import scouts as sc
     rc.use_sixteenth_sampler(r)
-    lw_walk(r, [(530, 647), (500, 648), (490, 656), (488, 668), (489, 675)], keep=0)
-    # GUIDED-29: a live box (001551B0) at (486.5, 25, 687) closes the lane x 484..496 between the band and the room
+    lw_walk(r, [(490, 656), (488, 668), (489, 675)], keep=0)
+    heal_a(r, 50.0, (0, 10, 20))
     sc.break_box(r, {}, 'box', 486.5, 687.0, 489.0, 677.0)
     lw_walk(r, [(490, 692), (488, 706), (470, 709), (456, 710)], keep=0)
     take_item(r, 452.2, 713.5, 0.0, 'dog tag 7')
     if c64(r, 0x33) == 0:
         raise RuntimeError('dog tag 7 not taken: ' + rc.summary(r.rows[-1]))
-    lw_walk(r, [(470, 709), (488, 706), (490, 692), (488, 676), (470, 664), (440, 656), (425, 648), (428, 625),
-                (434, 612)], keep=0)
-    heal_a(r, 50.0)
+    lw_walk(r, [(470, 709), (488, 706), (490, 692), (489, 676), (492, 662), (497, 652)], keep=0)
+    heal_a(r, 50.0, (0, 10, 20))
 
 
-def a03e_door25(r):
+def leaper_fight(r, slot: int, fire_at: float, wait: int, stance: int = 30) -> None:
+    """GUIDED-31: the R1 stance held facing the leaper in pool `slot` and Square whenever it is within `fire_at` on
+    the player's level (at most every 32 ticks; a Square during the pump is not taken) until it dies, the shells
+    are out or `wait` ticks pass. Calm (the monitor only logs)."""
+    import struct
+    from threats import POOL, STRIDE
+    last = -999
+    with r.calm():
+        r.set_pad(rc.PAD['R1'])
+        for t in range(wait):
+            b = r.s.read(POOL + slot * STRIDE, 0xC0)
+            hp = struct.unpack_from('<h', b, 0x34)[0]
+            x, y, z = struct.unpack_from('<3f', b, 0xB0)
+            sn = r.monitor.read()
+            if hp <= 0 or shells(r) <= 0:
+                break
+            if sn.action in rc.A19D_GRABS:
+                rc.a19d_rock(r, 100)
+                r.set_pad(rc.PAD['R1'])
+                continue
+            d = math.hypot(x - sn.pos[0], z - sn.pos[2])
+            if d < fire_at and abs(y - sn.pos[1]) < 5 and t - last > 32 and t > stance:
+                r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                last = t
+                r.monitor.log('leaper_fight', slot=slot, d=round(d, 1), hp0=hp)
+                continue
+            r.step(1)
+        r.set_pad(0)
+        r.step(4)
+        r.until(lambda row: row['m1F0'] == 0, 120)
+
+
+def live_leaper(r, x: float, z: float, radius: float, ymax: float = 1e9) -> int:
+    """The pool slot of the live leaper (0013D2D0) nearest (x, z) within `radius` (and y <= ymax)."""
+    sn = r.monitor.read()
+    near = sorted((math.hypot(p[0] - x, p[2] - z), s_) for s_, b, hp, p in sn.actors
+                  if b == LEAPER and hp > 0 and p[1] <= ymax and math.hypot(p[0] - x, p[2] - z) < radius)
+    if not near:
+        raise RuntimeError(f'no live leaper within {radius} of ({x}, {z}): ' + rc.summary(r.rows[-1]))
+    return near[0][1]
+
+
+def g55_leapers(r):
+    """S32 (1) (GUIDED-31): door [26]'s arrival (556.9, 25, 647.5). The corridor's leaper sleeps at (521.8, 641.4):
+    walk at it to 16 units (it wakes on 90 frames of sight, 001418F0, so it is still asleep), the stance, three hits
+    of 42 kill it (the hits stun it). The block's leaper (woken during the passage) has calmed by then at about (432,
+    25, 647); from (505, 650) facing west it sees the player (80 off its facing), comes and is shot from 21 units.
+    No hit taken in the scouts."""
+    rc.use_sixteenth_sampler(r)
+    slot = live_leaper(r, 521.8, 641.4, 8.0)
+    with r.calm():
+        for _ in range(400):
+            sn = r.monitor.read()
+            p = next(a[3] for a in sn.actors if a[0] == slot)
+            if math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]) <= 16.0:
+                break
+            r.stick_toward(p[0], p[2], 1.0)
+            r.step(1)
+        r.set_pad(0)
+        r.step(1)
+        sn = r.monitor.read()
+        p = next(a[3] for a in sn.actors if a[0] == slot)
+        face_c(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.15, limit=20)
+    leaper_fight(r, slot, 19.0, 600)
+    slot = live_leaper(r, 445.0, 665.0, 60.0, ymax=47.0)
+    with r.calm():
+        r.step(30)
+        walk_c(r, [(505.0, 650.0)], tol=1.0)
+        face_c(r, -1.6, tol=0.15)
+    leaper_fight(r, slot, 22.0, 900)
+    left = [s_ for s_, b, hp, p in r.monitor.read().actors if b == LEAPER and hp > 0 and 415 < p[0] < 600 and 600 < p[2] < 720
+            and p[1] < 47]
+    if left:
+        raise RuntimeError(f'the band\'s leapers not dead: {left}: ' + rc.summary(r.rows[-1]))
+
+
+def a03e_door25(r, pts=((530, 652), (497, 652), (474, 640), (462, 626), (445, 612), (436, 606))):
     """The corridor west, south of the pods' zones ((456, 640.5), (478.6, 619.2): 17) and 35 or more
     from the block (440..476, 684..696) where the last leaper stands; door [25] (001BC350 at (437,
     25, 600.5), id 0x81) facing -z: AREA03 sub 0 entry 0. (Dog tag 7 is left for S23, which
@@ -2192,7 +2270,7 @@ def a03e_door25(r):
     rc.use_sixteenth_sampler(r)
     # the pods' zones overlap (31 apart, 17 each): the way west keeps out of (478.6, 619.2)'s and
     # crosses about 20 units of (456, 640.5)'s (one strike, -5, at most)
-    lw_walk(r, [(530, 652), (497, 652), (474, 640), (462, 626), (445, 612), (436, 606)], answer=False)
+    lw_walk(r, list(pts), answer=False)
     for _ in range(6):
         lw_answer(r)
         with r.calm():
@@ -2215,7 +2293,7 @@ def a03e_door25(r):
         rc.a19c_until_control(r, 3000)
 
 
-def a03f_sub0(r):
+def a03f_sub0(r, tag6=None):
     """AREA03 sub 0 from entry 0 to the lift's foot, a03b_00's way reversed (the corridor, the
     stair 32 down, round the fallen beam's west end, the ramp down to y -25), past the six
     leapers without a stop (S15 passed them the other way with no leap: they need 90 frames of
@@ -2223,7 +2301,7 @@ def a03f_sub0(r):
     stair's foot: taken facing -z from (357.8, 506.5)."""
     rc.use_sixteenth_sampler(r)
     lw_walk(r, [(432, 545), (428, 524), (414, 515), (390, 516), (370, 516), (358, 508)], answer=False)
-    if A03F_TAG6:
+    if (A03F_TAG6 if tag6 is None else tag6):
         take_item(r, 357.8, 506.5, math.pi, 'dog tag 6')
         if c64(r, 0x32) == 0:
             raise RuntimeError('dog tag 6 not taken: ' + rc.summary(r.rows[-1]))
@@ -2272,7 +2350,13 @@ def a03f_lift(r):
     with r.calm():
         r.until(lambda row: row['area4'][:6] == '030003', 1500)
         rc.a19c_until_control(r, 1500)
-    heal_a(r, 50.0)
+    a03f_top(r)
+
+
+def a03f_top(r, clips=(0,)):
+    """a03f_lift after the ride (entry 3): heal at 50, out of the car, the tunnel to the slider [15]: AREA19 entry 0.
+    `clips`: the idle clips the heal's settle accepts (hurt: 10 / 20)."""
+    heal_a(r, 50.0, clips)
     # out of the car (a dry run's walk passed (553, 404) on the far side and stood at (557.6,
     # 395.9) unable to turn back to it): soft points to the car's doorway, then a03_00's line
     for p in [(545, 420), (541.5, 413), (545.3, 407.9)]:
@@ -5606,11 +5690,160 @@ def g54_duct(r):
 
 
 EXTRA_BEATS.update({'_g54_duct': lambda r: g54_duct(r)})
+EXTRA_BEATS.update({'_g55_leapers': lambda r: g55_leapers(r)})
+
+
+def curtain_cut(r, x: float) -> None:
+    """The corridor's curtain (001C1030, z about 647.5) nearest `x`, found live, cut by one light melee
+    (rc.sixteenth_cut) facing along the corridor toward it."""
+    near = sorted((math.hypot(p[0] - x, p[2] - 647.5), n) for n, p in live_nodes(r, 0x1C1030))
+    if not near or near[0][0] > 15:
+        raise RuntimeError(f'no curtain near x {x}: ' + rc.summary(r.rows[-1]))
+    node = near[0][1]
+    px = r.rows[-1]['pos'][0]
+    with r.calm():
+        r.set_pad(0)
+        r.step(8)
+        rc.a13_face(r, math.pi / 2 if x > px else -math.pi / 2, tol=0.1)
+        rc.sixteenth_cut(r, node)
+
+
+def g56_slider29(r):
+    """S32 (2) (GUIDED-31): from the band's south-east corner (497, 652) east along the corridor (z 647.5), the two
+    curtains (001C1030, found live) cut by melee, the east room, the slider [29] (001BB860, id 0x84) facing +x from
+    (749, 672): AREA03 sub 2 entry 0 (a03b_05_slider's way from x 600)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(530, 648), (600, 648), (628, 648)])
+    r.set_pad(0)
+    r.step(6)
+    try:
+        rc.sixteenth_run(r, [(631, 647.5)], tol=0.8, limit=60)
+    except TimeoutError:
+        pass                                    # the curtain stops the walk at x 632
+    curtain_cut(r, 639.6)
+    rc.sixteenth_run(r, [(666, 647.5)], tol=1.0, limit=120)
+    curtain_cut(r, 677.0)
+    rc.sixteenth_run(r, [(690, 648), (730, 672), (749, 672)], tol=1.2, limit=200)
+    with r.calm():
+        r.set_pad(0)
+        r.step(8)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row["spad"][2:4] != "00", tries=4)
+        r.until(lambda row: row["area4"][:4] == "0302", 900)
+        rc.a19c_until_control(r, 1500)
+
+
+A03_SUB2_SOUTH = [(776, 680), (778, 693), (790, 692), (800, 670), (800, 640), (770, 634.5)]
+
+
+def g56_tag10(r):
+    """Dog tag 10 (AREA03 sub 2 g[0], (763.3, 25.1, 629.9)): the room's south part is closed from entry 0 by the
+    block x 757.5..790.5, z 651.5..662.5 (EMCL attribute 3) and the bar x 780.5..783.5, z 661..687, so the walk goes
+    round the bar's north end and the block's east end; the tag is taken facing -z from (764, 634.5) (the 0x51 wall
+    at z 627.2 stands just south of it). Back the same way to the slider [5] (001BB860, id 0x88) from (764.5, 672)
+    facing -x: AREA03 sub 1 entry 6, the east room (a03c_00_slider's press)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, A03_SUB2_SOUTH, tol=1.2, limit=300)
+    take_item(r, 764.0, 634.5, math.pi, 'dog tag 10')
+    if c64(r, 0x36) == 0:
+        raise RuntimeError('dog tag 10 not taken: ' + rc.summary(r.rows[-1]))
+    rc.sixteenth_run(r, A03_SUB2_SOUTH[-2::-1] + [(770, 673)], tol=1.2, limit=300, soft=True)
+    with r.calm():
+        r.set_pad(0)
+        r.step(4)
+        rc.a19d_go_rock(r, 764.5, 672, tol=0.5)
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, -math.pi / 2, tol=0.08)
+        rc.a19_press_until(r, lambda row: row["spad"][2:4] != "00", tries=4)
+        r.until(lambda row: row["area4"][:4] == "0301", 900)
+        rc.a19c_until_control(r, 1500)
+
+
+EXTRA_BEATS.update({'_g56_slider29': lambda r: g56_slider29(r), '_g56_tag10': lambda r: g56_tag10(r)})
+
+
+def g57_west(r):
+    """S32 (3) (GUIDED-31): sub 1 entry 6 (the east room, after the slider [5]) west along the corridor: the two
+    curtains (back after the reload) cut from the east (a03c_01_duct's way), on west past door [26]'s side (the
+    corridor's and the block's leapers stay dead: only the deck's and the east room's came back) to the band's
+    south-east corner (497, 652)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(710, 655), (690, 648), (686, 647.5)], tol=1.0, limit=200)
+    curtain_cut(r, 677.0)
+    rc.sixteenth_run(r, [(660, 647.5), (648, 647.5)], tol=1.0, limit=200)
+    try:
+        rc.sixteenth_run(r, [(645, 647.5)], tol=0.8, limit=60)
+    except TimeoutError:
+        pass
+    curtain_cut(r, 639.6)
+    rc.sixteenth_run(r, [(600, 648), (560, 648), (530, 650), (497, 652)], tol=1.2, limit=300)
+
+
+EXTRA_BEATS.update({'_g57_west': lambda r: g57_west(r),
+                    '_g57_door25': lambda r: a03e_door25(r, ((474, 640), (462, 626), (445, 612), (436, 606)))})
+EXTRA_BEATS.update({'_g58_sub0': lambda r: a03f_sub0(r, tag6=False)})   # tag 6 held since g21
+
+
+def g58_lift(r):
+    """S32 (4) (GUIDED-31): the lift [10] boarded without a stop (sub 0's leapers 6, 7 and 8 follow the walk about 30
+    behind: a03f_lift's lw_walk into the car zig-zagged 280 ticks at the doorway and a leaper's grab and bite (-25)
+    came first). From the sub-0 walk's end (541, 414): [12] only when the doors are shut (D_00275CA0 set), then
+    calm straight to [10]'s use point (552.5, 417.5) (a19d_go_rock rocks a grab off), facing -2.356, Cross until the
+    ride starts; the top as a03f_lift (the tunnel's centre line, the slider [15]: AREA19 entry 0)."""
+    rc.use_sixteenth_sampler(r)
+    for _ in range(8):
+        if r.rows[-1]['spad'][2:4] != '00' or r.rows[-1]['area4'][:6] == '030003':
+            break
+        with r.calm():
+            if r.s.read(0x275CA0, 4)[0] != 0:
+                rc.a19d_go_rock(r, 533.5, 420.1, tol=0.6, limit=200)
+                r.set_pad(0)
+                r.step(3)
+                rc.a13_face(r, 0.785, tol=0.1)
+                r.press('CROSS', 2)
+                r.step(30)
+                continue
+            # the car's south-west wall runs along x + z = 962 with the doorway between its posts at about
+            # (542, 420.5) and (545, 417): through its middle heading north-east, then to the use point
+            for x, z in ((539.5, 415.5), (543.5, 419.0), (548.0, 422.5), (552.5, 417.5)):
+                rc.a19d_go_rock(r, x, z, tol=0.8 if (x, z) != (552.5, 417.5) else 0.6, limit=120)
+            r.set_pad(0)
+            r.step(2)
+            rc.a13_face(r, -2.356, tol=0.1)
+            r.press('CROSS', 2)
+            for _ in range(40):
+                r.step(1)
+                if r.rows[-1]['spad'][2:4] != '00':
+                    break
+    else:
+        raise TimeoutError('the button [10] not taken: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        r.until(lambda row: row['area4'][:6] == '030003', 1500)
+        rc.a19c_until_control(r, 1500)
+    a03f_top(r, (0, 10, 20))
+
+
+EXTRA_BEATS.update({'_g58_lift': lambda r: g58_lift(r)})
 S31B = ('_g51_bridge',)
 # S31 (3) (GUIDED-29): the vaccine and the bed, the duct, the tunnel, over the car, door [25]: AREA04 entry 0. S31 (4):
 # entry 0 to the lift [36], B1's upper level as S20, door [44]: AREA03 sub 1 entry 0.
 S31C = ('_g51_bed', '_g52_duct', '_g52_wreck', '_g52_door25')
 S31D = ('_g53_hall', '_b1_crate39', '_b1_boxes', '_b1_jump', '_b1_door44')
+# S32 (GUIDED-31): AREA03 sub 1 -> dog tag 7 -> sub 2 (dog tag 10) -> sub 1 -> sub 0 -> the lift -> AREA19 entry 0.
+S32A = ('_a03e_passage', '_g54_duct', '_a03e_door26', '_g55_leapers', '_a03e_tag7', '_g56_slider29')
+S32B = ('_g56_tag10', '_g57_west', '_g57_door25')
+S32C = ('_g58_sub0', '_g58_lift')
+
+
+def sub_done(area4: str, what: str):
+    """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
+    def done(seg, r, s):
+        row = r.rows[-1]
+        ok = row['area4'][:len(area4)] == area4 and rc.in_control(row)
+        return ok, what if ok else f'not at {what}: {rc.summary(row)}'
+    return done
 
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
@@ -5826,6 +6059,14 @@ OBJECTIVES = {
     '_g52_wreck': 'North through the tunnel, then climb over the wrecked rail car',
     '_g52_door25': 'Along the platform to the door into storage',
     '_g53_hall': 'Across the storage hall floor, up the lift and onto the pillar',
+    '_g55_leapers': 'Shoot the two leapers by the corridor before going near the band',
+    '_a03e_tag7': 'Break the box in the lane and take dog tag 7',
+    '_g56_slider29': 'East along the corridor, cut the two curtains, through the sliding door',
+    '_g56_tag10': 'Round the bar and the block for dog tag 10, then back through the sliding door',
+    '_g57_west': 'West along the corridor, cutting the curtains again',
+    '_g57_door25': 'Past the pods to door 25',
+    '_g58_sub0': 'Across Section D to the lift',
+    '_g58_lift': 'Board the lift without stopping and ride it up',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6118,6 +6359,26 @@ SEGMENTS = {
                                   'FULL_RUN_PLAN 36',
                                   beats(S31C, guard={'rock', 'melee', 'heal'}), area_done('04', 'AREA04 entry 0'),
                                   floor=(60.0, 20.0)),
+    's32a_area03_tag7': Segment('s32a_area03_tag7', 'S32 (1) AREA03 sub 1 from entry 0: the passage, the duct to door '
+                                '[26]\'s room, the corridor\'s and the block\'s leapers shot, the box broken, dog tag 7, the '
+                                'curtains, the slider [29]: AREA03 sub 2 entry 0',
+                                "S21's beats (FULL_RUN_PLAN 17), GUIDED-29's duct and box (36); 001418F0 / 00141A30 / 00140760 "
+                                '(C: wake, stun, the leap after a stun); a03b_05_slider; scouts.t7_hunt; FULL_RUN_PLAN 37',
+                                beats(S32A, guard={'rock', 'heal'}), sub_done('0302', 'AREA03 sub 2 entry 0'),
+                                floor=(50.0, 40.0)),
+    's32b_area03_tag10': Segment('s32b_area03_tag10', 'S32 (2) AREA03 sub 2: round the bar and the block, dog tag 10, '
+                                 'the slider [5]; sub 1 west, the curtains, door [25]: AREA03 sub 0 entry 0',
+                                 'the port EMCL of AREA03 sub 2 (the block and the bar); a03c_00_slider; a03c_01_duct; S21\'s '
+                                 'door [25]; FULL_RUN_PLAN 37',
+                                 beats(S32B, guard={'rock', 'heal'}), sub_done('0300', 'AREA03 sub 0 entry 0'),
+                                 floor=(50.0, 40.0)),
+    's32c_area03_area19': Segment('s32c_area03_area19', 'S32 (3) AREA03 sub 0 from entry 0 across Section D to the lift '
+                                  '(the leapers follow), the car boarded by its doorway, the ride, the tunnel, the slider '
+                                  '[15]: AREA19 entry 0',
+                                  "S21's a03f_sub0 / a03f_lift (FULL_RUN_PLAN 17); the port EMCL of AREA03 sub 0 (the car's "
+                                  'walls); scouts.t7_hunt (W: leaper log); FULL_RUN_PLAN 37',
+                                  beats(S32C, guard={'rock', 'heal'}), area_done('13', 'AREA19 entry 0'),
+                                  floor=(40.0, 40.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6164,4 +6425,6 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g45_area14_area17', 's29b_area14_area17'), ('g46_area17_ramp', 's30a_area17_ramp'),
         ('g47_area17_roger', 's30b_area17_roger'), ('g48_area17_cable', 's30c_area17_cable'),
         ('g49_area11_area01', 's31a_area11_area01'), ('g50_area01_area02', 's31b_area01_area02'),
-        ('g51_area02_area04', 's31c_area02_area04'), ('g52_area04_area03', 's31d_area04_area03')]
+        ('g51_area02_area04', 's31c_area02_area04'), ('g52_area04_area03', 's31d_area04_area03'),
+        ('g53_area03_tag7', 's32a_area03_tag7'), ('g54_area03_tag10', 's32b_area03_tag10'),
+        ('g55_area03_area19', 's32c_area03_area19')]

@@ -557,10 +557,10 @@ public count of 15 holds. Every one is 0015AFA0 with library model 0x57.
 | 4 (0x30) | AREA06 s0 g[4] (s1 g[4]) | (-304.1, 60.2, -684.5) | not taken | S08 | unknown: 174 units west of door [19]'s arrival (-130.1, 60, -670.9), same height |
 | 5 (0x31) | AREA02 s0 g[17] (s2 g[4]) | (316.0, 15.9, 96.4) | not taken | S05 (or S25) | unknown in sub 0; in sub 2 on the y-15 platform, 123 units west of entry 4 (439, 15, 99) |
 | 6 (0x32) | AREA03 s0 g[1] | (357.8, 0.2, 502.3) | not taken | S21 (taken, g21) | none: from (357.8, 506.5) facing -z beside the stair 32's foot |
-| 7 (0x33) | AREA03 s1 g[2] | (452.2, 25.2, 718.2) | not taken | S23 (deferred by GUIDED-9) | about 95 units from door [13]'s arrival; the block's leaper and two pods guard the room (section 17) |
+| 7 (0x33) | AREA03 s1 g[2] | (452.2, 25.2, 718.2) | not taken | **S32 (1), s32a / g53 (registered, GUIDED-31)** | the corridor's and the block's leapers shot first, the lane's box broken (section 37) |
 | 8 (0x34) | AREA20 g[6] | (27.7, 90.8, 231.2) | not taken | S34 | unknown |
 | 9 (0x35) | AREA15 s1 g[6] | (863.4, 290.1, 973.3) | not taken | **taken in S22 (g23)** | the lower floor's loop round the room under the mezzanine, two boxes broken (section 18) |
-| 10 (0x36) | AREA03 s2 g[0] | (763.3, 25.1, 629.9) | not taken | S15, at sub 2's entry 0 (770, 25, 672) | very small |
+| 10 (0x36) | AREA03 s2 g[0] | (763.3, 25.1, 629.9) | not taken | **S32 (2), s32b / g54 (registered, GUIDED-31)** | round the block's east end from sub 2's entry 0 (section 37); not walled off |
 | 11 (0x37) | AREA19 s0 g[10] | (1071.1, 190.2, 990.8) | not taken | S11 (or S21) | small (lead): the east y-190 platform of a19b_01 |
 | 12 (0x38) | AREA13 g[10] | (772.5, 215.3, 1232.6) | not taken | S10 (the roof) | small: 6 units from a13b_s0's end |
 | 13 (0x39) | AREA03 s1 g[8] | (521.4, 55.1, 840.7) | not taken | S21 (taken, g21) | in the duct's z-840 branch: taken crawling |
@@ -1272,7 +1272,7 @@ and a tendril field: 0 -> 40 infection while the EVENT page is worked there (+5 
 the first dry run reached AREA03 at 80 / 50. Floor 50 / 60.
 
 **S15 (AREA03 -> AREA08).** Tag 10 (sub 2 g[0], (763.3, 25.1, 629.9)) is in a room walled off from
-sub 2's entry (EMCL walls at z 650 and 660, x 760..790): not on this visit. Tag 3 (sub 1 g[7]) is
+sub 2's entry (EMCL walls at z 650 and 660, x 760..790): not on this visit. (Wrong: those walls are one block, passed round its east end; section 37.) Tag 3 (sub 1 g[7]) is
 12 units from g[3]'s Use point (`_a03b_tag3`): taken. Tags 6, 7, 13 are not scouted. The route's
 a03b_03_item2a closed one of [22]'s pages and timed out waiting for control while the next page
 stood open (two dry runs); `_a03b_item2a` presses Triangle while any page is up and leaves the
@@ -2925,3 +2925,107 @@ Then `_a03e_door25` (S21) to sub 0, and tag 10 (AREA03 sub 2 g[0], (763.3, 25.1,
 walled off from sub 2's entry, so read AREA03's door table for the sub-2 entry that opens it before scouting. Then
 `_a03f_sub0`, `_a03f_lift` to AREA19 entry 0, tag 11 on sub 0's east y-190 platform, then AREA15 (Cindy takes the
 disk, the bed [16]).
+
+
+## 37. Lane GUIDED-31 (2026-11-17): S32 (1)..(3) scouted and registered (s32a, s32b, s32c): dog tags 7 and 10, AREA19; no take kept
+
+Marks as section 3 (**C** code, **M** measured). Scouts only, hidden, from g52's end and states made from it; the chain is
+unchanged (g52 last, 85 / 0). Each segment passed a straight scout (`scouts.g17_run`, the segment's own guard
+`rock, heal`, no checkpoints) from the previous one's straight-scout end. A cheaper lane records them.
+
+**The leapers (C).** Read in the decomp C before scouting:
+- 001418F0 wakes a leaper on a hit, or on 90 frames of sight (180 within 45 degrees of its facing, 80 elsewhere,
+  |dy| <= 18, a clear ray). The port's SIXTEENTH_LEVEL_ROUTE 2.1 has the same rule.
+- 00141A30 is the hit handler (the leaper's, despite its file comment). A hit is ignored while st+0x88 or st+0x89 is
+  set. Damage adds up while hits come within 25 frames (st+0x8A). An awake leaper (e[4] = 1) is stunned (e[4] = 2)
+  when the sum reaches 25 or the hit carries 0x8000; st+0x88 then stays set, so hits during the stun are lost.
+- 00140760 is the stun's state 0. When the stun animation ends it returns to e[4] = 1 with e[5] = 8, the leap, and
+  clears st+0x88.
+- What this means: one shell (42) stuns and is followed by a leap. The rifle (5 a round, one round per 6 ticks) stuns
+  only every fifth hit and loses the rounds in between, so it is no answer. A sleeping leaper (e[4] = 0) is not
+  stunned, but the hit wakes it (st+0x70 = 0xF0).
+
+**S32 (1): dog tag 7 (M).**
+- `_a03e_passage` still costs one spit (+20 infection) and one bite (-20) from the deck's leaper (slot 10, left at
+  58 HP). The arrival in door [26]'s corridor is at 65 / 20 with shells 13.
+- **`_g55_leapers` (new).** The corridor's leaper sleeps at (521.8, 641.4). The beat walks at it until 16 units away
+  (it has not had 90 frames of sight yet), holds the R1 stance for 30 ticks, then fires Square whenever it is inside
+  19. Three hits (42, 42, 16) killed it at 11.8 units with no hit taken; each stun's leap fell short.
+- The block's leaper had already woken during the passage. It calmed (timer 0) at about (432.6, 25, 647). From
+  (505, 650) facing -1.6 it saw the player, came, and was shot from 20.5, then 16.8: three hits, no hit taken.
+  Shells 13 -> 7 for both. `leaper_fight` fires at most every 32 ticks; a Square pressed during the pump is not
+  taken. Slots are found live (`live_leaper`).
+- `_a03e_tag7` (rewritten, not in any kept take) runs from (498, 650): the lane (490, 656) -> (489, 675), heal at 50
+  (not needed at 65), the box broken from (489, 677), the tag taken facing +z from (452.2, 713.5), then straight
+  back to (497, 652). Tags 12, no hit.
+- `_g56_slider29` (new): the corridor east along z 647.5. The two curtains are found live (001C1030 nearest x 639.6
+  and x 677) and each is cut by one melee. Then the east room and the slider [29] facing +x from (749, 672): sub 2
+  entry 0 (770, 25, 672). The striker 0x1C06E0 at (749.9, 643.8) and the east room's leaper did not act.
+
+**S32 (2): dog tag 10 (M; C: the port EMCL of AREA03 sub 2).** Sub 2 has no other entry: the door table lists the
+slider [5] (back to sub 1 entry 6) and the lift [7] (AREA08). The "walled off" of sections 13 and 36 was wrong. The walls at z
+651.5 / 662.5 are one block (x 757.5..790.5, attribute 3) and the bar 28 stands at x 780.5..783.5, z 661..687, so
+the walk goes round the bar's north end and the block's east end: (776, 680), (778, 693), (790, 692), (800, 670),
+(800, 640), (770, 634.5). The tag is taken facing -z from (764, 634.5); a 0x51 wall stands at z 627.2 just south of
+it. Then the same way back and the slider [5] facing -x from (764.5, 672): sub 1 entry 6 (732.9, 25, 672). Tags 13.
+- On the reload, sub 1 holds two leapers: the deck's (back at 100 HP) and the east room's at (724.9, 697.6), 27
+  units from entry 6. The corridor's and the block's leapers stay dead; the curtains are back.
+- `_g57_west`: the curtains are cut from the east, then the corridor west to (497, 652). `_g57_door25` is
+  `a03e_door25` from (474, 640) on (its walk points are now a parameter, defaulting to S21's). One pod strike
+  (-5) at (468, 637), as S21. Arrival at sub 0 entry 0 (432, 25, 569.4), 60 / 20.
+
+**S32 (3): Section D and the lift (M).**
+- All five sub-0 leapers wake on S21's line (slots 9 and 10 at the entry; 7 and 8 at the beam's west end; 6 at
+  the ramp's foot). Leapers 6, 7 and 8 follow about 25 to 35 units behind to the lift. 9 and 10 lose the player at
+  the stair's foot.
+- **Failed:** `a03f_lift`'s walk into the car zig-zagged for up to 280 ticks at the doorway (its lw_walk sidesteps).
+  In two straight scouts a leaper grabbed and bit (-25 each); one ended in death. A direct walk to [10]'s use point
+  stuck on the car wall at (542.8, 410.6) and died.
+- **The car (C, EMCL).** Its south-west wall runs along x + z = 962. The doorway is the gap between the posts at
+  about (542, 420.5) and (545, 417).
+- **`_g58_lift` (new).** It presses [12] only if D_00275CA0 is set (it was clear, so the doors were open). Then,
+  calm, it walks (539.5, 415.5) -> (543.5, 419) -> (548, 422.5) -> (552.5, 417.5) with `a19d_go_rock`, faces -2.356
+  and presses Cross until the ride starts. The ride started about 180 ticks after the walk's end, with no hit.
+  `a03f_top` (a03f_lift's tail, split out unchanged) then heals at 50 with the hurt clips, walks the tunnel and
+  takes the slider [15].
+- `_g58_sub0` is `a03f_sub0(tag6=False)`: tag 6 has been held since g21. One pod strike (-5) at (257, 0, 480).
+
+**Registered segments and their straight scouts (M).**
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s32a_area03_tag7` (`g53_area03_tag7`) | `_a03e_passage`, `_g54_duct`, `_a03e_door26`, `_g55_leapers`, `_a03e_tag7`, `_g56_slider29` | 5,360 ticks from g52's end; the passage's spit and bite only | AREA03 sub 2 entry 0 (770, 25, 672) in control, 65 / 20, tags 12, shells 7 |
+| `s32b_area03_tag10` (`g54_area03_tag10`) | `_g56_tag10`, `_g57_west`, `_g57_door25` | 3,322 ticks from s32a's straight-scout end; one pod strike | AREA03 sub 0 entry 0 (432, 25, 569.4) in control, 60 / 20, tags 13, shells 7 |
+| `s32c_area03_area19` (`g55_area03_area19`) | `_g58_sub0`, `_g58_lift` | 2,642 ticks from s32b's straight-scout end; one pod strike | AREA19 entry 0 (1022, 265, 1103.2) in control, 55 / 20, tags 13, shells 7 |
+
+After all three: tags 13 (1..7, 9, 10, 12..15); still to get 11 and 8. Recovery A 1 (not used), the knife, disk
+0x2B, harness 0x18; shells 7, napalm 4, rifle 30 + 120; charge 48.
+
+**Mismatch noted.** A scout started from a state saved at the end of `_g58_sub0` (`t19d`) boarded the lift with no
+trouble. The straight run from s32b's end, with the same beats, met the leapers at the doorway. A state saved by a
+scout (`to_vsync`, then `state_save`) does not continue exactly like the straight run. Register only from straight
+scouts, as the rule already says.
+
+**Timeline.** `timeline.FIGHTS['_g55_leapers']`, OBJECTIVES for the eight new beats, and a provisional
+`SCENES[('g55_area03_area19', 0)]` label for the lift ride. The ride ran about 615 ticks with a load, so the
+recording lane checks with `timeline g55_area03_area19` and drops the label if no scene of 12 s or more is
+found. Doors are under 12 s, so g53 and g54 likely have no scene.
+
+**Tool changes.**
+- segments.py:
+  - new beats: `leaper_fight`, `live_leaper`, `g55_leapers`, `curtain_cut`, `g56_slider29`, `A03_SUB2_SOUTH`,
+    `g56_tag10`, `g57_west`, `g58_lift`;
+  - `a03e_tag7` rewritten;
+  - changed without changing S21: `a03e_door25(pts)`, `a03f_sub0(tag6)`, and `a03f_lift` split into
+    `a03f_lift` + `a03f_top(clips)`;
+  - `sub_done`, `S32A`..`S32C`, the segments, PLAN rows and OBJECTIVES.
+- scouts.py: `t7_leapers` and `t7_hunt` (`H:` hunt, `A:` ambush, `W:` a leaper and door log on every step).
+
+**Next (S33).**
+- Record g53..g55 (dry run first, one try each).
+- Tag 11 (AREA19 s0 g[10], (1071.1, 190.2, 990.8)). Section 19 found the y-190 walkway closed (attribute-0 walls
+  at x 970 and z 1020, y 130..250) and reached it only from AREA13's hatch [63]. Read that before scouting from
+  AREA19 entry 0.
+- Then AREA15 (Cindy takes the disk; the bed [16] cures the 20 infection).
+- Tag 8 (AREA20 g[6]) before AREA20 [32].
+- With 7 shells left, the next leaper fights need the hunt-while-asleep method (`leaper_fight`): three shells each.

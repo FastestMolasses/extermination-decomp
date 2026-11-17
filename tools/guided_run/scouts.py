@@ -6463,3 +6463,122 @@ def g54_near(r, res, args) -> None:
     sn = r.monitor.read()
     res['pool'] = [a for a in g16_pool(r, 400.0) if math.hypot(a['pos'][0] - x, a['pos'][2] - z) < 25.0]
     res['at'] = where(r)
+
+
+def t7_leapers(r, slots) -> list:
+    """GUIDED-31: (slot, kind e[4], state e[5], wake timer st+0x70, hp, pos) of the given pool slots."""
+    import struct
+    out = []
+    for s_ in slots:
+        b = r.s.read(0x7A5640 + s_ * 0x2F0, 0x270)
+        x, y, z = struct.unpack_from('<3f', b, 0xB0)
+        out.append((s_, b[4], b[5], struct.unpack_from('<h', b, 0x1F0 + 0x70)[0], struct.unpack_from('<h', b, 0x34)[0],
+                    (round(x, 1), round(y, 1), round(z, 1))))
+    return out
+
+
+def t7_hunt(r, res, args) -> None:
+    """GUIDED-31: dog tag 7's leapers from door [26]'s arrival. arg: ';'-separated tokens:
+    'H:slot,stop,fire_at,wait' walk at the leaper until within `stop`, then the R1 stance and Square whenever it is
+    within `fire_at` on the level (every 32 ticks at most) until it dies or `wait` ticks pass;
+    'A:x,z,yaw,fire_at,wait,slot' ambush (stand, stance, fire at `slot` inside fire_at); 'x,z' a walk (walk_c);
+    'b:beat' a segments beat; 'w:N' wait. Logs leaper states every 5 ticks."""
+    import segments as sg
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    ls = res.setdefault('ls', [])
+    watch = [9, 12]
+
+    def mark(tok, **kw):
+        sn = r.monitor.read()
+        log.append(dict(tok=tok, at=where(r), hp=sn.hp, inf=sn.inf, shells=sg.shells(r), lp=t7_leapers(r, watch), **kw))
+
+    def fight(slot, fire_at, wait, stance_first=True):
+        last = -999
+        r.set_pad(rc.PAD['R1'])
+        for t in range(wait):
+            sn = r.monitor.read()
+            lp = t7_leapers(r, [slot])[0]
+            if t % 5 == 0:
+                ls.append((r.rows[-1]['f'], round(sn.hp), round(sn.inf), [round(v, 1) for v in sn.pos], t7_leapers(r, watch)))
+            if lp[4] <= 0 or sg.shells(r) <= 0:
+                break
+            if sn.action in rc.A19D_GRABS:
+                rc.a19d_rock(r, 100)
+                r.set_pad(rc.PAD['R1'])
+                continue
+            d = math.hypot(lp[5][0] - sn.pos[0], lp[5][2] - sn.pos[2])
+            if d < fire_at and abs(lp[5][1] - sn.pos[1]) < 5 and t - last > 32 and (t > 30 or not stance_first):
+                r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                last = t
+                log.append(dict(tok='fire', t=t, d=round(d, 1), hp0=lp[4], f=r.rows[-1]['f']))
+                continue
+            r.step(1)
+        r.set_pad(0)
+        r.step(4)
+        r.until(lambda row: row['m1F0'] == 0, 120)
+        log.append(dict(tok='fight-end', lp=t7_leapers(r, [slot])))
+
+    mark('start')
+    with r.calm():
+        for tok in [t for t in (args.arg or '').split(';') if t]:
+            try:
+                if tok.startswith('W:'):            # W:slot,slot,...: watch these slots, logged every 10 ticks
+                    watch[:] = [int(v) for v in tok[2:].split(',')]
+                    orig = r.step
+
+                    def hooked(n=1, *a, **kw):
+                        row = orig(n, *a, **kw)
+                        f = r.rows[-1]['f']
+                        if f // 10 != getattr(r, '_t7f', -1):
+                            r._t7f = f // 10
+                            sn = r.monitor.read()
+                            ls.append((f, round(sn.hp), round(sn.inf), [round(v, 1) for v in sn.pos], sn.action,
+                                       [(q[0], q[1], q[2], q[4], q[5]) for q in t7_leapers(r, watch)],
+                                       r.s.read(0x275CA0, 4)[0], r.rows[-1]['spad'][2:4]))
+                        return row
+                    r.step = hooked
+                    continue
+                if tok.startswith('H:'):
+                    a = tok[2:].split(',')
+                    slot, stop, fire_at, wait = int(a[0]), float(a[1]), float(a[2]), int(a[3])
+                    for _ in range(400):
+                        lp = t7_leapers(r, [slot])[0]
+                        p = r.rows[-1]['pos']
+                        d = math.hypot(lp[5][0] - p[0], lp[5][2] - p[2])
+                        if d <= stop or lp[4] <= 0:
+                            break
+                        r.stick_toward(lp[5][0], lp[5][2], 1.0)
+                        r.step(1)
+                    r.set_pad(0)
+                    r.step(1)
+                    lp = t7_leapers(r, [slot])[0]
+                    p = r.rows[-1]['pos']
+                    sg.face_c(r, math.atan2(lp[5][0] - p[0], lp[5][2] - p[2]), tol=0.15, limit=20)
+                    mark('approached')
+                    fight(slot, fire_at, wait)
+                elif tok.startswith('A:'):
+                    a = tok[2:].split(',')
+                    x, z, yaw, fire_at, wait, slot = float(a[0]), float(a[1]), float(a[2]), float(a[3]), int(a[4]), int(a[5])
+                    sg.walk_c(r, [(x, z)], tol=1.0)
+                    sg.face_c(r, yaw, tol=0.15)
+                    fight(slot, fire_at, wait)
+                elif tok.startswith('w:'):
+                    r.set_pad(0)
+                    for k in range(int(tok[2:])):
+                        r.step(1)
+                        if k % 5 == 0:
+                            sn = r.monitor.read()
+                            ls.append((r.rows[-1]['f'], round(sn.hp), round(sn.inf), [round(v, 1) for v in sn.pos],
+                                       t7_leapers(r, watch)))
+                elif tok.startswith('b:'):
+                    sg.EXTRA_BEATS[tok[2:]](r)
+                else:
+                    x, z = (float(v) for v in tok.split(','))
+                    sg.walk_c(r, [(x, z)])
+            except Exception as exc:  # noqa: BLE001
+                mark(tok, err=str(exc)[:200])
+                raise
+            mark(tok)
