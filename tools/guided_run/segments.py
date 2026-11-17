@@ -5184,9 +5184,9 @@ A17_TAG15 = (501.5, 215.6, -math.pi / 2)           # east of dog tag 15 (495, 22
 A17_CABLE = (510.0, 204.5)                         # on the 0x20 pad, under the 0x3C cable (x 501..517, z 202.4..206.6)
 
 
-def a17_scene(r, limit: int = 12000) -> int:
+def a17_scene(r, limit: int = 12000, every: int = 40) -> int:
     """Wait until control has held 40 ticks; while a scene holds the player (action 0x41 with the selector set) a
-    Cross every 40 ticks advances its dialogue (GUIDED-25: [34]'s script waits on it). Returns the ticks."""
+    Cross every `every` ticks advances its dialogue (GUIDED-25: [34]'s script waits on it). Returns the ticks."""
     f0 = r.rows[-1]['f']
     n = 0
     r.set_pad(0)
@@ -5202,7 +5202,7 @@ def a17_scene(r, limit: int = 12000) -> int:
             r.idle(90)                  # wait for it to close (a second Triangle opened the status screen)
             r.press('TRIANGLE', 2)
             r.until(lambda x: x['ui'][2:4] != '03', 240)
-        elif n % 40 == 0 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
+        elif n % every == 0 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
             r.press('CROSS', 2)
         else:
             r.set_pad(0)
@@ -7097,7 +7097,67 @@ EXTRA_BEATS.update({'_g74_door20': lambda r: g74_door20(r), '_g74_roof_up': lamb
                     '_g74_jump_west': lambda r: g74_jump_west(r), '_g74_roof_down': lambda r: g74_roof_down(r),
                     '_g74_stair_down': lambda r: g74_stair_down(r), '_g74_boom_up': lambda r: g74_boom_up(r),
                     '_g74_ladder_down': lambda r: g74_ladder_down(r), '_g74_button15': lambda r: g74_button15(r)})
-S37C = ('_g74_door20', '_g74_roof_up', '_g74_jump_west', '_g74_roof_down', '_g74_stair_down', '_g74_boom_up',
+def g75_door48(r):
+    """AREA04 sub 1 entry 7 (the lift [57]'s landing on the east balcony, y 55) to door [48] (001BC350 model 0x15 at
+    (560.5, 14.9, 153), id 4|0x80, lock D_00810845 bit 4) in the room under the balcony's south end (walls x 502.5 /
+    560, z 140 / 193, y 15..55; EMCL walls, scratch). The radio dialogue out of the car plays; g25_lift57's balcony line
+    reversed to the room's roof (x 500..560, z 140..166) and the pillar ledge (x 502.5..530, z 168..195.5: railings 0x50
+    at z 166.5 for x 472..501.5 and at x 529.8..533.5 for z 170..217.5 leave it open from the roof), off its west face
+    (x 499.5, no railing) to the hall floor (y 15) beside door [46] (001BC350 model 0x15 at (501.5, 14.9, 162), room
+    move, bit 3 set); [46] east into the room, [48] (sub 0's door [42] Use point (555.5, 150.9) facing +x): AREA20
+    entry 0. The hall's leaper rests at (495.7, 14.9, 218.9)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(552, 250)], tol=1.5, limit=300)
+    # out of the car a radio dialogue starts (the way to the dock through the security room; scout s49_b2): its lines
+    # wait for Cross, read for 120 ticks each (never skipped with START)
+    r.set_pad(0)
+    try:
+        r.until(lambda row: not rc.in_control(row), 30)
+    except TimeoutError:
+        pass
+    if not rc.in_control(r.rows[-1]):
+        a17_scene(r, every=120)
+    # east of the y-69 box (x 534..546, z 181..193) and round the railing x 529.8..533.5 (walks west stopped at
+    # (538.3, 198.7), (537.8, 200.4) and (537.8, 175.1), scouts s49_b1)
+    rc.sixteenth_run(r, [(552, 230), (552, 200), (545, 168), (530, 164), (515, 172)], tol=1.5, limit=300)
+    # off the west face at full stick: at 0.6 the player caught the edge and hung (action 0x11 at y 34.4, s49_b1)
+    with r.calm():
+        for _ in range(200):
+            row = r.rows[-1]
+            if row['pos'][1] < 20 and rc.in_control(row):
+                break
+            if row['pos'][1] < 50:
+                r.set_pad(0)
+            else:
+                r.stick_toward(480.0, 171.0, 1.0)
+            r.step(1)
+        r.set_pad(0)
+        rc.a13_settle(r, 5)
+    if r.rows[-1]['pos'][1] > 20:
+        raise RuntimeError('not down on the hall floor: ' + rc.summary(r.rows[-1]))
+    # the Use point 6 units off the door: the wall's face (x 499.5) stops the player at x 495.0, and a point inside
+    # that kept _g26_use's approach pushing 200 ticks a try under the gunner and the leaper (s49_b1: -45, +60)
+    _g26_use(r, 494.0, 162.0, math.pi / 2, lambda row: row['area4'][4:6] in ('03', '04'), 'door [46]')
+    with r.calm():
+        r.until(lambda row: row['area4'][4:6] in ('03', '04'), 1500)
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 5)
+    if r.rows[-1]['pos'][0] < 502.5:
+        raise RuntimeError('not in the room under the balcony: ' + rc.summary(r.rows[-1]))
+    # round the room's column (walls x 522.4..535.7, z 140..173, attribute 3): through its gap at z 173..186
+    rc.sixteenth_run(r, [(519, 178), (535, 180), (550, 165), (554, 152)], tol=1.5, limit=300)
+    rc.l18_door(r, 555.0, 150.9, math.pi / 2, '14')
+    # AREA20's arrival: the player is walked from door [2] to (94, 190, 104) and held about 2,000 ticks (scout s49_b1:
+    # it ends by itself); any line that waits for Cross is advanced as the radio's
+    a17_scene(r, every=120)
+
+
+EXTRA_BEATS.update({'_g75_door48': lambda r: g75_door48(r)})
+# S38 (1): AREA04 sub 1 entry 7 (the lift [57]'s landing): the radio dialogue, the balcony, the pillar ledge, the drop
+# west, door [46] into the room under the balcony, door [48]: AREA20 entry 0, the secret dock.
+S38A = ('_g75_door48',)
+S37C = ('_g74_door20','_g74_roof_up', '_g74_jump_west', '_g74_roof_down', '_g74_stair_down', '_g74_boom_up',
         '_g74_ladder_down', '_g74_button15', 'a13b_03_door8', '_g28_lift10')
 
 def sub_done(area4: str, what: str):
@@ -7378,6 +7438,8 @@ OBJECTIVES = {
     '_g74_boom_up': 'Up the slope, the fallen boom and the walkway to the roof',
     '_g74_ladder_down': 'Down the roof ladder',
     '_g74_button15': 'Round the building to door 14',
+    # S38 (1) to the secret dock
+    '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7820,6 +7882,14 @@ SEGMENTS = {
                                   "g28_lift10; heightmap.py (AREA13 sub 0); scouts s49_a1..a4; FULL_RUN_PLAN 51",
                                   beats(S37C, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}),
                                   sub_done('040107', 'AREA04 sub 1 entry 7'), floor=(50.0, 50.0)),
+    's38a_area04_area20': Segment('s38a_area04_area20', 'S38 (1) AREA04 sub 1 entry 7: the radio dialogue, the east '
+                                  'balcony south to the room\'s roof and the pillar ledge, the drop west to the hall '
+                                  'floor, door [46] into the room under the balcony, door [48]: AREA20 entry 0',
+                                  "WORLD_GRAPH AREA04 [46] / [48]; FIFTH a04_s3 (sub 0's door [42] Use point); "
+                                  "g25_lift57's balcony line; the EMCL's walls (levels/04/sub1, scratch); scouts "
+                                  's49_b0..b2; FULL_RUN_PLAN 51',
+                                  beats(S38A, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}),
+                                  area_done('14', 'AREA20 entry 0'), floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -7881,4 +7951,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g69_area01_area04', 's36b_area01_area04'),
         ('g70_area04_area13', 's37a_area04_area13'),
         ('g71_area19_tag11', 's37b_area19_tag11'),
-        ('g72_area13_area04', 's37c_area13_area04')]
+        ('g72_area13_area04', 's37c_area13_area04'),
+        ('g73_area04_area20', 's38a_area04_area20')]

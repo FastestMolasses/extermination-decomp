@@ -4015,3 +4015,85 @@ The chain ends at g71.
 **Next (S37 (3)), from g71's end (AREA13 entry 7, the hatch room).** Back to the lift [10] (AREA04 entry 7): door [20]
 to the south yard, then TWELFTH's south roof reversed (a13d_06 .. a13d_00: the running jump west and the ladders up are
 not read in that direction), then door [48], AREA20 and tag 8. Use the `stab` guard wherever bugs (0012A5D0) are met.
+
+## 51. Lane GUIDED-49 (2026-11-17): S37 (3) back to the lift [10] (g72) and S38 (1) door [48] into AREA20 (g73)
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g17_run` / `g74_steps` (`rbs`, `dwalk`, `cgo`, `tr`,
+`png`, `near`, `items`) from `scout --save-exact` states built on g71's and g72's ends along the straight line;
+heightmap.py on the port's AREA13 sub 0 and AREA04 sub 1 EMCLs, plus a scratch wall lister over the same EMCL
+(vertical polygons in a box: x / z / y extents and attribute; nothing printed beyond extents). All scratch, deleted.
+
+**S37 (3): AREA13 entry 7 -> the lift [10] (M).** TWELFTH's south roof reverses as read from the floors:
+- Door [20] from inside: Use at (1064, 881) facing +z gives entry 10 (1064, 160, 889).
+- The ladder at z 836.4: the foot floor (x 1016.2..1027.6, z 836.4..845.4, y 176.5), up facing -z. The second
+  block's east-face ladder (x 991.4) from (994, 810), up facing -x onto its top (y 281).
+- **The running jump west** mirrors a13d_03: from (984, 820) facing -x, Cross once x < 968 (the block ends at 960;
+  a13d_03 pressed at 914.1 and landed 60 on). It landed at (902.1, 280, 813) on the first block's top. Dropping off
+  the second block's west face into the y-240 gap was not needed.
+- The first block's west ladder from its top floor (893, 831), and the ladder at x 798.5 from (802, 819.3); both go
+  down facing -x. Then a13d_00 reversed: the upper flight west, the lower flight east, south and west through the
+  south region.
+- ELEVENTH's slope and the fallen boom reverse as walked (the boom is a cell, not in the EMCL). The boom's top ends
+  at (815.3, 211.4, 1137.6), where a walk to (812, 1135) was blocked, so the line goes on to (810, 1145), then to
+  [44]'s platform and up the walkway to the roof. The roof ladder goes down from its top floor (723.7, 1213) facing -z.
+- Straight lines west from the ladder's foot were blocked at (719.5, 1169.9) and at (728.2, 1156.1); g73_boom's line
+  from entry 8, reversed, works.
+- Then the button [15], door [8] (a13b_03) and `_g28_lift10`: AREA04 sub 1 entry 7.
+- Two -5 sentry hits (0x824BB0 on the hatch room's roof) at the z-836.4 ladder's foot. Beasts were seen at about 47
+  in the south region, not met. A lobby bug grabbed once (rock, stab), with no bite.
+
+**S38 (1): AREA04 sub 1 entry 7 -> door [48] -> AREA20 (C: WORLD_GRAPH AREA04; M).**
+- **A radio dialogue plays out of the lift car** (new after AREA16's event). At (550.8, 250.2) the player is placed
+  at (552.5, 262) under action 0x41, and the lines wait for Cross: one line stayed up for 900 ticks. Its hint is the
+  way to the dock through the storage's security room. It is advanced with Cross every 120 ticks (`a17_scene`
+  gained an `every` argument, default 40) and lasts about 1,050 ticks. It is not skipped.
+- Door [48] (001BC350 model 0x15 at (560.5, 14.9, 153), id 4|0x80, bit 4 set) stands in the room under the
+  balcony's south end. Its walls (EMCL): x 502.5 / 560, z 140 / 193, y 15..55. The room has a column at x 522..536,
+  z 140..173, with a gap at z 173..186.
+- It is entered by door [46] (001BC350 model 0x15 at (501.5, 14.9, 162), a room move with bit 3 set) from the hall
+  floor west of it. Door [46] gives entry 4 (516.5, 14.9, 157).
+- The balcony is railed off from the pillar ledge (0x50 at x 529.8..533.5, z 170..217.5; walks stopped at (538.3,
+  198.7), (537.8, 200.4) and (537.8, 175.1)). But the room's roof (z 140..166) joins them: g25_lift57's line reversed
+  is (552, 200), (545, 168), (530, 164), (515, 172).
+- At stick 0.6 the player caught the west edge and hung (action 0x11). A full-stick run off the west face (x 499.5)
+  lands at (482.8, 15, 174.3) with no fall cost.
+- **The first scout cost 70 -> 10 and infection 17 -> 77.** `_g26_use`'s Use point (496.5, 162) lay inside the
+  wall's stop (the player halts at x 495.0), so each try pushed 200 ticks while the gunner (-15) and the leaper
+  (-15 a leap, +20 a spit) closed in.
+- With the Use point at (494, 162), the door is taken at once. The take crosses the floor in about 90 ticks with no
+  hit.
+- In the room, round the column by (519, 178), (535, 180), (550, 165), then [48] from (555, 150.9) facing +x.
+- AREA20's arrival walks the player from door [2] to (94, 190, 104) and holds him about 2,000 ticks. It ends by
+  itself.
+
+| Segment (take) | Beats | Result |
+|---|---|---|
+| `s37c_area13_area04` (`g72_area13_area04`) | `_g74_door20`, `_g74_roof_up`, `_g74_jump_west`, `_g74_roof_down`, `_g74_stair_down`, `_g74_boom_up`, `_g74_ladder_down`, `_g74_button15`, `a13b_03_door8`, `_g28_lift10` (guard rock, stab, melee, shoot, heal) | straight scout, dry run and take try 1: 10,236 ticks (2:50), replay exact at vsync 10236 (canonical blocks), `verify` exact; end AREA04 sub 1 entry 7 (570.7, 54.9, 244.6), 70 / 17, charge 48, tags 14, MTS vaccine 1, recovery B 1, launcher C, shells 4, napalm 4, rifle full |
+| `s38a_area04_area20` (`g73_area04_area20`) | `_g75_door48` (same guard) | straight scout, dry run and take try 1: 4,540 ticks (1:15), replay exact at vsync 4540 (canonical blocks), `verify` exact; end AREA20 entry 0 (94, 190, 104), 70 / 17, charge 48, tags 14, MTS vaccine 1, recovery B 1, launcher C, shells 4, napalm 4, rifle full; no hit; the radio dialogue and AREA20's arrival played in full |
+
+Chain 73 takes, ending at g73 (2:52:10).
+
+**AREA20 at the arrival (M, the live pool).**
+- Dog tag 8: the pickup 0015AFA0 at (27.7, 90.8, 231.2), on the y-90 floor 100 below the arrival.
+- On that floor: a gunner (00147390) at (81.1, 92.4, 236.2), four bugs (0012A5D0) at x 78..106, z 235..285, pods
+  (001BECC0) at (75, 125), (75, 155), (105, 129.3), (115, 104), (76.4, 291.3), and generator pads at (96, 282.9),
+  (101.2, 306.1), (98, 393.4).
+- Four more bugs at y 153..170 (x 60..117, z 323..345), and a flyer (001383C0) at (110.3, 150.1, 288.4).
+- 0015AFA0 pickups: two on a y-130 level near the arrival, (74.6, 82.3) and (65.8, 73.9). Two more at (60.1, 107.8,
+  292) and (115.1, 150.1, 327.5).
+- 00219550 records at (165.2, 90.5, 125.6), (63.2, 90, 359.6), (195.2, 143, 114.4), (84, 130, 72.9) and (56.7, 90.1,
+  277.7).
+- [32] (0x8239B0) at (224, 85, 238). Door [2] (back to AREA04 entry 5) at (80, 190, 68.8).
+
+**Next (S38 (2), tag 8), from g73's end.**
+1. Copy the live grid (`scouts.g18_grid`; no AREA20 EMCL is exported) and read the way down from y 190 (the y-130
+   level, then y 90) with heightmap.py on grid.bin.
+2. Plan the walk to (27.7, 231.2) west of the gunner. Kill bugs with the `stab` guard. The gunner is 180 HP (evade);
+   a leaper-style ambush does not apply.
+3. Take the y-130 recovery items on the way if cheap.
+4. A beat checks C64 0x34 (tag 8) after the take. Do not take [32]: the endgame (AREA21, the final boss, the ending,
+   the credits, the clear save) is planned by the orchestrator.
+
+**Tool changes.** segments.py: `g74_door20`, `g74_roof_up`, `g74_jump_west`, `g74_roof_down`, `g74_stair_down`,
+`g74_boom_up`, `g74_ladder_down`, `g74_button15`, `g75_door48`, `S37C`, `S38A`, segments `s37c_area13_area04` and
+`s38a_area04_area20`, PLAN rows g72 / g73, OBJECTIVES; `a17_scene(every=)`.
