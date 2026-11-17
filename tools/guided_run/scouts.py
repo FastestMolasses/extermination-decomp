@@ -6582,3 +6582,45 @@ def t7_hunt(r, res, args) -> None:
                 mark(tok, err=str(exc)[:200])
                 raise
             mark(tok)
+
+
+def det_check(r, res, args) -> None:
+    """GUIDED-33 determinism check (FULL_RUN_PLAN 38): arg 'MODE[,N1,N2]'. P1 = N1 ticks of the stick held
+    forward, P2 = N2 ticks: stick +x half, then neutral. MODE 'straight' runs
+    P1 then P2; 'p1' runs P1 only (with --save or --save-exact); 'p2' runs P2 only (from that state);
+    'vsync' runs P1, set_pad(0) and to_vsync (what --save does before state_save), then P2.
+    Logs per tick: the main-loop counter, the stop's ee_cycle and the player position."""
+    a = (args.arg or 'straight').split(',')
+    mode = a[0]
+    n1 = int(a[1]) if len(a) > 1 else 60
+    n2 = int(a[2]) if len(a) > 2 else 90
+    s = r.s
+    log = res.setdefault('log', [])
+
+    def tick(phase):
+        row = r.step(1)
+        log.append((phase, row['counter'], s._ee_cycle, [round(v, 3) for v in row['pos']]))
+
+    def p1():
+        for k in range(n1):
+            r.set_pad(0, 0x7F, 0x00)
+            tick('p1')
+
+    def p2():
+        for k in range(n2):
+            if k < n2 // 2:
+                r.set_pad(0, 0xC0, 0x7F)
+            else:
+                r.set_pad(0)
+            tick('p2')
+
+    res['pad_state0'] = list(r.pad_state)
+    if mode in ('straight', 'p1', 'vsync'):
+        p1()
+    if mode == 'vsync':
+        r.set_pad(0)
+        s.to_vsync()
+        res['ee_after_vsync'] = s._client.call('state').get('ee_cycle')
+    if mode in ('straight', 'p2', 'vsync'):
+        p2()
+    res['last_pad'] = list(r.pad_state)

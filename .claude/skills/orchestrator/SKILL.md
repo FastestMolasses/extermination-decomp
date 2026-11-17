@@ -147,6 +147,11 @@ measure or change something. Rules of thumb already learned:
   (reconcile_functions_csv.py flags it). Brief integration lanes on both.
 - A lane that leaves background work behind keeps re-sending its final report; once its
   work is merged, stop it (TaskStop with its task id) instead of answering each repeat.
+- Guided run scout states (GUIDED-33): `scout --save` is a TAKE boundary (pad released, run to the next
+  vsync, as a take ends), so inputs after it land one vsync later than in a run that goes straight on; save
+  and restore themselves are exact. A state inside a segment (a beat end to search from) needs
+  `scout --save-exact` (tick stop, pad hold and monitor carried; measured equal to the straight run tick by tick).
+  Segment ends and straight scouts keep `--save`.
 - Guided run: `record_guided_run.py take --dry` defaults to `--tries 3` and silently retries the
   same inputs after a failure; brief lanes to use `--dry --tries 1`. Fixed owner addresses in
   route beats break once the pool differs: find owners in the live pool (`_a19d_owners`).

@@ -67,6 +67,7 @@ import importlib
 import json
 import math
 import os
+import pickle
 import re
 import shutil
 import struct
@@ -846,20 +847,40 @@ def scout(args) -> int:
     threats = importlib.import_module('threats')
     scouts = importlib.import_module('scouts')
     res: dict = dict(script=args.script, state=str(state), blocks=args.blocks)
+    carry = state.with_name(state.stem + '.carry.pkl')   # a --save-exact state's pad hold and monitor
     with GuidedSession(state, out, None, 'hidden', blocks=args.blocks) as s:
         r = threats.GuidedRoute(s)
         r.begin()
+        if carry.exists():
+            pad, mon = pickle.loads(carry.read_bytes())
+            r.set_pad(*pad)                    # sent with the first step: reaches the first vsync, as the hold did
+            for k, v in mon.items():
+                setattr(r.monitor, k, v)
+            res['carried'] = dict(pad=list(pad), monitor_tick=mon['tick'])
         try:
             getattr(scouts, args.script)(r, res, args)
         except Exception as exc:  # noqa: BLE001
             res['error'] = f'{type(exc).__name__}: {exc}'[:600]
+        pad = r.pad_state
         r.set_pad(0)
         res['player'] = player(s)
         m = r.monitor
         res['monitor'] = dict(stats=m.stats, min_hp=m.min_hp, events=m.events[-300:])
         res['trace'] = [dict(f=row['f'], pos=[round(v, 1) for v in row['pos']], m=row['m1F0'],
                              hp=round(row.get('hp', -1), 1)) for row in r.rows[::15]]
-        if args.save:
+        if args.save_exact:
+            # A beat boundary (GUIDED-33, FULL_RUN_PLAN 38): saved at the tick stop, no run to the vsync, and
+            # the pad hold and the monitor carried, so a scout from it continues exactly like the straight run.
+            s._client.call('state_save', path='end.p2s', exact=True, timeout=300)
+            shutil.copyfile(s.root / 'end.p2s', out / 'end.p2s')
+            m = r.monitor
+            mon = dict(tick=m.tick, last=m.last, near=m.near, cool=m.cool, events=m.events, stats=m.stats,
+                       min_hp=m.min_hp)
+            (out / 'end.carry.pkl').write_bytes(pickle.dumps((pad, mon)))
+        elif args.save:
+            # A take boundary: the pad released and the run to the next vsync, exactly as a take ends (take()),
+            # so a straight scout from it is what the next take replays. Inputs after it land one vsync later
+            # than in a run that goes straight on (GUIDED-33): never use it for a mid-segment state.
             s.to_vsync()
             s._client.call('state_save', path='end.p2s', exact=True, timeout=300)
             shutil.copyfile(s.root / 'end.p2s', out / 'end.p2s')
@@ -944,7 +965,11 @@ def main() -> int:
     p.add_argument('name')
     p.add_argument('--state', required=True)
     p.add_argument('--script', required=True)
-    p.add_argument('--save', action='store_true', help='keep end.p2s for a later scout')
+    p.add_argument('--save', action='store_true',
+                   help='keep end.p2s as a TAKE boundary (pad released, run to the vsync): a segment\'s end')
+    p.add_argument('--save-exact', action='store_true',
+                   help='keep end.p2s as a BEAT boundary (tick stop, pad hold and monitor carried): a scout from '
+                        'it continues exactly like the straight run; never a take\'s start')
     p.add_argument('--arg', default='')
     p.add_argument('--blocks', choices=('canonical', 'upstream'), default='canonical',
                    help='the timing mode (default canonical; upstream only to reproduce a pre-0.4.0 take)')

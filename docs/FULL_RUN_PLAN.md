@@ -3010,7 +3010,8 @@ No take has a scene of 12 s or more, so no `SCENES` label was added; the provisi
 **Mismatch noted.** A scout started from a state saved at the end of `_g58_sub0` (`t19d`) boarded the lift with no
 trouble. The straight run from s32b's end, with the same beats, met the leapers at the doorway. A state saved by a
 scout (`to_vsync`, then `state_save`) does not continue exactly like the straight run. Register only from straight
-scouts, as the rule already says.
+scouts, as the rule already says. (Explained and fixed in section 38: `--save` is a take boundary; use
+`--save-exact` inside a segment.)
 
 **Timeline.** `timeline.FIGHTS['_g55_leapers']`, OBJECTIVES for the eight new beats, (the provisional lift-ride `SCENES` label was dropped at recording: no scene of 12 s or more).
 
@@ -3032,3 +3033,26 @@ scouts, as the rule already says.
 - Then AREA15 (Cindy takes the disk; the bed [16] cures the 20 infection).
 - Tag 8 (AREA20 g[6]) before AREA20 [32].
 - With 7 shells left, the next leaper fights need the hunt-while-asleep method (`leaper_fight`): three shells each.
+
+## 38. Lane GUIDED-33 (2026-11-17): the scout-state determinism check
+
+Marks as section 3 (**C** code, **M** measured).
+
+**Why a scout state did not continue like the straight run (M).** One case from g55's end (AREA19 entry 0):
+P1 = 60 ticks of the stick held forward, P2 = 45 ticks of the stick half right, then 45 neutral (`scouts.det_check`).
+- Straight (P1 then P2) against P1, `scout --save`, then P2 from that state: the main-loop counter and the absolute
+  `ee_cycle` agree on all 90 ticks of P2, but the position differs from P2's tick 2 on (x 1022.146 against 1022.0):
+  P2's first stick change reached the game one vsync later.
+- P1, then exactly what `--save` does before saving (`set_pad(0)`, held back, and `to_vsync`), then P2 in the same
+  session, without any save: equal to the restored run on every tick. So the save and the restore are exact (no fork
+  bug), and the difference is the save procedure: the run to the next vsync uses up the vsync at which the next
+  beat's first pad would have reached the controller.
+- Verdict (a): our scouts saved a take boundary, not a beat boundary. The threat monitor's Python state (its tick,
+  cooldowns, `near`) was not carried either, which can change a guarded beat on its own (b, ours too).
+
+**Fix (tools).** `record_guided_run.py scout --save-exact` saves at the tick stop (no run to the vsync) and writes
+`end.carry.pkl` beside `end.p2s` (the pad hold and the monitor's state); a scout started from such a state re-sends
+the hold with its first step and restores the monitor. P1 `--save-exact`, then P2 from it, equals the straight run
+on every tick (counter, `ee_cycle`, position). `--save` is unchanged: it is the take boundary, right for a segment's
+end and for straight scouts, since a take ends the same way.
+
