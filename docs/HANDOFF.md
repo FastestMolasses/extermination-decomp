@@ -32,14 +32,16 @@ the credits). Done in the port: the six areas' static exports, overlay state and
 code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run: chain at g77 (76 takes, ~3:01, every take verify-exact, canonical blocks), all 15
-dog tags and Roger's knife held; g77 ends in AREA21 phase 2 on the deck at (84.5, 35, 221), 65 / 42,
-charge 48, counter 0x36 = 0x11. GUIDED-56 scouted phase 2 and kept no take: the walk back to the
-Gatling always meets a burst (y >= 75 sets the far flag), its blobs arrive at the seat, and the
-remount fails under fire, so the x5 burst cancel is still untested (FULL_RUN_PLAN 57; next steps
-57.5; mounted state build/guided_scout/s56_mount). This paragraph keeps only the current position,
-so REPLACE it, never append. After phase 2: phase 3, the ending, the credits, the clear save
-(build/endgame_plan/). Timeline: `record_guided_run.py timeline gNN` / `chapters`.
+Guided run: chain at g78 (77 takes, ~3:05, every take verify-exact, canonical blocks), all 15
+dog tags and Roger's knife held; g78 ends after phase 2 of the AREA21 fight: the scene 0x82C5C0 left the
+player on the deck at (100, 35, 224), in control, 24 / 100 (infection latched: health cap 60, drain 2 per
+240 ticks), charge 48, recovery B x1 and the vaccine left, rifle 30 + 120, shells 4, napalm 4, counter
+0x36 = 0xFF. GUIDED-57 solved phase 2 from the Gatling: remount at the live mount point (gun+0xD0) and an
+x5 round cancels every burst windup (FULL_RUN_PLAN 58; segment s39c, scouts.g81_track + G82_LOOP).
+Next: phase 3 (the double) from g78 with one heal, or a fork back before AREA21 for more health
+(FULL_RUN_PLAN 58.5), then the ending, the credits, the clear save (build/endgame_plan/). This paragraph
+keeps only the current position, so REPLACE it, never append. Timeline: `record_guided_run.py timeline
+gNN` / `chapters`.
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,

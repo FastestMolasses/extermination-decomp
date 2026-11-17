@@ -4714,3 +4714,79 @@ no segment s39c registered, no take.
 
 State kept: `build/guided_scout/s56_mount/end.p2s` (+ `end.carry.pkl`, `--save-exact`): g77's end + the wait-0 walk,
 seated on the Gatling at 1,799 ticks, 55 / 54, recovery A unused, 4 blobs in the air (they hit at +58).
+
+## 58. Lane GUIDED-57 (2026-11-17): S39 (3) phase 2 solved from the Gatling (g78)
+
+Marks: **C** code (build/endgame_plan/origin_fixes.md), **M** measured. Scouts from `build/guided_scout/s56_mount`
+(g77's end + GUIDED-56's wait-0 walk, seated at 1,799 ticks, 55 / 54, four blobs in the air): `scouts.g82_steps`
+(ops `mp`, `off`, `use0`, `use`, `hb`, `stk`, `t3:{g81_track kwargs}`, `beat:name`).
+
+### 58.1 The fixes
+
+- **Fix 1, the live mount point: CONFIRMED (M).** The Gatling's mount point (gun+0xD0 matrix, x = m[12] + 8 m[8],
+  z = m[14] + 8 m[10]) is the seat itself: with the gun at yaw 1.0 it is (46.74, 209.31), where the seated player
+  stands. After a throw the player lands ~7 from it on the walkway ((52.6, 75, 213.1), y 75, gun+0 = 1, 0x28A9A0 = 0,
+  the gun at index 0 of the class-4 list); Cross there mounts at once (action 0x38 in under 15 ticks), twice in a row
+  under blob fire. `scouts.g82_mount` walks (half stick) toward the live point re-read each tick, no facing step, and
+  presses Cross; `g81_track` uses it (`live_mount`). The old `a04_use` from (40, 213) spent its time on the approach,
+  the facing step and the settles and was thrown again before the press. **After every mount the gun ignores the stick
+  for ~45..61 ticks (M)**, and the gun keeps its yaw across throws.
+- **Fix 2, the blobs' hull: READ (M).** Every live blob (all 0x14C220 in this state) uses the shared chain
+  *(0x28A720) = 7 records on bone 2, radius ~2.5: six with mask 000100 (byte 1 = 1) and one 010000 (contact);
+  +0x5C..+0x5E = 01 01 01. So rounds can hit them, but only while a blob is in the class-2 list (0x275B8C, count 2..3:
+  one of four blobs at a time, the one near the camera / in its cone). Not needed in the end: fix 5 removes the blobs.
+- **Fix 3 / fix 4 (blob shooting / dodging): not needed**, not scouted.
+- **Fix 5, the burst cancel: CONFIRMED (M).** An x5 round during the windup (state 1, move 5) knocks phase 2 down
+  (state 2: 50 damage, no pieces, no blobs). From the seat with fixes below, every windup after the first was cancelled
+  (29 downs in one fight). An x5 hit is dropped while the hit pause ctl+0x50 runs (60..123 after each down), which runs
+  into the next windup's step 1, so the cancel lands ~100 ticks into each windup; the cycle is ~290 ticks and does ~70.
+- **Gun dynamics (M, `stk`):** the left stick accelerates the yaw ~0.003 rad/tick^2 at full deflection (~0.001 at half,
+  a dead zone below ~0.5), top speed ~0.078; at neutral it stops at ~0.01 rad/tick^2. The old bang-bang braked at
+  2.6 v and overshot by 0.4..0.6 rad (half-period oscillation ~50 ticks).
+
+### 58.2 The controller (`segments.G82_LOOP`, `scouts.g81_track`)
+
+From the seat, per tick: the target is the x5 hull record (mask byte 1 & 0x80) facing the true barrel (normal toward
+the barrel origin, kept while it faces; `g82_x5recs`) during a windup, else the body records; the lead uses the true
+barrel origin (M = *(gun+0x118) + 0x90, origin M (0, 4, -8.2), `g82_barrel`) and the error is taken against the
+barrel's own direction; stick: brake (neutral) inside v^2 / 0.02 + v, else at least 0.55 deflection (1.0 above 0.12
+rad); fire when within 0.02 rad, not cooling (850 / 550) and ctl+0x50 <= 0. After a throw: wait for control, then
+`g82_mount`. Seated healing from the status page (`segments.use_healing38`, mounted variant: back to action 0x38):
+recovery A then B at health <= 30, from fight tick 1,500 at <= 20, only after 70 seated ticks (a heal right after a
+mount failed once). **The mounted status page works (M):** A 25 -> 55, B 30 -> 60 and 20 -> 60 (latched).
+
+### 58.3 The take
+
+Segment `s39c_area21_phase2`: `_g79_tower`, `_g79_zip`, `_g79_mount` (GUIDED-56's walk, no deck wait), `_g82_fight`
+(g81_track with G82_LOOP until phase 2's HP 0), `_g82_scene` (the scene 0x82C5C0, Cross every 120 on a waiting line,
+until in control 40 ticks). Dry run = the scout tick for tick: 15,935 ticks; seated at 1,799 (55 / 54); four throws in
+the first 546 fight ticks (the walk's burst blobs at +58 / +135, a piece at +276, the first, uncancelled burst at
++546: infection 54 -> 74 -> 89 -> 100, latched); after that no hit but the latch drain (2 every 240 ticks); 29 cancels,
+743 rounds; phase 2 at 0 at take tick 12,918 (fight 1,798..12,918); the scene 0x82C5C0 12,918..15,935 leaves the
+player at (100, 35, 224), counter 0x36 = 0xFF. Heals: A at +240 (25 -> 55), B at +745 (30 -> 60) and +5,485 (20 -> 60).
+
+**Result: g78_area21_phase2 kept (try 1), 15,935 ticks (4:25), verify EXACT at vsync 15,935 (canonical blocks, Metal),
+chain 77 takes. End: AREA21 on the deck at (100, 35, 224), in control, 24 / 100 (latched), charge 48; recovery B x1,
+vaccine x1 (recovery A used); rifle 30 + 120, shells 4, napalm 4; tags 15; counter 0x36 = 0xFF.** Timeline: FIGHTS
+`_g82_fight` (second form), SCENES (g78, 0) 'The second form falls' (labels resolve by take name, so a kept take's
+SCENES entry applies only after `backfill --force`; g77's two SCENES entries still show their objective labels).
+
+### 58.4 What failed and why
+
+- `a04_use` from (40, 213) as the remount: too slow under fire (approach + face + settles), not a wrong point here.
+- The first scout's gun-yaw op kept steering the stick after a throw and walked the player off the walkway.
+- x5 aim at the bone centroid: rounds stopped on body records in front of it (round ends ~6 short); aim the x5 record
+  that faces the barrel instead.
+- x5 from windup step 2 (`x5_from` 2, body fire in step 1): worse (HP 270 left vs 20 at 9,000 ticks): step-1 body hits
+  are dropped by the hit pause anyway, and the later cancel lengthens the cycle.
+- A heal 1 tick after a remount: the status page did not complete (`heal_gap` 70 since).
+
+### 58.5 Next (phase 3)
+
+The player leaves phase 2 at 24 / 100 (latched: health cap 60, drain 2 / 240 ticks), with recovery B x1, the vaccine
+(useless off the bed), rifle 30 + 120, shells 4, napalm 4. Phase 3 (the double, 2000 HP, phase23.md) needs the walk back
+to the Gatling (~1,500 ticks: ~12 health of drain) and ~200 rounds with the beam (15) and its blob every 580..1091.
+Options: (1) straight on from g78 (one B = to 60); (2) a fork back to g75/g76 for a booster or fewer infection hits
+before AREA21 (the four arrival throws here cost 55 health and the latch: an arrival with no blobs in the air would
+keep infection < 100 and the drain off); (3) avoid the arrival blobs (a hold on the zip pad until the walk's burst
+blobs are gone, GUIDED-56 57.5 (2)). Keep: build/guided_play/g78 (kept) is the start for phase 3.

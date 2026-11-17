@@ -183,6 +183,10 @@ measure or change something. Rules of thumb already learned:
 - Guided-run driver (DRIVER-FIX, 2026-11-16): host/socket timeouts are `pcsx2_session.TransportError` (a BaseException: no beat's
   `except TimeoutError/Exception` reads it as "not reached"), the pad rides the `step_ticks` request, a dry run leaves chain.json untouched,
   a replay whose start machine differs is a hard failure; results in docs/PIPELINE_PERF.md section 8.
+- Guided run (GUIDED-57): a Use target is the object's LIVE point, not a remembered spot: the Gatling's mount test
+  (001AAA90) measures 8 from (0, 0, 8) through the gun matrix at gun+0xD0, which moves with the gun's yaw, and it does
+  not test facing. Read the point just before the press (`scouts.g82_mount`); a face step and settles under fire cost
+  the remount. After a mount the gun ignores the stick ~45..61 ticks; the status page works while seated.
 - Guided run (GUIDED-38): a take whose replay differs in the pad row (0x810E70 block) with an equal input.log is an
   outside write to the controller (a held stick read as released for one tick), not the route: re-run, don't
   rewrite beats. Guided sessions unbind [Pad1] and `pad_strict` ends a live try on any `pad.now` != hold

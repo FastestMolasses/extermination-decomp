@@ -8252,7 +8252,12 @@ def g79_track(r, n: int, every: int = 30, maxheat: float = 850.0, tol: float = 0
                 r.step(1)
                 if remount and rc.in_control(r.rows[-1]):
                     try:
-                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        if live_mount:
+                            mres = g82_mount(r, tries=3)
+                            if not mres['ok']:
+                                raise TimeoutError('live mount: ' + json.dumps(mres['tries'][-1])[:200])
+                        else:
+                            rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
                         stats['remounts'] += 1
                     except Exception as exc:  # noqa: BLE001
                         stats.setdefault('remount_fail', []).append((k, str(exc)[:90]))
@@ -8320,8 +8325,12 @@ def g79_track(r, n: int, every: int = 30, maxheat: float = 850.0, tol: float = 0
                     return 0
                 return 1 if err > 0 else -1
             sy, sp = bang(ey, vy), bang(ep, vp)
-            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
-            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            if brake_a:
+                lx = max(0, min(255, round(0x7F - 127 * sy)))
+                ly = max(0, min(255, round(0x7F + 128 * sp)))
+            else:
+                lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+                ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
             if heat >= maxheat:
                 cool = True
             elif heat < maxheat - 300:
@@ -8406,7 +8415,12 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
                 r.step(1)
                 if remount and rc.in_control(r.rows[-1]):
                     try:
-                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        if live_mount:
+                            mres = g82_mount(r, tries=3)
+                            if not mres['ok']:
+                                raise TimeoutError('live mount: ' + json.dumps(mres['tries'][-1])[:200])
+                        else:
+                            rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
                         stats['remounts'] += 1
                         ev.append(('remount', k))
                         log.append((k, 'remount', r.rows[-1]['m1F0']))
@@ -8507,6 +8521,13 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
             gprev = (yaw, pitch)
 
             def bang(err, v, dz=0.003):
+                if brake_a:      # GUIDED-57 (measured): the stick accelerates the gun ~0.003 rad/tick^2 at full
+                    if abs(err) <= dz:      # deflection (in proportion), to ~0.078; neutral stops it at ~0.01 rad/tick^2.
+                        return 0            # Brake (neutral) inside the stopping distance v^2 / 2a + v; small errors use
+                    if err * v > 0 and abs(err) <= v * v / (2 * brake_a) + abs(v):   # part of the stick.
+                        return 0
+                    mag = max(min_mag, min(1.0, abs(err) / 0.12))
+                    return mag if err > 0 else -mag
                 if abs(err) <= dz or (err * v > 0 and abs(err) <= 2.6 * abs(v) + dz):
                     return 0
                 return 1 if err > 0 else -1
@@ -8516,8 +8537,12 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
             wprev = (wy, wp)
             wyv, wpv = max(-0.03, min(0.03, wyv)), max(-0.03, min(0.03, wpv))
             sy, sp = bang(ey + ff * wyv, vy), bang(ep + ff * wpv, vp)
-            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
-            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            if brake_a:
+                lx = max(0, min(255, round(0x7F - 127 * sy)))
+                ly = max(0, min(255, round(0x7F + 128 * sp)))
+            else:
+                lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+                ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
             if heat >= maxheat:
                 cool = True
             elif heat < maxheat - 300:
@@ -8743,7 +8768,9 @@ def g81_is_x5(head) -> bool:
 
 def g81_track(r, n: int, mode: str = 'body', every: int = 30, maxheat: float = 850.0, tol: float = 0.02,
               body_mask: str = '', remount: bool = True, stop_hp: int = 0, stop_c36: bool = True,
-              x5_from: int = 0, dbg=None) -> dict:
+              x5_from: int = 0, dbg=None, live_mount: bool = True, barrel: bool = True, heal_at: float = 0.0,
+              heal_items=(0x1F,), brake_a: float = 0.01, heal_gap: int = 70, x5_face: bool = True,
+              min_mag: float = 0.55, pause_gate: bool = True, heal_late=None) -> dict:
     """The phase-2 loop from the Gatling seat, n ticks. mode 'idle': no fire, the gun on the body; 'body': fire at
     the body (the records of body_mask, or every non-x5 record) whenever aimed and not cooling (850 / 550);
     'cancel': as body, but during a burst windup (state 1, move 5) aim at the x5 records (mask byte 1 & 0x80) and
@@ -8760,16 +8787,21 @@ def g81_track(r, n: int, mode: str = 'body', every: int = 30, maxheat: float = 8
     hp_last, sk_last, x5_bone = None, None, None
     body_pred = (lambda h: h.hex() == body_mask) if body_mask else (lambda h: not (h[1] & 0x80))
     body_pred.__name__ = 'body_' + (body_mask or 'nx5')
+    seated = 0
     with r.calm():
         for k in range(n):
             row = r.rows[-1]
             if row['hp'] < php - 0.5:
                 stats['player_hits'].append((k, round(php - row['hp'], 1), round(row['inf']), row['m1F0']))
             php = row['hp']
+            if row['m1F0'] == 0x3F or row['hp'] <= 0:
+                stats['end'] = 'dead'
+                break
             if stop_c36 and r.s.read(0x81080C, 4)[2] in (2, 3):
                 stats['end'] = 'c36 %d' % r.s.read(0x81080C, 4)[2]
                 break
             if row['m1F0'] != 0x38:
+                seated = 0
                 if not ev or ev[-1] != 'thrown':
                     stats['thrown'] += 1
                     ev.append('thrown')
@@ -8778,7 +8810,12 @@ def g81_track(r, n: int, mode: str = 'body', every: int = 30, maxheat: float = 8
                 r.step(1)
                 if remount and rc.in_control(r.rows[-1]):
                     try:
-                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        if live_mount:
+                            mres = g82_mount(r, tries=3)
+                            if not mres['ok']:
+                                raise TimeoutError('live mount: ' + json.dumps(mres['tries'][-1])[:200])
+                        else:
+                            rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
                         stats['remounts'] += 1
                         ev.append('remount')
                         log.append((k, 'remount', r.rows[-1]['m1F0']))
@@ -8790,6 +8827,22 @@ def g81_track(r, n: int, mode: str = 'body', every: int = 30, maxheat: float = 8
                     r.idle(20)
                     php = r.rows[-1]['hp']
                 continue
+            seated = seated + 1 if row['m1F0'] == 0x38 else 0
+            if heal_late and k == heal_late[0]:
+                heal_at = heal_late[1]
+            if heal_at and row['hp'] <= heal_at and seated >= heal_gap:
+                import segments
+                cnt = r.s.read(0x810C80, 8)[2:7]
+                item = next((i for i in heal_items if cnt[segments.HEAL_KINDS[i]]), None)
+                if item is not None:
+                    try:
+                        hb_ = segments.use_healing38(r, item)
+                        stats.setdefault('heals', []).append((k, hex(item), hb_))
+                    except Exception as exc:  # noqa: BLE001
+                        stats.setdefault('heals', []).append((k, hex(item), str(exc)[:120]))
+                        seated = 0
+                    php = r.rows[-1]['hp']
+                    continue
             sc = g79_scan(r)
             p2 = next((a for a in sc if a[1] == G81_P2), None)
             if p2 is None:
@@ -8828,7 +8881,18 @@ def g81_track(r, n: int, mode: str = 'body', every: int = 30, maxheat: float = 8
                     stats['rounds_end'].append((b[0], k - b[0], b[1], b[2]))
             windup = ct['st'] == 1 and ct['mv'] == 5
             tgt = None
-            if mode == 'cancel' and windup:
+            if mode == 'cancel' and windup and x5_face and ct['step'] >= x5_from:
+                o_, _d = g82_barrel(r, gn)
+                pts = g82_x5recs(r, node, x5_cache)
+                face_ = [i for i, (c, nv) in enumerate(pts)
+                         if sum(nv[j] * (o_[j] - c[j]) for j in range(3)) > 0]
+                cand = face_ or list(range(len(pts)))
+                if cand:
+                    if x5_bone not in cand:
+                        x5_bone = min(cand, key=lambda i: math.dist(pts[i][0], o_))
+                    tgt = pts[x5_bone][0]
+                    kind = 'x5'
+            elif mode == 'cancel' and windup:
                 bones = g81_bones(r, node, x5_cache, g81_is_x5)
                 if bones:
                     near = sorted((math.dist(c, G80_SRC), b_) for b_, c in bones.items())
@@ -8844,28 +8908,47 @@ def g81_track(r, n: int, mode: str = 'body', every: int = 30, maxheat: float = 8
             vel = tuple(tgt[i] - prev[kind][i] for i in range(3)) if kind in prev else (0.0, 0.0, 0.0)
             acc = tuple(vel[i] - pvel[kind][i] for i in range(3)) if kind in pvel else (0.0, 0.0, 0.0)
             prev, pvel = {kind: tgt}, {kind: vel}
-            wy, wp, fl = g80_lead(tgt, vel, acc)
             yaw, pitch, heat = g79_gunstate(r, gn)
-            ey = (wy - yaw + math.pi) % (2 * math.pi) - math.pi
-            ep = wp - pitch
+            if barrel:      # GUIDED-57: the true barrel line (origin and direction from the gun's bone matrix)
+                o, dv = g82_barrel(r, gn)
+                wy, wp, fl = g80_lead(tgt, vel, acc, src=o)
+                by = (math.atan2(dv[0], dv[2]) - math.pi + math.pi) % (2 * math.pi) - math.pi
+                bp = math.atan2(dv[1], math.hypot(dv[0], dv[2]))
+                ey = (wy - by + math.pi) % (2 * math.pi) - math.pi
+                ep = wp - bp
+            else:
+                wy, wp, fl = g80_lead(tgt, vel, acc)
+                ey = (wy - yaw + math.pi) % (2 * math.pi) - math.pi
+                ep = wp - pitch
             vy = ((yaw - gprev[0] + math.pi) % (2 * math.pi) - math.pi) if gprev else 0.0
             vp = (pitch - gprev[1]) if gprev else 0.0
             gprev = (yaw, pitch)
 
             def bang(err, v, dz=0.003):
+                if brake_a:      # GUIDED-57 (measured): the stick accelerates the gun ~0.003 rad/tick^2 at full
+                    if abs(err) <= dz:      # deflection (in proportion), to ~0.078; neutral stops it at ~0.01 rad/tick^2.
+                        return 0            # Brake (neutral) inside the stopping distance v^2 / 2a + v; small errors use
+                    if err * v > 0 and abs(err) <= v * v / (2 * brake_a) + abs(v):   # part of the stick.
+                        return 0
+                    mag = max(min_mag, min(1.0, abs(err) / 0.12))
+                    return mag if err > 0 else -mag
                 if abs(err) <= dz or (err * v > 0 and abs(err) <= 2.6 * abs(v) + dz):
                     return 0
                 return 1 if err > 0 else -1
             sy, sp = bang(ey, vy), bang(ep, vp)
-            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
-            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            if brake_a:
+                lx = max(0, min(255, round(0x7F - 127 * sy)))
+                ly = max(0, min(255, round(0x7F + 128 * sp)))
+            else:
+                lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+                ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
             if heat >= maxheat:
                 cool = True
             elif heat < maxheat - 300:
                 cool = False
             aimed = abs(ey) < tol and abs(ep) < tol
             fire = False
-            if mode != 'idle' and ct['st'] == 1 and not cool and aimed:
+            if mode != 'idle' and ct['st'] == 1 and not cool and aimed and (not pause_gate or ct['pause'] <= 0):
                 fire = kind != 'x5' or ct['step'] >= x5_from
             if dbg and dbg[0] <= k < dbg[1]:
                 stats.setdefault('dbg', []).append((k, kind, sk, [round(t) for t in tgt], round(ey, 3), round(ep, 3),
@@ -9099,3 +9182,258 @@ def g81_search(r, res, args) -> None:
                               air=rec.get('air'), fight=rec.get('fight'))), flush=True)
         if not rec['hits'] and 'err' not in rec:
             break
+
+
+# -- GUIDED-57 (FULL_RUN_PLAN 58): phase 2's remount at the live mount point and the blobs' hull layers.
+G82_A9A0 = 0x28A9A0                 # must be 0 for the mount test 001AAA90
+G82_C4 = (0x275B7C, 0x275B84)       # the class-4 list (pointer, count): the Gatling must be in it
+G82_C2 = (0x275B8C, 0x275B94)       # the class-2 list (pointer, count): what player rounds can hit
+G82_BLOB_HULL = 0x28A720            # *(0x28A720) = the blobs' hull chain (+0x58)
+
+
+def g82_point(r, gn: int | None = None) -> tuple:
+    """The Gatling's live mount point (001AAA90): (0, 0, 8) through the gun's world matrix at gun+0xD0, i.e.
+    x = m[12] + 8 m[8], z = m[14] + 8 m[10]."""
+    import struct
+    gn = gn or g78_node(r, G78_GUN)
+    m = struct.unpack('<16f', r.s.read(gn + 0xD0, 64))
+    return m[12] + 8.0 * m[8], m[14] + 8.0 * m[10]
+
+
+def g82_info(r) -> dict:
+    """The mount test's inputs: the live point, the player's horizontal distance to it and height, gun+0, the gun's
+    yaw, 0x28A9A0, the class-4 count, the player's action."""
+    import struct
+    gn = g78_node(r, G78_GUN)
+    x, z = g82_point(r, gn)
+    row = r.rows[-1]
+    p = row['pos']
+    return dict(pt=(round(x, 2), round(z, 2)), d=round(math.hypot(p[0] - x, p[2] - z), 2), py=round(p[1], 2),
+                pos=[round(v, 1) for v in p], gun0=r.s.read(gn, 4)[0],
+                yaw=round(struct.unpack_from('<f', r.s.read(gn + 0xC4, 4))[0], 3),
+                a9a0=r.s.u32(G82_A9A0), c4n=r.s.u32(G82_C4[1]), in_c4=g82_inlist(r, G82_C4, gn), m=row['m1F0'],
+                cam=[round(v, 1) for v in struct.unpack('<3f', r.s.read(0x8105D0, 12))])
+
+
+def g82_inlist(r, lst, node) -> int:
+    """The index of `node` in a class list (pointer, count), -1 when absent (the first 64 entries)."""
+    import struct
+    p, n = r.s.u32(lst[0]), min(r.s.u32(lst[1]), 64)
+    if not (0 < n and 0x100000 <= p < 0x2000000):
+        return -2
+    ents = struct.unpack(f'<{n}I', r.s.read(p, 4 * n))
+    return ents.index(node) if node in ents else -1
+
+
+def g82_mount(r, tries: int = 5, tol: float = 3.0, limit: int = 240) -> dict:
+    """Remount the Gatling at its live mount point (fix 1): shake off a grab, walk (half stick) toward the point
+    from gun+0xD0 re-read every tick until within `tol` (or blocked), Cross, wait up to 60 ticks for action 0x38.
+    No facing step (001AAA90 does not test facing). Returns the attempts."""
+    gn = g78_node(r, G78_GUN)
+    out = []
+    for attempt in range(tries):
+        rc.a04_shake(r)
+        r.until(lambda row: rc.in_control(row), 900)
+        last, still = None, 0
+        for _ in range(limit):
+            x, z = g82_point(r, gn)
+            if r.stick_toward(x, z, 0.5) <= tol:
+                break
+            row = r.step(1)
+            if row['m1F0'] in rc.A04_GRABS or not (rc.in_control(row) or row['m1F0'] == 0):
+                break
+            p = (row['pos'][0], row['pos'][2])
+            still = still + 1 if last and math.dist(p, last) < 0.02 else 0
+            last = p
+            if still > 20:
+                break
+        r.set_pad(0)
+        r.step(1)
+        info = g82_info(r)
+        r.press('CROSS', 2)
+        try:
+            r.until(lambda row: row['m1F0'] == 0x38, 60)
+            out.append(dict(info, ok=True))
+            return dict(ok=True, tries=out)
+        except TimeoutError:
+            out.append(dict(info, ok=False, after=r.rows[-1]['m1F0']))
+            rc.a04_shake(r)
+            r.until(lambda row: row['m1F0'] not in rc.A04_GRABS, 600)
+    return dict(ok=False, tries=out)
+
+
+def g82_x5recs(r, node: int, cache: dict) -> list:
+    """Phase 2's x5 hull records (mask byte 1 & 0x80), each as (world centroid, world plane normal); the records'
+    local centroids / normals read once (cache), the bone matrices each call."""
+    import struct
+    if cache.get('key') != ('x5r', node):
+        cache.clear()
+        cache['key'] = ('x5r', node)
+        h = r.s.u32(node + 0x58)
+        n = r.s.u32(h)
+        rec, recs = h + 4, []
+        for _ in range(min(n, 200)):
+            head = r.s.read(rec, 8)
+            stride, vc = struct.unpack_from('<Hh', head, 4)
+            if vc > 0 and head[1] & 0x80:
+                body = r.s.read(rec + 8, 16 + 12 * vc)
+                nv = struct.unpack_from('<3f', body, 0)
+                vs = [struct.unpack_from('<3f', body, 16 + 12 * k) for k in range(vc)]
+                recs.append((head[3], tuple(sum(v[i] for v in vs) / vc for i in range(3)), nv))
+            if not stride:
+                break
+            rec += stride
+        cache['recs'] = recs
+        cache['nb'] = max((x[0] for x in recs), default=-1) + 1
+    recs = cache['recs']
+    if not recs:
+        return []
+    tbl = r.s.read(node + 0x110, 4 * cache['nb'])
+    mats, out = {}, []
+    for bone, c, nv in recs:
+        if bone not in mats:
+            bp = struct.unpack_from('<I', tbl, 4 * bone)[0]
+            mats[bone] = struct.unpack('<16f', r.s.read(bp + 0x90, 64))
+        m = mats[bone]
+        out.append((tuple(c[0] * m[i] + c[1] * m[4 + i] + c[2] * m[8 + i] + m[12 + i] for i in range(3)),
+                    tuple(nv[0] * m[i] + nv[1] * m[4 + i] + nv[2] * m[8 + i] for i in range(3))))
+    return out
+
+
+def g82_barrel(r, gn: int) -> tuple:
+    """The Gatling's true barrel line (origin_fixes): M = *(gun+0x118) + 0x90, origin = M (0, 4, -8.2), direction =
+    normalise(M (0, 4, -8.2) - M (0, 4, 0))."""
+    import struct
+    m = struct.unpack('<16f', r.s.read(r.s.u32(gn + 0x118) + 0x90, 64))
+
+    def tf(x, y, z):
+        return tuple(x * m[i] + y * m[4 + i] + z * m[8 + i] + m[12 + i] for i in range(3))
+    o, b = tf(0.0, 4.0, -8.2), tf(0.0, 4.0, 0.0)
+    d = tuple(o[i] - b[i] for i in range(3))
+    n = math.sqrt(sum(t * t for t in d)) or 1.0
+    return o, tuple(t / n for t in d)
+
+
+def g82_gunyaw(r, target: float, tol: float = 0.03, limit: int = 400) -> dict:
+    """Seated: turn the Gatling (left stick x, bang-bang as g81_track) to yaw `target`."""
+    gn = g78_node(r, G78_GUN)
+    prev = None
+    for _ in range(limit):
+        yaw, _p, _h = g79_gunstate(r, gn)
+        e = (target - yaw + math.pi) % (2 * math.pi) - math.pi
+        v = ((yaw - prev + math.pi) % (2 * math.pi) - math.pi) if prev is not None else 0.0
+        prev = yaw
+        if abs(e) <= tol or r.rows[-1]['m1F0'] != 0x38:
+            break
+        s = 0 if (e * v > 0 and abs(e) <= 2.6 * abs(v)) else (1 if e > 0 else -1)
+        r.set_pad(0, 0x7F if s == 0 else (0x00 if s > 0 else 0xFF), 0x7F)
+        r.step(1)
+    r.set_pad(0)
+    r.step(1)
+    return dict(yaw=round(g79_gunstate(r, gn)[0], 3), m=r.rows[-1]['m1F0'])
+
+
+def g82_blobhull(r) -> list:
+    """Fix 2: every live blob (0x14C220 / 0x14D1E0): its +0x58 chain (and *(0x28A720)), +0x5C..+0x5E, whether it is in
+    the class-2 list, and every hull record's 3 mask bytes, bone, vertex count and centroid relative to the node."""
+    import struct
+    c2p, c2n = r.s.u32(G82_C2[0]), r.s.u32(G82_C2[1])
+    c2 = list(struct.unpack(f'<{min(c2n, 64)}I', r.s.read(c2p, 4 * min(c2n, 64)))) if 0 < c2n and c2p else []
+    out = []
+    for a in g79_scan(r):
+        if a[1] not in (G79_BLOB, G81_BLOB):
+            continue
+        nd = 0x7A5640 + a[0] * 0x2F0
+        b = r.s.read(nd, 0x60)
+        h = struct.unpack_from('<I', b, 0x58)[0]
+        rec = dict(slot=a[0], beh=hex(a[1]), hp=a[2], pos=[round(t) for t in a[3]], h=hex(h),
+                   tbl=hex(r.s.u32(G82_BLOB_HULL)), f5c=b[0x5C:0x5F].hex(), in_c2=nd in c2, c2n=c2n)
+        try:
+            n = r.s.u32(h)
+            rec['n'] = n
+            recs = g14_hullrecs(r, nd)
+            rec['recs'] = [(x[0], x[1], x[2], [round(x[3][i] - a[3][i], 1) for i in range(3)] if x[3] else None)
+                           for x in recs[:24]]
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:120]
+            try:
+                rec['raw'] = r.s.read(h, 0x40).hex()
+            except Exception:  # noqa: BLE001
+                pass
+        out.append(rec)
+    return out
+
+
+def g82_steps(r, res, args) -> None:
+    """GUIDED-57. Ops (';'-separated): 'mp' (g82_info), 'gy:yaw' (g82_gunyaw), 'off' (Cross from the seat, then
+    until in control), 'ctl' (until in control, 900), 'use0' (the old a04_use from (40, 213) facing pi, one try),
+    'use' (g82_mount), 'hb' (g82_blobhull), 'wait:n' (n idle ticks, mp every 10). Others go to g81_steps."""
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in (args.arg or '').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            with r.calm():
+                if op == 'mp':
+                    out = g82_info(r)
+                elif op == 'gy':
+                    out = g82_gunyaw(r, float(v))
+                elif op == 'off':
+                    r.press('CROSS', 2)
+                    r.until(lambda row: rc.in_control(row), 600)
+                    out = g82_info(r)
+                elif op == 'ctl':
+                    r.until(lambda row: rc.in_control(row), 900)
+                    out = g82_info(r)
+                elif op == 'use0':
+                    try:
+                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38, tries=1)
+                        out = dict(ok=True, **g82_info(r))
+                    except TimeoutError as exc:
+                        out = dict(ok=False, err=str(exc)[:100], **g82_info(r))
+                elif op == 'use':
+                    out = g82_mount(r)
+                elif op == 'hb':
+                    out = g82_blobhull(r)
+                elif op == 'beat':          # beat:name: one segments.EXTRA_BEATS beat
+                    import segments
+                    out = segments.EXTRA_BEATS[v](r)
+                elif op == 'stk':          # stk:lx,ly,n: hold the stick n ticks, the gun's yaw / pitch each tick
+                    lx, ly, n = (int(t, 0) for t in v.split(','))
+                    gn = g78_node(r, G78_GUN)
+                    out = []
+                    for _ in range(n):
+                        r.set_pad(0, lx, ly)
+                        r.step(1)
+                        y_, p_, h_ = g79_gunstate(r, gn)
+                        out.append((round(y_, 4), round(p_, 4)))
+                elif op == 't3':           # t3:{json kwargs of g81_track}
+                    out = g81_track(r, **json.loads(v))
+                    res.setdefault('tracks', []).append(out)
+                    st_ = out['stats']
+                    out = dict(fired=st_['fired'], remounts=st_['remounts'], thrown=st_['thrown'], end=st_.get('end'),
+                               hp_end=st_.get('hp_end'), player_hits=st_['player_hits'])
+                elif op == 'wait':
+                    out = []
+                    for k in range(int(v)):
+                        r.set_pad(0)
+                        r.step(1)
+                        if k % 10 == 0:
+                            out.append(g82_info(r))
+                else:
+                    sub_args = type(args)(**vars(args))
+                    sub_args.arg = st
+                    sub = {}
+                    g81_steps(r, sub, sub_args)
+                    out = dict(errs=sub.get('errs'), log=sub.get('log'), traces=sub.get('traces'))
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:300]))
+            log.append((st, 'ERR', where(r)))
+            continue
+        log.append((st, out, where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))

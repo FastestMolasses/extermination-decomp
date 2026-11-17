@@ -327,7 +327,7 @@ def settle_clips(r, frames: int, clips=(0,)) -> None:
     r.until(lambda row: rc.in_control(row) and row['clip'] in clips, 600)
 
 
-def use_healing(r, item: int, move: str = 'DOWN', clips=(0,)) -> tuple:
+def use_healing(r, item: int, move: str = 'DOWN', clips=(0,), mounted: bool = False) -> tuple:
     """Use a healing item (C64 0x1E..0x22) from the status screen's HEALING page (002160B0, BM):
     the page lists kinds 0..4 whose counts D_00810C82..86 are not 0, cursor 0 first; `move` is
     pressed once per entry before the item's. Kind 3 (booster A, 0x21): health +30 and infection
@@ -348,7 +348,8 @@ def use_healing(r, item: int, move: str = 'DOWN', clips=(0,)) -> tuple:
     before = hi()
     with r.calm():
         r.set_pad(0)
-        settle_clips(r, 10, clips)
+        if not mounted:
+            settle_clips(r, 10, clips)
         rc.a15b_status_open(r)
         rc.a15b_status_pick(r, 0x00, 0x7F)            # ITEM
         rc.a15b_status_pick(r, 0x00, 0x7F)            # ITEM hover 5: HEALING
@@ -372,8 +373,11 @@ def use_healing(r, item: int, move: str = 'DOWN', clips=(0,)) -> tuple:
                 break
             r.press('TRIANGLE', 2)
             r.step(30)
-        r.until(rc.in_control, 900)
-        settle_clips(r, 5, clips)
+        if mounted:      # GUIDED-57: on the Gatling the page closes back to the seat (action 0x38)
+            r.until(lambda row: row['m1F0'] == 0x38 and row['ui'][2:4] == '00' and row['spad'][2:4] == '00', 900)
+        else:
+            r.until(rc.in_control, 900)
+            settle_clips(r, 5, clips)
     after = hi()
     now = heal_counts()
     if now[HEAL_KINDS[item]] >= counts[HEAL_KINDS[item]]:
@@ -381,6 +385,11 @@ def use_healing(r, item: int, move: str = 'DOWN', clips=(0,)) -> tuple:
     if any(now[k] != counts[k] for k in range(5) if k != HEAL_KINDS[item]):
         raise RuntimeError(f'another item used (counts {counts.hex()} -> {now.hex()})')
     return before, after
+
+
+def use_healing38(r, item: int, move: str = 'DOWN') -> tuple:
+    """use_healing from the Gatling seat (action 0x38): the status page's gate 001AE7E0 reads only global flags."""
+    return use_healing(r, item, move, mounted=True)
 
 
 def a08_booster(r):
@@ -7637,6 +7646,62 @@ def s39b_done(seg, r, s):
 
 
 S39B = ('_g79_trigger', '_g79_tower', '_g79_zip', '_g79_mount', '_g80_phase1', '_g80_phase_end')
+# -- S39 (3) phase 2 (GUIDED-57, FULL_RUN_PLAN 58): from g77's end the walk back (_g79_tower / _g79_zip / _g79_mount,
+# no deck wait: GUIDED-56's line), then scouts.g81_track from the seat: every burst windup (state 1, move 5) is cancelled
+# by an x5 round (state 2, no pieces, no blobs) aimed at the x5 hull record facing the true barrel; body fire otherwise
+# (850 / 550 heat, no fire while the hit pause ctl+0x50 runs); after a throw the remount walks to the live mount point
+# (gun+0xD0, scouts.g82_mount); recovery A then B from the status page while seated (30 or below, 20 from tick 1500).
+G82_LOOP = dict(mode='cancel', every=500, maxheat=850.0, tol=0.02, x5_from=0, heal_at=30.0, heal_items=(0x1E, 0x1F),
+                heal_late=(1500, 20.0))
+
+
+def g82_fight(r):
+    """Phase 2 from the Gatling seat until its hit points reach 0 (counter 0x36 = 2)."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    out = sc.g81_track(r, 16000, **G82_LOOP)
+    st = out['stats']
+    r.monitor.log('phase2', hp=st.get('hp_end'), thrown=st['thrown'], remounts=st['remounts'], fired=st['fired'],
+                  downs=len([x for x in st['states'] if x[1] == (2, 0, 0)]), heals=st.get('heals'),
+                  player_hits=st['player_hits'][:40])
+    if not ((st.get('end') or '').startswith('c36') or st.get('end') == 'hp 0'):
+        raise RuntimeError(f"phase 2 not down: {st.get('end')} {st.get('hp_end')} {rc.summary(r.rows[-1])}")
+
+
+def g82_scene(r):
+    """Phase 2 at 0: its end and the scene 0x82C5C0 (Cross every 120 ticks on a line that waits for it), the player
+    left on the deck at about (100, 35, 224), in control 40 ticks."""
+    rc.use_sixteenth_sampler(r)
+    seen, held, n = False, 0, 0
+    with r.calm():
+        while True:
+            row = r.rows[-1]
+            if n > 9000:
+                raise RuntimeError('scene 0x82C5C0 did not end: ' + rc.summary(row))
+            seen = seen or row['spad'][2:4] != '00'
+            held = held + 1 if (seen and rc.in_control(row)) else 0
+            if held >= 40:
+                break
+            n += 1
+            if n % 120 == 0 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
+                r.press('CROSS', 2)
+            else:
+                r.set_pad(0)
+                r.step(1)
+    r.monitor.log('phase2_end', c36=r.s.read(G80_C36 - 2, 4)[2], pos=[round(v, 1) for v in r.rows[-1]['pos']])
+
+
+def s39c_done(seg, r, s):
+    """Phase 2 down and its scene over: the player in control on the deck (y 35)."""
+    row = r.rows[-1]
+    c36 = r.s.read(G80_C36 - 2, 4)[2]
+    ok = rc.in_control(row) and abs(row['pos'][1] - 35.0) < 2.0 and c36 >= 2
+    return ok, f'phase 2 down, counter 0x36 {c36:#x}' if ok else f'counter 0x36 {c36:#x}: {rc.summary(row)}'
+
+
+S39C = ('_g79_tower', '_g79_zip', '_g79_mount', '_g82_fight', '_g82_scene')
+EXTRA_BEATS.update({'_g82_fight': lambda r: g82_fight(r), '_g82_scene': lambda r: g82_scene(r)})
+
 EXTRA_BEATS.update({'_g80_phase1': lambda r: g80_phase1(r), '_g80_phase_end': lambda r: g80_phase_end(r)})
 # S39 (1): g75's end (AREA21 entry 3): the vaccine g[6], door [30], recovery B g[8] on the east roof (the box broken),
 # door [27] into the east room (entry 1), the bed [40], out by [27] (entry 2), door [33] into the west room (entry 5),
@@ -7959,6 +8024,8 @@ OBJECTIVES = {
     '_g79_zip': 'Ride the zip line down to the gun walkway', '_g79_mount': 'Take the Gatling gun',
     '_g80_phase1': 'Shoot the creature as it rises, knocking it under before each leap tops out (no blob spray)',
     '_g80_phase_end': 'The creature falls: watch it change into its second form',
+    '_g82_fight': 'From the Gatling, cancel every burst with a shoulder shot and wear the second form down',
+    '_g82_scene': 'The second form falls: watch the scene',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
@@ -8444,6 +8511,15 @@ SEGMENTS = {
                                   '(g80_track); FULL_RUN_PLAN 55 / 56',
                                   beats(S39B, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39b_done,
                                   floor=(30.0, 70.0)),
+    's39c_area21_phase2': Segment('s39c_area21_phase2', "S39 (3) AREA21 the fight, phase 2: from g77's end (the deck) "
+                                  'the walk back (west tower, zip line, Gatling [62]); phase 2 (00151590, 2000) worn '
+                                  'down from the seat, every burst windup cancelled by an x5 round; its end and the '
+                                  'scene 0x82C5C0 (the player on the deck)',
+                                  '00151590 / 00151940 / 00152930 / 00153770 (port em_area21_creature_c*.c), 001AAA90 '
+                                  '(the mount test), 001A6440 (round hits); build/endgame_plan origin_fixes; scouts '
+                                  's57_fix1 / s57_fix2 / s57_cancel / s57_full (g82_steps, g81_track); FULL_RUN_PLAN 58',
+                                  beats(S39C, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39c_done,
+                                  floor=(10.0, 100.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -8510,4 +8586,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g74_area20_tag8', 's38b_area20_tag8'),
         ('g75_area20_area21', 's38c_area20_area21'),
         ('g76_area21_prep', 's39a_area21_prep'),
-        ('g77_area21_phase1', 's39b_area21_phase1')]
+        ('g77_area21_phase1', 's39b_area21_phase1'),
+        ('g78_area21_phase2', 's39c_area21_phase2')]
