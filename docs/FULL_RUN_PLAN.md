@@ -4097,3 +4097,73 @@ Chain 73 takes, ending at g73 (2:52:10).
 **Tool changes.** segments.py: `g74_door20`, `g74_roof_up`, `g74_jump_west`, `g74_roof_down`, `g74_stair_down`,
 `g74_boom_up`, `g74_ladder_down`, `g74_button15`, `g75_door48`, `S37C`, `S38A`, segments `s37c_area13_area04` and
 `s38a_area04_area20`, PLAN rows g72 / g73, OBJECTIVES; `a17_scene(every=)`.
+
+## 52. Lane GUIDED-50 (2026-11-17): S38 (2) dog tag 8 scouted from the live grid; no take kept; g73's scenes labelled
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g18_grid` at g73's end (AREA20's live grid section,
+1,102 nodes), heightmap.py on its grid.bin, a scratch wall lister (vertical polygons in a box: extents and attribute
+only), then `g74_steps` (`rbs`, `cgo`, `climb`, `take`, `watch`, `near`, `items`) from `scout --save-exact` states.
+All scratch, deleted.
+
+**AREA20's floors (M, live grid).**
+- The arrival deck (y 190, x 64..109.5, z 72..128) is railed (attribute 3) except at z 78..92 on its east side, where
+  the pillar x 110.6..112.5, z 81.5..88.5 carries a ladder (0x32) on its east face down to the y-143 level.
+- The y-143 level: a south part (x 110..170, z 72..100, railed at x 110 and along z 98.5..99 for x 110..141) and a
+  north part (x 140..199, z 100..129). The block x 138.5..140.4, z 111.5..118.5 carries a ladder (0x32) on its west
+  face down to the y-90 floor.
+- The y-130 level (x 64..100, z 72..90 and x 64..80.7, z 90..110.6) and two y-110 steps (x 80.7..100.7, z 90.4..110.6;
+  x 100.7..140.4, z 70..90.4) lie under the deck. Their faces are 20 high (attribute 3) and a Cross ledge climb takes
+  each one (`climb_c`, measured twice). Player-only walls (0x51) close the corner x 119..150, z 70..112.
+- The y-90 floor: x 64..118 from z 112 north, the west wall x 60 (y 100..150) is open only at z 220..280, the alcove
+  x 20..60 with tag 8 (rock faces at its back, walls z 220 and z 280). A crate stack 0x156620 stands in the alcove's
+  south part (x 42..60, z 220..237). The structure x 96..120, z 180..220, the crates 0x156620 (x 86..110,
+  z 156..180) and the boxes 0x1551B0 (79.4, 172.7) and (71, 187) close the floor between z 160 and z 190 except by
+  breaking a box.
+- Pickups (type byte +0x2E): 0x219550 missiles (165.2, 90.5, 125.6), napalm (63.2, 90, 359.6), recovery B
+  (84, 130, 72.9) on the y-130 level and (56.7, 90.1, 277.7) at the alcove's north-east corner; 0015AFA0 recovery B
+  (120.8, 90.4, 404), magazines (74.6, 130.2, 82.3) and (65.8, 130.2, 73.9) on the y-130 level (section 51 called
+  them recovery B: they are magazines), dog tag 8 (27.7, 90.8, 231.2).
+
+**What worked (M).**
+- `_g76_ladders`: the deck ladder down facing +x from (107, 85), the y-143 level east and north to (143, 115), its
+  ladder down facing -x: the y-90 floor at (129.2, 90, 115) in 1,191 ticks, no hit.
+- `_g76_missiles`: missiles g[0] taken from (159, 125.6) facing +x (scout s50_a5: missiles 0 -> 1). In the beat's
+  own walk the Use was refused at (157.8, 125.4), so the Use point is now (160.5, 125.6); not re-scouted.
+- `_g76_boxes`: round the railing's corner, north of the two pods, past the pod (75, 155) (one strike, -5) to
+  (68, 176), and the box (71, 187) broken by `scouts.break_box`.
+
+**What failed and why (M).**
+- **The pods (001BECC0 with a 0x1BE6C0 body) strike -5 about every 97..112 ticks inside about 16.5**, the first strike on
+  entry. The pods at (75, 125), (105, 129.3) and (115, 104) fence the y-130 items. No reachable climb point onto the
+  y-110 steps is 17 from every pod. A walk to (92, 113) cost -5, and a climb at (127, 93) cost -20.
+- **Nine rifle rounds with the R1 lock did no damage to the pod (115, 104)** (`shoot_node`, `_g76_pod`; hp 60 before
+  and after). The y-130 recovery B and magazines are left.
+- **The gunner (00147390; +0x34 = 250 at arrival, 205 when met) patrols on its own (M, `watch` from the ladder's
+  foot).** It goes (95, 224) -> (110, 223) -> west to the alcove mouth (63.5, 253), rests about 240 ticks, then
+  (63, 272), then south down the x 70..80 corridor (78.7, 202 at tick 840).
+- In s50_a11 it was at the box when the line went north: a grab, then -20 (+40 infection), -30 at 25, and recovery B
+  was used. The tag Use was then refused at (31.7, 234.7) facing -2.35. That line reached the alcove at 95 / 69.
+- In s50_a12 `a18_burst` fired every shell: 4 shells, two hits of 42 (205 -> 121), and the player died (-20, -30,
+  -15).
+- A fight is out with 4 shells and no armour-piercing round (the rifle does not hurt gunners, section 15).
+
+**No segment registered, no take recorded, chain unchanged at g73.**
+
+**g73's scenes labelled.** `timeline.SCENES` gained the following labels, and `backfill --force g73_area04_area20`
+re-ran exact (records, bytes and end machine equal; 48.9 s):
+- ('g73_area04_area20', 0) 'The radio: the way to the dock through the security room';
+- ('g73_area04_area20', 1) 'Arrival at the Secret Naval Port'.
+
+**Next (S38 (2), from g73's end).**
+1. Beats `_g76_ladders`, `_g76_missiles` (re-scout the new Use point) and `_g76_boxes` stand as written.
+2. Time the corridor against the gunner's patrol with a fork checkpoint search (section 8 pitfall "Timing-sensitive
+   actions"): after the box, wait W ticks (or wait at (95, 152), 23 from the pods), then `_g76_tag8`'s walk north
+   along x 64 to (62, 247), west along z 246 into the alcove. Keep the W with no gunner hit.
+3. The tag's Use from (33, 237) facing -2.31 was refused (ui 0x0701 at the press). Try a nearer point, about 4 east
+   of the tag, facing -x.
+4. Then leave the alcove the way the gunner is not, and end the segment between tag 8 and [32]. Do not take [32].
+5. A beat checks C64 0x34.
+6. Health is 70 / 17 with recovery B 1 and the MTS vaccine 1. AREA21 has a bed and a recharger.
+
+**Tool changes.** segments.py: `g76_ladders`, `g76_missiles`, `g76_boxes`, `g76_tag8` (unfinished), `g76_burst`, `g76_pod`,
+`shoot_node` (R1 lock and Circle at a node by behaviour and position). timeline.py: two SCENES labels for g73.

@@ -130,7 +130,9 @@ SCENES = {('g47_area17_roger', 0): "Roger's death",
           ('g63_area16_recharge', 0): 'The bed room charger refills the battery',
           ('g64_area16_booth', 0): 'Falken at the hydraulic booth',
           ('g67_area16_out', 0): 'Back in the pit: the scene that unlocks door [48]',
-          ('g70_area04_area13', 0): 'The lift ride up to the Front of Compound'}   # (take, n-th scene of that take) -> label
+          ('g70_area04_area13', 0): 'The lift ride up to the Front of Compound',
+          ('g73_area04_area20', 0): 'The radio: the way to the dock through the security room',
+          ('g73_area04_area20', 1): 'Arrival at the Secret Naval Port'}   # (take, n-th scene of that take) -> label
 SCENE_MIN_S = 12.0           # a scripted stretch (selector set) at least this long is a scene event
                              # (a door's own stretch runs about 8.7 s)
 LOCATION_HOLD = 30           # ticks a new area / sub must hold to count (loads flicker)

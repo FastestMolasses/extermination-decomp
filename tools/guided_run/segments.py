@@ -7154,6 +7154,110 @@ def g75_door48(r):
 
 
 EXTRA_BEATS.update({'_g75_door48': lambda r: g75_door48(r)})
+
+
+def g76_ladders(r):
+    """AREA20 entry 0 (94, 190, 104) down to the y-90 floor by two ladders (live grid, scouts.g18_grid; attribute
+    0x32): the arrival deck's railing (x 109.5) is open at z 78..92, where the pillar x 110.6..112.5 carries a ladder
+    on its east face (x 112.5, z 81.5..88.5, y 143..190): down facing +x from (107, 85) onto the y-143 level; east and
+    north round its railing (z 98.5..99 for x 110..141) to the block x 138.5..140.4, z 111.5..118.5, whose west-face
+    ladder (x 138.4, y 90..143) goes down facing -x from (143, 115) to the y-90 floor."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.a13d_walk(r, [(100, 90), (104, 85)], "to the deck's ladder")
+    rc.a13d_go(r, 107.0, 85.0, tol=0.6, limit=150)
+    with r.calm():
+        rc.a13d_ladder_down(r, math.pi / 2)
+    if not 135 < r.rows[-1]['pos'][1] < 150:
+        raise RuntimeError('not on the y-143 level: ' + rc.summary(r.rows[-1]))
+    rc.a13d_walk(r, [(120, 86), (148, 92), (150, 108), (146, 115)], 'the y-143 level east and north')
+    rc.a13d_go(r, 143.0, 115.0, tol=0.6, limit=150)
+    with r.calm():
+        rc.a13d_ladder_down(r, -math.pi / 2)
+    if r.rows[-1]['pos'][1] > 100:
+        raise RuntimeError('not on the y-90 floor: ' + rc.summary(r.rows[-1]))
+
+
+def shoot_node(r, beh: int, x: float, z: float, rounds: int = 9, gap: int = 14) -> int:
+    """Calm: face the live `beh` node nearest (x, z), R1 held (the lock), Circle every `gap` ticks until its +0x34 is
+    0 or `rounds` rounds; returns the rounds fired. A pod (001BECC0, 60 HP) is lockable (FULL_RUN_PLAN 18)."""
+    sn = r.monitor.read()
+    near = sorted((math.hypot(p[0] - x, p[2] - z), s_, p) for s_, b, hp, p in sn.actors if b == beh and hp > 0)
+    if not near or near[0][0] > 15:
+        raise RuntimeError(f'no live {beh:#x} near ({x}, {z}): ' + rc.summary(r.rows[-1]))
+    _d, slot, p = near[0]
+    shots = 0
+    with r.calm():
+        q = r.rows[-1]['pos']
+        face_c(r, math.atan2(p[0] - q[0], p[2] - q[2]), tol=0.1, limit=30)
+        r.set_pad(rc.PAD['R1'])
+        r.step(20)
+        while shots < rounds:
+            a = next((a for a in r.monitor.read().actors if a[0] == slot), None)
+            if a is None or a[2] <= 0:
+                break
+            r.set_pad(rc.PAD['R1'] | rc.PAD['CIRCLE'])
+            r.step(2)
+            r.set_pad(rc.PAD['R1'])
+            r.step(gap - 2)
+            shots += 1
+        r.set_pad(0)
+        r.step(10)
+    a = next((a for a in r.monitor.read().actors if a[0] == slot), None)
+    r.monitor.log('shoot-node', beh=hex(beh), slot=slot, shots=shots, hp=a[2] if a else 0)
+    return shots
+
+
+def g76_pod(r):
+    """The pod (115, 104) by the ladder's foot (its strikes reach about 16.5: -5 each 112 ticks, scouts s50_a2 / a3)
+    shot from (133, 119), 23 units off, with the rifle's lock."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_go(r, 133.0, 119.0, tol=1.0, limit=150)
+    shoot_node(r, 0x1BECC0, 115.0, 104.0)
+
+
+def g76_missiles(r):
+    """Missiles g[0] (00219550 type 0x16 at (165.2, 90.5, 125.6)) on the y-90 walkway under the y-143 level's north
+    part, east of the ladder's foot (railing x 168.5): taken from (159, 125.6) facing +x (scout s50_a5)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_walk(r, [(134, 122), (150, 123), (160, 125.6)], 'east under the y-143 level')
+    take_item(r, 160.5, 125.6, math.pi / 2, 'missiles g[0]', require=True)
+
+
+def g76_boxes(r):
+    """From the missiles west to the main floor: round the railing's corner (118.5, 149.7), north of the pods (105,
+    129.3) and (115, 104), then past the pod (75, 155) (its strikes reach about 16.5) to (68, 176), west of the box
+    0x1551B0 (79.4, 172.7) and the crate stack 0x156620 (x 90..106, z 159..176); the box (71, 187) broken there."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_walk(r, [(136, 128), (126, 132), (116, 143), (106, 151), (95, 152)], 'to the main floor', slack=5.0)
+    rc.a13d_walk(r, [(80, 160), (69, 166), (68, 176)], 'past the pod (75, 155)', slack=5.0)
+    res: dict = {}
+    sc.break_box(r, res, 'b', 71.0, 187.0, 68.0, 176.0)
+    r.monitor.log('box', res=str(res['b'][-1])[:80])
+
+
+def g76_tag8(r):
+    """From the broken box north along the west wall (x 60) to the alcove x 20..60, z 220..280 (walls z 220 / z 280 and
+    the rock faces; open on the east), past the crate stack 0x156620 at its south side (x 42..60, z 220..237): west
+    along z 246, dog tag 8 g[6] (0015AFA0 at (27.7, 90.8, 231.2)) from (33, 237)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_walk(r, [(64, 186), (64, 200), (66, 212), (63, 232), (62, 247)], 'north to the alcove', slack=5.0)
+    rc.a13d_walk(r, [(45, 247), (34, 240)], 'into the alcove', slack=5.0)
+    take_item(r, 33.0, 237.0, math.atan2(27.7 - 33.0, 231.2 - 237.0), 'dog tag 8 g[6]', require=True)
+
+
+def g76_burst(r):
+    """The gunner (00147390, 250 HP here) that comes south to the box: a18_burst with every shell."""
+    rc.use_sixteenth_sampler(r)
+    n = a18_burst(r, keep=0)
+    sn = r.monitor.read()
+    r.monitor.log('burst', shells=n, gunners=[(s_, hp, [round(v) for v in p]) for s_, b, hp, p in sn.actors if b == GUNNER])
+
+
+EXTRA_BEATS.update({'_g76_tag8': lambda r: g76_tag8(r), '_g76_burst': lambda r: g76_burst(r)})
+EXTRA_BEATS.update({'_g76_ladders': lambda r: g76_ladders(r), '_g76_pod': lambda r: g76_pod(r),
+                    '_g76_missiles': lambda r: g76_missiles(r), '_g76_boxes': lambda r: g76_boxes(r)})
 # S38 (1): AREA04 sub 1 entry 7 (the lift [57]'s landing): the radio dialogue, the balcony, the pillar ledge, the drop
 # west, door [46] into the room under the balcony, door [48]: AREA20 entry 0, the secret dock.
 S38A = ('_g75_door48',)
