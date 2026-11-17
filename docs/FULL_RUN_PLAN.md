@@ -2675,7 +2675,7 @@ from the arc is 38), tag 15, recovery A g[5], then [34] (Use; C64 0x28 taken, 0x
 the harness, the cable ride (0016BC40: a floor of attribute 0x20 under a cable of attribute 0x3C: find it in the
 grid), [38] -> AREA11 entry 3. Before [38] verify C64 0x2C, 0x3A and 0x3B are held (point of no return).
 
-## 34. Recording lane GUIDED-25 (2026-11-17): S30 (3) scouted and written; no take kept
+## 34. Recording lanes GUIDED-25 / -26 (2026-11-17): S30 (3) scouted and written (-25), recorded as g48 (-26)
 
 Marks as section 3 (**C** code, **M** measured). Scouts only (from g47's end and states made from it); the chain is
 unchanged (g47 last, 55 / 46). The lane stopped at the context cap before the dry run and the take: segment
@@ -2720,10 +2720,14 @@ ticks (both scenes), `_g49_booth` about 6,200, `_g49_items` about 1,800 (the har
 
 **The straight scout of the whole segment (M, `g25_straight`, from g47's end, no checkpoints):** all four beats passed: 10,935 + 6,256 + 1,469 + 8,170 = 26,830 ticks, **AREA11 entry 3 in control at (460, 269.6, 424) at 55 / 46**. Recovery A 1, the knife, tags 11 (1..6, 9, 12..15), the disk C64 0x2B and the harness C64 0x18 were held, Gary's bomb was given, shells 14, napalm 4, rifle 120. No hit was taken.
 
-**Next (this lane's plan, unchanged):** `record_guided_run.py take g48_area17_cable --segment s30c_area17_cable
---hidden --dry --tries 1`, then the real take. Then add `timeline.SCENES` entries for its scenes: the bridge, the
-Major and the bomb, the disk and the harness, and the cable down. Then S31 from AREA11 entry 3 (tags 7, 10 and 11
-on the way back, tag 8 before AREA20 [32]).
+**Result (GUIDED-26, 2026-11-17): kept as `g48_area17_cable`.** Dry run and take both passed first try: 26,830 ticks
+(the scout's count), verify **exact** at vsync 26830 (canonical blocks, shift -1, 201 s); chain now 47 takes. It ends in
+control on AREA11 entry 3 (460, 269.65, 424) at **55 / 46**, charge 48; shells 14, napalm 4, grenades 0, missiles 0
+(the rifle's 120 is from the scouts, not re-read); Roger's knife held; **tags 11** (1..6, 9, 12..15); the program disk
+C64 0x2B, the pulley harness C64 0x18 and recovery A taken (the pickups, the booth and the cable at 3:13, 4:44, 4:57,
+5:08, 5:31 of the take). `timeline.SCENES` labels its five scenes (the 12-second rule found five): the Major's bridge,
+the Major takes Gary's bomb, the console (the disk and the harness), the cable (the harness hooks on, 19.5 s) and the
+cable ride. Next: S31 from AREA11 entry 3 (tags 7, 10 and 11 on the way back, tag 8 before AREA20 [32]).
 
 **Tool changes.** segments.py: `A17_TO_PANEL`, `A17_BRIDGE`, `A17_TO_BOOTH`, `A17_RECA`, `A17_CONSOLE`,
 `A17_FROM_BOOTH`, `A17_HARNESS`, `A17_TO_TAG15`, `A17_TAG15`, `A17_CABLE`, `a17_line` (half stick within 8, scene

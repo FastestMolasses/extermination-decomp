@@ -115,7 +115,12 @@ FIGHTS = {
 }
 # Named movies and scenes: (take, n-th movie or scene of that take) -> label.
 MOVIES = {('g01_title_newgame', 0): 'Opening movie'}
-SCENES = {('g47_area17_roger', 0): "Roger's death"}     # (take, n-th scene of that take) -> label
+SCENES = {('g47_area17_roger', 0): "Roger's death",
+          ('g48_area17_cable', 0): "The Major's bridge",
+          ('g48_area17_cable', 1): "The Major takes Gary's bomb",
+          ('g48_area17_cable', 2): 'The console: the disk and the harness',
+          ('g48_area17_cable', 3): 'The cable: the harness hooks on',
+          ('g48_area17_cable', 4): 'The cable ride'}     # (take, n-th scene of that take) -> label
 SCENE_MIN_S = 12.0           # a scripted stretch (selector set) at least this long is a scene event
                              # (a door's own stretch runs about 8.7 s)
 LOCATION_HOLD = 30           # ticks a new area / sub must hold to count (loads flicker)
