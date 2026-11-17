@@ -3120,3 +3120,9 @@ One probe from s33c's straight-scout end (M): S07's `a01u_00_gap_jump` passed on
 Then AREA06 -> AREA01 -> AREA22 -> AREA04 sub 1: the tag-11 loop by the lift [57], back, door [48] (D_00810845 bit 4, set by
 AREA06's script 0x8276C0 after AREA16's event), AREA20: tag 8 before [32].
 
+
+**Recorded by lane GUIDED-34 (2026-11-17).** All three kept on try 1 after a passing dry run; verify.json `exact: true`, `blocks: canonical` for each.
+- `g56_area15_cindy`: 8,715 ticks; replay exact at vsync 8,715; AREA19 sub 1 entry 4 at (907.0, 450.0, 956.0); 55 / 20, charge 48; no hit (55 held); tags 13; shells 7, napalm 4. One scene (Cindy takes the program disk, 0:50 to 2:02, about 72 s): the provisional `SCENES` label `('g56_area15_cindy', 0)` is kept (provisional note removed).
+- `g57_area19_area04`: 6,552 ticks; exact at vsync 6,552; AREA04 sub 1 entry 2 at (332.0, 54.9, 365.5); 50 / 20, charge 48; one hit (55 to 50); tags 13; shells 7, napalm 4. No scene of 12 s or more, no label.
+- `g58_area04_area01`: 6,178 ticks; exact at vsync 6,178; AREA01 sub 1 entry 6 at (119.0, 60.0, -349.11); 50 / 44 (the second figure rose from 20), charge 48; no hit (50 held); tags 13; shells 7, napalm 4. No scene, no label.
+Chain: 57 takes; chapters 148 over 2:30:44. Next: S34 (the AREA01 sub-1 progression exit stopped at once in the probe above), dog tag 11, AREA06 -> AREA16.
