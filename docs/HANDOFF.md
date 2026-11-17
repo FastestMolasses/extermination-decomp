@@ -32,15 +32,17 @@ the credits). Done in the port: the six areas' static exports, overlay state and
 code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run: chain at g75 (74 takes, ~2:54, every take verify-exact, canonical blocks), all 15
-dog tags and Roger's knife held, AREA21 entry 3 at 55 / 17. Per-lane detail lives in
-FULL_RUN_PLAN (latest section 54); this line keeps only the current position, so REPLACE it,
-never append. Next: S39 (1) the AREA21 prep (vaccine g[6], the east room's bed / refill /
-recovery B g[8], the west room's recovery A / refill; end before the fight trigger), then
-Origin (Gatling via the harness zip line), the ending, the credits, the clear save; the
-code-read endgame plan is build/endgame_plan/plan.md (ignored; folded into FULL_RUN_PLAN as
-confirmed). Timeline: every take writes timeline.json; `record_guided_run.py timeline gNN` /
-`chapters` (FULL_RUN_PLAN 8.8).
+Guided run: chain at g76 (75 takes, ~2:56, every take verify-exact, canonical blocks), all 15
+dog tags and Roger's knife held. g76 ended in AREA21's west room (entry 5) at 100 / 0, counter
+0x35 = 3, the fight NOT started (the next arrival at entry 2 or 6 starts it). Per-lane detail
+lives in FULL_RUN_PLAN (latest section 55); this line keeps only the current position, so
+REPLACE it, never append. Next: phase 1 (Origin) from the Gatling. The trigger, the line to the
+gun and an aim loop work (scouts; save-exact states build/guided_scout/s53_trig/ and s53_mount/,
+kept), but the blobs (-15 / +15, they throw the gunner off) killed the player in a 4,000-tick
+scout: the blob answer is the open problem (FULL_RUN_PLAN 55.6). Then phases 2 and 3, the
+ending, the credits, the clear save; the code-read endgame plan is build/endgame_plan/plan.md
+(ignored; folded into FULL_RUN_PLAN as confirmed). Timeline: every take writes timeline.json;
+`record_guided_run.py timeline gNN` / `chapters` (FULL_RUN_PLAN 8.8).
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,

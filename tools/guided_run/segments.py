@@ -7512,6 +7512,72 @@ def s39a_done(seg, r, s):
 
 EXTRA_BEATS.update({'_g78_bed': lambda r: g78_bed(r), '_g78_east_out': lambda r: g78_east_out(r),
                     '_g78_west_in': lambda r: g78_west_in(r), '_g78_reca': lambda r: g78_reca(r)})
+# -- S39 (2) AREA21 the fight (GUIDED-53 scouts; FULL_RUN_PLAN 54.4 / 55): the trigger and the line to the Gatling.
+G79_GUN_USE = (40.0, 213.0, math.pi)     # the Gatling [62]'s mount point (8 along its local +z at yaw 0), facing -z
+
+
+def g79_trigger(r):
+    """From the west room out by door [33] (Use facing +x): entry 6 (61, 106). Counter 0x35 is 3, so [43] plays
+    script 0x82B5E0 (Dennis's line; Cross every 120 ticks while a line waits); at its end phase 1 spawns and every
+    door locks (flag 0x35 = 0xFF)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(38, 104), (42, 101)], tol=1.5, limit=400)
+    with r.calm():
+        rc.l18_use(r, 45.0, 101.0, math.pi / 2, lambda row: row['spad'][2:4] != '00')
+        r.until(lambda row: row['area4'].startswith('150006'), 3000)
+        r.monitor.log('trigger', c35=list(g78_c35(r)))
+        a17_scene(r, every=120)
+    c, f = g78_c35(r)
+    r.monitor.log('fight', counter=c, flag=f)
+
+
+def g79_tower(r):
+    """Entry 6 south to the ladder at x 51.5 (wall attribute 0x32, z 123..130; foot floor x 51.5..61.5): up facing -x
+    to the y-85 roof; west and north along it to the stairs (attribute 0x35, x 31..49, z 87 -> 54, y 85 -> 118) up
+    onto the west tower's top (y 118), to the zip line's pad (x 49.6..60.3, z 29.1..42.9, y 119.5) at (55, 36)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(60, 118), (57, 126.5)], tol=1.5, limit=400)
+    rc.a13d_go(r, 55.5, 126.5, tol=0.6, limit=150)
+    with r.calm():
+        rc.a13d_ladder_up(r, -math.pi / 2)
+    if r.rows[-1]['pos'][1] < 84:
+        raise RuntimeError('not on the y-85 roof: ' + rc.summary(r.rows[-1]))
+    rc.sixteenth_run(r, [(42, 120), (40, 95), (40, 80), (40, 60), (45, 48), (55, 38)], tol=1.5, limit=400)
+    rc.a13d_go(r, 55.0, 36.0, tol=0.6, limit=150)
+
+
+def g79_zip(r):
+    """The harness (C64 0x18) on the cable (attribute 0x3C, along x 55): Cross on the pad (action 0x29, then 0x2A
+    hanging), the stick held down (ly 0xFF) starts the ride (z 36 -> 214.6, about 130 ticks, action 0x2B at the end),
+    Cross drops the player onto the Gatling walkway (55, 75, 214.6)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, 0.0, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x29, 0x2A), tries=4)
+        r.until(lambda row: row['m1F0'] == 0x2A, 300)
+        r.set_pad(0, 0x7F, 0xFF)
+        r.until(lambda row: row['m1F0'] == 0x2B, 600, 0, 0x7F, 0xFF)
+        r.set_pad(0)
+        r.step(10)
+        rc.a19_press_until(r, lambda row: row['m1F0'] != 0x2B, tries=4)
+        r.until(lambda row: rc.in_control(row) and row['pos'][1] < 80, 600)
+        rc.a13_settle(r, 5)
+    if abs(r.rows[-1]['pos'][1] - 75.0) > 1.5:
+        raise RuntimeError('not on the walkway: ' + rc.summary(r.rows[-1]))
+
+
+def g79_mount(r):
+    """The Gatling [62]: a04_use from G79_GUN_USE until the player's action is 0x38 (the seat)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        rc.a04_use(r, *G79_GUN_USE, lambda row: row['m1F0'] == 0x38)
+        r.idle(30)
+
+
+EXTRA_BEATS.update({'_g79_trigger': lambda r: g79_trigger(r), '_g79_tower': lambda r: g79_tower(r),
+                    '_g79_zip': lambda r: g79_zip(r), '_g79_mount': lambda r: g79_mount(r)})
 # S39 (1): g75's end (AREA21 entry 3): the vaccine g[6], door [30], recovery B g[8] on the east roof (the box broken),
 # door [27] into the east room (entry 1), the bed [40], out by [27] (entry 2), door [33] into the west room (entry 5),
 # recovery A g[4]. The refills [36] / [39] are skipped: the rifle is full (magazine 30, reserve 120 = 4 x 30), and
@@ -7829,6 +7895,8 @@ OBJECTIVES = {
     '_g78_east_in': 'Enter the east room', '_g78_bed': 'Rest in the bed with a vaccine: full health, no infection',
     '_g78_east_out': 'Back out onto the deck', '_g78_west_in': 'Enter the west room',
     '_g78_reca': 'Take the recovery kit and get ready for the fight',
+    '_g79_trigger': 'Step out onto the deck: the final battle begins', '_g79_tower': 'Climb to the top of the west tower',
+    '_g79_zip': 'Ride the zip line down to the gun walkway', '_g79_mount': 'Take the Gatling gun',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',

@@ -4390,3 +4390,134 @@ touched: the scouts used only door [30] (entry 3 -> 4), never [27] or [33].
 - timeline.py: SCENES for g75 (0, 1) and MOVIES ('g75_area20_area21', 0).
 - scouts.py: `g77_search` (`w`, `pts`, `guard`, `take`), `g78_node`, `g78_gun`, `g78_steps` (grid, go, face, press,
   gun, hold, idle, near, node, hp, mount; the rest goes to g74_steps; no settle while not in control).
+
+## 55. Lane GUIDED-53 (2026-11-17): S39 (1) the AREA21 prep recorded (g76); phase 1 first scouts (no fight take)
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g78_steps` (the live grid at g75's end, read with
+heightmap.py and a scratch attribute lister), `g17_run` (the beats straight), and the new `scouts.g79_steps`
+(pool, phase creature, hull, rounds, stick response, aim loop `g79_track`). All scratch deleted except the two
+fight states in 55.7.
+
+### 55.1 The prep: geometry and corrections (M)
+
+- **The arrival room:** the stairs (attribute 0x35, x 36..54, z 192..207.5) have a rail on their south side (z 192,
+  x 32..62). The vaccine g[6] (33.6, 48.4, 186.2) is reached round it at x 28 and taken from (33.6, 189.5) facing -z.
+- **The ladder at x 138.5 is on the deck, outside the east room:** wall face normal -x, foot floor x 128.5..138.5
+  (the deck), top floor x 138.5..148.5 (the y-75 roof). So it is climbed facing **+x** from (134.5, 193.5) and
+  descended facing -x from (141.5, 193.5). (54.4 said "facing -x": that is the face's normal.) The x 51.5 ladder is
+  the mirror case (foot east of it, climbed facing -x).
+- **Recovery B g[8] stands inside the box 0x1551B0 (172.4, 75, 187.8).** Its hull stops the walk at x 161 and
+  z 199 (no grid wall there). `break_box` from (159, 190) breaks it with the light melee; g[8] is then taken from
+  (167, 190.7) facing +x.
+- **Doors:** [27] from the deck at (137, 214) facing +x gives entry 1 (156, 35.2, 209); from inside at (145, 214)
+  facing -x gives entry 2. [33] from the deck at (53, 101) facing -x gives entry 5 (34, 106). [30] as 54.4.
+- **The counter (M, read live):** entry 1 set counter 0x35 (D_0081080D) to 1; entry 2 left it at 1 with flag 0x35
+  (D_0081078D) 0 and the player in control; entry 5 set it to 3. The door-visit rule of the endgame plan is
+  confirmed.
+- **The bed [40]** (00159620 at (161.9, 35.2, 189.3)) takes the Use from its north side (half stick south from
+  (161.9, 200) until it stops the walk, face -z), the HEALING prompt as g69_bed: 55 / 17 -> 100 / 0, vaccine 2 -> 1.
+- **The refills [36] / [39] were skipped:** the rifle is full (magazine D_00810C62 = 30, reserve D_00810CB4 = 120
+  = 4 magazines x 30), and 00157CE0 refuses a full rifle (C; the note above `rifle_refill` in segments.py). Neither the
+  recharger nor the save terminal was used.
+
+### 55.2 g76: registered, scouted, recorded (M)
+
+`s39a_area21_prep` = S39A (`_g78_vaccine`, `_g78_door30`, `_g78_recb`, `_g78_recb_take`, `_g78_east_in`,
+`_g78_bed`, `_g78_east_out`, `_g78_west_in`, `_g78_reca`), guard rock / stab / melee / shoot / heal, done
+`s39a_done` (area 150005, in control, counter 0x35 == 3, flag 0x35 0), floor 50 / 50.
+
+| Take | Result |
+|---|---|
+| `g76_area21_prep` | straight scout, dry run (`--tries 1`) and take: 5,903 ticks (1:38) every time, no hit. Kept on try 1; replay exact at vsync 5903 (canonical, shift -1); `verify` exact (Metal default). End: AREA21 entry 5, the west room (35.3, 35.2, 125.3), 100 / 0, charge 48. Recovery A 1, recovery B 3, MTS vaccine 1, launcher C, the knife, tags 15. Shells 4, napalm 4, missiles 0, rifle 30 + 120. Counter 0x35 = 3, flag 0x35 = 0: the fight not started. Timeline: 9 beats, vaccine 0:06, recovery B 0:33, the bed 1:02, recovery A 1:35 |
+
+### 55.3 The trigger and the line to the gun (M, from g76's end)
+
+- **`_g79_trigger`:** door [33] from inside at (45, 101) facing +x gives entry 6; script 0x82B5E0 plays at once
+  (`a17_scene`, Cross every 120 ticks while a line waits) and **puts the player at (97.5, 35, 187)** on the deck,
+  not at entry 6. Control 2,220 ticks after the press (2,840 from g76's end). Flag 0x35 = 0xFF; counter 0x35 stays 3.
+- **Phase 1 is alive at once:** node 0x7B1E00 (behaviour 0014EC00), HP 1000, +0x5D = 0x81, pattern 0, under water.
+  No other creature exists at the trigger's end.
+- **`_g79_tower`, `_g79_zip`, `_g79_mount` (54.4's line):** from (97.5, 187): (60, 118), (57, 126.5), the ladder
+  from (55.5, 126.5) facing -x, the roof and its stairs to (55, 36): 910 ticks; one -5 hit on the roof (39, 85, 127),
+  source not identified. The zip line: Cross facing +z (0x29, 0x2A), stick down until 0x2B, Cross: on the walkway
+  (55, 75, 213.9) 325 ticks later. `a04_use(40, 213, pi)` mounts (0x38) in 280 ticks. Mounted 1,514 ticks after
+  the trigger's end, at 95 / 0.
+- The gun is not ready for about 60 ticks after the mount: Square held then fires nothing and the heat stays 0.
+
+### 55.4 The Gatling's controls (M)
+
+- **The sticks are digital.** Yaw: lx 0xA0 does nothing, 0xBF acts like 0xFF. Held, the turn rate builds about
+  0.001 rad a tick^2 to a top rate of about 0.0175 rad a tick (reached after about 20 ticks); on release it stops
+  about 2 ticks later (the pad reaches the game two frames later). Pitch behaves the same.
+- **Pitch: the barrel's local direction is (0, +0x74, +0x78) of the gun node** (sin and -cos of the pitch). **ly 0xFF
+  (stick down) raises the barrel, ly 0x00 lowers it**; the limit is +-40 deg (sin 0.643) both ways. A round's
+  direction (+0xC0 of the round, behaviour 0x825C70) shows the same angles.
+- Rounds: 7 a tick in a straight line, one per 6 ticks while fire is held; heat +1 a tick held, -0.5 released
+  (54.4). Overheat was not reached (the aim loop never passed 166).
+- **The working aim loop (`scouts.g79_track`):** one batched pool read a tick; yaw = bearing - pi and pitch from the
+  gun (40, 77, 205) to the target led by its per-tick velocity over the rounds' flight; bang-bang on each stick
+  (hold toward the error; release once the error is within 2.6 ticks of the current rate or 0.003); fire while both
+  errors < 0.02. Tracking error stays within about 0.01 rad.
+
+### 55.5 Phase 1 measured (M)
+
+- **The cycle:** pattern 0 then 1: it rises east of the arena (x 250..370, z -60..95), above y 10 for about 230 ticks,
+  then dives; about 350..470 ticks a surfacing. The third surfacing in every scout was pattern 2: a leap from about
+  (290, 25, 253) over the arena (y up to 225, passing near (78, 219, 94)) to about (-19, 84, -276). **That leap
+  crosses the walkway's line of fire** (hits landed on it, below), so the rear pattern needs no cannon.
+- **One round = 10** on the body (HP 1000 -> 990 per hit). **Hits come in threes, then the creature dives:** each
+  surfacing took exactly 3 hits (30) in every scout, consistent with the code's "25 or more knocks it under". So
+  the body rate is 30 per surfacing.
+- **Aim point:** the hull (42 records; masks 000001, 000101, 010000, 008000) spans about y -71..+34 round the node
+  (+0xB0). Aimed at the node + 0 with no lead: 3 hits in 380 ticks; node - 35 with half lead: 6 in 1,100;
+  **node - 35 with full lead: 11 hits in 1,100 ticks (110), no blob hit.**
+- **The x5 records:** two 4-vertex records on bone 16 (mask byte 1 = 0x80). Their place moves with the pose: at the
+  top of the body (y 140, node y 74.8) in one sample, at the bottom (y 29.8, 60 behind the node, node y 100.8) in
+  another. Not aimed at yet (50 a hit, then it leaps back in: 50 per surfacing, against the body's 30).
+- **Blobs (0014C220, 5 HP) are the danger.** A spray of four comes at the gunner when the creature is up. A contact
+  costs **-15 health and +15 infection** (the plan's +20 is wrong here) and **throws a mounted player off the gun**
+  (action 0x3E, then 0 in control at the seat). The loop's blob mode (nearest blob within 220 first) did not clear
+  them reliably.
+- **The long scout (4,000 ticks, node - 35, full lead):** 130 damage in about 2,800 ticks (1000 -> 870), then the
+  blobs won: hits of 15, 15, 15, 15, 18, 17, infection 100, **the player died**; after the third throw the remount
+  (`a04_use`) failed three times (the player stood at about (35.6, 76, 214.6) in action 0x3F). The cannon was not
+  tried, and the walkway was not left.
+
+### 55.6 The phase-1 plan (to firm up; not baked)
+
+1. Trigger, tower, zip, mount: the four `_g79_*` beats (in segments.py, not yet in a segment).
+2. From the seat: `g79_track` aimed at the node - 35 with full lead; heat stays low (duty about 1/3).
+3. **The blob answer (open):**
+   - read the blobs every tick (slot, HP, path) and check whether a round kills one;
+   - the blob mode needs a tighter lead and its own tolerance;
+   - or dismount and step aside when a spray comes (they are aimed: does a moving player dodge them?);
+   - and heal from the status page (recovery B x3, A x1, vaccine x1) before 50 / above 50.
+4. Then try the x5 records (live bone-16 centroid as the aim point) for 50 a surfacing. At 30 a surfacing, 1000 HP
+   needs about 33 surfacings (about 13,000 ticks).
+5. Before phase 1's HP reaches 0, leave the cannon alone (not used). Phase 2 needs a fresh plan.
+
+### 55.7 Scout states kept for the next lane (save-exact, on g76's timeline)
+
+- `build/guided_scout/s53_trig/end.p2s` (+ `end.carry.pkl`): `_g79_trigger` straight from g76's end; the player in
+  control at (97.5, 35, 187), 100 / 0, phase 1 just spawned.
+- `build/guided_scout/s53_mount/end.p2s` (+ `end.carry.pkl`): from s53_trig, `_g79_tower`, `_g79_zip`,
+  `_g79_mount` straight; mounted on the Gatling at 95 / 0, gun yaw 0, heat 0 (ready about 60 ticks later).
+- Use: `record_guided_run.py scout NAME --state build/guided_scout/s53_mount/end.p2s --script g79_steps --arg
+  'pad:0,0x7F,0x7F,60;aim:N,every,850,0.02,220,1,-35'`.
+
+### 55.8 What failed and why (M)
+
+- The first vaccine walk stopped at (34.5, 196.4): the stairs' south rail at z 192. Fixed by going round at x 28.
+- The first roof walk stopped at x 161: the box round g[8]. Fixed by breaking it first.
+- The first aim loops never fired: a proportional stick does nothing below the dead zone (0xA0). Fixed with bang-bang.
+- The second loop oscillated (+-0.1 rad): it ignored the two-tick pad delay. Fixed with the 2.6-tick release rule.
+- Aiming at the node with no lead mostly missed (rounds 50..140 away as the creature dived). Fixed with -35 and lead.
+- The long scout died to blobs (55.5). This is the open problem.
+- `g78_steps` ops forwarded from a mounted state spend about 500 ticks in a13_settle (its timeout): `g79_steps`
+  has its own `gun`, `pad`, `resp` ops for that reason.
+
+**Tool changes.** segments.py: `G78_C35`, `G78_F35`, `g78_c35`, the S39A beats, `G78_BED`, `s39a_done`, segment
+`s39a_area21_prep`, PLAN row g76, nine OBJECTIVES; `G79_GUN_USE` and the `_g79_trigger`, `_g79_tower`, `_g79_zip`,
+`_g79_mount` beats (EXTRA_BEATS only). scouts.py: `G79_P1`, `g79_pool`, `g79_p1`, `g79_rounds`, `g79_scan`,
+`g79_gunstate`, `g79_aim`, `g79_track`, `g79_steps` (pool, p1, rounds, gun, hull, aim, resp, pad, mem, watch,
+fire, track, rb).

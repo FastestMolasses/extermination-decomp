@@ -7943,3 +7943,363 @@ def g78_steps(r, res, args) -> None:
     res['end'] = where(r)
     sn = r.monitor.read()
     res['vitals'] = dict(hp=sn.hp, inf=sn.inf)
+
+
+G79_P1 = 0x14EC00       # phase 1, the horned column creature (0014EC00, 1000 HP)
+G79_GUNPOS = (40.0, 75.0, 205.0)   # the Gatling [62]
+
+
+def g79_pool(r, radius: float = 1e9, skip=(0x219550, 0x15AFA0, 0x15B030)) -> list:
+    """Every live pool node (not pickups) within `radius`: (slot, behaviour, +0x34, +4..+7, position)."""
+    import struct
+    from threats import POOL, STRIDE, SLOTS
+    p = r.rows[-1]['pos']
+    out = []
+    for i in range(SLOTS):
+        b = r.s.read(POOL + i * STRIDE, 0xC0)
+        if not b[0]:
+            continue
+        beh = struct.unpack_from('<I', b, 0x10)[0]
+        q = struct.unpack_from('<3f', b, 0xB0)
+        if beh in skip or math.dist(q, p) > radius:
+            continue
+        out.append((i, hex(beh), struct.unpack_from('<h', b, 0x34)[0], b[4:8].hex(), [round(v, 1) for v in q]))
+    return out
+
+
+def g79_p1(r, beh: int = G79_P1):
+    """The phase creature's state: node, HP +0x34, mailbox +0x36, +0..+7, pattern +0x255, +0x5D, position, the
+    bearing from the Gatling and the gun yaw that faces it (bearing - pi); None when no such node lives."""
+    import struct
+    n = g78_node(r, beh)
+    if not n:
+        return None
+    b = r.s.read(n, 0x260)
+    q = struct.unpack_from('<3f', b, 0xB0)
+    g = G79_GUNPOS
+    brg = math.atan2(q[0] - g[0], q[2] - g[2])
+    want = (brg - math.pi + math.pi) % (2 * math.pi) - math.pi
+    return dict(node=hex(n), hp=struct.unpack_from('<h', b, 0x34)[0], mb=hex(struct.unpack_from('<H', b, 0x36)[0]),
+                st=b[0:8].hex(), pat=b[0x255], b5d=hex(b[0x5D]), pos=[round(v, 1) for v in q],
+                d=round(math.dist((q[0], q[2]), (g[0], g[2])), 1), want=round(want, 3),
+                pitch=round(math.atan2(q[1] - g[1] - 1.0, max(1.0, math.dist((q[0], q[2]), (g[0], g[2])))), 3))
+
+
+def g79_rounds(r, beh: int = 0x825C70) -> list:
+    """The Gatling's live rounds (effect behaviour 0x825C70): slot, position, +0xC0..+0xCC."""
+    import struct
+    from threats import POOL, STRIDE, SLOTS
+    out = []
+    for i in range(SLOTS):
+        b = r.s.read(POOL + i * STRIDE, 0xD0)
+        if b[0] and struct.unpack_from('<I', b, 0x10)[0] == beh:
+            out.append((i, [round(v, 2) for v in struct.unpack_from('<3f', b, 0xB0)],
+                        [round(v, 3) for v in struct.unpack_from('<4f', b, 0xC0)]))
+    return out
+
+
+def g79_steps(r, res, args) -> None:
+    """GUIDED-53: the AREA21 fight. Ops: 'pool:R' (every live non-pickup node within R), 'p1[:beh]' (the phase
+    creature, g79_p1), 'rounds' (the Gatling's rounds), 'rb:a,b' (segment beats, guard heal only), 'watch:N,every'
+    (pad released N ticks; the creature, the gun and the vitals every `every`; blobs within 60), 'fire:N,lx,ly,every'
+    (fire held N ticks with the stick at (lx, ly); gun, rounds and creature logged every `every`), 'track:N,every,
+    maxheat,tol' (aim loop: the yaw stick steers the gun yaw +0xC4 to the creature's bearing - pi, fire while the
+    creature's y > 10, the error < tol and the heat < maxheat; stop firing until the heat is under maxheat - 300);
+    'mem:addr,len' (hex). Every other op goes to g78_steps."""
+    import struct
+    import segments
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    stop = (args.arg or '').startswith('!')
+    for st in (args.arg or '').lstrip('!').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            if op == 'pool':
+                out = g79_pool(r, float(v) if v else 1e9)
+            elif op == 'p1':
+                out = g79_p1(r, int(v, 16) if v else G79_P1)
+            elif op == 'rounds':
+                out = g79_rounds(r)
+            elif op == 'gun':
+                gn = g78_node(r, G78_GUN)
+                out = g78_gun(r, gn) if gn else None
+            elif op == 'hull':           # hull:ymin: wait (pad released, <= 900 ticks) until the creature's y > ymin,
+                n_ = g78_node(r, G79_P1)     # then its hull chain: the x5 records (mask byte 1 & 0x80) in full,
+                with r.calm():               # the other records' centroid bounds, the node position and +0x5D
+                    for _ in range(900):
+                        if struct.unpack_from('<f', r.s.read(n_ + 0xB4, 4))[0] > float(v or 40):
+                            break
+                        r.set_pad(0)
+                        r.step(1)
+                recs = g14_hullrecs(r, n_)
+                q = [round(t, 1) for t in struct.unpack_from('<3f', r.s.read(n_ + 0xB0, 12))]
+                cs = [x[3] for x in recs if x[3]]
+                out = dict(pos=q, b5d=hex(r.s.read(n_ + 0x5C, 4)[1]), n=len(recs),
+                           x5=[x for x in recs if int(x[0][2:4], 16) & 0x80],
+                           lo=[min(c[i] for c in cs) for i in range(3)], hi=[max(c[i] for c in cs) for i in range(3)],
+                           masks=sorted({x[0] for x in recs}))
+            elif op == 'aim':            # aim:n,every,maxheat,tol,blob_r,lead,aim_dy: g79_track
+                a = [float(t) for t in v.split(',')]
+                kw = dict(zip(('n', 'every', 'maxheat', 'tol', 'blob_r', 'lead', 'aim_dy'), a))
+                kw['n'], kw['every'] = int(kw['n']), int(kw.get('every', 30))
+                out = g79_track(r, **kw)
+            elif op == 'resp':           # resp:lx,ly,n,m: the stick n ticks then neutral m ticks; (yaw, pitch) every 5
+                lx, ly, n, m = (int(t, 0) for t in v.split(','))
+                gn = g78_node(r, G78_GUN)
+                out = []
+                with r.calm():
+                    for k in range(n + m):
+                        r.set_pad(0, lx, ly) if k < n else r.set_pad(0)
+                        r.step(1)
+                        if k % 5 == 4:
+                            g = g79_gunstate(r, gn)
+                            out.append((k + 1, round(g[0], 4), round(g[1], 4)))
+            elif op == 'pad':            # pad:btn,lx,ly,n (btn a PAD name or 0), calm, then released one tick
+                btn, lx, ly, n = v.split(',')
+                with r.calm():
+                    for _ in range(int(n)):
+                        r.set_pad(rc.PAD[btn] if btn != '0' else 0, int(lx, 0), int(ly, 0))
+                        r.step(1)
+                    r.set_pad(0)
+                    r.step(1)
+                out = where(r)
+            elif op == 'mem':
+                a, n = v.split(',')
+                out = r.s.read(int(a, 16), int(n, 0)).hex()
+            elif op == 'rb':
+                with r.guarded(allow={'heal'}):
+                    for b in v.split(','):
+                        segments.EXTRA_BEATS[b](r)
+                out = where(r)
+            elif op == 'watch':
+                n, every = (int(t) for t in v.split(','))
+                gn = g78_node(r, G78_GUN)
+                out = []
+                with r.calm():
+                    for k in range(n):
+                        r.set_pad(0)
+                        r.step(1)
+                        if k % every == 0:
+                            row = r.rows[-1]
+                            out.append((k, g79_p1(r), g78_gun(r, gn) if gn else None, row['m1F0'], round(row['hp']),
+                                        round(row['inf']), g79_pool(r, 60.0)))
+            elif op == 'fire':
+                n, lx, ly, every = v.split(',')
+                gn = g78_node(r, G78_GUN)
+                out = []
+                with r.calm():
+                    for k in range(int(n)):
+                        r.set_pad(rc.PAD['SQUARE'], int(lx, 0), int(ly, 0))
+                        r.step(1)
+                        if k % int(every) == 0:
+                            out.append((k, g78_gun(r, gn), g79_rounds(r)[:3], g79_p1(r)))
+                    r.set_pad(0)
+                    r.step(1)
+            elif op == 'track':
+                n, every, maxheat, tol = v.split(',')
+                n, every, maxheat, tol = int(n), int(every), float(maxheat), float(tol)
+                gn = g78_node(r, G78_GUN)
+                out = []
+                cool = False
+                with r.calm():
+                    for k in range(n):
+                        c = g79_p1(r)
+                        gs = g78_gun(r, gn)
+                        if c is None:
+                            r.set_pad(0)
+                            r.step(1)
+                            if k % every == 0:
+                                out.append((k, 'no creature', gs))
+                            continue
+                        err = (c['want'] - gs['yaw'] + math.pi) % (2 * math.pi) - math.pi
+                        # lx 0xFF decreases the yaw (GUIDED-52); proportional, small dead band
+                        lx = 0x7F if abs(err) < 0.02 else (0x00 if err > 0 else 0xFF) if abs(err) > 0.3 else \
+                            int(0x7F - max(-0x7F, min(0x80, err / 0.3 * 0x7F)))
+                        lx = max(0, min(0xFF, lx))
+                        if gs['heat'] >= maxheat:
+                            cool = True
+                        elif gs['heat'] < maxheat - 300:
+                            cool = False
+                        fire = (not cool) and c['pos'][1] > 10 and abs(err) < tol
+                        r.set_pad(rc.PAD['SQUARE'] if fire else 0, lx, 0x7F)
+                        r.step(1)
+                        if k % every == 0:
+                            row = r.rows[-1]
+                            out.append((k, c['hp'], c['pat'], c['st'], c['pos'], c['want'], gs['yaw'], gs['heat'],
+                                        fire, round(row['hp']), round(row['inf']), gs['m'], gs['p302']))
+                    r.set_pad(0)
+                    r.step(1)
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g78_steps(r, sub, sub_args)
+                out = (sub.get('errs'), sub.get('log', [[None, None]])[-1][1] if sub.get('log') else None)
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:240]))
+            log.append((st, 'ERR', where(r)))
+            if stop:
+                break
+            continue
+        log.append((st, out, where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
+
+
+G79_BLOB = 0x14C220      # phase 1's blobs (5 HP, aimed at the player; contact -15 / +15 and throws a gunner off)
+_G79_SCAN = None
+
+
+def g79_scan(r) -> list:
+    """One PINE request: every live slot's (slot, behaviour, +0x34, position)."""
+    import struct
+    from threats import POOL, STRIDE, SLOTS
+    global _G79_SCAN
+    if _G79_SCAN is None:
+        _G79_SCAN = b''.join(struct.pack('<BI', 2, POOL + i * STRIDE + o) for i in range(SLOTS)
+                             for o in (0x00, 0x10, 0x34, 0xB0, 0xB4, 0xB8))
+    d = r.s.pine.request(_G79_SCAN)
+    out = []
+    for i in range(SLOTS):
+        st, beh, hp, x, y, z = struct.unpack_from('<IIi3f', d, i * 24)
+        if st & 0xFF:
+            out.append((i, beh, struct.unpack('<h', struct.pack('<H', hp & 0xFFFF))[0], (x, y, z)))
+    return out
+
+
+def g79_gunstate(r, gn) -> tuple:
+    """(yaw +0xC4, pitch asin(+0x74), heat +0x22C, player action m1F0)."""
+    import struct
+    b = r.s.read(gn + 0x70, 0x1C0)
+    yaw = struct.unpack_from('<f', b, 0xC4 - 0x70)[0]
+    sp = max(-1.0, min(1.0, struct.unpack_from('<f', b, 0x74 - 0x70)[0]))
+    heat = struct.unpack_from('<f', b, 0x22C - 0x70)[0]
+    return yaw, math.asin(sp), heat
+
+
+def g79_aim(tgt, vel, src=(40.0, 77.0, 205.0), speed: float = 7.0) -> tuple:
+    """Yaw (bearing - pi) and pitch from the gun to `tgt` led by `vel` (per tick) over the rounds' flight."""
+    p = tgt
+    for _ in range(3):
+        t = math.dist(p, src) / speed
+        p = (tgt[0] + vel[0] * t, tgt[1] + vel[1] * t, tgt[2] + vel[2] * t)
+    dx, dy, dz = p[0] - src[0], p[1] - src[1], p[2] - src[2]
+    yaw = (math.atan2(dx, dz) - math.pi + math.pi) % (2 * math.pi) - math.pi
+    return yaw, math.atan2(dy, math.hypot(dx, dz)), p
+
+
+def g79_track(r, n: int, every: int = 30, maxheat: float = 850.0, tol: float = 0.03, blob_r: float = 220.0,
+              lead: float = 1.0, aim_dy: float = 0.0, remount: bool = True, stop_hp: int = -1) -> dict:
+    """The phase-1 aim loop from the Gatling seat, n ticks: per tick one pool scan; the target is the nearest blob
+    within blob_r of the gun, else the creature (aimed at its node + aim_dy, led by its velocity x lead) while its
+    y > 10, else its bearing at pitch 0. Yaw stick: lx 0xFF lowers the yaw; pitch stick: ly 0xFF raises the barrel
+    (both proportional, saturating at 0.3 / 0.25 rad). Fire (Square) while both errors < tol and not cooling (cool
+    from maxheat down to maxheat - 300). Thrown off (action not 0x38) and in control: remount (a04_use). Stops when
+    the creature's HP <= stop_hp."""
+    import segments
+    gn = g78_node(r, G78_GUN)
+    log, prev, cool, gprev = [], {}, False, None
+    rmin, rdone, hp_last = {}, {}, None
+    stats = dict(fired=0, remounts=0, blobs_shot=0, p1_hits=[], thrown=0)
+    hp0 = None
+    with r.calm():
+        for k in range(n):
+            row = r.rows[-1]
+            if row['m1F0'] != 0x38:
+                if row['m1F0'] in (0x3E,):
+                    stats['thrown'] += 1 if (k == 0 or log and log[-1][0] != 'thrown') else 0
+                r.set_pad(0)
+                r.step(1)
+                if remount and rc.in_control(r.rows[-1]):
+                    try:
+                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        stats['remounts'] += 1
+                    except Exception as exc:  # noqa: BLE001
+                        stats.setdefault('remount_fail', []).append((k, str(exc)[:90]))
+                        if len(stats['remount_fail']) > 3:
+                            stats['end'] = 'remount failed'
+                            break
+                    r.idle(20)
+                continue
+            sc = g79_scan(r)
+            p1 = next((a for a in sc if a[1] == G79_P1), None)
+            if p1 is None:
+                r.set_pad(0)
+                r.step(1)
+                stats['end'] = 'no creature'
+                break
+            if hp0 is None:
+                hp0 = p1[2]
+            if p1[2] <= stop_hp:
+                stats['end'] = f'hp {p1[2]}'
+                break
+            for a in sc:                 # each round's closest approach to the creature's node (offset kept)
+                if a[1] == 0x825C70:
+                    d = math.dist(a[3], p1[3])
+                    m = rmin.get(a[0])
+                    if m is None and a[0] in rdone and d < 60:
+                        rdone.pop(a[0])
+                    if m is None or d < m[0]:
+                        rmin[a[0]] = (d, [round(a[3][i] - p1[3][i]) for i in range(3)], k)
+                    elif d > m[0] + 30 and a[0] not in rdone:
+                        rdone[a[0]] = rmin.pop(a[0])
+                        stats.setdefault('rounds', []).append((rdone[a[0]][2], round(rdone[a[0]][0]), rdone[a[0]][1]))
+            if hp_last is not None and p1[2] != hp_last:
+                stats['p1_hits'].append((k, hp_last - p1[2]))
+            hp_last = p1[2]
+            vel = {}
+            for a in sc:
+                if a[0] in prev:
+                    vel[a[0]] = tuple(a[3][i] - prev[a[0]][i] for i in range(3))
+            prev = {a[0]: a[3] for a in sc if a[1] in (G79_P1, G79_BLOB)}
+            blobs = sorted((math.dist(a[3], (40, 77, 205)), a) for a in sc if a[1] == G79_BLOB and a[2] > 0)
+            yaw, pitch, heat = g79_gunstate(r, gn)
+            kind = 'idle'
+            if blobs and blobs[0][0] < blob_r:
+                a = blobs[0][1]
+                v = vel.get(a[0], (0.0, 0.0, 0.0))
+                wy, wp, _ = g79_aim(a[3], v)
+                kind = 'blob'
+            elif p1[3][1] > 10:
+                v = vel.get(p1[0], (0.0, 0.0, 0.0))
+                wy, wp, _ = g79_aim((p1[3][0], p1[3][1] + aim_dy, p1[3][2]), tuple(lead * t for t in v))
+                kind = 'p1'
+            else:
+                wy, wp, _ = g79_aim(p1[3], (0.0, 0.0, 0.0))
+                wp = 0.0
+            ey = (wy - yaw + math.pi) % (2 * math.pi) - math.pi
+            ep = wp - pitch
+            vy = ((yaw - gprev[0] + math.pi) % (2 * math.pi) - math.pi) if gprev else 0.0
+            vp = (pitch - gprev[1]) if gprev else 0.0
+            gprev = (yaw, pitch)
+            # the gun's sticks are digital (0xA0 does nothing, 0xBF = full): acceleration about 0.0015 a tick^2,
+            # and the turn stops about one tick after release; so bang-bang: hold toward the error, release once
+            # the error is within the current speed (or the dead band)
+            def bang(err, vel, dz=0.003):    # the stick reaches the gun about 2 ticks later (coast ~2.4 ticks)
+                if abs(err) <= dz or (err * vel > 0 and abs(err) <= 2.6 * abs(vel) + dz):
+                    return 0
+                return 1 if err > 0 else -1
+            sy, sp = bang(ey, vy), bang(ep, vp)
+            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            if heat >= maxheat:
+                cool = True
+            elif heat < maxheat - 300:
+                cool = False
+            fire = kind != 'idle' and not cool and abs(ey) < tol and abs(ep) < tol
+            r.set_pad(rc.PAD['SQUARE'] if fire else 0, lx, ly)
+            r.step(1)
+            stats['fired'] += fire
+            if k % every == 0:
+                row = r.rows[-1]
+                log.append((k, kind, p1[2], [round(t) for t in p1[3]], round(ey, 2), round(ep, 2), round(heat),
+                            round(row['hp']), round(row['inf']), len(blobs)))
+        r.set_pad(0)
+        r.step(1)
+    p1 = next((a for a in g79_scan(r) if a[1] == G79_P1), None)
+    stats['hp'] = (hp0, p1[2] if p1 else None)
+    return dict(stats=stats, log=log)
