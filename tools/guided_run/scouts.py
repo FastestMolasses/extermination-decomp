@@ -8252,12 +8252,7 @@ def g79_track(r, n: int, every: int = 30, maxheat: float = 850.0, tol: float = 0
                 r.step(1)
                 if remount and rc.in_control(r.rows[-1]):
                     try:
-                        if live_mount:
-                            mres = g82_mount(r, tries=3)
-                            if not mres['ok']:
-                                raise TimeoutError('live mount: ' + json.dumps(mres['tries'][-1])[:200])
-                        else:
-                            rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
                         stats['remounts'] += 1
                     except Exception as exc:  # noqa: BLE001
                         stats.setdefault('remount_fail', []).append((k, str(exc)[:90]))
@@ -8325,12 +8320,8 @@ def g79_track(r, n: int, every: int = 30, maxheat: float = 850.0, tol: float = 0
                     return 0
                 return 1 if err > 0 else -1
             sy, sp = bang(ey, vy), bang(ep, vp)
-            if brake_a:
-                lx = max(0, min(255, round(0x7F - 127 * sy)))
-                ly = max(0, min(255, round(0x7F + 128 * sp)))
-            else:
-                lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
-                ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
             if heat >= maxheat:
                 cool = True
             elif heat < maxheat - 300:
@@ -8415,12 +8406,7 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
                 r.step(1)
                 if remount and rc.in_control(r.rows[-1]):
                     try:
-                        if live_mount:
-                            mres = g82_mount(r, tries=3)
-                            if not mres['ok']:
-                                raise TimeoutError('live mount: ' + json.dumps(mres['tries'][-1])[:200])
-                        else:
-                            rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
                         stats['remounts'] += 1
                         ev.append(('remount', k))
                         log.append((k, 'remount', r.rows[-1]['m1F0']))
@@ -8521,13 +8507,6 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
             gprev = (yaw, pitch)
 
             def bang(err, v, dz=0.003):
-                if brake_a:      # GUIDED-57 (measured): the stick accelerates the gun ~0.003 rad/tick^2 at full
-                    if abs(err) <= dz:      # deflection (in proportion), to ~0.078; neutral stops it at ~0.01 rad/tick^2.
-                        return 0            # Brake (neutral) inside the stopping distance v^2 / 2a + v; small errors use
-                    if err * v > 0 and abs(err) <= v * v / (2 * brake_a) + abs(v):   # part of the stick.
-                        return 0
-                    mag = max(min_mag, min(1.0, abs(err) / 0.12))
-                    return mag if err > 0 else -mag
                 if abs(err) <= dz or (err * v > 0 and abs(err) <= 2.6 * abs(v) + dz):
                     return 0
                 return 1 if err > 0 else -1
@@ -8537,12 +8516,8 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
             wprev = (wy, wp)
             wyv, wpv = max(-0.03, min(0.03, wyv)), max(-0.03, min(0.03, wpv))
             sy, sp = bang(ey + ff * wyv, vy), bang(ep + ff * wpv, vp)
-            if brake_a:
-                lx = max(0, min(255, round(0x7F - 127 * sy)))
-                ly = max(0, min(255, round(0x7F + 128 * sp)))
-            else:
-                lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
-                ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
             if heat >= maxheat:
                 cool = True
             elif heat < maxheat - 300:
@@ -9434,6 +9409,428 @@ def g82_steps(r, res, args) -> None:
             log.append((st, 'ERR', where(r)))
             continue
         log.append((st, out, where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
+
+
+# -- GUIDED-58 (FULL_RUN_PLAN 59): phase 3, the double (00137830, 2000 HP; port em_area21_boot.c). It does not move;
+# side byte +0xD = 1 fires the bone-4 beam (001B3C30, 15 a hit); its blobs (0014D1E0 kind 2) come from ctl+0x32.
+# Body rounds never make it "hurt" (001381D0: a sum of 160 in 45 frames, an x5 hit or HP 0); every body round counts.
+G83_P3 = 0x137830                   # phase 3, the double (state +4, move +5, step +6, side +0xD; ctl = +0x1F0)
+G83_C37 = 0x81080F                  # counter 0x37: 1 at the double's HP 0 (00137C80), then [53] starts 0x82CBD0
+G83_END_SCRIPT = 0x82CBD0
+G83_ALLOW = {'rock', 'stab', 'melee', 'shoot', 'heal'}
+
+
+def g83_c37(r) -> int:
+    return r.s.read(G83_C37 - 3, 4)[3]
+
+
+def g83_ctl(r, node: int) -> dict:
+    """The double's bytes: state / move / step (+4..+6), header +0, side +0xD, hit points +0x34, the hit word +0x36;
+    ctl: the side countdown ctl+4, the damage sum ctl+0x30, the blob countdown ctl+0x32, the guard ctl+0x40, the sum
+    window ctl+0x42, the x5 strip ctl+0x44."""
+    import struct
+    a = r.s.read(node, 0x38)
+    c = r.s.read(node + 0x1F0, 0x48)
+    return dict(hd=a[0], st=a[4], mv=a[5], step=a[6], side=a[0xD], hp=struct.unpack_from('<h', a, 0x34)[0],
+                hit=struct.unpack_from('<H', a, 0x36)[0], sidec=struct.unpack_from('<I', c, 4)[0],
+                sum=struct.unpack_from('<h', c, 0x30)[0], blob=struct.unpack_from('<h', c, 0x32)[0],
+                guard=c[0x40], win=c[0x42], strip=struct.unpack_from('<b', c, 0x44)[0])
+
+
+def g83_beam(r, node: int) -> tuple:
+    """The double's beam line (001B3C30): origin (5.62, 0.98, 0) in bone 4's matrix (node+0x110 table, +0x90), the
+    direction bone 4's local x axis (normalised); the segment is 200 long."""
+    import struct
+    m = struct.unpack('<16f', r.s.read(r.s.u32(node + 0x110 + 16) + 0x90, 64))
+    o = tuple(5.62 * m[i] + 0.98 * m[4 + i] + m[12 + i] for i in range(3))
+    d = (m[0], m[1], m[2])
+    n = math.sqrt(sum(t * t for t in d)) or 1.0
+    return o, tuple(t / n for t in d)
+
+
+class G83Trace:
+    """A per-tick tracer of phase 3 hooked into r.raw_step (reads only): the double's state changes, its side flips
+    (beam time), its hit points, blob lives (born, ended, first / last, nearest approach), every new behaviour seen,
+    and the player's hits with the side, the nearest blob and the action at that tick."""
+
+    def __init__(self, r):
+        self.r, self.k, self.sk, self.seen = r, 0, None, {}
+        self.states, self.spawns, self.hits, self.behs, self.sides = [], [], [], {}, []
+        self.side, self.side1, self.hp, self.c37 = None, 0, None, None
+        self.php = r.rows[-1]['hp'] if r.rows else None
+        self.pinf = r.rows[-1]['inf'] if r.rows else None
+        self.orig = r.raw_step
+        r.raw_step = self.step
+
+    def step(self):
+        row = self.orig()
+        self.k += 1
+        k, r = self.k, self.r
+        sc = g79_scan(r)
+        p3 = next((a for a in sc if a[1] == G83_P3), None)
+        ct = g83_ctl(r, 0x7A5640 + p3[0] * 0x2F0) if p3 else None
+        blobs = [a for a in sc if a[1] in (G81_BLOB, G79_BLOB)]
+        nb = min((math.dist(a[3], row['pos']) for a in blobs), default=None)
+        if self.php is not None and row['hp'] < self.php - 0.5:
+            self.hits.append((k, round(self.php - row['hp'], 1), round(row['inf']), [round(t) for t in row['pos']],
+                              row['m1F0'], ct['side'] if ct else None, round(nb) if nb is not None else None))
+        self.php = row['hp']
+        self.pinf = row['inf']
+        for a in sc:
+            if a[1] not in self.behs:
+                self.behs[a[1]] = (k, [round(t) for t in a[3]])
+        if ct:
+            sk = (ct['st'], ct['mv'], ct['step'])
+            if sk != self.sk:
+                self.states.append((k, sk, ct['hp'], [round(t) for t in row['pos']]))
+                self.sk = sk
+            if ct['side'] != self.side:
+                self.sides.append((k, ct['side']))
+                self.side = ct['side']
+            self.side1 += ct['side'] == 1
+            self.hp = ct['hp']
+        c37 = g83_c37(r)
+        if c37 != self.c37:
+            self.states.append((k, 'c37', c37))
+            self.c37 = c37
+        cur = {a[0]: a for a in blobs}
+        for s_, a in cur.items():
+            b = self.seen.setdefault(s_, dict(born=k, beh=hex(a[1]), first=[round(t) for t in a[3]], mind=1e9))
+            b['last'], b['seen'] = [round(t) for t in a[3]], k
+            b['mind'] = min(b['mind'], round(math.dist(a[3], row['pos'])))
+        for s_ in [s_ for s_ in self.seen if s_ not in cur]:
+            b = self.seen.pop(s_)
+            self.spawns.append((b['beh'], b['born'], b['seen'], b['first'], b['last'], b['mind']))
+        return row
+
+    def dump(self) -> dict:
+        self.r.raw_step = self.orig
+        return dict(ticks=self.k, states=self.states, sides=len(self.sides), side1=self.side1, hp=self.hp,
+                    spawns=self.spawns, hits=self.hits, behs={hex(b): v for b, v in self.behs.items()},
+                    alive=[(b['beh'], b['born'], b['last'], b['mind']) for b in self.seen.values()])
+
+
+def g83_track(r, n: int, mode: str = 'body', every: int = 60, maxheat: float = 850.0, tol: float = 0.02,
+              aim_dy: float = 0.0, remount: bool = True, heal_at: float = 0.0, heal_items=(0x1F,), heal_gap: int = 70,
+              brake_a: float = 0.01, min_mag: float = 0.55, blob_r: float = 0.0, stop_c37: bool = True,
+              dbg=None) -> dict:
+    """Phase 3 from the Gatling seat, n ticks: the gun on the double's body records (non-x5 hull records, the
+    centroid raised by aim_dy), fire when aimed and not cooling (850 / 550) in state 1. mode 'idle': no fire.
+    blob_r > 0: while a blob is within blob_r of the barrel and in the class-2 list, aim and fire at it instead.
+    Remount at the live point after a throw (g82_mount); recovery from the status page while seated at heal_at.
+    Stops at counter 0x37 = 1 (the double's HP 0)."""
+    import struct
+    gn = g78_node(r, G78_GUN)
+    log, stats = [], dict(fired=0, remounts=0, thrown=0, hits=[], player_hits=[], blob_shots=0)
+    prev, pvel, gprev, cool = {}, {}, None, False
+    body_cache = {}
+    php = r.rows[-1]['hp']
+    hp_last, seated = None, 0
+    body_pred = (lambda h: not (h[1] & 0x80))
+    body_pred.__name__ = 'body_nx5'
+    with r.calm():
+        for k in range(n):
+            row = r.rows[-1]
+            if row['hp'] < php - 0.5:
+                stats['player_hits'].append((k, round(php - row['hp'], 1), round(row['inf']), row['m1F0']))
+            php = row['hp']
+            if row['m1F0'] == 0x3F or row['hp'] <= 0:
+                stats['end'] = 'dead'
+                break
+            if stop_c37 and g83_c37(r) == 1:
+                stats['end'] = 'c37'
+                break
+            if row['m1F0'] != 0x38:
+                seated = 0
+                if not log or log[-1][1] != 'thrown':
+                    stats['thrown'] += 1
+                    log.append((k, 'thrown', row['m1F0'], [round(t) for t in row['pos']]))
+                r.set_pad(0)
+                r.step(1)
+                if remount and rc.in_control(r.rows[-1]):
+                    mres = g82_mount(r, tries=3)
+                    if mres['ok']:
+                        stats['remounts'] += 1
+                        log.append((k, 'remount', r.rows[-1]['m1F0']))
+                    else:
+                        stats.setdefault('remount_fail', []).append((k, json.dumps(mres['tries'][-1])[:160]))
+                        if len(stats['remount_fail']) > 3:
+                            stats['end'] = 'remount failed'
+                            break
+                    r.idle(20)
+                    php = r.rows[-1]['hp']
+                continue
+            seated += 1
+            if heal_at and row['hp'] <= heal_at and seated >= heal_gap:
+                import segments
+                cnt = r.s.read(0x810C80, 8)[2:7]
+                item = next((i for i in heal_items if cnt[segments.HEAL_KINDS[i]]), None)
+                if item is not None:
+                    try:
+                        hb_ = segments.use_healing38(r, item)
+                        stats.setdefault('heals', []).append((k, hex(item), hb_))
+                    except Exception as exc:  # noqa: BLE001
+                        stats.setdefault('heals', []).append((k, hex(item), str(exc)[:120]))
+                        seated = 0
+                    php = r.rows[-1]['hp']
+                    continue
+            sc = g79_scan(r)
+            p3 = next((a for a in sc if a[1] == G83_P3), None)
+            if p3 is None:
+                r.set_pad(0)
+                r.step(1)
+                stats['end'] = 'no double'
+                break
+            node = 0x7A5640 + p3[0] * 0x2F0
+            ct = g83_ctl(r, node)
+            if hp_last is not None and ct['hp'] != hp_last:
+                stats['hits'].append((k, hp_last - ct['hp']))
+            hp_last = ct['hp']
+            o, dv = g82_barrel(r, gn)
+            tgt, kind = None, 'body'
+            if blob_r:
+                c2p, c2n = r.s.u32(G82_C2[0]), r.s.u32(G82_C2[1])
+                c2 = set(struct.unpack(f'<{min(c2n, 64)}I', r.s.read(c2p, 4 * min(c2n, 64)))) if 0 < c2n and c2p else set()
+                bl = [(math.dist(a[3], o), a) for a in sc if a[1] in (G81_BLOB, G79_BLOB)
+                      and 0x7A5640 + a[0] * 0x2F0 in c2]
+                bl = [x for x in bl if x[0] <= blob_r]
+                if bl:
+                    tgt, kind = min(bl)[1][3], 'blob%d' % min(bl)[1][0]
+            if tgt is None:
+                g = g81_group(r, node, body_cache, body_pred)
+                tgt = (g[0], g[1] + aim_dy, g[2]) if g else p3[3]
+            vel = tuple(tgt[i] - prev[kind][i] for i in range(3)) if kind in prev else (0.0, 0.0, 0.0)
+            acc = tuple(vel[i] - pvel[kind][i] for i in range(3)) if kind in pvel else (0.0, 0.0, 0.0)
+            prev, pvel = {kind: tgt}, {kind: vel}
+            yaw, pitch, heat = g79_gunstate(r, gn)
+            wy, wp, fl = g80_lead(tgt, vel, acc, src=o)
+            by = (math.atan2(dv[0], dv[2]) - math.pi + math.pi) % (2 * math.pi) - math.pi
+            bp = math.atan2(dv[1], math.hypot(dv[0], dv[2]))
+            ey = (wy - by + math.pi) % (2 * math.pi) - math.pi
+            ep = wp - bp
+            vy = ((yaw - gprev[0] + math.pi) % (2 * math.pi) - math.pi) if gprev else 0.0
+            vp = (pitch - gprev[1]) if gprev else 0.0
+            gprev = (yaw, pitch)
+
+            def bang(err, v, dz=0.003):
+                if abs(err) <= dz:
+                    return 0
+                if err * v > 0 and abs(err) <= v * v / (2 * brake_a) + abs(v):
+                    return 0
+                mag = max(min_mag, min(1.0, abs(err) / 0.12))
+                return mag if err > 0 else -mag
+            sy, sp = bang(ey, vy), bang(ep, vp)
+            lx = max(0, min(255, round(0x7F - 127 * sy)))
+            ly = max(0, min(255, round(0x7F + 128 * sp)))
+            if heat >= maxheat:
+                cool = True
+            elif heat < maxheat - 300:
+                cool = False
+            aimed = abs(ey) < tol and abs(ep) < tol
+            fire = mode != 'idle' and not cool and aimed and (ct['st'] == 1 or kind != 'body')
+            if dbg and dbg[0] <= k < dbg[1]:
+                stats.setdefault('dbg', []).append((k, kind, [round(t) for t in tgt], round(ey, 3), round(ep, 3),
+                                                    fire, round(heat)))
+            r.set_pad(rc.PAD['SQUARE'] if fire else 0, lx, ly)
+            r.step(1)
+            stats['fired'] += fire
+            stats['blob_shots'] += fire and kind != 'body'
+            if k % every == 0:
+                row = r.rows[-1]
+                log.append((k, kind, ct['hp'], (ct['st'], ct['mv'], ct['step']), ct['side'], ct['blob'],
+                            round(ey, 2), round(ep, 2), round(heat), round(row['hp']), round(row['inf'])))
+        r.set_pad(0)
+        r.step(1)
+    p3 = next((a for a in g79_scan(r) if a[1] == G83_P3), None)
+    stats['hp_end'] = p3[2] if p3 else None
+    stats['c37'] = g83_c37(r)
+    return dict(stats=stats, log=log)
+
+
+def g83_steps(r, res, args) -> None:
+    """GUIDED-58 phase 3. Ops (';'-separated): 'p3' (g83_ctl + position + c37), 'tr' / 'trd' (G83Trace on / dump),
+    'idle:n', 'walk' (the beats _g79_tower, _g79_zip, then g82_mount), 'f3:{json kwargs of g83_track}',
+    'heal:item' / 'heal38:item' (hex C64 id). Others go to g82_steps."""
+    import struct
+    import segments
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in (args.arg or '').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            if op == 'p3':
+                nd = g78_node(r, G83_P3)
+                out = dict(g83_ctl(r, nd), node=hex(nd), c37=g83_c37(r),
+                           pos=[round(t, 1) for t in struct.unpack_from('<3f', r.s.read(nd + 0xB0, 12))]) if nd \
+                    else dict(node=None, c37=g83_c37(r))
+            elif op == 'tr':
+                res['_tr'] = G83Trace(r)
+                out = 'on'
+            elif op == 'trd':
+                out = res.pop('_tr').dump()
+                res.setdefault('traces', []).append(out)
+                out = dict(hits=out['hits'], states=len(out['states']), side1=out['side1'], ticks=out['ticks'])
+            elif op == 'idle':
+                with r.calm():
+                    r.set_pad(0)
+                    r.step(int(v))
+                out = where(r)
+            elif op == 'walk':
+                n0 = len(r.rows)
+                out = {}
+                with r.guarded(allow=set(v.split(',')) if v else G83_ALLOW):   # default: the segment's guard
+                    for b in ('_g79_tower', '_g79_zip'):
+                        segments.EXTRA_BEATS[b](r)
+                        out[b] = len(r.rows) - n0
+                with r.calm():
+                    m = g82_mount(r)
+                out['mount'] = dict(ok=m['ok'], t=len(r.rows) - n0, tries=len(m['tries']))
+            elif op == 'f3':
+                o_ = g83_track(r, **json.loads(v))
+                res.setdefault('tracks', []).append(o_)
+                st_ = o_['stats']
+                out = dict(fired=st_['fired'], remounts=st_['remounts'], thrown=st_['thrown'], end=st_.get('end'),
+                           hp_end=st_.get('hp_end'), c37=st_['c37'], player_hits=st_['player_hits'],
+                           heals=st_.get('heals'), blob_shots=st_['blob_shots'], dmg=sum(h[1] for h in st_['hits']))
+            elif op == 'go':            # go:x,z/x,z..: full stick through the points (calm), the path every 10 ticks
+                out = []
+                al, _, v = v.rpartition('@')        # go:[allow,allow@]x,z/x,z
+                with r.guarded(allow=set(al.split(',')) if al else G83_ALLOW):
+                    for pt in v.split('/'):
+                        x, z = (float(t) for t in pt.split(','))
+                        last, still = None, 0
+                        for i in range(600):
+                            row = r.rows[-1]
+                            if math.hypot(row['pos'][0] - x, row['pos'][2] - z) <= 1.5:
+                                break
+                            if i % 10 == 0:
+                                out.append([round(t, 1) for t in row['pos']] + [row['m1F0'], round(row['hp'])])
+                            p_ = (row['pos'][0], row['pos'][2])
+                            still = still + 1 if last and math.dist(p_, last) < 0.05 and rc.in_control(row) else 0
+                            last = p_
+                            if still > 30:
+                                raise TimeoutError(f'stuck short of ({x}, {z}): {where(r)}')
+                            r.stick_toward(x, z, 1.0)
+                            r.step(1)
+                        else:
+                            raise TimeoutError(f'not reached ({x}, {z}): {where(r)}')
+                    r.set_pad(0)
+                    r.step(1)
+                res.setdefault('paths', []).append(out)
+                out = len(out)
+            elif op == 'beam':          # beam:n: n idle ticks, the bone-4 beam line each tick (g83_beam)
+                out = []
+                with r.calm():
+                    for _ in range(int(v)):
+                        r.set_pad(0)
+                        r.step(1)
+                        nd = g78_node(r, G83_P3)
+                        o_, d_ = g83_beam(r, nd)
+                        out.append((r.rows[-1]['f'], r.s.read(nd + 0xC, 4)[1], [round(t, 2) for t in o_],
+                                    [round(t, 3) for t in d_], round(r.rows[-1]['hp'])))
+                res.setdefault('beams', []).append(out)
+                out = len(out)
+            elif op == 'lines':         # lines:x,z/x,z|x,z/..: each line from a checkpoint (rock guard), its end
+                cli, mon = r.s._client, r.monitor
+                cli.call('checkpoint_save', name='g83', timeout=60)
+                ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), dict(mon.stats))
+                n0 = len(r.rows)
+                out = []
+                for line in v.split('|'):
+                    cli.call('checkpoint_restore', name='g83', timeout=60)
+                    del r.rows[n0:]
+                    g15_refresh(r)
+                    mon.tick, mon.last, mon.near, mon.cool, mon.stats = ms[0], ms[1], dict(ms[2]), dict(ms[3]), dict(ms[4])
+                    path, err = [], None
+                    with r.guarded(allow={'rock'}):
+                        for pt in line.split('/'):
+                            x, z = (float(t) for t in pt.split(','))
+                            last, still = None, 0
+                            for i in range(500):
+                                row = r.rows[-1]
+                                if math.hypot(row['pos'][0] - x, row['pos'][2] - z) <= 1.5:
+                                    break
+                                if i % 20 == 0:
+                                    path.append([round(row['pos'][0]), round(row['pos'][1], 1), round(row['pos'][2]),
+                                                 row['m1F0'], round(row['hp'])])
+                                p_ = (row['pos'][0], row['pos'][2])
+                                still = still + 1 if last and math.dist(p_, last) < 0.05 and row['m1F0'] == 1 else 0
+                                last = p_
+                                if still > 30 or row['hp'] <= 0:
+                                    break
+                                r.stick_toward(x, z, 1.0)
+                                r.step(1)
+                            if still > 30 or r.rows[-1]['hp'] <= 0:
+                                err = f'stuck at {where(r)}' if still > 30 else 'dead'
+                                break
+                        r.set_pad(0)
+                        r.step(1)
+                    out.append(dict(line=line, err=err, end=where(r), ticks=len(r.rows) - n0, path=path))
+                res.setdefault('lines', []).extend(out)
+                out = [(o_['line'], o_['err'], o_['end']['pos'], o_['ticks'], o_['end']['hp']) for o_ in out]
+            elif op == 'climbs':        # climbs:x,z,yaw|..: from a checkpoint, walk to (x, z) (until blocked), try_climb
+                cli, mon = r.s._client, r.monitor
+                cli.call('checkpoint_save', name='g83c', timeout=60)
+                ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), dict(mon.stats))
+                n0 = len(r.rows)
+                out = []
+                for spec in v.split('|'):
+                    cli.call('checkpoint_restore', name='g83c', timeout=60)
+                    del r.rows[n0:]
+                    g15_refresh(r)
+                    mon.tick, mon.last, mon.near, mon.cool, mon.stats = ms[0], ms[1], dict(ms[2]), dict(ms[3]), dict(ms[4])
+                    x, z, yaw = (float(t) for t in spec.split(','))
+                    rec = dict(spec=spec)
+                    try:
+                        with r.guarded(allow={'rock'}):
+                            last, still = None, 0
+                            for i in range(500):
+                                row = r.rows[-1]
+                                if math.hypot(row['pos'][0] - x, row['pos'][2] - z) <= 1.0 or row['hp'] <= 0:
+                                    break
+                                p_ = (row['pos'][0], row['pos'][2])
+                                still = still + 1 if last and math.dist(p_, last) < 0.05 and row['m1F0'] == 1 else 0
+                                last = p_
+                                if still > 20:
+                                    break
+                                r.stick_toward(x, z, 1.0)
+                                r.step(1)
+                            rec['at'] = where(r)
+                        with r.calm():
+                            r.until(lambda row_: rc.in_control(row_), 300)
+                            rec['climb'] = try_climb(r, yaw, push=25)
+                    except Exception as exc:  # noqa: BLE001
+                        rec['err'] = str(exc)[:160]
+                    rec['end'], rec['ticks'] = where(r), len(r.rows) - n0
+                    out.append(rec)
+                res.setdefault('climbs', []).extend(out)
+                out = [(o_['spec'], o_.get('climb', {}).get('grabbed'), o_['end']['pos'], o_['end']['hp'], o_.get('err'))
+                       for o_ in out]
+            elif op == 'pool':          # pool:radius: every live node near the player (g79_pool)
+                out = g79_pool(r, float(v or 20))
+            elif op == 'heal':          # latched infection: the idle clip is not 0, so any clip settles
+                out = segments.use_healing(r, int(v, 16), clips=range(4096))
+            elif op == 'heal38':
+                out = segments.use_healing38(r, int(v, 16))
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g82_steps(r, sub, sub_args)
+                out = dict(errs=sub.get('errs'), log=sub.get('log'))
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:300]))
+            log.append((st, 'ERR', where(r)))
+            continue
+        log.append((st, out, where(r)))
+    if '_tr' in res:
+        res.setdefault('traces', []).append(res.pop('_tr').dump())
     res['end'] = where(r)
     row = r.rows[-1]
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))

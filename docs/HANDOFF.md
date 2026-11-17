@@ -36,12 +36,13 @@ Guided run: chain at g78 (77 takes, ~3:05, every take verify-exact, canonical bl
 dog tags and Roger's knife held; g78 ends after phase 2 of the AREA21 fight: the scene 0x82C5C0 left the
 player on the deck at (100, 35, 224), in control, 24 / 100 (infection latched: health cap 60, drain 2 per
 240 ticks), charge 48, recovery B x1 and the vaccine left, rifle 30 + 120, shells 4, napalm 4, counter
-0x36 = 0xFF. GUIDED-57 solved phase 2 from the Gatling: remount at the live mount point (gun+0xD0) and an
-x5 round cancels every burst windup (FULL_RUN_PLAN 58; segment s39c, scouts.g81_track + G82_LOOP).
-Next: phase 3 (the double) from g78 with one heal, or a fork back before AREA21 for more health
-(FULL_RUN_PLAN 58.5), then the ending, the credits, the clear save (build/endgame_plan/). This paragraph
-keeps only the current position, so REPLACE it, never append. Timeline: `record_guided_run.py timeline
-gNN` / `chapters`.
+0x36 = 0xFF. GUIDED-58 scouted phase 3 (the double, 2000 HP) from g78 and kept nothing: the player is
+penned round the double (faces at z 161.5, x 64.5, x 59, z 260.7, (139, 175); no ledge grab), so the
+Gatling is out of reach, and the beam hits the deck every ~180 ticks (15 + a throw): dead in 650..1,100
+ticks after recovery B (FULL_RUN_PLAN 59). Next: a read lane on the pen (the wreck pieces of scenery keys
+0x10..0x1B) and on how the original lets the double be beaten from it (59.3), then the ending, the credits
+and the clear save (build/endgame_plan/). This paragraph keeps only the current position, so REPLACE it,
+never append. Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,

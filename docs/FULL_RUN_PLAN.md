@@ -4790,3 +4790,69 @@ Options: (1) straight on from g78 (one B = to 60); (2) a fork back to g75/g76 fo
 before AREA21 (the four arrival throws here cost 55 health and the latch: an arrival with no blobs in the air would
 keep infection < 100 and the drain off); (3) avoid the arrival blobs (a hold on the zip pad until the walk's burst
 blobs are gone, GUIDED-56 57.5 (2)). Keep: build/guided_play/g78 (kept) is the start for phase 3.
+
+## 59. Lane GUIDED-58 (2026-11-17): S39 (4) phase 3 (the double) scouted from g78: option 1 fails, no take
+
+Marks: **C** code (port em_area21_boot.c = 00137830 / 001381D0), **M** measured, **L** inference. All scouts from
+g78's end (`build/guided_play/g78_area21_phase2/end.p2s`) with `scouts.g83_steps` (ops `p3`, `tr`/`trd`
+(`G83Trace`), `heal`, `go`, `walk`, `beam`, `lines`, `climbs`, `pool`, `f3` = `g83_track`, the phase-3 Gatling loop,
+untested because the gun was never reached). 16 scouts, all scratch (deleted).
+
+### 59.1 The mechanics (confirmed or corrected)
+
+- **Start (M):** the double (00137830, node 0x7BB0E0) stands at (102.9, 35, 162.0), 2000 HP, state 1 move 1, blob
+  countdown ctl+0x32 = 1000, side 0. It enters move 2 about 20 ticks of world time in; the beam starts at once.
+- **The beam reaches the deck everywhere tried (M):** one hit (15) and a throw (0x3E, ~90 ticks without control)
+  every ~180 ticks, at (100, 224), (83, 188), (73, 162), (64, 211), (64, 222), (104, 176), (139, 175), (101, 261).
+  With the 2-per-240 drain, 58 health lasts ~650..1,100 ticks on the deck in every one of 9 runs.
+- **The beam line (M, `g83_beam`):** origin (5.62, 0.98, 0) in bone 4's matrix, direction bone 4's local x. Over 300
+  ticks it sweeps elevation -18..+36 deg and yaw about +-12 deg around the bearing to the player, origin y 46..57,
+  ~10 in front of the double. So the seat (needs +24 deg), the y-85 roof (+26) and the tower top (+29, 137 away) are
+  inside its sweep; whether geometry covers them was not measured (corrects phase23's "pitch only from clip 1").
+- **The pen (M, new):** from (100, 224) the player cannot leave a pen round the double. Walking stops (action 1, no
+  motion) at z = 161.5 for x 73..118 (the floor rises 35 -> 36.9 just before it), at x = 64.5 for z 190..237, at x = 59
+  for z 244..261, at z = 260.7 (x 100), at (115, 232) and at (138.7, 175.4). The live grid section at g78's end is open
+  deck (y 35) at all of these, so the faces are other collision: L the wreck pieces of scenery keys 0x10, 0x13, 0x14,
+  0x16..0x1B ([58] 0x827CD0 / 0019C6F0), present at once since flag 0x36 = 0xFF. No ledge grab (Cross, the stick on the
+  face: `try_climb`) at 13 points on these faces, including the crate stacks 0x156620 (HP 1) at x 61.6..69.1,
+  z 235..261. The ladder (x 51.5, z 123..130), and so the roof, tower, zip line and the Gatling, lie outside it.
+- **Damage left to the player inside the pen (C/M, section 3 and endgame plan):** rifle 5 a round (x5 25) with
+  30 + 120 rounds = 750 at most; shotgun 4 shells; napalm 4. The double has 2000. Body hits never make it hurt (a
+  bullet sets no guard: 001381D0); an x5 hit makes it hurt (no beam) for 60..123 frames, x5 then stripped 240 frames.
+- **Bugs (M):** volley bugs 0x12A5D0 are still live on the deck; the guard's stab loop (`stab`, `melee`) holds the
+  player in place under the beam (m 0x37 between throws); `rock` alone does not free the walk either (the faces do
+  the stopping).
+- **Heal on foot while latched (M):** recovery B 24 -> 58 (60 cap, a drain tick during the page); the status page
+  pauses the world. `segments.use_healing` needs `clips` relaxed (the latched idle clip is not 0); `g83_steps heal`
+  passes any clip.
+
+### 59.2 Result and decision
+
+**Option 1 (straight on from g78) does not survive:** the Gatling is outside the pen and the deck is under the beam.
+**Option 3 (a phase-2 arrival with no blobs, infection < 100) was not run:** it changes only the health brought into
+phase 3 (100 instead of 60 after B: ~3 more beam hits of life); the pen and the beam do not depend on it, and the
+player weapons cannot do 2000 from inside. **Option 2 (fork back before AREA21) has the same limit.** No take kept;
+chain unchanged (g78, 77 takes).
+
+What failed, one line each: the g79 line from the deck (stops at z 161.5, x 73); west along z 222..206 (x 64.5);
+the x 60 line (z 173 / x 64.5); the east line (138.7, 175); north (z 260.7); climbs on every face (no grab).
+
+### 59.3 Next (for the orchestrator)
+
+A read lane before any more scouting: (1) the pieces' placement and collision (the class-0xB records [9]..[1] and
+their uids at 0x70003250): is the pen closed, where is its gap; (2) how the original means phase 3 to be won from
+the pen: what can damage the double (hit bits 0x1000 x4 / 0x2000 / 0x4000 / 0x5000 sources in 001381D0, any object
+in the pen: 0x823B40 nodes at (95.8, 37.2, 161.6) and (105.6, 36.1, 165.6), [26] 0x826E60, [29] 0x826BB0, the
+guide's "zip line between the deck and the walkway" if it exists in phase 3); (3) whether the player's hits on the
+double carry x5 from the rifle (R2 first person on the x5 records, 25 a hit plus a hurt window without beam). The
+phase-3 tooling (`G83Trace`, `g83_track` with a blob mode, `g83_beam`, `lines` / `climbs` probes) is in scouts.py.
+
+Also fixed: GUIDED-57's controller edit had leaked into `g79_track` and `g80_track` (`brake_a`, `live_mount` names
+they do not define); `backfill --force g77_area21_phase1` failed on it (NameError in `_g80_phase1`). Both functions are
+restored to their pre-GUIDED-57 text, and the backfill re-ran (59.4).
+
+### 59.4 g77 timeline backfill
+
+`backfill --force g77_area21_phase1` (after the fix above): re-run exact (15,840 records equal, bytes equal, end
+machine equal); timeline.json 6 beats, 5 events. Both SCENES labels now show: "Dennis: father and son" (0:10) and
+"The creature changes into its second form" (4:01).

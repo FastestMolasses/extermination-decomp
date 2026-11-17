@@ -191,6 +191,11 @@ measure or change something. Rules of thumb already learned:
   outside write to the controller (a held stick read as released for one tick), not the route: re-run, don't
   rewrite beats. Guided sessions unbind [Pad1] and `pad_strict` ends a live try on any `pad.now` != hold
   (end.json `transport.pad_interference`); FULL_RUN_PLAN 40.
+- Guided run (GUIDED-58): scouts.py repeats near-identical controller code (g79/g80/g81_track); an edit meant for one
+  (GUIDED-57's `brake_a` / `live_mount`) leaked into the others and broke `backfill g77` (NameError). Edit one
+  function at a time, then `python3 -c "import ast"` is not enough: re-run `backfill --force` on a take that uses it.
+- Guided run (GUIDED-58): after phase 2 (counter 0x36 = 0xFF) the player is penned round the double on the AREA21
+  deck (faces not in the live grid, no ledge grab); the Gatling is outside. FULL_RUN_PLAN 59.
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.
 - An Xcode update can uninstall the Metal Toolchain (the fork's shader build then fails in a fresh
