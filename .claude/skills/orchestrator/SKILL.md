@@ -131,6 +131,7 @@ measure or change something. Rules of thumb already learned:
   boundary and launch nothing new until they say resume.
 
 ## 8. Pitfalls already paid for
+- Never `git add .` / `git add -N .` (even to inspect status): it stages the user's untracked files (GUIDED-30 did it once and reset); stage named paths only.
 - Fork 0.4.0 block modes: takes from g47 on are canonical (`blocks` in start.json), g01..g46 and the user's takes replay with `upstream_blocks`; the drivers pick it from start.json, and `ForkSession` defaults to upstream (docs/PCSX2_FORK.md).
 - Constructed starts (edited saves) must be labelled as such (beat prefix k..) with every
   changed byte cited; prefer played routes.
