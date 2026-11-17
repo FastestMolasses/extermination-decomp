@@ -17,8 +17,15 @@ import struct
 
 def load(path):
     b = open(path, 'rb').read()
+    if b[:4] != b'EMCL':
+        # a live grid section copied from RAM (scouts.g18_grid's grid.bin: the header at offset 0)
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from export_collision import decode_grid
+        verts, gpolys = decode_grid(b, 0)
+        return [(plane, [verts[i] for i in idxs], attr) for plane, idxs, _ens, attr in gpolys]
     magic, _ver, nv, npoly, nidx, _flags = struct.unpack_from('<4sIIIII', b, 0)
-    assert magic == b'EMCL'
     o = 0x30
     verts = [struct.unpack_from('<3f', b, o + 12 * i) for i in range(nv)]
     o += 12 * nv

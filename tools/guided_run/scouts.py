@@ -4276,3 +4276,270 @@ def g17_s28(r, res, args) -> None:
     args.arg = '_g41_plateau,_g41_plane|rock'
     g17_run(r, res, args)
     res['search'] = [e for e in r.monitor.events if e['kind'] in ('g41-try', 'g41-found')]
+
+
+# ---- GUIDED-18 (FULL_RUN_PLAN 26): AREA18 ----
+
+def g18_grid(r, res, args) -> None:
+    """GUIDED-18: the live area's grid collision section (world-section directory [0] at 0x28A598) copied to
+    the scout folder as grid.bin (scratch; export_collision.py reads it: the header is at offset 0), plus
+    every pickup and creature of the pool (g17_items)."""
+    import struct
+    base = struct.unpack('<I', r.s.read(0x28A598, 4))[0]
+    hb = r.s.read(base, 0x28)
+    h = struct.unpack_from('<9I', hb)
+    n = struct.unpack_from('<h', hb, 0x24)[0]
+    end = (max(h[0] + 12 * h[1], h[8] + 64 * n, h[4] + 2 * h[5], h[6] + 24 * n) + 64 + 3) & ~3
+    blob = b''.join(r.s.read(base + o, min(0x8000, end - o)) for o in range(0, end, 0x8000))
+    from pathlib import Path
+    out = Path(__file__).resolve().parents[2] / 'build/guided_scout' / args.name
+    res['grid'] = dict(base=hex(base), size=len(blob), nodes=n)
+    (out / 'grid.bin').write_bytes(blob)
+    g17_items(r, res, args)
+
+
+def g18_probe(r, res, args) -> None:
+    """GUIDED-18: AREA18 from the arrival: a walk through arg 'x,z;x,z;...' (calm), every 10 ticks the player,
+    the gunners and the bugs (position, +0x34, +4/+5 state) logged; the vitals at the end."""
+    import struct
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    pts = [tuple(float(v) for v in p.split(',')) for p in (args.arg or '330,225').split(';')]
+    log = res.setdefault('log', [])
+
+    def snap():
+        out = []
+        for i in (5, 6, 7, 8, 9, 10, 11):
+            b = r.s.read(0x7A5640 + i * 0x2F0, 0xC0)
+            x, y, z = struct.unpack_from('<3f', b, 0xB0)
+            out.append((i, b[0], b[4], b[5], struct.unpack_from('<h', b, 0x34)[0], round(x, 1), round(y, 1), round(z, 1)))
+        return out
+    for x, z in pts:
+        with r.calm():
+            for k in range(400):
+                rc.sixteenth_run(r, [(x, z)], tol=1.5, limit=10, soft=True)
+                if k % 1 == 0:
+                    sn = r.monitor.read()
+                    log.append(dict(f=r.rows[-1]['f'], pos=[round(v, 1) for v in r.rows[-1]['pos']], hp=sn.hp, inf=sn.inf,
+                                    a=snap()))
+                if math.hypot(r.rows[-1]['pos'][0] - x, r.rows[-1]['pos'][2] - z) < 2.0:
+                    break
+    sn = r.monitor.read()
+    res['vitals'] = dict(hp=sn.hp, inf=sn.inf, mag=sn.mag, reserve=sn.reserve, heal=(sn.heal_a, sn.heal_b))
+    res['end'] = where(r)
+
+
+def g18_gap(r, res, args) -> None:
+    """GUIDED-18: _g42_slide with segments.G42_GAP = arg."""
+    import segments
+    segments.G42_GAP = int(args.arg or 20)
+    args.arg = '_g42_slide|rock'
+    g17_run(r, res, args)
+    res['bursts'] = [e for e in r.monitor.events if e['kind'] in ('burst', 'hit')]
+
+
+def g18_watch(r, res, args) -> None:
+    """GUIDED-18: N idle ticks (arg 'N[,x,z]': then a stick toward (x, z)), m1F0 / clip / spad logged on change."""
+    rc.use_sixteenth_sampler(r)
+    parts = (args.arg or '300').split(',')
+    n = int(parts[0])
+    log = res.setdefault('log', [])
+    last = None
+    with r.calm():
+        for k in range(n):
+            if len(parts) == 3:
+                r.stick_toward(float(parts[1]), float(parts[2]), 1.0)
+            row = r.step(1)
+            key = (row['m1F0'], row['clip'], row['spad'], row['ui'])
+            if key != last:
+                log.append((k, [round(v, 1) for v in row['pos']], hex(row['m1F0']), row['clip'], row['spad'], row['ui']))
+                last = key
+        r.set_pad(0)
+    res['end'] = where(r)
+
+
+G18_JUMPS = [
+    # (sx, sz, tx, tz, press when z <=)
+    (452.0, 233.0, 452.0, 175.0, 213.5),
+    (406.0, 233.0, 455.0, 180.0, 213.5),
+    (420.0, 218.0, 460.0, 178.0, 213.5),
+    (452.0, 233.0, 452.0, 175.0, 211.5),
+]
+
+
+def g18_jumps(r, res, args) -> None:
+    """GUIDED-18: from the south deck, each G18_JUMPS candidate from one fork checkpoint (jump_dir), the landing
+    logged (arg: indices 'a,b,..' or all)."""
+    rc.use_sixteenth_sampler(r)
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g18j', timeout=60)
+    n0 = len(r.rows)
+    idx = [int(v) for v in args.arg.split(',')] if args.arg else range(len(G18_JUMPS))
+    out = res.setdefault('jumps', [])
+    first = True
+    for i in idx:
+        if not first:
+            cli.call('checkpoint_restore', name='g18j', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+        first = False
+        sx, sz, tx, tz, pz = G18_JUMPS[i]
+        err = None
+        try:
+            rc.a04_go(r, [(sx, sz)], tol=1.0, limit=300)
+            o = jump_dir(r, {}, 'j', sx, sz, math.atan2(tx - sx, tz - sz), lambda row: row['pos'][2] <= pz, tx, tz)
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:200]
+            o = {}
+        out.append(dict(i=i, err=err, start=o.get('start'), pressed=o.get('pressed'), at=where(r),
+                        hp=mon.read().hp))
+
+
+def g18_slider(r, res, args) -> None:
+    """GUIDED-18: from the hold, into the trench and Use the slider [18] (456.3, 100, 189) facing -z... +z (arg yaw):
+    where the room move puts the player, the area bytes, then the pool's pickups / creatures."""
+    rc.use_sixteenth_sampler(r)
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    res['go'] = rc.a04_go(r, [(392.0, 207.0), (420.0, 206.0), (456.3, 197.0)], tol=1.2, limit=300)
+    res['at_go'] = where(r)
+    yaw = float(args.arg or 0.0)
+    try:
+        with r.calm():
+            rc.l18_use(r, 456.3, 195.0, yaw, lambda row: row['spad'][2:4] != '00')
+            rc.a19c_until_control(r, 3000)
+            rc.a13_settle(r, 5)
+    except Exception as exc:  # noqa: BLE001
+        res['use_err'] = str(exc)[:200]
+    res['after'] = where(r)
+    args.arg = None
+    g17_items(r, res, args)
+
+
+def g18_vitals(r, res, args) -> None:
+    """GUIDED-18: the monitor's vitals (pistol magazine / reserve, healing counts) and the live creatures."""
+    sn = r.monitor.read()
+    res['vitals'] = dict(hp=sn.hp, inf=sn.inf, mag=sn.mag, reserve=sn.reserve, heal=(sn.heal_a, sn.heal_b), pos=sn.pos)
+    res['actors'] = [a for a in sn.actors]
+
+
+def g18_hold(r, res, args) -> None:
+    """GUIDED-18: segments.a18_hold for the bugs where the state stands (arg 'fire_d,quiet,limit')."""
+    import segments
+    vals = [float(v) for v in (args.arg or '12,240,1500').split(',')]
+    fd, q, lim = vals[:3]
+    yb = vals[3] if len(vals) > 3 else 12.0
+    rc.use_sixteenth_sampler(r)
+    res['at0'] = where(r)
+    res['fired'] = segments.a18_hold(r, fire_d=fd, quiet=int(q), limit=int(lim), y_band=yb)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+    res['bugs'] = [a for a in sn.actors if a[1] == segments.BUG]
+    res['ev'] = [e for e in r.monitor.events if e['kind'] in ('hold-shot', 'hit', 'infected')]
+    res['end'] = where(r)
+
+
+def g18_crate(r, res, args) -> None:
+    """GUIDED-18: from the south deck onto the bridging crate (the first half of segments.g42_cross)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a04_go(r, [(400.0, 214.0), (400.0, 211.0)], tol=1.0, limit=300)
+    with r.calm():
+        rc.l19_climb(r, 400.0, 210.0, math.pi)
+        rc.a13_settle(r, 3)
+    res['end'] = where(r)
+
+
+G18_WJ = [
+    # (sx, sz, yaw, tx, tz, press when x <=)
+    (405.0, 196.0, -math.pi / 2, 350.0, 200.0, 393.5),
+    (405.0, 196.0, -math.pi / 2, 350.0, 200.0, 395.0),
+    (405.0, 205.0, -math.pi / 2, 350.0, 200.0, 393.5),
+    (405.0, 204.0, -math.pi / 2, 350.0, 200.0, 393.0),
+    (405.0, 204.0, -math.pi / 2, 350.0, 200.0, 394.5),
+    (403.5, 204.5, -math.pi / 2, 350.0, 200.0, 393.5),
+    (403.5, 204.5, -math.pi / 2, 350.0, 200.0, 395.5),
+    (403.5, 204.5, -math.pi / 2, 350.0, 200.0, 397.5),
+    # F (176.3, x 350.5..364.5, z 193..207) -> A (177.2, x 346..360, z 218.5..232.5): north to south (+z)
+    (357.0, 197.5, 0.0, 354.0, 240.0, 205.5),
+    (357.0, 197.5, 0.0, 354.0, 240.0, 204.0),
+    (357.0, 197.5, 0.0, 354.0, 240.0, 202.5),
+    # A -> B is a ledge climb; B (192.2, x 316..346, z 218.5..232.5) -> the top floor (x <= 287): west
+    (343.0, 225.5, -math.pi / 2, 270.0, 225.0, 322.0),
+    (343.0, 225.5, -math.pi / 2, 270.0, 225.0, 319.0),
+    # the north deck east part -> over the bulkhead (x 435, 8.5 high) -> the north deck west part (13..15)
+    (472.0, 176.0, -math.pi / 2, 395.0, 178.0, 450.0),
+    (472.0, 176.0, -math.pi / 2, 395.0, 178.0, 446.0),
+    (472.0, 176.0, -math.pi / 2, 395.0, 178.0, 442.0),
+]
+
+
+def g18_wjumps(r, res, args) -> None:
+    """GUIDED-18: from the bridging crate, each G18_WJ west jump from one fork checkpoint (jump_dir: a hang's
+    pull-up included); where it ends."""
+    rc.use_sixteenth_sampler(r)
+    cli = r.s._client
+    cli.call('checkpoint_save', name='g18w', timeout=60)
+    n0 = len(r.rows)
+    idx = [int(v) for v in args.arg.split(',')] if args.arg else range(len(G18_WJ))
+    out = res.setdefault('jumps', [])
+    for k, i in enumerate(idx):
+        if k:
+            cli.call('checkpoint_restore', name='g18w', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+        sx, sz, yaw, tx, tz, px = G18_WJ[i]
+        err = None
+        try:
+            with r.calm():
+                rc.approach(r, sx, sz, tol=0.8, magnitude=0.4)
+            sx, sz = r.rows[-1]['pos'][0], r.rows[-1]['pos'][2]
+            if abs(yaw) < 1.0:
+                o = jump_dir(r, {}, 'j', sx, sz, yaw, lambda row: row['pos'][2] >= px, tx, tz)
+            else:
+                o = jump_dir(r, {}, 'j', sx, sz, yaw, lambda row: row['pos'][0] <= px, tx, tz)
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:200]
+            o = {}
+        out.append(dict(i=i, err=err, start=o.get('start'), pressed=o.get('pressed'), at=where(r),
+                        hp=r.monitor.read().hp, log=(o.get('log') or [])[-6:]))
+
+
+def g18_AB(r, res, args) -> None:
+    """GUIDED-18: on A (177.2): the ledge climb onto B (192.2) facing -x from (348, 225), then G18_WJ jumps (arg)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        rc.a04_go(r, [(350.0, 225.0)], tol=1.0, limit=200)
+        rc.l19_climb(r, 348.0, 225.0, -math.pi / 2)
+        rc.a13_settle(r, 3)
+    res['onB'] = where(r)
+    g18_wjumps(r, res, args)
+
+
+def g18_search(r, res, args) -> None:
+    """GUIDED-18: _g42_deck with segments.G42_SEARCH = (step, count) from arg 'step,count'."""
+    import segments
+    vals = [int(v) for v in (args.arg or '30,10').split(',')]
+    step, count = vals[:2]
+    segments.G42_INF = vals[2] if len(vals) > 2 else 0
+    segments.G42_SEARCH = (step, count)
+    args.arg = '_g42_deck|rock'
+    g17_run(r, res, args)
+    res['search'] = [e for e in r.monitor.events if e['kind'] in ('g42-try', 'g42-found')]
+
+
+def g18_upto(r, res, args) -> None:
+    """GUIDED-18: from the hold (after gunner [6]): segments' wait (arg), climb, jump north, dash to the item."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    r.set_pad(0)
+    r.idle(int(args.arg or 30))
+    try:
+        segments.g42_climb(r)
+        segments.g42_jump(r)
+        segments.g42_dash(r)
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:300]
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+    res['end'] = where(r)
+    res['actors'] = [a for a in sn.actors if a[2] > 0 and a[1] in (segments.BUG, segments.GUNNER)]

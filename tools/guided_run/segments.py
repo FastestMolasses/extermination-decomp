@@ -4100,6 +4100,388 @@ def g41_plane(r):
 
 EXTRA_BEATS.update({'_g41_plateau': lambda r: g41_plateau(r), '_g41_plane': lambda r: g41_plane(r)})
 S28A = ('_g41_plateau', '_g41_plane')
+S28B = ('_g42_slide', '_g42_deck', '_g42_exit')
+
+
+# ---- S28 (2): AREA18, the plane (GUIDED-18, FULL_RUN_PLAN 26) ----
+# The live grid (scouts.g18_grid, heightmap.py on grid.bin): the arrival (294, 175, 199.5) stands on a ramp that the
+# player slides down east (action 0x30) into the west hold (floor 100, x 365..398); two decks at 153 run east (north:
+# z 165..189, south: z 213..234, x 401..524) over a trench (floor 100, z 190..210); a crate top 128 (x 386..398,
+# z 219..231) stands against the south deck's west face (x 401): 28 then 25 up, two ledge climbs (0015DF10: up to 32).
+# Item 0x28 g[1] (00219550) lies on the north deck's east end (521.3, 184.4). Gunners (00147390, 180 HP) walk: [6]
+# meets the slide at its foot, [5] patrols the north deck (x 470..500); measured -10 a shot from 34 units every ~120
+# ticks. Flames (001E3D90) burn on the south deck east of x 468 and on the trench's ramp.
+
+
+def a18_gunner(r, slot_pos=None, y_band: float = 10.0, keep: int = 4, limit: int = 16) -> None:
+    """The shotgun at the nearest live gunner on the player's level (|dy| < y_band): close in to 16 units, face it,
+    R1 30 ticks, Square; until it is dead or `keep` shells are left (the 00147390 answer of g34_gunner, any range)."""
+    for _ in range(limit):
+        sn = r.monitor.read()
+        g = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, p) for s_, b, hp, p in sn.actors
+                   if b == GUNNER and hp > 0 and abs(p[1] - sn.pos[1]) < y_band)
+        if not g or shells(r) <= keep:
+            return
+        d, slot, p = g[0]
+        if d > 17.0:
+            with r.calm():
+                rc.a04_go(r, [(p[0], p[2])], tol=14.0, limit=90)
+            continue
+        shotgun_near(r, {GUNNER}, radius=20.0, keep=keep, per=1, dy=y_band)
+
+
+G42_GAP = 20      # ticks of R1 between Square presses (scouted)
+
+
+def a18_burst(r, keep: int = 4, gap: int | None = None, limit: int = 900, y_band: float = 10.0) -> int:
+    """R1 held the whole time (the lock on the nearest gunner), Square every `gap` ticks while a live gunner on the
+    player's level is within 20, closing in (R1 released) when it is farther; until no gunner is left within 60
+    or `keep` shells. Returns the shells fired."""
+    gap = G42_GAP if gap is None else gap
+    fired, n, held = 0, 0, False
+    with r.calm():
+        while n < limit:
+            sn = r.monitor.read()
+            g = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, hp, p) for s_, b, hp, p in sn.actors
+                       if b == GUNNER and hp > 0 and abs(p[1] - sn.pos[1]) < y_band)
+            if not g or g[0][0] > 60 or shells(r) <= keep:
+                break
+            d, slot, hp, p = g[0]
+            if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+                n += 30
+                held = False
+                continue
+            if d > 18.0 and not held:
+                r.stick_toward(p[0], p[2], 1.0)
+                r.step(1)
+                n += 1
+                continue
+            if not held:
+                r.set_pad(0)
+                r.step(2)
+                rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.25, limit=20)
+                r.set_pad(rc.PAD['R1'])
+                r.step(30)
+                n += 50
+                held = True
+            r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+            r.step(2)
+            r.set_pad(rc.PAD['R1'])
+            s0 = shells(r)
+            r.step(gap)
+            n += gap + 2
+            fired += 1
+            r.monitor.log('burst', slot=slot, d=round(d, 1), hp0=hp, shells=s0,
+                          hp=next((a[2] for a in r.monitor.read().actors if a[0] == slot), None))
+        r.set_pad(0)
+        r.step(4)
+        r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)     # the shotgun's lowering clips (~64 ticks)
+    return fired
+
+
+def a18_bugs(r, radius: float = 30.0, dy: float = 30.0, limit: int = 8) -> int:
+    """The pistol lock (the monitor's shoot: R1, Circle every 14 ticks) at each live bug (0012A5D0) within `radius`
+    and `dy`, nearest first, facing it first; at most `limit` bursts. Returns the bursts."""
+    n = 0
+    for _ in range(limit):
+        sn = r.monitor.read()
+        b = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, beh, p) for s_, beh, hp, p in sn.actors
+                   if beh == BUG and hp > 0 and abs(p[1] - sn.pos[1]) < dy)
+        b = [t for t in b if t[0] < radius]
+        if not b or sn.mag + max(sn.reserve, 0) <= 0:
+            break
+        d, slot, beh, p = b[0]
+        with r.calm():
+            r.set_pad(0)
+            r.step(2)
+            rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.25, limit=20)
+        r.monitor.shoot(r, slot, beh, radius / 2.0, limit=6)
+        r.monitor.cool.pop(slot, None)
+        n += 1
+    return n
+
+
+def a18_hold(r, behs=(0x12A5D0,), fire_d: float = 12.0, quiet: int = 240, limit: int = 1500, keep: int = 4,
+             y_band: float = 12.0) -> int:
+    """Stand with R1 held (the lock on the nearest target) and Square whenever a live creature of `behs` is within
+    `fire_d` on the player's level (G42_GAP ticks between shells); ends when none is within 60 for `quiet` ticks,
+    after `limit` ticks or at `keep` shells. Returns the shells fired."""
+    fired, calm_n, n = 0, 0, 0
+    with r.calm():
+        r.set_pad(rc.PAD['R1'])
+        r.step(30)
+        while n < limit and shells(r) > keep:
+            sn = r.monitor.read()
+            t = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, hp) for s_, b, hp, p in sn.actors
+                       if b in behs and hp > 0 and abs(p[1] - sn.pos[1]) < y_band)
+            if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+                r.set_pad(rc.PAD['R1'])
+                n += 30
+                continue
+            if not t or t[0][0] > 60:
+                calm_n += 1
+                if calm_n >= quiet:
+                    break
+            else:
+                calm_n = 0
+            if t and t[0][0] <= fire_d:
+                r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                r.step(G42_GAP)
+                n += G42_GAP + 2
+                fired += 1
+                r.monitor.log('hold-shot', slot=t[0][1], d=round(t[0][0], 1), hp0=t[0][2],
+                              hp=next((a[2] for a in r.monitor.read().actors if a[0] == t[0][1]), None))
+                continue
+            r.step(1)
+            n += 1
+        r.set_pad(0)
+        r.step(4)
+        r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    return fired
+
+
+def g42_slide(r):
+    """AREA18 entry 0 (294, 175, 199.5): the slide down the ramp east into the west hold, then gunner [6] (it walks
+    to the slide's foot) by the shotgun."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        for _ in range(400):
+            r.stick_toward(392.0, 203.0, 1.0)
+            row = r.step(1)
+            if row['pos'][1] < 101 and row['pos'][0] > 375 and rc.in_control(row) and row['m1F0'] != 0x30:
+                break
+        r.set_pad(0)
+        r.step(4)
+    r.monitor.log('hold', pos=[round(v, 1) for v in r.rows[-1]['pos']])
+    a18_burst(r)
+
+
+G42_CRATE = (392.0, 214.5)      # the crate 128's north face (z 219), facing +z (a box 103 stands west of it)
+G42_DECK = (397.5, 225.0)       # the south deck's west face (x 401) from the crate top, facing +x
+
+
+def g42_climb(r):
+    """The crate (top 128) and the south deck (153) by two ledge climbs facing +x."""
+    rc.use_sixteenth_sampler(r)
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    how = rc.a04_go(r, [(392.0, 206.0), G42_CRATE], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the crate not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.l19_climb(r, *G42_CRATE, 0.0)
+        rc.a13_settle(r, 3)
+        rc.l19_climb(r, *G42_DECK, math.pi / 2)
+        rc.a13_settle(r, 3)
+    if r.rows[-1]['pos'][1] < 150:
+        raise RuntimeError('not on the south deck: ' + rc.summary(r.rows[-1]))
+
+
+
+# The trench is bridged at deck height by a crate (x 392..406, z 192.9..206.9, y 152.7..166.7): 2 units from either
+# deck's edge (south z 209, north z 190.9), 14 above them: a ledge climb from the south deck, a step down north.
+# The north deck (x 398.5..524, z 163.3..190.9, y 153) is one floor; the bulkhead at x 435 and the rail at z 189 are
+# attribute 0x50 (never solid).
+def g42_cross(r):
+    """South deck -> the bridging crate (ledge climb facing -z) -> the north deck."""
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, [(400.0, 214.0), (400.0, 211.0)], tol=1.0, limit=300)
+    with r.calm():
+        rc.l19_climb(r, 400.0, 210.0, math.pi)
+        rc.a13_settle(r, 3)
+    if r.rows[-1]['pos'][1] < 165:
+        raise RuntimeError('not on the bridging crate (' + how + '): ' + rc.summary(r.rows[-1]))
+    # a post (x 398.5..399.5, z 199.5..200.5, up to 173.9) stands on the crate's middle: pass it on the east
+    how = rc.a04_go(r, [(403.5, 203.0), (403.5, 195.0), (403.5, 185.0)], tol=1.2, limit=300)
+    with r.calm():
+        r.set_pad(0)
+        r.step(10)
+        r.until(lambda row: rc.in_control(row), 300)
+    row = r.rows[-1]
+    if not (150 < row['pos'][1] < 158 and row['pos'][2] < 191):
+        raise RuntimeError('not on the north deck (' + how + '): ' + rc.summary(row))
+
+
+G42_JUMP = (404.7, 222.7, 452.0, 175.0, 213.5)     # scouts.g18_jumps 0: pressed (411.7, 213.3), landed (457.9, 172.1)
+
+
+def g42_jump(r):
+    """The bugs near the south deck's west end by the pistol, then a running jump north-east over the trench from
+    (404.7, 222.7) toward (452, 175), Cross at z <= 213.5: the north deck east of the bulkhead (x 435, a low wall
+    the player's own collision stops)."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    sx, sz, tx, tz, pz = G42_JUMP
+    rc.a04_go(r, [(sx, sz)], tol=1.0, limit=200)
+    # facing -z first (the scouted jump: jump_dir's yaw from (452, 233)), the run steered toward (tx, tz)
+    sc.jump_dir(r, {}, 'jump', sx, sz, math.pi, lambda row: row['pos'][2] <= pz, tx, tz)
+    row = r.rows[-1]
+    if not (150 < row['pos'][1] < 158 and row['pos'][2] < 191 and row['pos'][0] > 437):
+        raise RuntimeError('the jump did not reach the north deck: ' + rc.summary(row))
+
+
+def g42_item(r):
+    """The north deck: gunner [5] by the shotgun (a18_burst), then item 0x28 g[1] (00219550, Gary's bomb) at
+    (521.3, 184.4) from (516.5, 182) facing +x."""
+    rc.use_sixteenth_sampler(r)
+    a18_burst(r, keep=2)
+    rc.a04_go(r, [(470.0, 178.0), (510.0, 180.0)], tol=1.5, limit=400)
+    take_item(r, 516.5, 182.5, math.atan2(521.3 - 516.5, 184.4 - 182.5), 'item 0x28 g[1]', require=True)
+    if not c64(r, 0x28):
+        raise RuntimeError('item 0x28 not held: ' + rc.summary(r.rows[-1]))
+
+
+
+def g42_dash(r):
+    """The north deck east past gunner [5] (it walks slowly; the player outruns it) to item 0x28 g[1] (00219550,
+    Gary's bomb) at (521.3, 184.4), taken from (516.5, 182.5)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a04_go(r, [(485.0, 168.0), (510.0, 180.0)], tol=1.5, limit=400)
+    take_item(r, 516.5, 182.5, math.atan2(521.3 - 516.5, 184.4 - 182.5), 'item 0x28 g[1]', require=True)
+    if not c64(r, 0x28):
+        raise RuntimeError('item 0x28 not held: ' + rc.summary(r.rows[-1]))
+
+
+# The way out (scouts g18_wjumps / g18_AB, FULL_RUN_PLAN 26): crates stand on the ramp as steps up to its top: F (top
+# 176.3, x 350.5..364.5, z 193..207, in line with the bridging crate), A (177.2, x 346..360, z 218.5..232.5), B (192.2,
+# x 316..346, same z). A running jump west from the bridging crate lands on F, a short jump south lands on A, a ledge
+# climb (15) reaches B, and a running jump west along B lands on the ramp's top floor (x <= 287): 00190F20 sends the
+# player to AREA14 entry 1 at x <= 285.
+G42_TO_BULKHEAD = [(495.0, 168.0), (460.0, 170.0), (441.0, 178.0)]
+
+
+def g42_back(r):
+    """Gunner [5] by the shotgun where it follows to the deck's east end, then west along the north deck to (455, 173)
+    (the bulkhead at x 435 stops the player and gives no ledge), a running jump south over the trench onto the south
+    deck (Cross at z >= 189), the bridging crate from the south (a ledge climb facing -z at (400, 210)), its
+    south-east corner (405, 204.5)."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    a18_burst(r, keep=2)
+    how = rc.a04_go(r, [(495.0, 172.0), (470.0, 172.0), (455.0, 172.0)], tol=1.5, limit=400)
+    sc.jump_dir(r, {}, 'jump', 455.0, 172.0, 0.0, lambda row: row['pos'][2] >= 189.0, 452.0, 228.0)
+    row = r.rows[-1]
+    if not (150 < row['pos'][1] < 158 and row['pos'][2] > 209):
+        raise RuntimeError('the south deck not reached (' + how + '): ' + rc.summary(row))
+    rc.a04_go(r, [(425.0, 214.0), (400.0, 214.0), (400.0, 211.0)], tol=1.0, limit=300)
+    with r.calm():
+        rc.l19_climb(r, 400.0, 210.0, math.pi)
+        rc.a13_settle(r, 3)
+        rc.approach(r, 405.0, 204.5, tol=0.8, magnitude=0.4)
+    if r.rows[-1]['pos'][1] < 165:
+        raise RuntimeError('not on the bridging crate: ' + rc.summary(r.rows[-1]))
+
+
+def g42_out(r):
+    """West along the north deck, over the bulkhead (x 435, 8.5 high: a ledge climb facing -x), onto the bridging
+    crate from the north (a ledge climb facing +z at x 404), its south-east corner (405, 204.5)."""
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, G42_TO_BULKHEAD, tol=1.5, limit=400)
+    with r.calm():
+        rc.l19_climb(r, 438.5, 178.0, -math.pi / 2)
+        rc.a13_settle(r, 3)
+    if r.rows[-1]['pos'][0] > 436:
+        raise RuntimeError('the bulkhead not crossed (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a04_go(r, [(420.0, 180.0), (404.0, 186.0)], tol=1.2, limit=300)
+    with r.calm():
+        rc.l19_climb(r, 404.0, 189.0, 0.0)
+        rc.a13_settle(r, 3)
+        rc.approach(r, 405.0, 204.5, tol=0.8, magnitude=0.4)
+    if r.rows[-1]['pos'][1] < 165:
+        raise RuntimeError('not on the bridging crate: ' + rc.summary(r.rows[-1]))
+
+
+def g42_exit(r):
+    """The jumps: the bridging crate west onto F (Cross at x <= 397.5), F south onto A (from (357, 199), Cross at
+    z >= 205.5), the ledge climb onto B facing -x at (348, 225), a run west along B and Cross at x <= 322: the top
+    floor, AREA14 entry 1."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    p = r.rows[-1]['pos']
+    sc.jump_dir(r, {}, 'jump', p[0], p[2], -math.pi / 2, lambda row: row['pos'][0] <= 397.5, 350.0, 200.0)
+    if r.rows[-1]['pos'][1] < 175:
+        raise RuntimeError('F not reached: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.approach(r, 357.0, 199.0, tol=0.8, magnitude=0.4)
+    p = r.rows[-1]['pos']
+    sc.jump_dir(r, {}, 'jump', p[0], p[2], 0.0, lambda row: row['pos'][2] >= 205.5, 354.0, 240.0)
+    if r.rows[-1]['pos'][2] < 218:
+        raise RuntimeError('A not reached: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a04_go(r, [(350.0, 225.0)], tol=1.0, limit=200)
+        rc.l19_climb(r, 348.0, 225.0, -math.pi / 2)
+        rc.a13_settle(r, 3)
+    if r.rows[-1]['pos'][1] < 190:
+        raise RuntimeError('B not reached: ' + rc.summary(r.rows[-1]))
+    sc.jump_dir(r, {}, 'jump', 343.0, 225.5, -math.pi / 2, lambda row: row['pos'][0] <= 322.0, 270.0, 225.0)
+    r.until(lambda row: row['area4'][:2] == '0e' and rc.in_control(row), 3000)
+    rc.a13_settle(r, 5)
+
+
+
+G42_WAIT = 30         # ticks in the hold before the climb (found by G42_SEARCH in a scout; the take replays it)
+G42_INF = 0           # the infection a search accepts
+G42_SEARCH = None     # scouts set (step, count): fork checkpoints over the wait, the first try with no bite and
+                      # no hit through the item wins
+
+
+def g42_deck_go(r, wait: int) -> None:
+    r.set_pad(0)
+    r.idle(wait)
+    g42_climb(r)
+    g42_jump(r)
+    g42_dash(r)
+    g42_back(r)
+
+
+def g42_deck(r):
+    """The decks: `G42_WAIT` ticks in the hold, the crate and the south deck, at once the jump to the north deck
+    (bug [9] reaches the deck's west end about 220 ticks after the climb), gunner [5] by the shotgun, item 0x28."""
+    rc.use_sixteenth_sampler(r)
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    if not G42_SEARCH:
+        g42_deck_go(r, G42_WAIT)
+        return
+    import scouts as sc
+    step, count = G42_SEARCH
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g42', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    best = None
+    for k in range(count):
+        if k:
+            cli.call('checkpoint_restore', name='g42', timeout=60)
+            del r.rows[n0:]
+            sc.g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        sn0 = mon.read()
+        err = None
+        try:
+            g42_deck_go(r, k * step)
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:120]
+        sn = mon.read()
+        bad = [e for e in mon.events[n_ev:] if e['kind'] in ('hit', 'infected')]
+        mon.log('g42-try', wait=k * step, err=err, bad=len(bad), hp=sn.hp, inf=sn.inf, shells=shells(r))
+        if err is None and sn.inf <= sn0.inf + G42_INF and sn.hp >= 50:
+            mon.log('g42-found', wait=k * step)
+            return
+    raise RuntimeError('g42: no clean wait')
+
+
+EXTRA_BEATS.update({'_g42_slide': lambda r: g42_slide(r), '_g42_climb': lambda r: g42_climb(r), '_g42_cross': lambda r: g42_cross(r),
+                    '_g42_item': lambda r: g42_item(r), '_g42_jump': lambda r: g42_jump(r),
+                    '_g42_dash': lambda r: g42_dash(r), '_g42_out': lambda r: g42_out(r),
+                    '_g42_exit': lambda r: g42_exit(r), '_g42_deck': lambda r: g42_deck(r),
+                    '_g42_back': lambda r: g42_back(r)})
+
+
 S27A = ('k01_03_item19',)
 S27B = ('_g39_tag2',)    # one Cross where the walk stops (FULL_RUN_PLAN 25)
 S23F = ('_g27_creature', '_g27_items')
@@ -4112,6 +4494,12 @@ def s22_done(seg, r, s):
     ok = row['area'][:2] == '13' and rc.in_control(row) and c64(r, 0x35) != 0 and \
         r.s.read(0x810CC0, 0x60)[3 + 0x15] != 0
     return ok, 'AREA19 sub 1 entry 4, dog tag 9, CC3 0x15' if ok else 'not done: ' + rc.summary(row)
+
+
+def s28b_done(seg, r, s):
+    row = r.rows[-1]
+    ok = row['area'][:2] == '0e' and rc.in_control(row) and c64(r, 0x28) != 0
+    return ok, "AREA14 entry 1 with Gary's bomb (C64 0x28)" if ok else 'not done: ' + rc.summary(row)
 
 
 def done_item(item: int, what: str):
@@ -4306,6 +4694,12 @@ OBJECTIVES = {
     '_g39_tag2': 'Take dog tag 2 at the foot of the ice wall',
     '_g40_face': 'Climb the ice wall', '_g40_booster': 'Use booster A, take recovery A',
     '_g41_plateau': 'Take recovery A from the box', '_g41_plane': 'Climb into the plane',
+    # S28 (2) AREA18
+    '_g42_slide': 'Slide into the cargo hold: shoot the Gunner', '_g42_climb': 'Climb the crate onto the deck',
+    '_g42_cross': 'Cross the hold on the crate', '_g42_jump': 'Jump to the opposite ledge',
+    '_g42_dash': "Run past the Gunner: take Gary's bomb", '_g42_out': 'Back over the bulkhead onto the crate',
+    '_g42_exit': 'Jump the crates up the ramp and out of the plane',
+    '_g42_deck': "Up onto the deck, over the trench: shoot the Gunner, take Gary's bomb", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
 }
 
 
@@ -4524,6 +4918,13 @@ SEGMENTS = {
                                   'checkpoints); 00190F20 / 001B1EA0 (C)',
                                   beats(S28A, guard={'rock'}), area_done('12', 'AREA18 entry 0'),
                                   floor=(50.0, 100.0)),
+    's28b_area18_area14': Segment('s28b_area18_area14', "S28 (2) AREA18: the slide into the hold, gunner [6] by the "
+                                  "shotgun, the crate and the south deck, the jump north, item 0x28 (Gary's bomb), gunner "
+                                  "[5], the jump back south, the bridging crate, the crates up the ramp: AREA14 entry 1",
+                                  'the live grid (scouts.g18_grid: heightmap.py on grid.bin); 0015DF10 (ledge climb up to '
+                                  '32), 0015EC50 (running jump); 00190F20 (C: x <= 285); scouts.g18_jumps / g18_wjumps / '
+                                  'g18_AB (fork checkpoints), g18_search (the hold wait); FULL_RUN_PLAN 26',
+                                  beats(S28B, guard={'rock'}), s28b_done, floor=(50.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -4545,4 +4946,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss'),
         ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14'),
         ('g37_area14_spikes', 's27a_area14_spikes'), ('g38_area14_tag2', 's27b_area14_tag2'),
-        ('g39_area14_face', 's27c_area14_face'), ('g40_area14_area18', 's28a_area14_area18')]
+        ('g39_area14_face', 's27c_area14_face'), ('g40_area14_area18', 's28a_area14_area18'),
+        ('g41_area18_area14', 's28b_area18_area14')]

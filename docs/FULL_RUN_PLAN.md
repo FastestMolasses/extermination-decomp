@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-17: S27 (2), (3) and S28 (1) kept as g38..g40: dog tag 2 by one Cross where the walk stops, the 0x33 face, booster A g[2] used (100 / 66), recovery A g[4] and g[6], then into the plane by a ledge climb onto its cabin floor and down the cargo ramp into 00190F20's quad: AREA18 entry 0, section 25; before it GUIDED-16: S26 (4) and S27 (1) as g36 / g37, section 24; GUIDED-15: S26 (1)..(3) as g33..g35, section 23; GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g40 (title to AREA18 entry 0; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 100 / 66, charge 48, shells 20, napalm 4, recovery A 2 / B 0, boosters 0; items 0x19, 0x0F, battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9, 2; flag 0x2C = 1, CC3 0x15..0x17; next S28 (2): AREA18 (item 0x28 g[1] at (521.3, 153.1, 184.4) beside a Gunner 0x147390, section 25's survey), back at x <= 285 to AREA14 entry 1, then S29 ([6] -> AREA17). Dog tags 7, 11, 10 are deferred; B1..B4 and the plane are crossed. Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-18: AREA18 read and scouted, no take kept; the way out of the plane found, the north deck is the open blocker, section 26; AREA14's CC3 key items are not needed. Before it lane GUIDED-17: S27 (2), (3) and S28 (1) kept as g38..g40: dog tag 2 by one Cross where the walk stops, the 0x33 face, booster A g[2] used (100 / 66), recovery A g[4] and g[6], then into the plane by a ledge climb onto its cabin floor and down the cargo ramp into 00190F20's quad: AREA18 entry 0, section 25; before it GUIDED-16: S26 (4) and S27 (1) as g36 / g37, section 24; GUIDED-15: S26 (1)..(3) as g33..g35, section 23; GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g40 (title to AREA18 entry 0; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 100 / 66, charge 48, shells 20, napalm 4, recovery A 2 / B 0, boosters 0; items 0x19, 0x0F, battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9, 2; flag 0x2C = 1, CC3 0x15..0x17; next S28 (2): AREA18 (item 0x28 g[1] at (521.3, 153.1, 184.4) beside a Gunner 0x147390, section 25's survey), back at x <= 285 to AREA14 entry 1, then S29 ([6] -> AREA17). Dog tags 7, 11, 10 are deferred; B1..B4 and the plane are crossed. Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -301,7 +301,8 @@ Unplayed: code.
 inside the quad D_0024A4B0 ((754.1, 829.6), (767.6, 795.0), (809.8, 814.3), (791.2, 840.5));
 AREA18's g[1] is C64 0x28 (the guide: Gary's bomb) at (521.3, 153.1, 184.4); its recharger [21];
 back at x <= 285 to AREA14 entry 1, where [4] (0x823E30: flag 0x3F, CC3 0x18) plays. The guide:
-Gunners in the cargo hold, crates to break, a jump to the opposite ledge. Unplayed: code.
+Gunners in the cargo hold, crates to break, a jump to the opposite ledge. Scouted (section 26): the slide, the crate,
+the jump north and the crates up the ramp work; the north deck (gunner [5] and three bugs) is open.
 
 **S29 AREA14 [6] -> AREA17.** [6] (0x825FD0 at (229.5, 680, 1202.8)) is usable only while C64
 0x28 is held; Use point (222.5, 680.1, 1185.1), r 7, h 20, yaw about -1.85; script 0x828120, its
@@ -2044,7 +2045,7 @@ replays G41_WAIT = 40 without checkpoints. The napalm boxes east along z 1030 we
 
 **AREA14's pickups (g17_items at g39's end, type +0x2E / family +3):** grenades 0x13 at (559.4, 579.2, 1151.1); napalm
 0x15 in the boxes at (638.5, 683, 1037.1) and (687.6, 690, 1001.8); recovery A g[6] (taken); booster A 0x21 at
-(502.2, 515.2, 1210.4); missiles 0x16 in the box at (380.8, 538.6, 1250.3) (a ledge of the face); family-2 (key items)
+(502.2, 515.2, 1210.4); missiles 0x16 in the box at (380.8, 538.6, 1250.3) (a ledge of the face); family-2 (CC3 notes and documents, not needed: section 26)
 0x2C at (450.4, 432.2, 1320.3) by the bench, 0x46 in the valley box at (574.2, 390.1, 1337.0), 0x2D at (280.9, 696.7,
 1196.9) near [6]. Not taken: none is needed for S29..S30, and the top's are behind the beasts.
 
@@ -2060,3 +2061,78 @@ where [4] plays with item 0x28.
 `G41_HULL_YAW`, `G41_CABIN`, `G41_WAIT`, `G41_SEARCH`), S28A / `s28a_area14_area18`, PLAN through g40. scouts.py:
 `g17_search` (a wait search from a saved state; it drifts from the take, use `g17_s28`), `g17_s28`.
 
+
+## 26. Recording lane GUIDED-18 (2026-11-16): AREA18 read and scouted; no take kept
+
+No take was kept: the chain still ends at g40 (AREA18 entry 0, 100 / 66). S28 (2) is designed end to end except
+the north deck, where every scouted line ended at infection 96..100.
+
+**The plane's collision, read from the live grid.** export_collision.py finds no grid header in chunk22 (its header
+check wants 4-aligned offsets; AREA18's table offset is 0x51B6), so `scouts.g18_grid` copies the live grid section
+(world-section directory [0] at 0x28A598) to the scout folder and `heightmap.py` now reads such a copy directly
+(`decode_grid` at offset 0). What it shows (y up):
+- The arrival (294, 175, 199.5) stands on the cargo ramp: two 45-degree surfaces (attribute 3, x 286..369, 184 -> 100;
+  attribute 0x78 above it, x 287..336). The player slides down it (action 0x30) and cannot walk up it from the hold.
+- The west hold (floor 100, x 365..398). Two decks at 153 run east, the north one (x 398.5..524, z 163.3..190.9) and
+  the south one (x 398.5..499, z 209..236), over a trench (floor 100, z 191..209; at x 478..524 a 0x35 ramp up to 123).
+- A crate 128 (x 386..398, z 219..231) stands against the south deck's west face: two ledge climbs (28, then 25 from
+  its north face facing +z, then facing +x; 0015DF10 takes 4.01 < dy <= 32).
+- A crate bridges the trench at deck height (x 392..406, z 192.9..206.9, y 152.7..166.7; a 1x1 post on its middle),
+  2 units from either deck: a ledge climb up from the south deck facing -z at (400, 210).
+- The north deck has a bulkhead at x 435 (8.5 high). The grid calls it 0x50 (never solid) but the player is stopped
+  there and `l19_climb` finds no ledge (the cell world holds it). A full-height 0x53 wall runs along z 187 from x 469
+  east and across the south deck at x 468 (flames 001E3D90 burn east of it), so the north deck's east part (x 435..524)
+  is open to the trench only at x 435..469.
+- Steps up the ramp (attribute 3 crates): F (176.3, x 350.5..364.5, z 193..207, in line with the bridging crate),
+  A (177.2, x 346..360, z 218.5..232.5), B (192.2, x 316..346, same z), C (206.3, x 321..335, z 193..207; grenades
+  g[3] on it), D, E (214.3, z 170..184), G (184.3, x 354..368, z 170..184). The grid's 184 / 214 boxes at z 156..170
+  are 0x50 (not solid).
+- Under the north deck, through the slider [18] (room move: from (456.3, 195) facing -z the player arrives at (456.3,
+  100, 177), area4 12000112): the recharger [21] (439.2, 184.2) and the save terminal (472.9, 172.1).
+
+**The way out (scouted, fork checkpoints).** From the bridging crate's south-east corner (405.4, 204.1) a run west and
+Cross at x <= 397.5 lands on F (356.9, 176.3, 205.7); from F (356.9, 205) Cross at once running +z lands on A (356,
+177.2, 220.9); a ledge climb facing -x at (348, 225) reaches B (343.6, 192.2, 230); a run west along B and Cross at
+x <= 322 (or 319) lands on the ramp's top floor, and 00190F20 (x <= 285) loads AREA14 entry 1 (757.7, 705.1, 860.5).
+No damage on any of these jumps. `segments.g42_exit` plays them.
+
+**The way in.** The slide, gunner [6] (180 HP) by `a18_burst` (R1 held, Square every G42_GAP = 20 ticks): six shells,
+no hit (100 / 66, shells 14; a gap of 12 took a hit, the old 66-tick cycle three bites of -20). After a shotgun burst
+the player plays clips 0x31 / 0x33 for about 64 ticks and cannot walk (a walk then reads as blocked). The crate and the
+south deck (`g42_climb`), then at once the running jump north from (404.7, 222.7) facing -z, steered to (452, 175),
+Cross at z <= 213.5: the north deck at (457.9, 172.1) (`g42_jump`; scouts.g18_jumps: three lines all land).
+
+**The blocker: the north deck's east part.** Gunner [5] patrols x 460..505 and stands in the deck's 27-unit width;
+bug [11] sleeps on its north wall (477, 159.5, 165.4) and bugs [7], [9] follow; item 0x28 g[1] (521.3, 184.4) lies at
+the dead end. Measured: a shotgun fight there (9 shells) cost 40 health and +30 infection (bites at 14 units while the
+lock took the gunner); running past the gunner to the item failed (it blocks and bites: 50 / 100); a fork-checkpoint
+search over the wait in the hold before the climb (`G42_SEARCH`, waits 0..220 in steps of 20 and 30) found one wait
+(30) that reached the item at 80 / 66, but the way back west (the bulkhead) or south (the trench jump back lands on
+the south deck's boxes) ended at 96..100 in every try. On the south deck bugs [8] and [9] reach the climb point about
+220 ticks after the climb: shells at 8..12 units missed (the bugs sit on the deck's faces), one at 5.5 killed; the
+pistol lock (the monitor's shoot) missed them too.
+
+**Leads for the next lane (in order).** (1) Leave the north deck west by a running jump over the bulkhead (west from
+(472, 176), Cross at x <= 450..442, toward (395, 178): `scouts.G18_WJ` 13..15, not run), then the bridging crate from
+the north (a ledge climb facing +z at (404, 189)) and `g42_exit`; it skips both the trench jump back and the boxes.
+(2) Kill gunner [5] from the dead end after the item (it follows the player there) with `a18_burst`, the search
+accepting at most one bite. (3) The save terminal and recharger under the north deck (slider [18]) are the last save
+before Roger: optional (a save is play, it helps the user, not the run). (4) If infection still ends above 86,
+fork from g39 for AREA14's second booster A g[8] (502.2, 515.2, 1210.4), not yet scouted.
+
+**AREA14's key items (the question before S29 leaves AREA14).** The three family-2 records GUIDED-17 left in AREA14
+(0x2C by the bench, 0x46 in the valley box, 0x2D near [6]) are CC3 entries, WORLD_GRAPH's pickups line for AREA14
+reads "CC3 0x2c: s0 g[5]; CC3 0x2d: s0 g[12]; CC3 0x46: s0 g[11]". CC3 (D_00810CC3) is a separate table from the
+item counts C64 (D_00810C64): 001B6EA0 sends a family-2 take to 001C4760, which only adds to D_00810CC3[type] (and
+posts the status page's request for types >= 0x20). In the decomp's C, nothing else reads D_00810CC3 except the
+status UI's owned-id reads (00213F30, port AREA01_UI.md); doors test lock bytes, scripts test flags and counters,
+and item gates take C64 (001C47E0). Roger's knife is C64 0x2C (dropped by 0x824280 in AREA17) and the ending's tally
+reads C64 0x2C and C64 0x2D..0x3B (section 5), never CC3. So none of the three is needed: they are notes or
+documents for the status page, and S29 may leave AREA14 without them.
+
+**Tool changes.** heightmap.py: reads a raw live grid copy. scouts.py: `g18_grid`, `g18_probe`, `g18_gap`,
+`g18_watch`, `g18_slider`, `g18_jumps`, `g18_crate`, `G18_WJ` / `g18_wjumps`, `g18_AB`, `g18_hold`, `g18_vitals`,
+`g18_search`, `g18_upto`. segments.py: `a18_gunner`, `a18_burst` (G42_GAP), `a18_bugs`, `a18_hold`, `g42_slide`,
+`g42_climb`, `g42_cross`, `g42_jump` (G42_JUMP), `g42_dash`, `g42_back`, `g42_out`, `g42_exit`, `g42_deck`
+(G42_WAIT, G42_INF, G42_SEARCH), S28B / `s28b_area18_area14` / `s28b_done` and PLAN's g41_area18_area14 (not
+played: its north-deck beats are the open part), OBJECTIVES for every new beat.
