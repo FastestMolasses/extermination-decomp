@@ -149,3 +149,6 @@ measure or change something. Rules of thumb already learned:
 - Guided run blockers: brief the lane to READ THE CODE (decomp C, port docs, FINDINGS) before
   scouting. GUIDED-7 spent ~20 scouts on a misread rule (the running-jump 4.01 test checks the
   gap's floor, not the landing); GUIDED-8 read 0015EC50 and crossed B1 with one jump. Cap scouts.
+- Timing-sensitive actions (boss shots, jumps): search the delay with the fork's
+  `checkpoint_save` / `checkpoint_restore` in a scout (GUIDED-15's `g15_search`), then bake the
+  found plan into the segment; the take replays it without checkpoints (Section A boss: 6 of 6).
