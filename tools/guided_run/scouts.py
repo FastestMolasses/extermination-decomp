@@ -7214,3 +7214,105 @@ def g68_rifle(r, res, args) -> None:
         r.set_pad(0)
         r.step(4)
     res['end'] = where(r)
+
+
+BIG = 0x12E3A0                              # the large creature (FULL_RUN_PLAN table 3.2)
+
+
+def g69_big(r) -> list:
+    """No ticks: the live large creatures (slot, hp, pos, distance from the player)."""
+    sn = r.monitor.read()
+    return [(s_, hp, [round(v, 1) for v in q], round(math.hypot(q[0] - sn.pos[0], q[2] - sn.pos[2]), 1))
+            for s_, b, hp, q in sn.actors if b == BIG and hp > 0]
+
+
+def g69_steps(r, res, args) -> None:
+    """GUIDED-45: g64_steps plus 'heal' (the monitor's heal: status page, the first healing entry), 'cgo:x,z,..' a
+    calm walk, 'cwatch:N' stand calm N ticks (the large creatures every 10), 'rf:period,limit,stopd' the rifle (R1,
+    Circle every `period`) at the nearest large creature until it dies, `limit` ticks or it is within `stopd`,
+    'sg:fire_at,wait' leaper_fight's shotgun stance at the nearest large creature. After every step the large
+    creatures are logged. '!' stops at the first error."""
+    import segments
+    stop = (args.arg or '').startswith('!')
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in (args.arg or '').lstrip('!').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        nums = [float(x) for x in v.split(',')] if v and op in ('cgo', 'cwatch', 'rf', 'sg') else []
+        out = None
+        try:
+            if op == 'heal':
+                sn = r.monitor.read()
+                h0 = sn.hp
+                with r.calm():
+                    r.monitor.heal(r, sn)
+                    r.until(rc.in_control, 600)
+                out = (h0, r.monitor.read().hp)
+            elif op == 'cgo':
+                with r.calm():
+                    out = rc.a04_go(r, list(zip(nums[::2], nums[1::2])), tol=1.0, limit=300)
+            elif op == 'cwatch':
+                out = []
+                with r.calm():
+                    for k in range(int(nums[0])):
+                        r.set_pad(0)
+                        r.step(1)
+                        if k % 10 == 0:
+                            out.append((k, round(r.rows[-1]['hp']), r.rows[-1]['m1F0'], g69_big(r)))
+            elif op == 'rf':
+                period, limit, stopd = int(nums[0]), int(nums[1]), nums[2]
+                out = []
+                with r.calm():
+                    big = sorted(g69_big(r), key=lambda t: t[3])
+                    if not big:
+                        raise RuntimeError('no large creature')
+                    slot = big[0][0]
+                    sn = r.monitor.read()
+                    p = big[0][2]
+                    segments.face_c(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.15, limit=20)
+                    r.set_pad(rc.PAD['R1'])
+                    r.step(30)
+                    for t in range(limit):
+                        sn = r.monitor.read()
+                        act = next((x for x in sn.actors if x[0] == slot), None)
+                        if act is None or act[2] <= 0:
+                            out.append(('dead', len(r.rows)))
+                            break
+                        q = act[3]
+                        d = math.hypot(q[0] - sn.pos[0], q[2] - sn.pos[2])
+                        if d < stopd:
+                            out.append(('close', len(r.rows), round(d, 1), act[2]))
+                            break
+                        if t % period == 0:
+                            r.set_pad(rc.PAD['R1'] | rc.PAD['CIRCLE'])
+                            r.step(2)
+                            r.set_pad(rc.PAD['R1'])
+                            out.append((len(r.rows), round(d, 1), act[2], round(r.rows[-1]['hp']), r.rows[-1]['m1F0']))
+                            continue
+                        r.step(1)
+                    r.set_pad(0)
+                    r.step(4)
+            elif op == 'sg':
+                big = sorted(g69_big(r), key=lambda t: t[3])
+                if not big:
+                    raise RuntimeError('no large creature')
+                segments.leaper_fight(r, big[0][0], nums[0], int(nums[1]))
+                out = g69_big(r)
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g64_steps(r, sub, sub_args)
+                out = (sub.get('errs'), sub.get('log', [[None, None]])[0][1] if sub.get('log') else None)
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:240]))
+            log.append((st, 'ERR', where(r), g69_big(r)))
+            if stop:
+                break
+            continue
+        log.append((st, out, where(r), g69_big(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'), shells=segments.shells(r))

@@ -6397,6 +6397,88 @@ EXTRA_BEATS.update({'_g67_ladder': lambda r: g67_ladder(r), '_g67_vaccine': lamb
                     '_g67_exit': lambda r: g67_exit(r)})
 S35E = ('_g67_ladder', '_g67_vaccine', '_g67_exit')
 
+# -- S35 (6) (GUIDED-45, FULL_RUN_PLAN 47): the bed. With counter 0x31 = 0xFF two large creatures (0012E3A0, 150 HP)
+# stand dropped from the columns: one on D's south strip by (257, 82) (awake, it walks at the player), one in the
+# switch area by (160, 107) (it stays about 25..30 away and did not attack in the scouts). Both are passed calm (no
+# monitor: the guarded walk's evade stepped back into the strip creature's bite, scout g69_a: 25 -> 0). Escalator 2
+# is walked up against its belt (no switch: 0x827030 moves the player only 1/6 a tick), escalator 1 likewise (it
+# carries the player toward its top here). Measured in scouts g69_c..g69_h.
+def g69_strip(r):
+    """g65's end (372.4, 100, 93.0) south and west along the strip (the creature blocks the line at x 285 and is
+    walked round by z 74), north at x 222, escalator 2 up to B (212, 150, 246), escalator 1 up to its top (191,
+    194.7, 140)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        for pts in ([(372, 72), (330, 68), (300, 68)], [(270, 68)], [(240, 68)], [(225, 75), (222, 95)],
+                    [(222, 120), (218, 170), (218, 200), (215, 236), (212, 246)],
+                    [(195, 246), (192, 200), (191, 160), (191, 140)]):
+            rc.a04_go(r, pts, tol=1.0, limit=300)
+    p = r.rows[-1]['pos']
+    if p[1] < 190 or p[2] > 145:
+        raise RuntimeError('not at escalator 1\'s top: ' + rc.summary(r.rows[-1]))
+
+
+def g69_slider2(r):
+    """Escalator 1's top into the switch area south of the creature, west to the slider [2] (136.5, 200, 130), Use
+    from (143.5, 130) facing -x: the west room (124.5, 200, 130)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        how = rc.a04_go(r, [(191, 125), (186, 110), (165, 106), (150, 110), (144, 126)], tol=1.0, limit=300)
+        if how != 'ok':
+            raise RuntimeError('the slider [2] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+        rc.l18_door(r, 143.5, 130.0, -math.pi / 2, '1001')
+    if r.rows[-1]['pos'][0] > 132:
+        raise RuntimeError('not through the slider [2]: ' + rc.summary(r.rows[-1]))
+
+
+def g69_bedroom(r):
+    """The west room north through the gap (140, 172) into the middle room, (137, 228), the south room (120, 256),
+    the stairs down (g65_bedroom's line), door [3] from (125.5, 155.5) facing +x: the bed room."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(128, 145), (135, 168), (140, 172), (137, 185), (137, 228), (132, 240), (120, 256),
+                            (110, 250), (98, 233), (60, 233), (35, 232), (35, 180), (35, 157), (100, 157),
+                            (122, 156)], tol=1.0, limit=300)
+        if how != 'ok' or r.rows[-1]['pos'][1] > 130:
+            raise RuntimeError('door [3] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+        rc.l18_door(r, 125.5, 155.5, math.pi / 2, '1001')
+    if r.rows[-1]['pos'][0] < 138:
+        raise RuntimeError('not in the bed room: ' + rc.summary(r.rows[-1]))
+
+
+A16_BED = (161.0, 162.0, math.pi)          # north of the bed [7] (161, 123.5, 147), facing -z (scouted g69_h)
+
+
+def g69_bed(r):
+    """The bed [7] (00159620 at (161, 123.5, 147)) with the MTS vaccine: from its north side, half stick south
+    until the bed stops the walk, face -z, Use, the HEALING prompt (LEFT, Cross as g51_bed): 100 / 0."""
+    rc.use_sixteenth_sampler(r)
+    x, z, yaw = A16_BED
+    with r.calm():
+        walk_c(r, [(x, z)], tol=1.0)
+        for _ in range(60):
+            if r.stick_toward(x + 12.0 * math.sin(yaw), z + 12.0 * math.cos(yaw), 0.5) <= 0.6:
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.step(2)
+        rc.a13_face(r, yaw)                 # face_c settles on clips 0 / 20; at 25 health the player stands in clip 10
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03' and row['ui'][10:12] == '04', 1500)
+        r.idle(30)
+        r.press('LEFT', 2, after=20)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['hp'] >= 99.9 and row['inf'] == 0.0, 1500)
+        r.until(rc.in_control, 1500)
+        settle_clips(r, 10, (0, 20))
+    if r.rows[-1]['hp'] < 99.9 or r.rows[-1]['inf'] != 0.0:
+        raise RuntimeError('the bed did not heal: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g69_strip': lambda r: g69_strip(r), '_g69_slider2': lambda r: g69_slider2(r),
+                    '_g69_bedroom': lambda r: g69_bedroom(r), '_g69_bed': lambda r: g69_bed(r)})
+S35F = ('_g69_strip', '_g69_slider2', '_g69_bedroom', '_g69_bed')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6648,6 +6730,10 @@ OBJECTIVES = {
     '_g67_ladder': 'Up the ladder, along the hand rail at its top and drop onto the vaccine platform',
     '_g67_vaccine': 'Take the vaccine on the platform',
     '_g67_exit': 'Slide down off the platform and shoot the leaper waiting below',
+    '_g69_strip': 'Slip past the big creature on the south walkway and walk up both escalators',
+    '_g69_slider2': 'Edge round the second big creature to the sliding door west',
+    '_g69_bedroom': 'Back through the rooms and down the stairs to the bed room',
+    '_g69_bed': 'Rest on the bed with the vaccine: health full, infection gone',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7036,6 +7122,14 @@ SEGMENTS = {
                                    '(g67_a..f); FULL_RUN_PLAN 45',
                                    beats(S35E, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 D (380, 100)'),
                                    floor=(20.0, 70.0)),   # GUIDED-44: the landing fight ends at 25 / 64; the bed (S35 (6)) restores 100 / 0 next
+    's35f_area16_bed': Segment('s35f_area16_bed', 'S35 (6) AREA16 sub 1 D from (372, 93): the south strip west past the '
+                               'large creature, escalators 2 and 1 up against their belts, the switch area past the '
+                               'second creature, the slider [2] from the east, the middle and south rooms, the stairs '
+                               'down, door [3], the bed [7] with the vaccine: 100 / 0',
+                               '00183EF0 archetype 5 (the bed: within 14 of its centre, |dy| <= 4), 00157B30 (C); the '
+                               'live grid (scouts.g18_grid + heightmap.py); scouts.g69_steps (g69_a..i); FULL_RUN_PLAN 47',
+                               beats(S35F, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 the bed room'),
+                               floor=(20.0, 70.0)),   # starts at 25 / 64; ends 100 / 0
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -7090,4 +7184,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g61_area16_water', 's35a_area16_water'), ('g62_area16_sub1', 's35b_area16_sub1'),
         ('g63_area16_recharge', 's35c_area16_recharge'),
         ('g64_area16_booth', 's35d_area16_booth'),
-        ('g65_area16_vaccine', 's35e_area16_vaccine')]
+        ('g65_area16_vaccine', 's35e_area16_vaccine'),
+        ('g66_area16_bed', 's35f_area16_bed')]
