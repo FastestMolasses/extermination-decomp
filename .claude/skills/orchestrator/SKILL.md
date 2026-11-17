@@ -129,6 +129,8 @@ measure or change something. Rules of thumb already learned:
 - Guided run story scenes (user 2026-11-17, "Let them play"): let dialogue/story scenes play out;
   never skip them with START (they matter for the video). Earlier skips stay (AREA17's intro in g46);
   the AREA16 booth (g64) was re-recorded with its Falken dialogue (GUIDED-44: the wait ends by itself), and g65 after it.
+  Dialogue lines that wait for Cross: advance every 120 ticks (2 s, readable in the video; standard from
+  g73 on, orchestrator 2026-11-17; older takes used 40 and stay).
 - Tests: headless, short by default; long runs only at milestones.
 - Pause on request: when the user says the CPU is busy, finish running lanes at a clean
   boundary and launch nothing new until they say resume.
