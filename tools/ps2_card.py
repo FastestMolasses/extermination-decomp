@@ -156,6 +156,8 @@ def write_save(path, folder):
 
 
 if __name__ == '__main__':
+    if any(a.startswith('-') for a in sys.argv[1:]):
+        sys.exit(__doc__)          # `--help` once wrote an 8.6 MB card named "--help"
     if len(sys.argv) == 3:
         write_save(sys.argv[1], sys.argv[2])
     elif len(sys.argv) == 2:
