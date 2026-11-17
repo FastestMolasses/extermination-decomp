@@ -3507,7 +3507,7 @@ switch), the corridor, sub 1's [0] to sub 0 entry 1, launcher C at the slider [3
 no child, C), sub 0's [7] to AREA06 entry 3 (D_00810845 bit 4). Split it into segments at the bed room, the booth, and
 sub 0.
 
-## 44. Lane GUIDED-42 (2026-11-17): S35 (3) registered and recorded (s35c / g63_area16_recharge); S35 (4) the booth
+## 44. Lane GUIDED-42 (2026-11-17): S35 (3) and (4) registered and recorded: g63 (the recharger) and g64 (the booth: counter and flag 0x31 = 0xFF) kept
 
 Marks as section 3 (**C** code, **M** measured).
 
@@ -3529,3 +3529,63 @@ no hit, no creature met.
 (116.8, 123.5, 160.5), 50 / 44, charge 48, recovery B 1, tags 13, shells 7, napalm 4; chain 62 takes, g63 starts at
 2:33:45. The recharger's program is a scene event: `timeline.SCENES` ('g63_area16_recharge', 0) 'The bed room charger
 refills the battery'.
+
+**The middle room's scene (C + M).** GUIDED-41's "database page 0x69 opens on its own" is not a page: the ui stays
+closed and no Cross is pressed. It is 0x824540 (called by the sub-1 object 0x824440 while counter 0x31 is 0): with the
+player above y 195 inside the six-point area 0x829600 it starts script 0x829340, which walks the player from (137.3,
+216.4) to (170, 200, 202) in the east room (about 630 ticks); at its end counter 0x31 = 1. The booth needs it (0x824690
+sets 0xFF at its script's end only with counter 1 or 2), so the line walks into it on purpose (`_g66_middle`).
+
+**The booth's stall (C + M).** With charge 48 the booth's script 0x829970 stops in the same place as GUIDED-41's charge-0
+try: no battery prompt, no charge used. The blk PC (node +0x1F8) stays on record 24, op 0x0A sub 3 (wait for the
+player's anim-done bit, +0x200 & 0x1000), after record 22 set anim 5 with mode 1; the player's anim rate (+0x1F8 of the
+player block) is 0.0, so the anim never ends. Cross does nothing there. Record 17 (op 0x13 sub 1) has set the
+script-pause gate (spad 0x70003B91), and START skips to the end marker (record 25, op 0x18): the script ends with counter
+0x31 = 2 and 0x824690 sets counter and flag 0x31 = 0xFF (measured 1 -> 0xFF, 0 -> 0xFF). Control comes back in the booth
+at (360.4, 100.1, 242.1). Idling there drew two lashes (action 0x3E, +12 each: 44 -> 68) about 480 and 800 ticks after
+control; the straight line east is blocked, the way out is its north-east side (375, 252), (390, 250), and the stick is
+not taken for about 30 ticks after the skip. Whether the rate-0 stall also happens in ordinary play (a different anim
+rate left over from before the event) is open.
+
+**S35 (4), the booth (M).** Beats `_g66_middle` (the stairs up, (132, 240), (137, 228), south until the scene's action
+0x41, then control: (170, 200, 202), counter 0x31 = 1), `_g66_slider2` (the east room south-west through the gap at z
+166..177: (162, 195) (158, 180) (156, 174) (146, 171) (135, 168) (128, 145) (128, 133), the slider [2] from (130, 130)
+facing +x: (148.5, 200, 130)), `_g66_down` ((170, 114) (190, 113), escalator 1 (191, 128) to (195, 246), escalator 2
+(212, 246) (215, 236) to (222, 120), the strip (225, 68) to (380, 70) (the vaccine platform's walls block x 395..415 at
+z 65..95), north to (380, 125), (405, 135), x 405 north to (398, 236)) and `_g66_booth` (toward (360, 250) until action
+0x41, wait for the PC on record 24, 60 ticks, START, control, 30 ticks, out by (375, 252) (390, 250) (404, 250)). Scouts
+g66_a..g66_l (`g64_steps`), the live grid (`g18_grid`, `heightmap.py --walls`), the straight scout `scout g66_s35d
+--save` (script `g61_run`, arg `_g66_middle,_g66_slider2,_g66_down,_g66_booth|rock,heal`) from g63's `end.p2s`: no hit,
+no infection.
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s35d_area16_booth` (`g64_area16_booth`) | `_g66_middle`, `_g66_slider2`, `_g66_down`, `_g66_booth` | 4,426 ticks, no hit | AREA16 sub 1 (413.4, 100, 254.3) on D east of the booth, 50 / 44, charge 48, counter and flag 0x31 = 0xFF |
+
+**Recorded.** g64_area16_booth kept: the dry run (`--tries 1`) reached its end in 4,426 ticks, the take kept try 1,
+4,426 ticks (1:13), replay exact at vsync 4426 (canonical blocks, shift -1), `verify` exact. End: AREA16 sub 1 (413.4,
+100, 254.3), 50 / 44, charge 48, recovery B 1, tags 13, shells 7, napalm 4, counter and flag 0x31 = 0xFF; chain 63 takes,
+g64 starts at 2:34:38. `timeline.SCENES` ('g64_area16_booth', 0) 'The observation booth rides up to the Origin' (the
+middle room's scene, about 10.5 s, is under SCENE_MIN_S).
+
+**What failed and why (M).**
+- `gogo` straight from the middle room to the west room after the scene: the scene leaves the player in the east room
+  (x 150..172); the walls at x 148..150 (z 178..245) and a diagonal wall (152, 164)..(166, 176) leave one gap at z
+  166..177.
+- The strip east to (405, 70): blocked at x 395.5 by the vaccine platform's walls; go north at x 380 first.
+- Cross presses at the booth's stall: nothing (the wait is on the anim bit, not a message).
+- Walking out of the booth east at once after the skip: blocked@0 (the stick ignored for about 30 ticks, and the
+  straight line east blocked).
+- Recovery A g[3] (386.5, 55, 234.2) in the pit: not tried (a wall bug 12A5D0 at (347.6, 55.7, 219) and the breather
+  (348.5, 55, 180) are near it; the pit ladder is at x 268.5).
+
+**Tool changes.** segments.py `g65_bedroom`, `g65_recharge`, `S35C`, `s35c_area16_recharge`; `g66_middle`,
+`g66_slider2`, `g66_down`, `g66_booth`, `a16_c31`, `A16_BOOTH_WAIT`, `S35D`, `s35d_area16_booth`; PLAN rows g63 / g64;
+OBJECTIVES; timeline.py SCENES (g63, 0) and (g64, 0).
+
+**Next (S35 (5), unscouted).** From g64's end (413.4, 100, 254.3): with counter 0x31 = 0xFF the fifteen sub-1 columns
+(0x8273F0) count +0x2D4 down and retire their children; look at the column items g[0] recovery A (382.6, 105, 206.6),
+g[8] shells, g[1] magazine once the columns have moved (`col` op). Then back up: escalator 2 / 1 against their belts or
+a switch [44..46] (each reverses both), the west rooms, the corridor east to sub 1's [0] (sub 0 entry 1), launcher C
+at sub 0's slider [3] (columns built after the event start with no child, C), then sub 0's [7] (305, 175, 541) to AREA06
+entry 3 (door [48]'s bit 4). The vaccine is the other lane's.

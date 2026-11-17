@@ -6204,6 +6204,105 @@ def g65_recharge(r):
 EXTRA_BEATS.update({'_g65_bedroom': lambda r: g65_bedroom(r), '_g65_recharge': lambda r: g65_recharge(r)})
 S35C = ('_g65_bedroom', '_g65_recharge')
 
+# -- S35 (4) (GUIDED-42, FULL_RUN_PLAN 44): AREA16 sub 1 from door [3] (116.8, 123.5, 160.5) -> the stairs up, the
+# middle room's scene (0x824540: the player above y 195 inside the six-point area 0x829600 starts script 0x829340;
+# at its end counter 0x31 = 1, needed by the booth), the east room, the west room, the slider [2], the escalators
+# down, the south strip east, x 405 north, the booth [11] (0x824690: script 0x829970). The booth's script stops at
+# its player-anim wait (op 0x0A sub 3, record 24) with the player's anim rate 0 after the "Crazy bastard!" line;
+# record 17 has set the script-pause gate (op 0x13, spad 0x70003B91), so START skips to the end marker: the script
+# ends with counter 0x31 = 2 and 0x824690 sets counter and flag 0x31 = 0xFF (scouts g66_i / g66_k, measured).
+A16_BOOTH_WAIT = 0x829970 + 24 * 0x40      # script 0x829970's player-anim wait record
+
+
+def a16_c31(r) -> tuple:
+    """No ticks: (counter 0x31 (D_00810809), flag 0x31 (D_00810789)); the reads are word-aligned."""
+    return r.s.read(0x810808, 4)[1], r.s.read(0x810788, 4)[1]
+
+
+def g66_middle(r):
+    """Door [3] (116.8, 123.5, 160.5) -> back up the west stairs to the south room (120, 256), then (137, 228) and
+    south into the middle room: the scene at (137.3, 216.4) walks the player to (170, 200, 202) (about 630 ticks);
+    counter 0x31 0 -> 1."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(100, 157), (35, 157), (35, 180), (35, 232), (60, 233), (98, 233), (110, 250),
+                            (120, 256), (132, 240), (137, 228)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the middle room not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        how = rc.a04_go(r, [(137, 200)], tol=1.0, limit=200, until=lambda row: row['m1F0'] == 0x41)
+        if how != 'until':
+            raise RuntimeError('the middle room scene did not start: ' + rc.summary(r.rows[-1]))
+        r.until(rc.in_control, 3000)
+        rc.a13_settle(r, 10)
+    if a16_c31(r)[0] != 1:
+        raise RuntimeError('counter 0x31 not 1 after the middle room scene: ' + rc.summary(r.rows[-1]))
+
+
+def g66_slider2(r):
+    """The east room (170, 202) south-west through the gap at z 166..177 into the west room, the slider [2] from
+    (130, 130) facing +x: the switch area (148.5, 200, 130)."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(162, 195), (158, 180), (156, 174), (146, 171), (135, 168), (128, 145), (128, 133)],
+                        tol=1.0, limit=300)
+        if how != 'ok':
+            raise RuntimeError('the slider [2] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+        rc.l18_door(r, 130.0, 130.0, math.pi / 2, '1001')
+    if r.rows[-1]['pos'][0] < 140:
+        raise RuntimeError('not through the slider [2]: ' + rc.summary(r.rows[-1]))
+
+
+def g66_down(r):
+    """Escalator 1 (belt +z) down to B (195, 150, 246), escalator 2 (belt -z) down to D (222, 100, 120), the south
+    strip east to (380, 70), north round the vaccine platform's walls to (405, 135), x 405 north to (398, 236) east
+    of the booth (the booth's 0x50 floor starts at x 392)."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(170, 114), (190, 113), (191, 128), (192, 200), (195, 246), (212, 246), (215, 236),
+                            (218, 200), (222, 120), (222, 90), (225, 68), (300, 68), (380, 70), (380, 125),
+                            (405, 135), (405, 235), (398, 236)], tol=1.0, limit=300)
+    if how != 'ok' or r.rows[-1]['pos'][1] > 102:
+        raise RuntimeError('the booth not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+
+
+def g66_booth(r):
+    """Onto the booth [11] from the east toward (360, 250): script 0x829970 (the ride up, the "Origin", the line);
+    at its player-anim wait (record 24) START skips to the end: counter and flag 0x31 = 0xFF, control back in the
+    booth (360.4, 100.1, 242.1). Out at once by its north-east side (375, 252), (390, 250) to (404, 250) (the straight
+    line east is blocked; idling in the booth drew two lashes, +24)."""
+    rc.use_sixteenth_sampler(r)
+    node = live_nodes(r, 0x824690)[0][0]
+    with r.calm():
+        how = rc.a04_go(r, [(360, 250)], tol=1.0, limit=200, until=lambda row: row['m1F0'] == 0x41)
+        if how != 'until':
+            raise RuntimeError('the booth event did not start: ' + rc.summary(r.rows[-1]))
+        r.until(lambda row: r.s.u32(node + 0x1F8) == A16_BOOTH_WAIT, 6000)
+        r.idle(60)
+        if r.s.u32(node + 0x1F8) != A16_BOOTH_WAIT:
+            raise RuntimeError('the booth script moved past its anim wait: ' + rc.summary(r.rows[-1]))
+        r.press('START', 2)
+        r.until(rc.in_control, 600)
+        rc.a13_settle(r, 30)                   # the stick is not taken at once after the skip (measured)
+    if a16_c31(r) != (0xFF, 0xFF):
+        raise RuntimeError('counter / flag 0x31 not 0xFF after the booth: ' + rc.summary(r.rows[-1]))
+    for _ in range(3):
+        with r.guarded(allow={'rock', 'melee'}):
+            how = rc.a04_go(r, [(375, 252), (390, 250), (404, 250)], tol=1.0, limit=300)
+        if how == 'ok':
+            break
+        with r.calm():
+            rc.a13_settle(r, 30)
+    if how != 'ok':
+        raise RuntimeError('not out of the booth (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a13_settle(r, 10)
+
+
+EXTRA_BEATS.update({'_g66_middle': lambda r: g66_middle(r), '_g66_slider2': lambda r: g66_slider2(r),
+                    '_g66_down': lambda r: g66_down(r), '_g66_booth': lambda r: g66_booth(r)})
+S35D = ('_g66_middle', '_g66_slider2', '_g66_down', '_g66_booth')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6448,6 +6547,10 @@ OBJECTIVES = {
     '_g64_west': 'Back along the upper corridor past the pod and west to the next block',
     '_g65_bedroom': 'West through the sliding door and down the stairs to the bed room door',
     '_g65_recharge': 'Recharge the battery at the bed room charger, then back out of the door',
+    '_g66_middle': 'Back up the stairs and into the middle room, where a scene plays',
+    '_g66_slider2': 'Round through the rooms to the next sliding door',
+    '_g66_down': 'Ride the two escalators down and walk round to the observation booth',
+    '_g66_booth': 'Ride the observation booth up to the giant tank, then step out',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6818,6 +6921,15 @@ SEGMENTS = {
                                     '(g65_a); FULL_RUN_PLAN 44',
                                     beats(S35C, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 by door [3]'),
                                     floor=(30.0, 70.0)),
+    's35d_area16_booth': Segment('s35d_area16_booth', 'S35 (4) AREA16 sub 1 from door [3]: the stairs up, the middle '
+                                 "room's scene (counter 0x31 = 1), the slider [2], the escalators down, the south strip, "
+                                 'x 405 north, the booth [11] (START past its stalled anim wait): counter and flag 0x31 '
+                                 '= 0xFF, out east to (404, 250)',
+                                 'AREA16 overlay C 0x824540 / 0x824690 (docs/AREA16_OVERLAY.md), script ops (FINDINGS '
+                                 '"DOOR SCRIPTS DECODED"), the live grid (scouts.g18_grid + heightmap.py); scouts.g64_steps '
+                                 '(g66_a..g66_k); FULL_RUN_PLAN 44',
+                                 beats(S35D, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 east of the booth'),
+                                 floor=(30.0, 70.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6870,4 +6982,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01'),
         ('g59_area01_area06', 's34a_area01_area06'), ('g60_area06_area16', 's34b_area06_area16'),
         ('g61_area16_water', 's35a_area16_water'), ('g62_area16_sub1', 's35b_area16_sub1'),
-        ('g63_area16_recharge', 's35c_area16_recharge')]
+        ('g63_area16_recharge', 's35c_area16_recharge'),
+        ('g64_area16_booth', 's35d_area16_booth')]
