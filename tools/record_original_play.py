@@ -130,15 +130,23 @@ def use_card(s, take, cfg):
     return cards
 
 
+def blocks_of(start):
+    """The block mode a take was recorded in (DebugServer 0.4.0, docs/PCSX2_FORK.md): start.json
+    `blocks`; a take without the field (every take of the user's so far) is 'upstream'."""
+    return start.get('blocks', 'upstream')
+
+
 def live_config(take, state, hidden):
+    # a new play is recorded on canonical blocks (the server's default since 0.4.0)
     return LaunchConfig(iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=17, present=True, unlimited=False,
                         audio_backend='Cubeb', lease_s=86400, ini=play_ini(take),
                         ini_overrides={'InputSources': {'Keyboard': 'true', 'SDL': 'true'},
                                        'SPU2/Output': {'OutputMuted': 'true' if hidden else 'false'}})
 
 
-def replay_config(state):
-    return LaunchConfig(iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=13, unlimited=True, lease_s=86400)
+def replay_config(state, blocks='upstream'):
+    return LaunchConfig(iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=13, unlimited=True, lease_s=86400,
+                        upstream_blocks=blocks == 'upstream')
 
 
 def records(take):
@@ -219,7 +227,9 @@ def play(args):
         c.wait_vm(120)
         arm(c)
         start = machine(c)
-        (take / 'start.json').write_text(json.dumps(dict(start, state=str(state), after=args.after,
+        hello = c.call('hello')
+        (take / 'start.json').write_text(json.dumps(dict(start, blocks='canonical', server_version=hello.get('server_version'),
+                                                         state=str(state), after=args.after,
                                                          beat=args.beat, card='card_start.ps2'), indent=1) + '\n')
         c.call('run', **{'until': {'vsyncs': 1 << 30}, 'timeout_s': 7 * 86400, 'async': True})
         if not args.hidden:
@@ -272,7 +282,7 @@ def replay(take, name):
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
     rows = records(take)
     with Session(lock_wait=LOCK_WAIT) as s:
-        cfg = replay_config(Path(start['state']))
+        cfg = replay_config(Path(start['state']), blocks_of(start))
         cards = use_card(s, take, cfg)
         inst = s.launch('replay', cfg)
         c = inst.client()
@@ -292,9 +302,10 @@ def replay(take, name):
             shutil.copyfile(cards / 'Mcd001.ps2', take / 'replay_card_end.ps2')
     same = got['hashes'] == end['hashes'] and got['ee_cycle'] == end['ee_cycle']
     first = first_difference(take)
-    report = dict(exact=same, seconds=round(seconds, 1), take=end, replay=got, first_difference=first)
+    report = dict(exact=same, blocks=blocks_of(start), seconds=round(seconds, 1), take=end, replay=got,
+                  first_difference=first)
     (take / 'verify.json').write_text(json.dumps(report, indent=1) + '\n')
-    print(f'{name}: replay {"EXACT" if same else "DIFFERS"} at vsync {got["vsync"]} (replay took {seconds:.0f} s)')
+    print(f'{name}: replay {"EXACT" if same else "DIFFERS"} at vsync {got["vsync"]} ({blocks_of(start)} blocks, replay took {seconds:.0f} s)')
     if first:
         print(f'  {"a passing difference, gone by the end" if same else "first differing row"}: {first}')
     return 0 if same else 1

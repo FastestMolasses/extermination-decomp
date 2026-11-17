@@ -949,6 +949,7 @@ class ForkSession(OriginalSession):
                  lease_s: int = 1800, rtc: str = "2026-01-01 00:00:00", align: bool = True,
                  boundary_timeout: float | None = None, ini_overrides: dict | None = None,
                  mtvu: bool | None = None, label: str | None = None, step_ticks: bool | None = None,
+                 upstream_blocks: bool | None = None,
                  **_ignored):
         """state None = a cold boot of the disc (fixed RTC `rtc`, so boots repeat).
         A state load starts paused ([UI] StartPaused), so nothing runs between
@@ -958,6 +959,12 @@ class ForkSession(OriginalSession):
         tick at the loaded PC without executing).  Either way step(n) advances
         exactly n frames (see _resume_to_boundary)."""
         self.align = align
+        # Block mode (DebugServer 0.4.0, docs/PCSX2_FORK.md "block modes"): canonical blocks are the
+        # server's default, but everything recorded before 0.4.0 (states, fork_refs, the guided
+        # takes g01..g46) replays exactly only with upstream block shapes.  None = upstream unless
+        # EXTERMINATION_BLOCKS=canonical; a tool recording something new passes False explicitly.
+        self.upstream_blocks = (os.environ.get("EXTERMINATION_BLOCKS", "upstream") != "canonical"
+                                if upstream_blocks is None else bool(upstream_blocks))
         # step_ticks (DebugServer 0.3.0): the pad, the tick and the repeated reads in ONE request on
         # the session's connection (docs/PIPELINE_PERF.md section 8).  False (or env
         # EXTERMINATION_STEP_TICKS=0) = the earlier path: pad_set on a second connection,
@@ -1054,7 +1061,7 @@ class ForkSession(OriginalSession):
         # leaves the EE in the kernel: "Failed to read ELF"); a state load gets
         # -elf and starts paused, so nothing runs before the first request.
         cfg = LaunchConfig(app=self.app, iso=self.iso, elf=ELF if self.state else None,
-                           mtvu=getattr(self, "mtvu", None),
+                           mtvu=getattr(self, "mtvu", None), upstream_blocks=self.upstream_blocks,
                            statefile=self.state, renderer=self.renderer, unlimited=True,
                            lease_s=self.lease_s, rtc=None if self.state else self.rtc,
                            ini_overrides={**({"UI": {"StartPaused": "true"}} if self.state else {}),
@@ -1082,7 +1089,8 @@ class ForkSession(OriginalSession):
                     raise
                 time.sleep(0.1)
         (self.log_dir / "launch.log").write_text(json.dumps(
-            {"instance": self._inst.info(), "hello": self.hello, "state": str(self.state)}, indent=1) + "\n")
+            {"instance": self._inst.info(), "hello": self.hello, "state": str(self.state),
+             "blocks": "upstream" if self.upstream_blocks else "canonical"}, indent=1) + "\n")
         self._ee_cycle = c.call("state").get("ee_cycle")
         if self.align:
             self._run_tick()

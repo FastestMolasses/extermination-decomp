@@ -196,6 +196,36 @@ the checkpoint table) and `DETERMINISM.md` ("Canonical block shapes").
   5. `state_load` does not restore the session's tick counter unless given
      `tick` (unchanged); `checkpoint_restore` does.
 
+- **How our tools pick the block mode** (lane DRIVER-BLOCKS, 2026-11-17).
+  Every launch states the mode; nothing relies on the server default.
+  - `ForkSession` (tools/pcsx2_session.py) takes `upstream_blocks`; left
+    unset it is upstream (every existing state, `fork_refs` replay and
+    route/state tool), unless `EXTERMINATION_BLOCKS=canonical`. The video
+    compare launcher (`tools/video_compare/ps2_fork.py`) follows the same
+    variable.
+  - A guided take (`record_guided_run.py`) records `blocks` (`canonical` for
+    every new take, scout and probe) and `server_version` in `start.json` and
+    in the `verify.json` of its replay. Replay, backfill, the events replay
+    and `show` read the take's `blocks`; a take without the field (g01..g46)
+    is upstream. A new take that starts from an upstream take's `end.p2s`
+    records canonical and replays canonical (states load and continue on
+    either timing; the replay still checks the start machine).
+    `scout --blocks upstream` exists only to reproduce a pre-0.4.0 take.
+    The session refuses to run if `hello.emulator.canonical_blocks` does not
+    match the mode asked for.
+  - `record_original_play.py` does the same: replays use the take's
+    `start.json` `blocks` (the user's takes: upstream), a new play records
+    canonical.
+  - The tools never use `state_load` (states come in through the launch's
+    `statefile`); the searches use `checkpoint_save` / `checkpoint_restore`,
+    which restore the tick counter themselves, so no `tick` argument is
+    needed anywhere.
+  - Proof (2026-11-17, canonical server 0.4.0): upstream replays EXACT for
+    g01, g20, g43, g45, g46 and the user's `test1`; a canonical probe of 25
+    s from g46's `end.p2s` replays EXACT canonical; a 200-tick pad script run
+    straight and with a checkpoint at tick 50, a 30-tick detour and a restore
+    has equal positions and `ee_cycle` at every tick.
+
 ## The tools run on the fork by default (2026-10-09)
 
 The user decided on 2026-10-09 to retire PCSX2 v2.6.3 and migrate everything.

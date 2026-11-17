@@ -333,7 +333,9 @@ class ForkPlayer:
         # 2026-10-09: a long free run, and ~10 s into the level-exit movie E001).  0.2.2 fixed
         # it (fork CHANGELOG), so --fork-no-present is safe there.
         cfg = LaunchConfig(iso=ISO, rtc=RTC, unlimited=True, renderer=self.renderer, lease_s=1800,
-                           mtvu=self.mtvu, present=self.present, **kw)
+                           mtvu=self.mtvu, present=self.present,
+                           # recordings made before DebugServer 0.4.0 time exactly only with upstream blocks
+                           upstream_blocks=os.environ.get("EXTERMINATION_BLOCKS", "upstream") != "canonical", **kw)
         fp = sources_fingerprint(cfg)
         base = scratch_base()
         log(f"waiting for / taking the run lock {LOCK}")

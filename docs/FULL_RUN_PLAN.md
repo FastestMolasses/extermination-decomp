@@ -741,6 +741,11 @@ A blocked stretch (B1..B4) is scouted hidden from the chain's last end state (se
 which is exploration, not part of the chain. Retries are played visibly like the kept takes
 (unless the take is hidden, 8.7).
 
+**Block mode** (2026-11-17, DebugServer 0.4.0): takes from g47 on are recorded on canonical blocks
+(`blocks: canonical` in `start.json`); g01..g46 replay with `upstream_blocks`. The driver picks the mode
+from the take's `start.json` (no field = upstream); searches run on 0.3.0 found their ticks under the old
+timing and are redone for a stretch not yet kept.
+
 ### 8.5 Time cost
 
 The game is about 5 to 6 hours of play for a practised player; a scripted run with the detours

@@ -183,8 +183,11 @@ class GuidedSession(session.ForkSession):
     the run is pad input only."""
 
     def __init__(self, state: Path, take: Path, card: Path | None, mode: str = 'hidden', limiter: bool = False,
-                 events: bool = False, **kw):
+                 events: bool = False, blocks: str = 'canonical', **kw):
         assert mode in ('visible', 'hidden', 'replay')
+        assert blocks in ('canonical', 'upstream'), blocks
+        self.blocks = blocks                   # the timing mode (DebugServer 0.4.0); see blocks_of()
+        self.server_version = None
         self.mode, self.take, self.card, self.limiter = mode, take, card, limiter
         self.events = events                   # arm the timeline's ev table (timeline.EV_SPANS)
         self.tick_times: list[float] = []
@@ -206,7 +209,7 @@ class GuidedSession(session.ForkSession):
         return LaunchConfig(app=self.app, iso=self.iso, statefile=self.state, rtc=rop.RTC,
                             renderer=self.take_renderer(), present=visible, unlimited=not self.limiter,
                             audio_backend='Cubeb' if visible else 'Null', lease_s=self.lease_s,
-                            mtvu=False, ini_overrides=over)
+                            mtvu=False, ini_overrides=over, upstream_blocks=self.blocks == 'upstream')
 
     def take_renderer(self) -> int:
         """Metal (17) for every live take, hidden or visible; the software renderer (13)
@@ -239,7 +242,11 @@ class GuidedSession(session.ForkSession):
         self.pid = self._inst.pid
         self._client = c = self.make_client()
         c.wait_vm(self.ready_timeout)
-        self.hello = c.call('hello').get('emulator', {})
+        h = c.call('hello')
+        self.hello, self.server_version = h.get('emulator', {}), h.get('server_version')
+        if 'canonical_blocks' in self.hello and bool(self.hello['canonical_blocks']) != (self.blocks == 'canonical'):
+            raise RuntimeError(f'asked for {self.blocks} blocks, the server reports '
+                               f'canonical_blocks={self.hello["canonical_blocks"]}')
         self.debug = session.ForkV1Debug(self._inst.port, c, on_mutate=self._vm_mutated)
         c.call('halt')
         deadline = time.monotonic() + self.ready_timeout
@@ -327,6 +334,13 @@ def timeline(rows, base_vsync: int, shift: int = SHIFT) -> list:
     return entries
 
 
+def blocks_of(start: dict) -> str:
+    """The block mode a take was recorded in (DebugServer 0.4.0, docs/PCSX2_FORK.md): the take's
+    start.json `blocks` field; a take without it (g01..g46, recorded on 0.3.0) is 'upstream'.
+    Its replay, backfill and show use the same mode."""
+    return start.get('blocks', 'upstream')
+
+
 def replay(take: Path, shift: int = SHIFT) -> dict:
     """The take's pad from its start state, hidden and uncapped; its last vsync's
     machine against the take's."""
@@ -335,12 +349,13 @@ def replay(take: Path, shift: int = SHIFT) -> dict:
     card = take / 'card_start.ps2'
     # GUIDED_REPLAY_EVENTS=1 arms the ev table as a take does (an experiment: docs/PIPELINE_PERF.md section 8)
     with GuidedSession(Path(start['state_abs']), take, card if card.exists() else None, 'replay',
-                       events=os.environ.get('GUIDED_REPLAY_EVENTS') == '1') as s:
+                       events=os.environ.get('GUIDED_REPLAY_EVENTS') == '1', blocks=blocks_of(start)) as s:
         c = s._client
+        mode_used = dict(blocks=s.blocks, server_version=s.server_version)
         got0 = s.start_machine
         if {k: got0[k] for k in ('vsync', 'hashes')} != {k: start[k] for k in ('vsync', 'hashes')}:
             # a replay that does not start from the take's machine proves nothing: a hard failure
-            report = dict(exact=False, shift=shift, reason='start machine mismatch',
+            report = dict(exact=False, shift=shift, **mode_used, reason='start machine mismatch',
                           take_start={k: start[k] for k in ('vsync', 'hashes')},
                           replay_start={k: got0[k] for k in ('vsync', 'hashes')})
             (take / 'verify.json').write_text(json.dumps(report, indent=1) + '\n')
@@ -354,10 +369,11 @@ def replay(take: Path, shift: int = SHIFT) -> dict:
         rop.disarm(c, s.root, take, 'replay_')
     same = got['hashes'] == end['hashes'] and got['ee_cycle'] == end['ee_cycle']
     first = rop.first_difference(take)
-    report = dict(exact=same, shift=shift, seconds=round(seconds, 1), take=end, replay=got, first_difference=first)
+    report = dict(exact=same, shift=shift, **mode_used, seconds=round(seconds, 1), take=end, replay=got,
+                  first_difference=first)
     (take / 'verify.json').write_text(json.dumps(report, indent=1) + '\n')
     print(f'{take.name}: replay {"EXACT" if same else "DIFFERS"} at vsync {got["vsync"]} '
-          f'(shift {shift}, {seconds:.0f} s)' + (f'; first difference {first}' if first else ''), flush=True)
+          f'({mode_used["blocks"]} blocks, shift {shift}, {seconds:.0f} s)' + (f'; first difference {first}' if first else ''), flush=True)
     return report
 
 
@@ -406,7 +422,7 @@ def write_timeline(folder: Path, marks: list, source: str) -> None:
 
 
 def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain: dict, tri: int,
-               expected: dict | None = None) -> dict:
+               expected: dict | None = None, blocks: str = 'canonical') -> dict:
     """One try of a segment into `folder`. Returns its result record. `expected`
     (counter -> kept position): a backfill re-run, stopped where it leaves the kept take."""
     if not getattr(seg, 'src', None):
@@ -424,8 +440,8 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
         print(f'\n*** {name}: the PCSX2 window is about to appear (visible take, 59.94 Hz, sound on) ***\n',
               flush=True)
     t_launch = time.time()
-    with GuidedSession(state, folder, folder / 'card_start.ps2', mode, events=True) as s:
-        start = dict(s.start_machine, state=str(state.relative_to(ROOT)), state_abs=str(state), after=after,
+    with GuidedSession(state, folder, folder / 'card_start.ps2', mode, events=True, blocks=blocks) as s:
+        start = dict(s.start_machine, blocks=s.blocks, server_version=s.server_version, state=str(state.relative_to(ROOT)), state_abs=str(state), after=after,
                      card='card_start.ps2', segment=seg.name, stretch=seg.stretch, src=seg.src, mode=mode,
                      guided=True)
         (folder / 'start.json').write_text(json.dumps(start, indent=1) + '\n')
@@ -626,7 +642,8 @@ def backfill_one(chain: dict, name: str) -> dict:
         remove_try(folder)
     TIMELINE_SCRATCH.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    res = record_try(name, seg, start.get('after'), 'hidden', folder, chain, 0, expected=expected)
+    res = record_try(name, seg, start.get('after'), 'hidden', folder, chain, 0, expected=expected,
+                     blocks=blocks_of(start))
     proof = dict(variant=seg.attempt, seconds=round(time.time() - t0, 1), reason=res['reason'])
     if (folder / 'input.log').exists():
         proof.update(same_inputs(t, folder))
@@ -672,7 +689,8 @@ def replay_events(take: Path) -> Path:
     out.mkdir(parents=True)
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
     card = take / 'card_start.ps2'
-    with GuidedSession(Path(start['state_abs']), out, card if card.exists() else None, 'replay', events=True) as s:
+    with GuidedSession(Path(start['state_abs']), out, card if card.exists() else None, 'replay', events=True,
+                       blocks=blocks_of(start)) as s:
         c = s._client
         c.call('input_timeline', entries=timeline(rop.records(take), start['vsync']), index='vsync', mode='replace')
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
@@ -746,7 +764,7 @@ def show(args) -> int:
         # the recorded pad runs continuously under the emulator's own limiter: normal
         # speed and unbroken sound (no per-tick halts, unlike a live take)
         with GuidedSession(Path(start['state_abs']), scratch, scratch / 'card_start.ps2', 'visible',
-                           limiter=True) as s:
+                           limiter=True, blocks=blocks_of(start)) as s:
             s._client.call('input_timeline', entries=timeline(rop.records(t), start['vsync']), index='vsync',
                            mode='replace')
             s._client.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']},
@@ -827,8 +845,8 @@ def scout(args) -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parent / 'guided_run'))
     threats = importlib.import_module('threats')
     scouts = importlib.import_module('scouts')
-    res: dict = dict(script=args.script, state=str(state))
-    with GuidedSession(state, out, None, 'hidden') as s:
+    res: dict = dict(script=args.script, state=str(state), blocks=args.blocks)
+    with GuidedSession(state, out, None, 'hidden', blocks=args.blocks) as s:
         r = threats.GuidedRoute(s)
         r.begin()
         try:
@@ -928,6 +946,8 @@ def main() -> int:
     p.add_argument('--script', required=True)
     p.add_argument('--save', action='store_true', help='keep end.p2s for a later scout')
     p.add_argument('--arg', default='')
+    p.add_argument('--blocks', choices=('canonical', 'upstream'), default='canonical',
+                   help='the timing mode (default canonical; upstream only to reproduce a pre-0.4.0 take)')
     p.set_defaults(run=scout)
     sub.add_parser('selftest').set_defaults(run=selftest)
     args = ap.parse_args()
