@@ -3346,6 +3346,8 @@ behind the hinged door [3] (131.8, 123.5, 155.5). Door [48]'s bit 4: AREA06's 0x
 on the AREA06 load after flag 0x31 is set, so AREA16 must run [11]'s event and leave by sub 0's [7] (305, 175, 541) ->
 AREA06 entry 3 (sub 1's [0] gives sub 0 entry 1).
 
+**Result (lane GUIDED-40, 2026-11-17).** g61_area16_water kept: the dry run (`--tries 1`) reached its end, the take kept try 1, 2,788 ticks (0:46), replay exact at vsync 2788 (canonical blocks, shift -1), `verify` exact, no pad interference. End: AREA16 sub 0 (446, 200, 229.7), 55 / 44, charge 48, tags 13; chain 60 takes, its time starts 2:31:43.
+
 **Tool changes.** segments.py `a16_c33`, `g63_water`, `curtain_cut_xz`, `g63_corridor`, `S35A`, `s35a_area16_water`,
 PLAN row g61, OBJECTIVES; scouts.py `a16_state`, `g63_water` (a step list: go, push, face, melee, use, take, cut, kill,
 door, idle, fire), `g63_nodes`. No SCENES label (the freeze is about 500 ticks, under 12 s; check with
