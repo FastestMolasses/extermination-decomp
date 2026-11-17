@@ -2547,3 +2547,29 @@ killed him (45 -> 0).
 `A17_RING` / `A17_CLIMB1` / `A17_CLIMB2` / `A17_ARC` / `A17_RAMP`, `a17_walk`, `g46_skip`, `g46_ring` (beats `_g46_*`,
 untested). No segment, PLAN row or OBJECTIVES entry is registered yet. scouts.py: `G22_TO_HULL`, `g22_replane`,
 `g22_search`, `g22_beats`, `g22_menu`, `g22_g2jump`.
+
+## 32. Recording lane GUIDED-23 (2026-11-16): the ammunition fork-back kept (g43..g45), Roger
+
+Marks as section 3 (**C** code, **M** measured). The chain forked back to g42 (`fork g42_area18_area14`); the old
+g43_area14_area17 (70 / 46, shells 14, rifle 80) was deleted after its replacements were kept and verified.
+
+**Kept takes (all hidden, try 1, replay exact).**
+- `g43_area14_area18` (`s28c_area14_area18`, `_g45_plane`, 1,593 ticks): G45_WAIT 200, the hull line, the cabin
+  climb, the cargo ramp: AREA18 entry 0 at 45 / 46 (the one beast hit of 25, as section 31 measured).
+- `g44_area18_area14` (`s28d_area18_area14`, `_g45_deck`, `_g45_trench`, `_g42_exit`, 5,669 ticks): the refill
+  (rifle 80 -> 120), the trench box (shells 14 -> 20), one -10 at the bridging crate: AREA14 entry 1 on the cabin
+  floor at 35 / 46. Done check `s28d_done`: Gary's bomb, shells >= 20, reserve >= 120.
+- `g45_area14_area17` (`s29b_area14_area17`, `_g44_arrive`, `_g47_cabin`, `_g44_out`, `_g44_ride`, 1,825 ticks):
+  AREA17 entry 0 at **35 / 46, shells 20, napalm 4, rifle 120, recovery A 2**, Gary's bomb, tags 9 (1..6, 9, 12, 13).
+- Floors of the three new segments are 30 / 100 (orchestrator decision: no recovery item spent in these stretches;
+  heal at Roger instead); their guards are `{'rock'}` (S28) and `{'rock', 'melee'}` (S29: no rifle on the beasts).
+
+**S29 from the cabin (M, `scouts.g23_s29search`).** With no wait the beasts are at the hull corner when the player
+gets down (hit 25 at (696, 899), then 10 at (535, 1005): dead from 35). A wait of **150 ticks** in the cabin
+(`G47_CABIN_WAIT`; the beasts at (718, 967) and (612, 993) after it) gave no hit at all to AREA17. Only waits 0 and
+150 were tried (the search stops at the first clean one).
+
+**Recovery A g[2] (M, `scouts.g22_g2jump`, one run): skipped.** The climb, the box, the jump north worked, but the
+bugs on the south deck took -5 health and **+20 infection** (46 -> 66) for a +30 item; with the refill and the
+trench still ahead among the gathered bugs, the cost outweighs it (orchestrator decision 1). Health comes from
+AREA17 instead.

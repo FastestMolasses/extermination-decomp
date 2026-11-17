@@ -5638,3 +5638,44 @@ def g22_g2jump(r, res, args) -> None:
         res['err'] = str(exc)[:200]
         note('err')
     res['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at')) for e in r.monitor.events if e['kind'] in ('hit', 'infected')]
+
+
+def g23_s29search(r, res, args) -> None:
+    """GUIDED-23: from the AREA14 cabin floor (entry 1 after the AREA18 re-entry line), a fork checkpoint, then for
+    each wait (arg 'w,w,...'; default 0..800 by 100): idle the wait in the cabin, then _g44_out and _g44_ride; the
+    hits, the vitals, the beasts' places after the wait. Stops at the first hit-free try that reaches AREA17."""
+    import segments
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    segments.g44_arrive(r)
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g23', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    waits = [int(v) for v in (args.arg or ','.join(str(v) for v in range(0, 801, 100))).split(',')]
+    out = res.setdefault('waits', [])
+    for wait in waits:
+        cli.call('checkpoint_restore', name='g23', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        rec = dict(wait=wait)
+        r.set_pad(0)
+        r.idle(wait)
+        sn = mon.read()
+        rec['beasts'] = [[round(v) for v in p] for s, b, h, p in sn.actors
+                         if h > 0 and math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < 250]
+        try:
+            segments.g44_out(r)
+            if r.rows[-1].get('hp', 1) <= 0:
+                raise RuntimeError('dead')
+            segments.g44_ride(r)
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:120]
+        rec['end'] = _g19_vit(r, 'end')
+        rec['area'] = r.rows[-1]['area4']
+        rec['ticks'] = len(r.rows) - n0
+        rec['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at')) for e in mon.events[n_ev:] if e['kind'] in ('hit', 'infected')]
+        out.append(rec)
+        if not rec['bad'] and 'err' not in rec and rec['area'][:2] == '11':
+            break

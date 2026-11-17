@@ -4780,6 +4780,17 @@ def g45_trench(r):
 EXTRA_BEATS.update({'_g45_plane': lambda r: g45_plane(r), '_g45_hold': lambda r: g45_hold(r),
                     '_g45_deck': lambda r: g45_deck(r), '_g45_trench': lambda r: g45_trench(r),
                     '_g45_south': lambda r: g45_south(r), '_g45_north': lambda r: g45_north(r)})
+S28D = ('_g45_deck', '_g45_trench', '_g42_exit')
+
+
+def s28d_done(seg, r, s):
+    """AREA14 entry 1 with Gary's bomb, shells >= 20 (g[4] taken) and the rifle reserve >= 120 (the refill)."""
+    import struct
+    row = r.rows[-1]
+    sh, res = shells(r), struct.unpack_from('<h', r.s.read(0x810CB4, 4))[0]
+    ok = row['area'][:2] == '0e' and rc.in_control(row) and c64(r, 0x28) != 0 and sh >= 20 and res >= 120
+    return ok, (f'AREA14 entry 1: shells {sh}, rifle reserve {res}' if ok else
+                f'not done (shells {sh}, reserve {res}): ' + rc.summary(row))
 
 
 # ---- S29: AREA14 entry 1 -> [6] -> AREA17 (GUIDED-20) ----
@@ -4843,6 +4854,19 @@ def g44_ride(r):
 EXTRA_BEATS.update({'_g44_arrive': lambda r: g44_arrive(r), '_g44_out': lambda r: g44_out(r),
                     '_g44_ride': lambda r: g44_ride(r)})
 S29 = ('_g44_arrive', '_g44_out', '_g44_ride')
+G47_CABIN_WAIT = 150   # GUIDED-23 scouts.g23_s29search from the cabin (re-entry line): wait 0 two hits (death at 35), 150 none
+
+
+def g47_cabin(r):
+    """The cabin floor after the AREA18 re-entry line ([4] does not play again): G47_CABIN_WAIT idle ticks while the
+    beasts move off the hull corner (they reach it at once otherwise)."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    r.set_pad(0)
+    r.idle(G47_CABIN_WAIT)
+
+
+EXTRA_BEATS['_g47_cabin'] = lambda r: g47_cabin(r)
+S29B = ('_g44_arrive', '_g47_cabin', '_g44_out', '_g44_ride')
 
 
 # ---- S30: AREA17, Roger (GUIDED-22, FULL_RUN_PLAN 29 / 30 / 31) ----
@@ -5140,6 +5164,10 @@ OBJECTIVES = {
     '_g42_drop': 'Drop into the trench, back through the hold and up the crates',
     '_g44_arrive': "Back at the power plant with Gary's bomb", '_g44_out': 'Out of the plane and back across the plateau',
     '_g44_ride': 'West along the top to the ride down to the reactor',
+    '_g45_plane': 'Wait for the beasts to move, then climb back into the plane',
+    '_g47_cabin': 'Wait in the cabin until the beasts move off',
+    '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
+    '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
 }
 
@@ -5380,6 +5408,24 @@ SEGMENTS = {
                                  'area14.emcl (the top floor west); G41_TO_HULL / AREA14_PLATEAU reversed',
                                  beats(S29, guard={'rock', 'melee', 'shoot'}), area_done('11', 'AREA17 entry 0'),
                                  floor=(50.0, 100.0)),
+    's29b_area14_area17': Segment('s29b_area14_area17', "S29 (2) AREA14 entry 1 after the re-entry line: G47_CABIN_WAIT "
+                                  "in the cabin, out past the hull corner, back across the plateau to the top, west to "
+                                  "[6]'s Use point: AREA17 entry 0",
+                                  'scouts.g23_s29search (the cabin wait); the S29 line (FULL_RUN_PLAN 28); FULL_RUN_PLAN 32',
+                                  beats(S29B, guard={'rock', 'melee'}), area_done('11', 'AREA17 entry 0'),
+                                  floor=(30.0, 100.0)),
+    's28c_area14_area18': Segment('s28c_area14_area18', "S28 (3) AREA14 outside the plane (the fork-back from g42): "
+                                  'G45_WAIT idle, the hull line, the cabin climb, the cargo ramp: AREA18 entry 0',
+                                  'scouts.g22_search (13 waits from g42: 200..300 one beast hit of 25); 00190F20 (C); '
+                                  'FULL_RUN_PLAN 31',
+                                  beats(('_g45_plane',), guard={'rock'}), area_done('12', 'AREA18 entry 0'),
+                                  floor=(30.0, 100.0)),
+    's28d_area18_area14': Segment('s28d_area18_area14', 'S28 (4) AREA18 again: the slide, the crate, the jump north, the '
+                                  'rifle refill 00159970 (80 -> 120), the trench box over shells g[4] (+6), the hold, the '
+                                  "bridging crate, the crates up the ramp: AREA14 entry 1 (the cabin floor)",
+                                  '00157CE0 / 00211970 (C: the refill); scouts.g22_beats / g22_menu (the order and the '
+                                  'menu, measured); FULL_RUN_PLAN 31',
+                                  beats(S28D, guard={'rock'}), s28d_done, floor=(30.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -5403,4 +5449,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g37_area14_spikes', 's27a_area14_spikes'), ('g38_area14_tag2', 's27b_area14_tag2'),
         ('g39_area14_face', 's27c_area14_face'), ('g40_area14_booster', 's28z_area14_booster'),
         ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14'),
-        ('g43_area14_area17', 's29_area14_area17')]
+        ('g43_area14_area18', 's28c_area14_area18'), ('g44_area18_area14', 's28d_area18_area14'),
+        ('g45_area14_area17', 's29b_area14_area17')]
