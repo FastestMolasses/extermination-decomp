@@ -4621,6 +4621,12 @@ tags 15, the player in control on the deck (84.5, 35, 221).** It is the straight
 lane runs `take g77_area21_phase1 --segment s39b_area21_phase1 --hidden --tries 2`, then `verify` (exact, canonical)
 and `timeline` (check that scene 0 is the 0x82B5E0 stretch and scene 1 the 0x82BEC0 one).
 
+**Recorded (GUIDED-55, 2026-11-17):** `g77_area21_phase1` kept on try 1 (the dry run's plan), 15,840 ticks (4:24); verify
+exact at vsync 15840 (canonical blocks, shift -1, 137 s); chain now 76 takes, 3:00:58. End: phase 2, counter 0x36 = 0x11,
+position (84.5, 35, 221) on the deck in control, health 65 / infection 42, charge 48, 15 tags and the knife, items
+unchanged from g76, ammo shells 4, napalm 4, grenades 0, missiles 0. Timeline: scene 0 "Dennis: father and son" (0:10),
+fight "Final battle: the creature, first form" 1:12, first form defeated 3:58, scene 1 the second-form change (4:01).
+
 ### 56.7 Phase 2 notes
 
 - After the scene the player stands on the deck at (84.5, 35, 221), not on the gun. Phase 2 (00151590, 2000) enters

@@ -32,18 +32,14 @@ the credits). Done in the port: the six areas' static exports, overlay state and
 code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run: chain at g76 (75 takes, ~2:56, every take verify-exact, canonical blocks), all 15
-dog tags and Roger's knife held; g76 ends in AREA21's west room at 100 / 0, the fight not started.
-Per-lane detail lives in FULL_RUN_PLAN (latest section 56); this line keeps only the current
-position, so REPLACE it, never append. Phase 1 is SOLVED but not yet recorded: segment
-s39b_area21_phase1 (trigger, tower, zip line, Gatling, scouts.g80_track: paced body hits under the
-25-in-25-frames knock-under, a knock-under before every leap's top so it cannot spray, full fire
-through the knock-back) rehearsed dry from g76's end: 15,840 ticks, phase 1 down, the phase-change
-scene played, end 65 / 42 on the deck in control, counter 0x36 = 0x11. Next: `take
-g77_area21_phase1 --segment s39b_area21_phase1 --hidden --tries 2`, verify, timeline; then phase 2
-(read 00151590 / 00152CC0 first; FULL_RUN_PLAN 56.7), phase 3, the ending, the credits, the clear
-save (endgame plan build/endgame_plan/plan.md). Kept scout states: build/guided_scout/s53_trig/,
-s53_mount/ (delete once g77 is kept). Timeline: `record_guided_run.py timeline gNN` / `chapters`.
+Guided run: chain at g77 (76 takes, ~3:01, every take verify-exact, canonical blocks), all 15
+dog tags and Roger's knife held; g77 (AREA21 phase 1: trigger, tower, zip line, Gatling, the first
+form shot down, the phase-change scene) ends on the deck in control at (84.5, 35, 221), 65 / 42,
+charge 48, counter 0x36 = 0x11, phase 2 spawned. Per-lane detail lives in FULL_RUN_PLAN (latest
+section 56); this paragraph keeps only the current position, so REPLACE it, never append. Next:
+phase 2 (read 00151590 / 00152CC0 first; FULL_RUN_PLAN 56.7), phase 3, the ending, the credits, the
+clear save (endgame plan build/endgame_plan/plan.md). Timeline: `record_guided_run.py timeline gNN` /
+`chapters`.
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,
