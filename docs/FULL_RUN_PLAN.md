@@ -313,7 +313,7 @@ callback 0x825C40 requests AREA17 entry 0. Played: g43_area14_area17 (section 28
 the boss group 0x8263C0 (00133E30 at (340.45, 220, 269)); the guide: grenade launcher, keep
 moving, shoot the cores. At its death 0x824280 (C: the effects 0x8000005C and the purple pool
 0x80000004, then group 0x826500) drops **Roger's knife, C64 0x2C**, at (340.0, 221.5, 269.0)
-(the catalog's line 0x2C is Roger's knife; the code drops it where the boss stood). **Dog tags 14 and 15** lie on the roof from the arrival (section 4). Then
+(the catalog's line 0x2C is Roger's knife; group 0x826500's record is a fixed point, the arena centre, not where the boss fell: section 29). **Dog tags 14 and 15** lie on the roof from the arrival (section 4). Then
 [33] / [34] (the Major's lift; 0x824700 takes C64 0x28, gives C64 0x2B, the guide's program disk,
 and CC3 0x19, and drops C64 0x18, the pulley harness, at (511.5, 220.3, 316.5)); the cable ride
 (0016BC40, BM: state 22, entered with C64 0x18 on a floor of attribute 0x20 under a cable of
@@ -534,7 +534,7 @@ later takes are deleted, the chain stays one line).
 | S20..S24 | as S18; AREA13 / AREA19 again | scouted lines only | 70 / 40 | fork back to CP19 |
 | S25..S26 AREA02 sub 2, AREA01, AREA00 sub 2 | 00147390 x2 (reach 200), pods, flames, tendrils; the Section A boss | the north side of the channel (a02c_00), the seal in the corner; boss per 3.3 | 100 / 0 before the boss | fork from S24's end; collect AREA00's grenade launcher first |
 | S27..S29 AREA14, AREA18 | beasts 00141D20 x2, sentry 0x823FC0, flames; 00147390 x2 and bugs in the plane | flamethrower on the beasts; cut the sentry's cable | 70 / 40 | fork from CP26 |
-| S30 Roger | 00133E30 | per 3.3; grenades | 50 / any after | fork from S29's end with more grenades (AREA14 g[0], AREA18 g[3]) |
+| S30 Roger | 00133E30 | section 29 (rifle from the far band, then shotgun knockdowns; no grenade launcher held) | 50 / any after | fork from S29's end with more grenades (AREA14 g[0], AREA18 g[3]) |
 | S31..S34 | respawned leapers, 00147390, flyers, pods; AREA16 leapers x5, 0012E3A0 x2 | the guide's "three Gunners" in storage: snipe from above | 70 / 40 | fork from the last area arrival |
 | S35 Origin | AREA21's three creatures | per 3.3; all missiles | any | fork from AREA21's arrival with more missiles (AREA20 g[0], AREA21 g[0], g[1]) |
 
@@ -569,7 +569,7 @@ Tags with two records (1, 4, 5) share one taken bit (the same puid in both subs)
 once. Taken tags stay in C64; nothing on the line uses them up (no 001C47E0 call names 0x2D..0x3B).
 The radar unit (C64 0x06, S13) helps find them (guide).
 
-**Roger's knife: C64 0x2C**, dropped by 0x824280 at Roger's place (S30). It is the flag the
+**Roger's knife: C64 0x2C**, dropped by 0x824280 at the arena centre (340.0, 221.5, 269.0) (S30; section 29). It is the flag the
 ending reads for the healing bonus (section 5).
 
 ## 5. The ending, the completion save and the second playthrough (code)
@@ -2245,3 +2245,166 @@ napalm 4, grenades 0, missiles 0; recovery A 2. AREA17's own recovery A g[5] and
 crates; waits for [4]'s script), OBJECTIVES for `_g42_drop` and the new `_g42_deck` line. scouts.py: `g20_deck`,
 `g20_exit`, `g20_paths` (beats, a walk, a fork checkpoint, variants of points). S29: `_g44_arrive`, `_g44_out`,
 `_g44_ride` (`G44_CABIN_OUT`, `G44_TO_TOP`, `G44_WEST`, `G44_USE`), S29 / `s29_area14_area17`, PLAN g43.
+
+## 29. S30 Roger: the plan from the code (lane ROGER-PLAN, 2026-11-16)
+
+Read only, no emulator: the boot C 00133E30..001373B0 (Roger and his missiles), 001B3C30 (the beam), AREA17's
+overlay C, the AREA17 report (`tools/area_overview.py`, build/s87/area17) and g43's end.json. Marks as section 3
+(**C** code, **M** measured, **L** lead). Roger's actor is D_008106C0 ([30] stores it when it spawns group
+0x8263C0); his control block is actor + 0x1F0 ("ctl"). Fields worth logging every tick: actor +0x34 HP, +0x36 the
+mailbox, +4 / +5 / +6 the states; ctl+0x34 the distance to the player, +0x50 the attack cooldown, +0x52 the hit
+immunity, +0x54 / +0x58 the knockdown sum and its window, +0x56, +0x5B the part bits, +0x5C the far flag.
+
+### 29.1 Roger's behaviour (C)
+
+- **The frame (00133E30).** ctl+0x34 = the horizontal distance to the player; actor +4: 0 init (00133FD0: HP 1000,
+  2000 after a clear; part bits ctl+0x5B = 0x1F; actor +0x5D = 0x81, so his x5 hull class is always armed),
+  1 the fight (00134090), 2 hurt or dying (00136140), 3 freed. ctl+0x50 / +0x52 / +0x56 / +0x58 / +0x5E count
+  down one a tick.
+- **The leash (001366E0).** Whenever Roger is more than 62 from the arena centre (340, 270) he is put back on the
+  circle of radius 60: he never leaves that disc.
+- **Near or far (00134090).** ctl+0x5C = 1 when **the player** is more than 94 (horizontal) from (340, 270). This
+  flag, not Roger's distance, picks the attack family: near means melee only, far means ranged only.
+- **States (+5); every attack ends in state 0:**
+  - 0 rest (00134300): clip 6 (15 times in 16) or clip 0, a roar (cue 0x84B) and, when far, a drawn ripple
+    (001E04E0, visual only); leaves at the clip's end, or at once while ctl+0x56 runs (300 after a knockdown).
+  - 1 idle (00134500), 60..187 ticks, then rest again. Near: walks at 0.4 toward the player (re-aimed every 0..15
+    ticks); when ctl+0x50 is 0: under 50 a coin picks the bite (5) or the charge (6), at 50 or more the charge.
+    Far: walks to the point 60 from the centre on the side **away from** the player; once within 45 degrees of it
+    and ctl+0x50 is 0, a 16-entry table (D_00245190) picks beams (2) 4 times in 16, a missile pair (3) 4 in 16,
+    missile volleys (4) 8 in 16.
+  - 2 beams (001348E0; needs part bit 1 or 2): clip 0x11, then clip 0x12 once or twice while he turns 1 degree a
+    tick toward the player's side; each live part fires every 11 ticks (the first after 0..7). 001B3C30 casts a
+    ray 200 long along the part (bone 43 for bit 1, bone 33 for bit 2): the player takes 15 (20 after a clear)
+    unless the world is hit first (cover works), and not inside the player's hit protection (0021BE40).
+  - 3 missile pair (00134DC0): clip 0x14 (cue 0x850 at frame 7), clip 0x15: at its event both launchers fire (bone
+    42 while part bit 4 lives; bone 38 always: bit 8 never breaks), cue 0x851, clip 0x16.
+  - 4 missile volleys (00134FF0): clip 0x17, then clips 0x18 / 0x19 up to 6 times (a coin each time), each firing
+    the pair at frame 35 / 39 (cue 0x851), then clip 0x1A; he turns 5 degrees a tick to face the player. Ranged
+    attacks leave a cooldown of 0..31 ticks.
+  - The missile (001370C0 / 001373B0): 2.2 units a tick; from tick 10 to 300 it turns at most 0.7 degrees a tick
+    toward **the player's position at launch** (not the live one); it bursts (effect 0x8000006B) on the world,
+    within 15 of that point after tick 20, or once 190 or more from the centre. Its damage is carried by the burst
+    (not read, L). M (section 28): a player standing at (156.5, 300), 186 from the centre, was hit every 300..400
+    ticks and died (70 -> 0) in about 2,700 ticks; the beams cannot reach there (Roger stood about 246 away), so
+    those were missiles on a target that never moved.
+  - 5 bite (001352E0): clip 7 (cue 0x84D at frame 30; turns 5 degrees a tick), clip 9 (cue 0x84E at frame 70; a
+    lunge at 0.5 between frames 62 and 20); a hull contact (001A7B80: his mask-0x10 records on the player's 0x20)
+    at frame 49 or below hits 25 (30). Hit: clip 0xB, done. Miss: clip 8 (follows at 0.5), clip 0xA (cue 0x84F)
+    and a second lunge, contact at frame 37 or below: 30 (35); clip 0xC.
+  - 6 charge (00135870): clip 0xD (turns 5 degrees a tick); within 50 it strikes at once, else clip 0xE runs at up
+    to 0.8 until within 50, 300 ticks, or the player goes far; the strike clip 0xF (cue 0x84E at frame 37, moves
+    at 0.5 above frame 21, contact at frame 30 or below: 30 (35)); clip 0x10. Melee leaves a cooldown of 60..91.
+  - 8 the intro (00135D00): the scripted walk; ctl+0x52 = 100 keeps hits off; it ends when D_00810805 reaches 4
+    (the intro's end or the skip).
+  Every attack writes health only (D_008104D4, the player's pending damage; the 25 / 30 bites set the player's
+  hit bit, not the latch type): **Roger adds no infection** (the missile burst unread, L).
+- **Hit intake (001368D0, every fight tick).** A pending mailbox is dropped while ctl+0x52 is not 0. Otherwise
+  amount = mailbox & 0xFFF, x5 with bit 0x8000; it is added to ctl+0x54 while the 25-tick window ctl+0x58 is open
+  (else it starts the sum), and HP -= amount. Part bits break when HP falls under 401 (0x10: from then an orange
+  wound glows at bone 15), 301 (bit 2: the bone-33 beam), 151 (bit 4: the bone-42 launcher), 51 (bit 1: the
+  bone-43 beam); each break sets 0x8000. **Knockdown** (state 2) when HP is 0, the sum reaches 25, or the mailbox
+  has 0x8000 or 0x2000; otherwise ctl+0x52 = 30 when it has 0x4000 or 0x1000 (the flame's 0x400A), else 0.
+- **The knockdown (00136240).** Clip 0x1B with 0x8000 (a slide backward, cue 0x856), else clip 0x1C (cue 0x854 /
+  0x855). The hurt path never reads the mailbox and clears it at the end: **hits during a knockdown are lost**. At
+  the clip's end ctl+0x52 = 120 (120 more ticks of nothing), ctl+0x56 = 300 and ctl+0x50 = 0, so he picks his
+  next attack at once. One knockdown is worth one hit; the clip lengths are not in the code (measure).
+- **Death.** HP 0 -> 00136490: D_00810805 = 8, [30] starts script 0x8270A0 (the camera circles for 380 frames),
+  clip 0x1D; the callback 0x824280 spawns group 0x826500: **the knife C64 0x2C at the fixed point (340.0, 221.5,
+  269.0)**, wherever he fell. Counter 0x2D then wakes [33] / [34].
+- **The cores.** 00136CB0 draws a green glow on each live part (bone 25 for bit 1, bone 3 for bit 2, bone 13 for
+  bit 4) and the orange wound at bone 15 under 401: the guide's "cores" (L). Where his x5 hull records are is model
+  data, not code: read them live (as section 22's g14_hullrecs, on D_008106C0).
+
+### 29.2 What we can deal (g43's inventory)
+
+g43 holds the shotgun unit (C64 0x01), the flamethrower (0x04), missile launcher B only (0x0D; A and C are
+missing), no grenade launcher (0x02 / 0x03), 4 magazines (C64 0x10); shells 14, napalm 4, grenades 0, missiles 0.
+"Charge 48" is the battery (devices, saves): no weapon draws on it.
+
+| Weapon | Per hit | x5 | Knocks down | Notes |
+|---|---|---|---|---|
+| SPR4 rifle | 5 | 25 | the 5th round inside 25 ticks, or any x5 round | reserve D_00810CB4 not logged; at most 120 (4 magazines x 30, 00157CE0's full test); full-auto 1 round per 6 ticks |
+| shotgun | 42 under 20, 35 under 50, 25 beyond (one pellet; the last pellet's value counts) | 210 / 175 / 125 | every landed shell | 14 shells |
+| flamethrower | 10 (0x400A) | - | never: each flame hit buys 30 ticks of immunity, longer than the window | at most 10 per 31 ticks; burn per napalm unit not read |
+| melee | 3 (15 measured on the storage creature) | - | - | needs bite range |
+| grenades, missiles | 20 | - | - | unusable: no launcher, no rounds |
+
+**Rates.** A shell is worth one knock cycle (clip + 120 ticks), so fire one only when ctl+0x52 is 0 (a shell into
+the immunity is wasted). The rifle is best in bursts of 4 (20) then a pause until the window closes (25 ticks after
+the 4th round): about 20 per 44 ticks, no knockdown. Keep the rifle off the x5 records: an x5 round is 25 and a
+whole knock cycle. The R1 lock aims at the node's centre (00183C40), not an x5 point on the Section A boss (§22).
+
+**Totals.** No x5 at all: shells 14 x 35 = 490 (588 under 20) + rifle at most 600 (about 510 at §22's 85 %) =
+1,000..1,190: enough only with the full reserve. Each x5 shell turns 35 into 175, so 175 N + 35 (14 - N) + rifle >=
+1,000 needs N >= 4 with no rifle and N >= 1 with 500 from the rifle. If the reserve is low and no x5 lands, the
+shortfall is 510 - 4.25 x reserve. **1,000 is reachable from g43**, with the rifle's reserve the number to read
+first.
+
+**Ammunition reachable.** AREA17 has none: its deferred items are g[0] recovery B (in a box), g[1] / g[2] tags 14
+/ 15, g[3] a document, g[4] an overlay object, g[5] recovery A; its 21 crates (00156620) list no item. Fork-backs:
+g42 (AREA18) has shells 0x11 g[4] (+6) at (433.8, 100.6, 199.9) by the trench line, 00159970 at (521.5, 153, 170)
+(probably the rifle refill up to magazines x 30, L) and recovery A g[2] at (445.3, 153.5, 227.2); g43's start
+(AREA14) is 60..110 from the napalm boxes (+1 each) at (687.6, 690, 1001.8) and (638.5, 683, 1037.1), by the
+beasts (§25). Grenades and missiles anywhere are useless without launchers.
+
+### 29.3 Survival
+
+Roger: bite 25 then 30, charge 30, beam 15 (30 / 35 / 35 / 20 after a clear), the missile burst unread (M: one hit
+per 300..400 ticks on a standing player). No infection (C) and no bugs in AREA17's roster, so infection stays 46.
+The four flames 001E3D90 that the fight spawns (group 0x826420) stand at (79.5..149.3, 220, 269.7..283.3), just
+west of the start: about -5 per 90 ticks in their band (M, AREA07); do not retreat west along z 270..285.
+
+Healing: recovery A is +30 (held 2); AREA17 adds recovery A g[5] at (572.2, 240.4, 258) and recovery B g[0] in a
+box (00219550: break it) at (432.9, 260, 99.3); recovery B is health only (amount not read). At g43 the budget is
+70 + 60 = 130: four 30-hits are survivable, the fifth kills. With g[5] and g[0]: 160 + B. Rule 3.1 (100 and three
+items) is met only after both AREA17 items and one recovery A used (100 with A, A, B). Heal from the status screen
+outside a hit reaction (§23: it failed during a knockdown).
+
+### 29.4 The map
+
+Distances from the centre (340, 270): the start 186 (west); the knife 1; **tag 14** (407, 220.1, 284) 68, at the
+edge of Roger's disc (62 plus his reach): after the kill; **tag 15** (495, 228.2, 215.6) 164 (east, far band);
+recovery A g[5] 232 (east, y 240, beside [36] / [40]); recovery B's box 194 (y 260: the raised floor along z
+80..150, crates 10..12, 19, 25, 27..29; a second raised floor runs along z 425..452); the Major [34] (534, 220,
+293) 195 and the harness drop (511.5, 220.3, 316.5) 178. The roof's floors and walls are unknown (no AREA17 EMCL;
+the grid copy needs the loaded area: `g18_grid` at the arrival).
+
+Before he engages: he attacks at once, but only from range while the player is more than 94 from the centre, and
+both healing items and tag 15 lie in that far band. A loop outside the 94 circle (passing x 340 at z under 176 or
+over 364) meets missiles only; keep 145 or more from the centre and the beams (200 from a part, Roger 60 beyond the
+centre on the far side) cannot reach. Whether that loop exists on the roof is the grid scout's question. During a
+knockdown: no (every item is 100 or more beyond the leash).
+
+### 29.5 Recommendation: fight from g43, no fork-back (provisional)
+
+The numbers work from g43: rifle plus 14 shells reach 1,000 with no x5 if the reserve is near 120, and four x5
+shells do it alone; the healing deficit is fixed inside AREA17 (two items in the far band, no melee there). A fork
+to g42 re-records S28 (2) (9,165 ticks, one good try after two lanes of scouting) for 6 shells and one recovery A.
+**Fork back only if** the reserve reads under about 60 and the x5 records prove unhittable, or the far band has no
+path to g[0] / g[5].
+
+1. **Scouts (fork checkpoints, nothing kept), at g43's end:** wait for the load; the intro skip (START, 001BA1F0 bit
+   1; play, saves about 3,650 ticks) against the full intro (both end at (156.5, 220, 300)); read D_00810CB4 /
+   D_00810C62; copy the grid and map the ring outside 94 / 145 and the ways up to y 240 / 260; read Roger's hull
+   chain for the mask-0x80 records; measure clips 0x1B / 0x1C, one missile burst and one beam.
+2. **Opening:** keep moving across each missile's line after cue 0x851 (they fly to where the player was); hold
+   145..190 from the centre (out of the beams, inside the rifle's 260: Roger stands 205..250 away).
+3. **Heal up first:** along the far band, tag 15, recovery A g[5], recovery B's box g[0]; one recovery A at once
+   (100, holding A, A, B).
+4. **Rifle, far:** R1 lock, bursts of 4 then 25 or more ticks off, a step between bursts; until the reserve ends
+   or HP is about 490 or less. The breaks at 400 / 300 / 150 / 50 knock him down by themselves. Heal at 50
+   between volleys.
+5. **Shotgun, near:** step inside 94 of the centre; he walks in and, at ctl+0x50 = 0, winds up a bite (clip 7, cue
+   0x84D) or a charge (clip 0xD). One shell at 20..50 (inside 20 for 42 / 210) in the windup or the rest clip,
+   only with ctl+0x52 = 0; it knocks him down; back off to 20..50 through the knockdown and its 120 ticks; the next
+   shell as ctl+0x52 reaches 0 (he attacks again at once). R2 at the x5 records if the hull read places them in
+   reach, else R1 for 35. Heal at 50 (at once at 35), right after a knockdown starts.
+6. **After the kill** (the 380-frame death script): the knife at (340, 269), tag 14 (407, 284), anything left of
+   tag 15 / g[5] / g[0], then [33]'s area and [34] (C64 0x28 taken, 0x2B given, the harness 0x18 at (511.5, 220.3,
+   316.5)), the cable ride, [38] -> AREA11 entry 3. Tags and knife do not gate [38]; they are lost after it.
+
+**Checkpoint searches** (checkpoint_save / restore, as g15_search; each decision must replay without them, as
+G36_PLAN): every shell's tick after ctl+0x52 reaches 0 (delays 0..16: x5 or not, landed or not); the side-step
+after each launch cue when far; the first heal; the step into the near zone (so his first pick is a windup, not a
+charge from 50+ already running).
