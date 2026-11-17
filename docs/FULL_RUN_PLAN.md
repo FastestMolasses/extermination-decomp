@@ -1,4 +1,4 @@
-# Full run plan: one continuous guided play, New Game to the ending and into the second playthrough
+# Full run plan: one continuous guided play, New Game to the end of the credits and the clear save
 
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
@@ -8,7 +8,7 @@ day): survivability (section 3), deletion of unused recordings, pauses and hidde
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
 needs, the code facts behind each gate, where our captures already walked it, the 15 dog tags
-and the knife, the completion save and the second playthrough, and how the scripted run is
+and the knife, the completion save (the run ends when the credits finish), and how the scripted run is
 recorded so that it plays in the port exactly like the user's own takes.
 
 In-game text is described, never quoted (the area names below are paraphrases of the title
@@ -38,8 +38,9 @@ DECODED" section 5).
    exception to the hidden-only launch rule granted by the user for this run, as
    `record_original_play.py` documents for the user's own takes. Only the exactness check (the
    hidden replay of each take) stays hidden and fast.
-5. **Every dog tag and Roger's knife**, then the ending, the completion save on the run's own
-   card, and on into the second playthrough far enough to show the bonus items (section 5).
+5. **Every dog tag and Roger's knife**, then the ending and the completion save on the run's own
+   card; the run ends when the credits finish (user, 2026-11-16: no New Game+ stretch; the final
+   take's card, its card_end.ps2 with the clear save, is the user's NG+ test save: never delete it).
 6. **Deaths are not part of the kept run.** A death, a missed jump or a soft lock is a failed
    try of that segment; the segment is retried from the previous take's end state (section
    8.4), or the chain forks from an earlier kept take (section 3.6). The continuous chain only
@@ -358,11 +359,12 @@ the doors [27] / [33] (0x826E60) and [30] (0x826BB0, which writes the lock bytes
 0x826310 (counter 0x35, D_00810856); [53] (0x827040) after flag 0x36's event plays script
 0x82CBD0 (flag 0x37) and stores D_008106B8 = 1. Unplayed: code. CP35 the ending starts.
 
-### Part D: the ending, the completion save, the second playthrough (S36)
+### Part D: the ending and the completion save (S36)
 
 **S36** follows section 5: the end task, the ending pictures (skippable), the save screen on the
-run's own card, then on into the second playthrough to first control and the status screen's
-ITEM page. Unplayed: code (section 5 says which parts were read).
+run's own card; the chain ends when the credits finish (no New Game+ stretch, user 2026-11-16; the
+final take's card_end.ps2 keeps the clear save for the user's own NG+ test). Unplayed: code
+(section 5 says which parts were read).
 
 ## 3. Survivability
 
@@ -607,7 +609,7 @@ D_008106B8 = 1; **who sets 0x70003B93 for the ending was not read.**
 - **State 6**: the task ends (+9 = 4, 001ADF00). What runs next (presumably the new game's
   AREA11 start) was not read: the recording shows it.
 
-**What the run does (S36):** let the ending play (do not skip the pictures in the kept take, so
+**What the run does (S36; scope cut 2026-11-16, user: end when the credits finish, keep the clear save on the final take's card, do not record New Game+; the second-playthrough steps below are kept as reference only):** let the ending play (do not skip the pictures in the kept take, so
 the user sees them; a skip is one Start press if time matters), save to the run's own card (its first
 free slot) when asked, then keep playing: through the second playthrough's opening to first control,
 open the status screen's ITEM page and hold it long enough to show the magazines, the healing
