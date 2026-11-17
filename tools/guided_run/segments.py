@@ -6675,6 +6675,30 @@ EXTRA_BEATS.update({'_g71_ramp': lambda r: g71_ramp(r), '_g71_roof': lambda r: g
                     '_g71_catwalk': lambda r: g71_catwalk(r), '_g71_door4': lambda r: g71_door4(r)})
 S36A = ('_g71_ramp', '_g71_roof', '_g71_catwalk', '_g71_door4')
 
+
+# -- S36 (2) (GUIDED-46, FULL_RUN_PLAN 48): AREA01 sub 1 entry 7 -> AREA22 -> AREA04 sub 1 entry 1 ----------------------
+# S09's beats a01v_00..02 and a22b_00 play unchanged on these loads (scout s36_probe2 from g68's end); door [6] gives
+# AREA04 sub 1 entry 1 (545.5, 54.9, 384.9) now, so the beat's sub-0 check is the only change.
+
+def g72_door6(r):
+    """a22b_01_door6 (north along AREA22's north arm, door [6] from (339.7, 505) facing +z) ending in AREA04 sub 1
+    entry 1 (S09 checked sub 0)."""
+    rc.use_a22b_sampler(r)
+    rc.next_long_frames(r)
+    how = rc.a04_go(r, [(334, 415), (341, 435), (341, 470), (338, 498)], limit=400)
+    if how != 'ok':
+        raise RuntimeError('door [6] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a06_use(r, 339.7, 505.0, 0.0, rc.a04_program)
+    r.until(lambda row: row['area4'][:2] == '04', 2500)
+    rc.next_control_kept(r, 12000, 60)
+    rc.settle(r, 30)
+    if r.rows[-1]['area4'][:4] != '0401':
+        raise RuntimeError('not at AREA04 sub 1: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g72_door6': lambda r: g72_door6(r)})
+S36B = ('a01v_00_catwalk_east', 'a01v_01_gap_jump', 'a01v_02_door18', 'a22b_00_to_door7', '_g72_door6')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6936,6 +6960,7 @@ OBJECTIVES = {
     '_g71_ramp': 'Climb out of the pit up the west ramp', '_g71_roof': 'Up the ladder, over the roof onto the catwalk',
     '_g71_catwalk': 'Take the vaccine, jump from the catwalk to the east floor',
     '_g71_door4': 'Through the door back to Section B',
+    '_g72_door6': 'North through the corridor to door 6 and the storage',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7348,6 +7373,12 @@ SEGMENTS = {
                                   'scouts.g71_steps (s36_a..); FULL_RUN_PLAN 48',
                                   beats(S36A, guard={'rock', 'heal'}), area_done('01', 'AREA01 entry 7'),
                                   floor=(50.0, 50.0)),
+    's36b_area01_area04': Segment('s36b_area01_area04', 'S36 (2) AREA01 sub 1 entry 7: S09\'s catwalk east, the gap '
+                                  'jump, door [18], AREA22 to door [7] and door [6]: AREA04 sub 1 entry 1',
+                                  "S09's beats (a01v_00..02, a22b_00..01; SEVENTH / EIGHTH_LEVEL_ROUTE.md); scout "
+                                  's36_probe2 from g68; FULL_RUN_PLAN 48',
+                                  beats(S36B, guard={'rock', 'heal'}), sub_done('0401', 'AREA04 sub 1 entry 1'),
+                                  floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -7405,4 +7436,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g65_area16_vaccine', 's35e_area16_vaccine'),
         ('g66_area16_bed', 's35f_area16_bed'),
         ('g67_area16_out', 's35g_area16_out'),
-        ('g68_area06_area01', 's36a_area06_area01')]
+        ('g68_area06_area01', 's36a_area06_area01'),
+        ('g69_area01_area04', 's36b_area01_area04')]

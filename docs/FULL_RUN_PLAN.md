@@ -3806,3 +3806,81 @@ or bed before AREA20.
 **Tool changes.** segments.py `g69_strip`, `g69_slider2`, `g69_bedroom`, `A16_BED`, `g69_bed`, `S35F`, `g70_up`,
 `g70_launcher`, `g70_out`, `S35G`, segments `s35f_area16_bed`, `s35g_area16_out`, PLAN rows g66 / g67, OBJECTIVES;
 scouts.py `g69_big`, `g69_steps`; timeline.py SCENES ('g67_area16_out', 0).
+
+
+## 48. Lane GUIDED-46 (2026-11-17): S36 (1) out of the AREA06 pit (g68) and S36 (2) AREA01 -> AREA22 -> AREA04 sub 1 (g69) recorded
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g71_steps` (g69_steps plus `take`, `rjump`, `arcs`,
+`calm`), `g71_jumplog` (the catwalk jump with per-tick rows and the gunner / tendril nodes), `g61_run`; the live grid
+from g67's end (`g18_grid` + heightmap.py; scratch, deleted).
+
+**The way out of the pit (C: the live grid and AREA06's sub-1 placement table; M).**
+- The west ramp (x -300..-257, z -769..-751, 45 degrees) is surface 0x35 (a drive surface, class 0x40; the port's
+  SEVENTH_LEVEL_ROUTE.md calls it the slide into the pit) between 0x50 railings. Walked up against its drive from
+  (-256, -760) it reaches the west floor (y 60) in about 100 ticks, no hit, the arcs quiet on this line.
+- The room's south wall has an attribute-0x32 ladder (x -345..-338, z -681.4, y 60..85). Climbing with the stick held
+  ends in action 0x18 at y 69. The stick released, then a half stick north for about 10 ticks steps onto the roof (y 85,
+  railed at y 85..93). Holding the stick at 0x18 does not move the player, and a walk started straight from 0x18
+  reads as blocked.
+- The catwalk (attribute 0x03, y 100.4, x -300.5..-210.9, z -645.5..-625.2, 0x51 side walls up to x -179.9) starts just
+  east of the roof's railing: a ledge climb facing +x from (-305, -635) (rise 15.4) lands on it at (-298.5, 100.4).
+  It holds the MTS vaccine (0015AFA0 type 0x20, (-238.5, 100.8, -630.3)), taken from its west side facing +x, and a
+  striker (-278.5, 100.4, -635.3) that did not strike.
+- From its east end a running jump (Cross at x > -214) clears the east railing (x -179.4, top y 70): the player lands
+  at about x -172.4, y 60. Air steering does nothing; the side walls keep the line inside z -641.4..-628.
+- The landing's stun (action 0x0F) lasts about 45 ticks. Released, the player stays put. Held, the stick slides the
+  player on east about 14 units.
+- The gunner (0x147390) stands at (-169.8, 60, -657.6). A landing at z -641.7 (16 from it) drew its hold (action 0x3C)
+  about 67 ticks later in every try: -20 health, +40 infection (85 / 17 -> 65 / 57). The monitor's rock did not
+  shorten it. A landing at z -628 (29 away) draws nothing. What looked like a tendril lash in the first tries was this
+  hold: the breather pad (-168.25, -632), kind 3, sits beside the landing, but the jump never stays long enough to
+  open it.
+- Then east between the block (z -620) and the cable bundle, south at x -140 (30 from the gunner), door [4] from
+  (-115, -674.5) facing +x: AREA01 sub 1 entry 7 (-84.4, 60, -670.3).
+
+**AREA01 -> AREA22 -> AREA04 (M).** S09's beats a01v_00_catwalk_east, a01v_01_gap_jump, a01v_02_door18 and
+a22b_00_to_door7 play unchanged on these loads. a22b_01_door6 reaches door [6], but this load gives AREA04 **sub 1**
+entry 1, and that beat checks for sub 0. `_g72_door6` is the same walk with a sub-1 check. No hit; AREA04's bugs were
+not met (the arrival is on the upper level at y 54.9). AREA22's g[3..5] pickups are not on this line and were not
+tried.
+
+| Segment (take) | Beats | Result |
+|---|---|---|
+| `s36a_area06_area01` (`g68_area06_area01`) | `_g71_ramp`, `_g71_roof`, `_g71_catwalk`, `_g71_door4` | straight scout, dry run and take try 1: 3,169 ticks (0:52), replay exact at vsync 3169 (canonical blocks), `verify` exact; end AREA01 sub 1 entry 7 (-84.4, 60, -670.3), 85 / 17, charge 48, MTS vaccine 1, recovery B 1, tags 13, shells 4, napalm 4; no hit |
+| `s36b_area01_area04` (`g69_area01_area04`) | `a01v_00_catwalk_east`, `a01v_01_gap_jump`, `a01v_02_door18`, `a22b_00_to_door7`, `_g72_door6` | straight scout, dry run and take try 1: 3,545 ticks (0:59), replay exact at vsync 3545 (canonical blocks), `verify` exact; end AREA04 sub 1 entry 1 (545.5, 54.9, 384.9), 85 / 17, charge 48, MTS vaccine 1, recovery B 1, tags 13, shells 4, napalm 4; no hit |
+
+Chain 68 takes; g69 starts at 2:42:57. No scene of 12 s or more in either take (no SCENES label).
+
+**What failed and why (M).**
+- A walk started straight from the ladder's top (action 0x18) is blocked. Release the stick first, then a half stick
+  north.
+- The jump along z -640 (s36_d, s36_f..s36_i): the gunner's hold about 67 ticks after the landing. Running away
+  during the stun, or toward the south, does not help, because the hold's timing is fixed and south is toward the
+  gunner.
+- The first east-floor line south of the bundle passed 38.8 from the gunner and took its ranged hit (-15).
+- `run_jump` settles with the stick held through action 0x0D, which slides the landing east. The new beat releases
+  the stick at the landing.
+
+**AREA04 sub 1 at the arrival (M: g17_items).** Recovery A 0x1E (481.5, 15.3, 314.8), MTS vaccine 0x20 (504.4,
+15.2, 356.6) and magazines (479.1, 15.1, 372.8) lie on the lower floor (y 15); item 0x4A (557.7, 54.9, 299.1) lies on
+the upper level.
+
+**Next (S37, unscouted).** From AREA04 sub 1 entry 1 (545.5, 54.9, 384.9):
+1. South along the east balcony (g25 / `_g60_balcony`'s line, reversed where it applies) to the lift [57].
+2. The tag-11 loop. Section 38 has the facts:
+   - the lift [57] to AREA13;
+   - the south roof (a13d: the stair, the ladders, the running jump);
+   - door [20] and the hatch [63];
+   - the AREA19 platform's bugs (six 0x12A5D0);
+   - dog tag 11 at (1071.1, 190.2, 990.8);
+   - entry 10's ladder up;
+   - AREA13 back to the lift.
+3. Door [48] (D_00810845 bit 4 is set).
+4. AREA20: dog tag 8 before [32].
+
+Infection is 17, with a vaccine and recovery B held. Use the vaccine at the next bed. Re-plan before AREA20 if
+infection passes 60.
+
+**Tool changes.** segments.py: `G71_*`, `g71_ramp`, `g71_roof`, `g71_catwalk`, `g71_door4`, `S36A`, `g72_door6`,
+`S36B`, segments `s36a_area06_area01` and `s36b_area01_area04`, PLAN rows g68 / g69, OBJECTIVES. scouts.py: `g71_steps`,
+`g71_jumplog`.
