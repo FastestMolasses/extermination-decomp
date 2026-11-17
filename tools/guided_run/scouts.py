@@ -7320,3 +7320,89 @@ def g69_steps(r, res, args) -> None:
     res['end'] = where(r)
     row = r.rows[-1]
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'), shells=segments.shells(r))
+
+
+def g71_steps(r, res, args) -> None:
+    """GUIDED-46: g69_steps plus 'take:x,z,yaw' (segments.take_item, calm), 'rjump:tx,tz,axis,below,v' (segments.run_jump
+    toward (tx, tz): Cross once pos[axis] passes v; below 1 / 0), 'arcs' the arc spawner's phase (no ticks), 'calm:N'
+    (segments.arc_wait_calm with at least N calm frames left). Every other op goes to g69_steps."""
+    import segments
+    stop = (args.arg or '').startswith('!')
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in (args.arg or '').lstrip('!').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        n0 = len(r.rows)
+        try:
+            if op == 'take':
+                x, z, yaw = (float(t) for t in v.split(','))
+                out = segments.take_item(r, x, z, yaw, 'item')
+            elif op == 'rjump':
+                p = v.split(',')
+                with r.calm():
+                    segments.run_jump(r, float(p[0]), float(p[1]), p[2], p[3] == '1', float(p[4]))
+            elif op == 'arcs':
+                out = segments.arc_phase(r)
+            elif op == 'calm':
+                segments.arc_wait_calm(r, int(v or 0))
+                out = segments.arc_phase(r)
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g69_steps(r, sub, sub_args)
+                out = (sub.get('errs'), sub.get('log', [[None, None]])[0][1] if sub.get('log') else None)
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:240]))
+            log.append((st, 'ERR', where(r)))
+            if stop:
+                break
+            continue
+        log.append((st, out, [(row['f'], [round(x, 1) for x in row['pos']], row['m1F0'], round(row.get('hp', -1)),
+                               round(row.get('inf', -1))) for row in r.rows[n0::5]][:60], where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'), shells=segments.shells(r))
+
+
+def g71_jumplog(r, res, args) -> None:
+    """GUIDED-46: from the catwalk (s36_e): the vaccine, the run-up at z arg[0], the running jump east, then the stick
+    toward (arg[1], arg[2]) for arg[3] ticks; every tick after the jump starts: (f, pos, action, hp, inf) and the
+    0x1546C0 / 0x15A2C0 nodes within 30 (+4 / +5 bytes) every 5 ticks."""
+    import segments
+    z, tx, tz, n = (float(v) for v in (args.arg or '-640,-173,-662,80').split(','))
+    rc.use_sixteenth_sampler(r)
+    segments.take_item(r, -242.5, -630.3, math.pi / 2, 'MTS vaccine')
+    log = res.setdefault('log', [])
+    with r.calm():
+        rc.a04_go(r, [(-236, z)], tol=1.0, limit=200)
+        for _ in range(120):
+            if r.rows[-1]['pos'][0] > -214.0:
+                break
+            r.stick_toward(-120.0, z - 4.0)
+            r.step(1)
+        r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+        r.step(2)
+        r.set_pad(0, r.pad_state[1], r.pad_state[2])
+        n0 = len(r.rows)
+        r.until(lambda row: row['m1F0'] not in (0x0C,) and len(r.rows) > n0 + 8, 240, 0,
+                r.pad_state[1], r.pad_state[2])
+        r.set_pad(0)
+        r.until(lambda row: row['m1F0'] not in (0x0D, 0x0F), 120)
+        for k in range(int(n)):
+            r.stick_toward(tx, tz)
+            r.step(1)
+            if k % 5 == 0:
+                p = r.rows[-1]['pos']
+                log.append(('nodes', r.rows[-1]['f'],
+                            [(b, q, s_[:12]) for _, b, q, s_ in g13_nodes_at(r, p[0], p[2], 80.0)
+                             if b in ('0x1546c0', '0x147390')]))
+        r.set_pad(0)
+        r.step(30)
+    for row in r.rows[n0:]:
+        log.append((row['f'], [round(x, 1) for x in row['pos']], row['m1F0'], round(row.get('hp', -1)),
+                    round(row.get('inf', -1))))
+    res['end'] = where(r)

@@ -6565,6 +6565,116 @@ EXTRA_BEATS.update({'_g70_up': lambda r: g70_up(r), '_g70_launcher': lambda r: g
                     '_g70_out': lambda r: g70_out(r)})
 S35G = ('_g70_up', '_g70_launcher', '_g70_out')
 
+
+# -- S36 (1) (GUIDED-46, FULL_RUN_PLAN 48): AREA06 sub 1 entry 3 (the pit) -> AREA01 entry 7 ---------------------------
+# The live grid (scouts.g18_grid at g67's end): the west ramp (x -300..-257, z -769..-751) is surface 0x35 (a drive
+# surface, class 0x40) with 0x50 railings on both sides and is walked up against its drive in about 100 ticks; the room
+# (x -350.5..-299.5, z -680.5..-619.5) has an attribute-0x32 ladder on its south wall (x -345..-338, z -681.4, y 60..85)
+# to its roof (y 85, railed at y 85..93); the catwalk (attribute 0x03, y 100.4, x -300.5..-210.9, z -645.5..-625.2)
+# starts just east of the roof's railing and is reached by a ledge climb facing +x; from its east end a running jump
+# clears the east railing (x -179.4, top y 70) onto the east floor (y 60). The MTS vaccine (0015AFA0 type 0x20) lies on
+# the catwalk at (-238.5, 100.8, -630.3); a striker 0x1C06E0 stands on it at (-278.5, 100.4, -635.3).
+G71_TO_LADDER = [(-240, -770), (-256, -760), (-275, -760), (-300, -760), (-312, -760), (-315, -740), (-320, -705),
+                 (-332, -692), (-341.8, -688)]
+G71_ROOF = [(-341.8, -668), (-330, -660), (-310, -660), (-305, -650), (-305, -635)]
+G71_RUN_Z = -628.0      # the jump's line: north, 29 from the gunner 0x147390 standing at (-169.8, 60, -657.6)
+
+
+def g71_ramp(r):
+    """The pit (-240, -788.5) west up the 0x35 ramp at z -760 to the west floor, then north-west past the generator pad
+    (-333.75, -713) to the foot of the room's ladder (-341.8, -688)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, G71_TO_LADDER, tol=1.0, limit=300)
+    if how != 'ok' or r.rows[-1]['pos'][1] < 59.0:
+        raise RuntimeError('the ladder foot not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+
+
+def g71_roof(r):
+    """The ladder (0x32) up facing +z from (-341.8, -685): the stick up to the top (action 0x18), released, then north
+    onto the roof, round the pipe column (x -323..-315) by z -660 to (-305, -635); a ledge climb facing +x over the
+    roof's railing onto the catwalk's west end (-298.5, 100.4, -631.7)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        rc.a13d_go(r, -341.8, -685.0, tol=0.4, limit=150)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, 0.0)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x15, 0x16, 0x17), tries=4)
+        r.set_pad(0, 0x7F, 0x00)
+        r.until(lambda row: row['m1F0'] == 0x18 or (row['m1F0'] in (0, 1) and row['pos'][1] > 80), 400, 0, 0x7F, 0x00)
+        r.set_pad(0)
+        r.step(5)
+        for _ in range(12):             # off the ladder's top (action 0x18): a half stick north, as a00_push
+            if r.rows[-1]['pos'][1] > 84.0 and r.rows[-1]['m1F0'] in (0, 1):
+                break
+            for _ in range(10):
+                r.stick_toward(-341.8, -660.0, 0.5)
+                r.step(1)
+        r.set_pad(0)
+        rc.a13_settle(r, 3)
+        how = rc.a04_go(r, G71_ROOF, tol=1.0, limit=300)
+        if how != 'ok' or r.rows[-1]['pos'][1] < 84.0:
+            raise RuntimeError('the roof not crossed (' + how + '): ' + rc.summary(r.rows[-1]))
+        climb_c(r, math.pi / 2, push=30)
+    if r.rows[-1]['pos'][1] < 100.0:
+        raise RuntimeError('not on the catwalk: ' + rc.summary(r.rows[-1]))
+
+
+def g71_catwalk(r):
+    """East along the catwalk past the striker, the MTS vaccine from its west side facing +x, then a running jump east
+    along z -640 from the catwalk's east end (x -210.9) over the railing onto the east floor."""
+    rc.use_sixteenth_sampler(r)
+    try:
+        take_item(r, -242.5, -630.3, math.pi / 2, 'MTS vaccine')
+    except Exception as exc:  # noqa: BLE001
+        r.monitor.log('a06_vaccine', result=str(exc)[:120])
+    with r.calm():
+        rc.a04_go(r, [(-236, G71_RUN_Z)], tol=1.0, limit=200)    # ends against the catwalk's south wall: fine
+        for _ in range(120):
+            if r.rows[-1]['pos'][0] > -214.0:
+                break
+            r.stick_toward(-120.0, G71_RUN_Z - 4.0)
+            r.step(1)
+        else:
+            raise RuntimeError('the jump edge not reached: ' + rc.summary(r.rows[-1]))
+        r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+        r.step(2)
+        r.set_pad(0, r.pad_state[1], r.pad_state[2])
+        r.until(lambda row: row['m1F0'] == 0x0C, 10, 0, r.pad_state[1], r.pad_state[2])
+        if r.rows[-1]['m1F0'] != 0x0C:
+            raise RuntimeError('no running jump: ' + rc.summary(r.rows[-1]))
+        r.until(lambda row: row['m1F0'] not in (0x0C, 0x0D, 0x0F), 240, 0, r.pad_state[1], r.pad_state[2])
+    p = r.rows[-1]['pos']
+    if p[0] < -179.0 or abs(p[1] - 60.0) > 1.0:
+        raise RuntimeError('not on the east floor: ' + rc.summary(r.rows[-1]))
+    # the landing's stun (action 0x0F, about 45 ticks) is waited out with the stick released (held, it slides the
+    # player on east); a landing at z -641.7 is 16 from the gunner and draws its hold (action 0x3C: -20 and +40
+    # infection, scouts s36_d..s36_i); at z -628 it is 29 away
+    r.set_pad(0)
+    r.until(lambda row: row['m1F0'] not in (0x0D, 0x0F), 120)
+
+
+def g71_door4(r):
+    """The east floor east between the block (z -620) and the cable bundle (x -158..-149, z -675..-639), south at x
+    -140 (30 from the gunner) to door [4] (001BC350 at (-109.8, 60,
+    -674.5)): Use from (-115, -674.5) facing +x: AREA01 entry 7."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(-150, -628), (-140, -640), (-138, -668), (-122, -676)], tol=1.0, limit=300)
+        if how != 'ok':
+            raise RuntimeError('door [4] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+        rc.l18_door(r, -115.0, -674.5, math.pi / 2, '01')
+    r.until(lambda row: row['area4'][:2] == '01' and rc.in_control(row), 6000)
+    rc.settle(r, 30)
+    if r.rows[-1]['area4'][:2] != '01':
+        raise RuntimeError('not in AREA01: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g71_ramp': lambda r: g71_ramp(r), '_g71_roof': lambda r: g71_roof(r),
+                    '_g71_catwalk': lambda r: g71_catwalk(r), '_g71_door4': lambda r: g71_door4(r)})
+S36A = ('_g71_ramp', '_g71_roof', '_g71_catwalk', '_g71_door4')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6823,6 +6933,9 @@ OBJECTIVES = {
     '_g70_up': 'Climb back to the entry corridor, keep clear of the column leaper, and slide back to the first wing',
     '_g70_launcher': 'Cut back through the curtains to the launcher room: the machine has let go of missile launcher C',
     '_g70_out': 'Head back past the pod and the broken ice to the exit for the AREA06 pit',
+    '_g71_ramp': 'Climb out of the pit up the west ramp', '_g71_roof': 'Up the ladder, over the roof onto the catwalk',
+    '_g71_catwalk': 'Take the vaccine, jump from the catwalk to the east floor',
+    '_g71_door4': 'Through the door back to Section B',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7227,6 +7340,14 @@ SEGMENTS = {
                                'g63_corridor / g64_west reversed; scouts.g69_steps (g70_a..c); FULL_RUN_PLAN 47',
                                beats(S35G, guard={'rock', 'heal'}), area_done('06', 'AREA06 entry 3 (the pit)'),
                                floor=(50.0, 50.0)),
+    's36a_area06_area01': Segment('s36a_area06_area01', 'S36 (1) AREA06 sub 1 entry 3 (the pit): the west ramp (surface '
+                                  '0x35) up to the west floor, the room\'s ladder to its roof, a ledge climb onto the '
+                                  'y-100 catwalk, the MTS vaccine, a running jump east over the railing, door [4]: '
+                                  'AREA01 entry 7',
+                                  'the live grid (scouts.g18_grid + heightmap.py at g67\'s end); placements.py AREA06 sub 1; '
+                                  'scouts.g71_steps (s36_a..); FULL_RUN_PLAN 48',
+                                  beats(S36A, guard={'rock', 'heal'}), area_done('01', 'AREA01 entry 7'),
+                                  floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -7283,4 +7404,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g64_area16_booth', 's35d_area16_booth'),
         ('g65_area16_vaccine', 's35e_area16_vaccine'),
         ('g66_area16_bed', 's35f_area16_bed'),
-        ('g67_area16_out', 's35g_area16_out')]
+        ('g67_area16_out', 's35g_area16_out'),
+        ('g68_area06_area01', 's36a_area06_area01')]
