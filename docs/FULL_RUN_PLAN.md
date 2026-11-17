@@ -302,7 +302,7 @@ inside the quad D_0024A4B0 ((754.1, 829.6), (767.6, 795.0), (809.8, 814.3), (791
 AREA18's g[1] is C64 0x28 (the guide: Gary's bomb) at (521.3, 153.1, 184.4); its recharger [21];
 back at x <= 285 to AREA14 entry 1, where [4] (0x823E30: flag 0x3F, CC3 0x18) plays. The guide:
 Gunners in the cargo hold, crates to break, a jump to the opposite ledge. Scouted (section 26): the slide, the crate,
-the jump north and the crates up the ramp work; the north deck (gunner [5] and three bugs) is open.
+the jump north and the crates up the ramp work; the north deck (gunner [5] and three bugs) is open. GUIDED-19 (section 27): the chain now enters AREA18 at 100 / 36 after AREA14's second booster A g[8] (g40_area14_booster, g41_area14_area18).
 
 **S29 AREA14 [6] -> AREA17.** [6] (0x825FD0 at (229.5, 680, 1202.8)) is usable only while C64
 0x28 is held; Use point (222.5, 680.1, 1185.1), r 7, h 20, yaw about -1.85; script 0x828120, its
@@ -2136,3 +2136,51 @@ documents for the status page, and S29 may leave AREA14 without them.
 `g42_climb`, `g42_cross`, `g42_jump` (G42_JUMP), `g42_dash`, `g42_back`, `g42_out`, `g42_exit`, `g42_deck`
 (G42_WAIT, G42_INF, G42_SEARCH), S28B / `s28b_area18_area14` / `s28b_done` and PLAN's g41_area18_area14 (not
 played: its north-deck beats are the open part), OBJECTIVES for every new beat.
+
+## 27. Recording lane GUIDED-19 (2026-11-16): AREA18's leads tried, forked back to g39, booster A g[8] kept
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g40_area14_booster | S28 (0): the ramp's two slides steered onto the ledge, booster A g[8] used at once, the valley, the crate and block climbs, the face again, back across the top | 8,385 | 1 | AREA14 top (471, 676, 1298) | 100 / 36 / 48 | booster A used; recovery A 1 |
+| g41_area14_area18 | S28 (1) again: the plateau, the box over g[6] (recovery A), a 200-tick wait (G41_WAIT, searched again: from this timeline 0 took two hits, 40 died, 80 / 120 were knocked down the ramp, 160 took hits, 200 none), the cabin climb, the cargo ramp | 2,519 | 4 (two replays differed under a host load of 22..30, one fell below the floor) | AREA18 entry 0 (294, 175, 199.5) | 100 / 36 / 48 | recovery A 2 |
+
+**AREA18's leads from the old g40 (100 / 66), six scouts (`scouts.g19_lead`: the slide, the hold wait 30, the climb,
+the jump north, the dash, one fork checkpoint at the item, then plans of steps).** The dash's Use at (513.4, 183.2)
+played action 0x3A (no take: bug [11] had woken on the way, the dash passes 9 units from its sleeping place, and it sat
+5 units off); a second Use took item 0x28 at 80 / 66. Every way back from there reached the latch: (1) the running jump
+west over the bulkhead (`G18_WJ` 13..15) stops at x 440: the player never clears it (100); (2) gunner [5] killed from
+the dead end by `a18_burst` (9 shells) while the three bugs sat at 5.0 units: +30 in the fight (96), then 100; (3) the
+shotgun hold (`a18_hold`, Square at bugs within 6..8) and the monitor's light melee (`mhold`, 38 swings) never took a
+bug's 15 health (the bugs at 5.0 units are out of both); (4) `g42_back` (the trench jump south) lands at z 222, west of
+it the deck's boxes block the walk at (455.7, 222): reached the south deck at 52 / 100. The cost from the item on is at
+least +34 (capped by the latch), so the orchestrator's rule (no line at or under 86) forked the chain back to g39.
+
+**The fork (`record_guided_run.py fork g39_area14_face`).** The old g40 (AREA18 entry 0 at 100 / 66) moved to
+`_tries/` and was deleted once its replacement (g40_area14_booster + g41_area14_area18) was kept and verified.
+
+**Booster A g[8]: the ramp read before scouting.** heightmap.py with `--below` (the highest floor hides the ramp under the
+plateau's canopy polygons) shows a ramp of slope polygons (ny 0.66: 001A4030 classes ny^2/(nx^2+nz^2) between 0.49 and
+3.0 as 0x1000, a slide) from the plateau's east side (560, 1046) south: a first slide to a flat landing (579..587, x
+550..568, z 1105..1156), a chute (x 532..548, z 1140..1160), and the second slide (x 508..580, z 1160..1240) down to the
+valley (y 422 -> 390). The booster's ledge (y 515, x 504..516, z 1192..1212, flat) meets the second slide at z 1192.
+The slide (action 0x30) keeps its x unless the stick steers it (measured about 0.5 unit of x per unit of z). Scouts
+(`scouts.g19_ramp`, fork checkpoints at the ramp's top): entering off the landing's south edge (x 551) or through the
+chute with the stick held behind ends at x 525..540 at z 1192 (the valley, no damage); entering the chute at its top
+(x <= 547) and steering due west at once (toward (380, 1150)) until z 1190 reaches x 519 at z 1191 and stops on the
+ledge at (518.2, 1206.6). Booster A taken from (507.5, 1208) and used: 100 / 66 -> 100 / 36. From the ledge the second
+slide continues to the valley, then k01_beat_item19's climbs (the crate 1791, the block 1453), the bench, g40_face's
+climb, and the top back to g[4]: the top floor near the climb-over is z <= 1228 west of x 460 (G40_TO_G4's (418, 1240)
+works only from the west; from the climb-over it walks off the edge: a scout fell 250 units and died).
+
+**Tool changes.** segments.py: `_g43_booster` (`G43_RAMP_TOP`, `G43_SLIDE`, `g43_steer`), `_g43_valley`, `_g43_bench`,
+`_g43_top` (`G43_TO_G4`), S28Z / `s28z_area14_booster` / `s28z_done`, PLAN g40..g42 renamed (g40_area14_booster,
+g41_area14_area18 = s28a, g42_area18_area14 = s28b). scouts.py: `g19_lead` (plans of steps from the item checkpoint:
+wjNN, burst, bholdN, mholdN, take, back, crate, exit), `g19_ramp` (steering variants with 'x<X' / 'z>Z' switches).
+
+**AREA18 from g41 (100 / 36): what the next lane does (S28 (2), `g42_area18_area14`).** Infection 36 leaves six bites
+before the latch; the measured cost past the item is at least +34. `_g42_deck` as written fails at the dash's Use
+(action 0x3A): take the item with a second Use (`scouts.g19_lead`'s `take` step), then leave at once (standing near the
+dead end costs a bite about every 100..370 ticks with three bugs at 5 units, and nothing tried killed them). Fix
+`g42_back`'s walk after the trench jump (it lands at z 222, the boxes 001551B0 at (416..444, 228) block x < 456:
+step north to z 213 first), and consider skipping gunner [5] (its burst costs about 9 shells and +30 while the bugs bite).
+Then the bridging crate from the south and `g42_exit`. Search the hold wait again from g41 (G42_SEARCH) before the take.

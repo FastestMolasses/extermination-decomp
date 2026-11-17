@@ -4040,7 +4040,7 @@ def g41_plateau(r):
 G41_TO_HULL = [(600, 990), (650, 985), (700, 975), (702, 930), (696, 900), (705, 880), (716, 868)]
 G41_HULL_YAW = math.atan2(0.88, 0.47)
 G41_CABIN = [(745, 860), (765, 840), (775, 825), (780, 815)]
-G41_WAIT = 40     # scouts.g17_s28 (G41_SEARCH (40, 10), g17_t22): 0 took a beast's 30 at the climb, 40 none
+G41_WAIT = 200    # scouts.g17_s28 from g40_area14_booster (GUIDED-19): 0 two hits, 40 died, 80 / 120 knocked down the ramp, 160 hits, 200 none (GUIDED-17 from the old g40 found 40)
 
 
 G41_SEARCH = None    # scouts set (step, count) to search the wait with fork checkpoints (the take never does)
@@ -4100,6 +4100,103 @@ def g41_plane(r):
 
 EXTRA_BEATS.update({'_g41_plateau': lambda r: g41_plateau(r), '_g41_plane': lambda r: g41_plane(r)})
 S28A = ('_g41_plateau', '_g41_plane')
+
+
+# ---- S28 (0): AREA14's second booster A before the plane (GUIDED-19, FULL_RUN_PLAN 27) ----
+# AREA18's north deck cost every scouted line +34 or more infection (66 -> the latch at 100), so the chain forks back
+# to g39 for booster A g[8] (502.2, 515.2, 1210.4). The EMCL (heightmap.py --below 675): east of the plateau a ramp of
+# slope polygons (ny 0.66: 001A4030's class 0x1000) runs south from (560, 1046) in two slides (action 0x30) with a flat
+# landing at 579..587 (x 550..568, z 1105..1156) between them; the second slide enters by a chute (x 532..548, z 1140..
+# 1160) and widens at z 1160; the booster's ledge (y 515, x 504..516, z 1192..1212) meets it at z 1192. The slide keeps
+# its x unless steered: scouts.g19_ramp found the line that enters the chute at its top (x <= 547) and steers due west
+# at once (toward (380, 1150)) until z 1190: the ledge at (518.2, 1206.6). Past the ledge the ramp ends in the valley
+# (y 422 -> 390), k01_beat_item19's crate and block climb up to the bench, and the face again (g40_face).
+G43_RAMP_TOP = [(470, 1240), (468, 1150), (492, 1122), (517, 1080), (530, 1048), (560, 1046)]
+G43_SLIDE = [(590, 1060, ''), (595, 1100, ''), (568, 1137, ''), (545, 1137, 'x<547'), (380, 1150, 'z>1190'),
+             (508, 1200, '')]
+
+
+def g43_steer(r, pts) -> None:
+    """The stick toward each point in turn (calm): within 3 units, or until its condition ('x<X' / 'z>Z') holds."""
+    with r.calm():
+        for tx, tz, cond in pts:
+            for _ in range(400):
+                r.stick_toward(tx, tz, 1.0)
+                row = r.step(1)
+                p = row['pos']
+                if cond[:2] == 'x<' and p[0] <= float(cond[2:]) or cond[:2] == 'z>' and p[2] >= float(cond[2:]):
+                    break
+                if not cond and math.hypot(p[0] - tx, p[2] - tz) < 3.0:
+                    break
+        r.set_pad(0)
+        r.step(30)
+
+
+def g43_booster(r):
+    """From g[4] (471.3, 677, 1295.5): north along the plateau to the ramp's top, the two slides steered onto the
+    ledge, booster A g[8] taken from (507.5, 1208) and used at once (unlatched: infection -30)."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, G43_RAMP_TOP, tol=2.5, limit=400)
+    g43_steer(r, G43_SLIDE)
+    p = r.rows[-1]['pos']
+    if not (513 < p[1] < 518 and 503 < p[0] < 520 and 1190 < p[2] < 1213):
+        raise RuntimeError('not on the ledge: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a19e_take(r, 502.2, 1210.4, (507.5, 1208.0))
+        settle_clips(r, 5, (0, 20))
+    if not c64(r, 0x21):
+        raise RuntimeError('booster A g[8] not held: ' + rc.summary(r.rows[-1]))
+    use_healing(r, 0x21, clips=(0, 20))
+
+
+G43_VALLEY = [(525, 1300), (528, 1340), (525, 1368)]
+G43_BENCH = [(470, 1378), (455, 1375), (430, 1374), (450, 1380), (458, 1366), (438, 1352), (432, 1328), (410, 1292)]
+
+
+def g43_valley(r):
+    """Off the ledge east onto the ramp, the slide to its foot (y 422), south to the valley (y 390), then
+    k01_beat_item19's climbs: the crate 1791 from the east, the block 1453 (the hang climb), the ramp 1002 onto the
+    bench, round it to the face's foot (410, 1292)."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    with r.calm():
+        for _ in range(600):
+            r.stick_toward(530.0, 1230.0, 1.0)
+            row = r.step(1)
+            if row['pos'][1] < 430 and rc.in_control(row) and row['m1F0'] != 0x30:
+                break
+        r.set_pad(0)
+        r.step(20)
+    if r.rows[-1]['pos'][1] > 430:
+        raise RuntimeError('the ramp not slid: ' + rc.summary(r.rows[-1]))
+    g43_bench(r)
+
+
+def g43_bench(r):
+    """The valley to the face's foot: the crate 1791 from the east, the block 1453, the ramp 1002, round the bench."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.sixteenth_run(r, G43_VALLEY + [(520, 1375.5), (506, 1375.5)], tol=2.0, limit=300)
+    rc.l19_climb(r, 504.2, 1375.2, -math.pi / 2)
+    rc.l19_climb(r, 490.6, 1375.7, -math.pi / 2)
+    rc.sixteenth_run(r, G43_BENCH, tol=2.0, limit=300)
+
+
+G43_TO_G4 = [(440, 1220), (468, 1222), (472, 1255), (472, 1290)]   # the top floor: z <= 1228 west of x 460 (heightmap --below 683)
+
+
+def g43_top(r):
+    """From the climb-over (409, 680, 1209) back east to g[4]'s stand (472, 1290), where g39 ended (S28 (1) starts
+    there)."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, G43_TO_G4, tol=2.5, limit=400)
+    rc.a13_settle(r, 3)
+
+
+EXTRA_BEATS.update({'_g43_booster': lambda r: g43_booster(r), '_g43_valley': lambda r: g43_valley(r),
+                    '_g43_bench': lambda r: g43_bench(r),
+                    '_g43_top': lambda r: g43_top(r)})
+S28Z = ('_g43_booster', '_g43_valley', '_g40_face', '_g43_top')
 S28B = ('_g42_slide', '_g42_deck', '_g42_exit')
 
 
@@ -4496,6 +4593,13 @@ def s22_done(seg, r, s):
     return ok, 'AREA19 sub 1 entry 4, dog tag 9, CC3 0x15' if ok else 'not done: ' + rc.summary(row)
 
 
+def s28z_done(seg, r, s):
+    row = r.rows[-1]
+    sn = r.monitor.read()
+    ok = row['area'][:2] == '0e' and rc.in_control(row) and row['pos'][1] > 670 and sn.inf <= 40
+    return ok, 'AREA14 top, booster A g[8] used' if ok else 'not done: ' + rc.summary(row)
+
+
 def s28b_done(seg, r, s):
     row = r.rows[-1]
     ok = row['area'][:2] == '0e' and rc.in_control(row) and c64(r, 0x28) != 0
@@ -4694,6 +4798,9 @@ OBJECTIVES = {
     '_g39_tag2': 'Take dog tag 2 at the foot of the ice wall',
     '_g40_face': 'Climb the ice wall', '_g40_booster': 'Use booster A, take recovery A',
     '_g41_plateau': 'Take recovery A from the box', '_g41_plane': 'Climb into the plane',
+    '_g43_booster': 'Slide down the ramp onto the ledge and use the second booster',
+    '_g43_valley': 'Slide to the valley and climb back to the bench',
+    '_g43_top': 'Walk back across the top toward the plateau',
     # S28 (2) AREA18
     '_g42_slide': 'Slide into the cargo hold: shoot the Gunner', '_g42_climb': 'Climb the crate onto the deck',
     '_g42_cross': 'Cross the hold on the crate', '_g42_jump': 'Jump to the opposite ledge',
@@ -4910,6 +5017,13 @@ SEGMENTS = {
                                 "top's west strip); scouted hidden (FULL_RUN_PLAN 25)",
                                 beats(S27C, guard={'rock', 'melee', 'shoot'}), done_item(0x1E, 'recovery A g[4]'),
                                 floor=(50.0, 100.0)),
+    's28z_area14_booster': Segment('s28z_area14_booster', "S28 (0) AREA14: the ramp's two slides steered onto the ledge, "
+                                   'booster A g[8] used at once (infection -30), the valley, the crate and block climbs, the '
+                                   'face again, back across the top to g[4]',
+                                   'the EMCL (heightmap.py --below: the ramp\'s slope polygons, 001A4030 class 0x1000); '
+                                   'scouts.g19_ramp (fork checkpoints: the steering), route_capture k01_beat_item19 (the '
+                                   'climbs), k01_face_climb; FULL_RUN_PLAN 27',
+                                   beats(S28Z, guard={'rock', 'melee', 'shoot'}), s28z_done, floor=(50.0, 100.0)),
     's28a_area14_area18': Segment('s28a_area14_area18', 'S28 (1) AREA14: recovery A g[6] in the box, round to the plane\'s '
                                   'west side, a ledge climb onto the cabin floor, down the cargo ramp into 00190F20\'s quad: '
                                   'AREA18 entry 0',
@@ -4946,5 +5060,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss'),
         ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14'),
         ('g37_area14_spikes', 's27a_area14_spikes'), ('g38_area14_tag2', 's27b_area14_tag2'),
-        ('g39_area14_face', 's27c_area14_face'), ('g40_area14_area18', 's28a_area14_area18'),
-        ('g41_area18_area14', 's28b_area18_area14')]
+        ('g39_area14_face', 's27c_area14_face'), ('g40_area14_booster', 's28z_area14_booster'),
+        ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14')]

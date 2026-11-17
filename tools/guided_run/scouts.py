@@ -4543,3 +4543,157 @@ def g18_upto(r, res, args) -> None:
     res['hp_inf'] = (sn.hp, sn.inf)
     res['end'] = where(r)
     res['actors'] = [a for a in sn.actors if a[2] > 0 and a[1] in (segments.BUG, segments.GUNNER)]
+
+
+def _g19_vit(r, tag: str) -> dict:
+    sn = r.monitor.read()
+    return dict(at=tag, hp=sn.hp, inf=sn.inf, pos=[round(v, 1) for v in sn.pos])
+
+
+def _g19_step(r, st: str) -> None:
+    import segments
+    if st.startswith('wj'):
+        sx, sz, yaw, tx, tz, px = G18_WJ[int(st[2:])]
+        rc.a04_go(r, [(sx, sz)], tol=1.2, limit=300)
+        p = r.rows[-1]['pos']
+        jump_dir(r, {}, 'j', p[0], p[2], yaw, lambda row: row['pos'][0] <= px, tx, tz)
+        if r.rows[-1]['pos'][0] > 436:
+            raise RuntimeError('bulkhead not crossed: ' + rc.summary(r.rows[-1]))
+    elif st == 'burst':
+        segments.a18_burst(r, keep=2)
+    elif st.startswith('idle'):
+        r.set_pad(0)
+        r.idle(int(st[4:]))
+    elif st == 'crate':                       # the bridging crate from the north (g42_out's second half)
+        rc.a04_go(r, [(420.0, 180.0), (404.0, 186.0)], tol=1.2, limit=300)
+        with r.calm():
+            rc.l19_climb(r, 404.0, 189.0, 0.0)
+            rc.a13_settle(r, 3)
+            rc.approach(r, 405.0, 204.5, tol=0.8, magnitude=0.4)
+        if r.rows[-1]['pos'][1] < 165:
+            raise RuntimeError('not on the bridging crate: ' + rc.summary(r.rows[-1]))
+    elif st == 'exit':
+        segments.g42_exit(r)
+    elif st.startswith('bhold'):              # shotgun bugs within N (default 6) on the player's level
+        segments.a18_hold(r, behs=(segments.BUG,), fire_d=float(st[5:] or 6), quiet=60, limit=500, keep=2)
+    elif st.startswith('mhold'):              # idle N ticks with the monitor's bug melee (and rocking) allowed
+        with r.guarded(allow={'rock', 'melee'}):
+            r.set_pad(0)
+            r.idle(int(st[5:] or 600))
+    elif st == 'back':
+        segments.g42_back(r)
+    elif st == 'take':
+        if not segments.c64(r, 0x28):
+            segments.take_item(r, 516.5, 182.5, math.atan2(521.3 - 516.5, 184.4 - 182.5), 'item 0x28 g[1]')
+        if not segments.c64(r, 0x28):
+            raise RuntimeError('item 0x28 not held: ' + rc.summary(r.rows[-1]))
+    else:
+        getattr(segments, st)(r)
+
+
+def g19_lead(r, res, args) -> None:
+    """GUIDED-19: from g40's end: the slide (gunner [6]), the hold wait (segments.G42_WAIT), the climb, the jump north,
+    the dash to item 0x28; one fork checkpoint there; then each plan (arg: plans ';', steps '+': wjNN (G18_WJ), burst,
+    idleN, crate, exit, or a segments function), with the vitals after every step."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    stages = res.setdefault('prefix', [])
+    segments.g42_slide(r)
+    stages.append(_g19_vit(r, 'slide'))
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    r.set_pad(0)
+    r.idle(segments.G42_WAIT)
+    for f in (segments.g42_climb, segments.g42_jump, segments.g42_dash):
+        try:
+            f(r)
+        except Exception as exc:  # noqa: BLE001
+            res['prefix_err'] = f'{f.__name__}: {str(exc)[:200]}'
+        stages.append(_g19_vit(r, f.__name__))
+        if 'prefix_err' in res:
+            break
+    sn = r.monitor.read()
+    res['actors'] = [a for a in sn.actors if a[2] > 0 and a[1] in (segments.BUG, segments.GUNNER)]
+    if 'prefix_err' in res and not res['prefix_err'].startswith('g42_dash'):
+        return
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g19', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    out = res.setdefault('plans', [])
+    for k, plan in enumerate((args.arg or 'wj14+crate+exit').split(';')):
+        if k:
+            cli.call('checkpoint_restore', name='g19', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        rec = dict(plan=plan, steps=[])
+        for st in plan.split('+'):
+            try:
+                _g19_step(r, st)
+            except Exception as exc:  # noqa: BLE001
+                rec['err'] = f'{st}: {str(exc)[:200]}'
+                rec['steps'].append(_g19_vit(r, st))
+                break
+            rec['steps'].append(_g19_vit(r, st))
+        rec['bad'] = [dict(k=e['kind'], t=e.get('tick')) for e in mon.events[n_ev:] if e['kind'] in ('hit', 'infected')]
+        out.append(rec)
+
+
+G19_RAMP_TOP = [(470, 1240), (468, 1150), (492, 1122), (517, 1080), (530, 1048), (560, 1046)]
+
+
+def g19_ramp(r, res, args) -> None:
+    """GUIDED-19: from g39's end (the top): north along the plateau to the ramp's top (560, 1046); one fork checkpoint;
+    then each variant (arg: variants ';', points 'x:z' ','): the stick toward each point in turn (3 units or 400 ticks),
+    the trace every 8 ticks; on the ledge (y 515, x 504..516, z 1192..1212) booster A g[8] (502.2, 515.2, 1210.4) is
+    taken from (507.5, 1208) and used."""
+    import segments
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, G19_RAMP_TOP, tol=2.5, limit=400)
+    res['top'] = _g19_vit(r, 'top')
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g19r', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    out = res.setdefault('variants', [])
+    for k, var in enumerate((args.arg or '590:1060,595:1100,570:1135,545:1160,512:1185,509:1200').split(';')):
+        if k:
+            cli.call('checkpoint_restore', name='g19r', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        rec = dict(var=var, trace=[])
+        try:
+            with r.calm():
+                for pt in var.split(','):
+                    pt, _, zmin = pt.partition('>')
+                    pt, _, xmax = pt.partition('<')
+                    tx, tz = (float(v) for v in pt.split(':'))
+                    for i in range(400):
+                        r.stick_toward(tx, tz, 1.0)
+                        row = r.step(1)
+                        if i % 8 == 0:
+                            rec['trace'].append([round(v, 1) for v in row['pos']] + [row['m1F0']])
+                        if zmin and row['pos'][2] >= float(zmin) or xmax and row['pos'][0] <= float(xmax):
+                            break
+                        if not zmin and not xmax and math.hypot(row['pos'][0] - tx, row['pos'][2] - tz) < 3.0:
+                            break
+                r.set_pad(0)
+                r.step(30)
+            rec['end'] = _g19_vit(r, 'end')
+            p = r.rows[-1]['pos']
+            if 513 < p[1] < 518 and 503 < p[0] < 517 and 1190 < p[2] < 1213:
+                with r.calm():
+                    rc.a19e_take(r, 502.2, 1210.4, (507.5, 1208.0))
+                    segments.settle_clips(r, 5, (0, 20))
+                rec['held'] = segments.c64(r, 0x21)
+                if rec['held']:
+                    segments.use_healing(r, 0x21, clips=(0, 20))
+                rec['after'] = _g19_vit(r, 'booster')
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:200]
+            rec['end'] = _g19_vit(r, 'err')
+        rec['trace'] = rec['trace'][::3]
+        out.append(rec)
