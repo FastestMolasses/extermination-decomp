@@ -169,3 +169,6 @@ measure or change something. Rules of thumb already learned:
   a replay whose start machine differs is a hard failure; results in docs/PIPELINE_PERF.md section 8.
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.
+- An Xcode update can uninstall the Metal Toolchain (the fork's shader build then fails in a fresh
+  build dir). Check `xcodebuild -showComponent MetalToolchain`; reinstall with
+  `xcodebuild -downloadComponent MetalToolchain` (~840 MB, ask the user first; done 2026-11-16).
