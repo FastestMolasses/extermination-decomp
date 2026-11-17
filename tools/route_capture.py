@@ -265,11 +265,14 @@ class Route:
     def set_pad(self, buttons: int = 0, lx: int = 0x7F, ly: int = 0x7F) -> None:
         state = (buttons, lx, ly)
         if state != self.pad_state:
-            self.pad_state = state
-            self.inputs.append({"f": self.frame_index, "buttons": buttons, "lx": lx, "ly": ly})
             if self.pad_fix is None:
+                # send first: a send that fails (TransportError) leaves the recorded pad as it was
                 self.s.pad(buttons, lx=lx, ly=ly)
+                self.pad_state = state
+                self.inputs.append({"f": self.frame_index, "buttons": buttons, "lx": lx, "ly": ly})
             else:
+                self.pad_state = state
+                self.inputs.append({"f": self.frame_index, "buttons": buttons, "lx": lx, "ly": ly})
                 self._send_corrected_pad()
 
     def _send_corrected_pad(self) -> None:

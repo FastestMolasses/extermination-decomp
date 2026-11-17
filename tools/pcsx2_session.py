@@ -73,6 +73,9 @@ LOOP_TOP = 0x001AAF28
 FORK_REPO = Path(os.environ.get("PCSX2_FORK_REPO", ROOT.parent / "pcsx2-fork"))
 FORK_APP = Path(os.environ.get("PCSX2_FORK_APP", FORK_REPO / "build-x64/pcsx2-qt/PCSX2.app"))
 FORK_PY = FORK_REPO / "extermination/python"
+if str(FORK_PY) not in sys.path:
+    sys.path.insert(0, str(FORK_PY))
+from pcsx2dbg.client import Client  # noqa: E402  (the fork's MIT client; GuardedClient below)
 FORK_STATES = REFERENCE / "fork-states"
 FORK_MANIFEST = FORK_STATES / "manifest.json"
 RUN_LOCK = ROOT / "build/.pcsx2.lock"
@@ -241,30 +244,76 @@ PAD = {
 }
 
 
+class TransportError(BaseException):
+    """A host or socket failure (timeout, reset, a reply that never came), never a game
+    condition.  A BaseException on purpose: a beat's `except TimeoutError`, `except
+    RuntimeError` or `except Exception` ("not reached", "try the next candidate") never
+    swallows it, so it ends the try (record_guided_run.record_try records it) instead of
+    being read as the game's answer.  GUIDED-19 saw replays differ at load average 22-30;
+    docs/PIPELINE_PERF.md section 8."""
+
+
 class DebugServer:
     def __init__(self, port: int = 21512):
         self.port = port
 
     def call(self, cmd: dict) -> dict:
-        with socket.create_connection(("127.0.0.1", self.port), timeout=5) as s:
-            s.sendall((json.dumps(cmd) + "\n").encode())
-            data = b""
-            while b"\n" not in data:
-                chunk = s.recv(65536)
-                if not chunk:
-                    raise EOFError("DebugServer closed the connection")
-                data += chunk
+        try:
+            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as s:
+                s.sendall((json.dumps(cmd) + "\n").encode())
+                data = b""
+                while b"\n" not in data:
+                    chunk = s.recv(65536)
+                    if not chunk:
+                        raise EOFError("DebugServer closed the connection")
+                    data += chunk
+        except (TimeoutError, OSError, EOFError) as e:
+            raise TransportError(f"DebugServer {cmd.get('cmd')}: {type(e).__name__}: {e}") from None
         response = json.loads(data.split(b"\n")[0])
         if not response.get("ok"):
             raise RuntimeError(response)
         return response
 
 
+# Commands that leave emulated memory as it is (everything else drops the prefetch cache).
+NO_MEMORY_EFFECT = frozenset({
+    "state", "hello", "hash_regions", "mem_read", "input_status", "gs_field", "state_save",
+    "checkpoint_save", "checkpoint_list", "probe_list", "read_registers", "pad_set", "pad_press",
+    "input_log", "table_add", "table_remove", "table_list", "set_tick_pc", "status"})
+
+
+class GuardedClient(Client):
+    """The DebugServer client with the driver's rules: a timeout or a dropped connection is
+    a TransportError (the late reply of a timed-out request is never read as the next
+    answer: the socket is closed, the next call reconnects), and `before(cmd)` runs first
+    (the session flushes a pending pad and drops its prefetch cache there)."""
+
+    def __init__(self, port: int, before=None):
+        super().__init__(port)
+        self.before = before
+
+    def request(self, obj, timeout=None):
+        if self.before is not None:
+            self.before(obj.get("cmd") if isinstance(obj, dict) else None)
+        try:
+            return super().request(obj, timeout)
+        except (TimeoutError, OSError, EOFError) as e:
+            self.close()
+            raise TransportError(f"DebugServer {obj.get('cmd')}: {type(e).__name__}: {e}") from None
+
+
 class Pine:
     def __init__(self, path: str | Path | None = None, timeout: float = 5.0):
-        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        self.s.settimeout(timeout)
-        self.s.connect(str(path or Path(os.environ["TMPDIR"]) / "pcsx2.sock"))
+        self.path = str(path or Path(os.environ["TMPDIR"]) / "pcsx2.sock")
+        self.timeout = timeout
+        self.s = None
+        self._open()
+
+    def _open(self) -> None:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(self.timeout)
+        s.connect(self.path)
+        self.s = s
 
     def _recv(self, n: int) -> bytes:
         b = b""
@@ -276,9 +325,22 @@ class Pine:
         return b
 
     def request(self, body: bytes) -> bytes:
-        self.s.sendall(struct.pack("<I", len(body) + 4) + body)
-        n = struct.unpack("<I", self._recv(4))[0]
-        data = self._recv(n - 4)
+        try:
+            self.s.sendall(struct.pack("<I", len(body) + 4) + body)
+            n = struct.unpack("<I", self._recv(4))[0]
+            data = self._recv(n - 4)
+        except (TimeoutError, OSError, EOFError) as e:
+            # The reply may still arrive: it must never be read as the next request's answer.
+            # A fresh socket (the late reply goes to the old one); this request fails.
+            try:
+                self.s.close()
+            except OSError:
+                pass
+            try:
+                self._open()
+            except OSError:
+                pass
+            raise TransportError(f"Pine {body[:5].hex()}: {type(e).__name__}: {e}") from None
         if data[0]:
             raise RuntimeError(f"Pine rejected {body[:5].hex()}")
         return data[1:]
@@ -295,6 +357,120 @@ class Pine:
 
     def save(self, slot: int) -> None:
         self.request(bytes((9, slot)))
+
+
+COUNTER_BODY = struct.pack("<BI", 2, 0x70003B64)    # FRAME_COUNTER: read at every stop
+
+
+class PrefetchPine(Pine):
+    """Pine whose repeated word-read requests are answered from the reads of the last
+    `step_ticks`.  The bodies requested between two steps (the sampler's, the monitor's:
+    the same bytes every tick) are read inside the next step at its stop, in the same
+    request; while the VM stays parked a request with an identical body is served from
+    that data.  Any other command drops the cache (GuardedClient `before`), so a hit is
+    always what a live read would return.  EXTERMINATION_READ_CHECK=1 reads live too and
+    raises on any difference (the proof of equivalence)."""
+
+    MAX_WORDS = 20000
+    GAP = int(os.environ.get("EXTERMINATION_PREFETCH_GAP", "256"))
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.cache: dict[bytes, bytes] = {}
+        self.seen: dict[bytes, None] = {}
+        self._plans: dict[tuple, tuple] = {}
+        self._key: tuple = ()
+        self.check = os.environ.get("EXTERMINATION_READ_CHECK") == "1"
+        # the counter always; the sampler's and monitor's bodies only with EXTERMINATION_PREFETCH=all
+        # (measured 2026-11-16: reading ~1000 scattered words in the step costs more than the 4 PINE
+        # round trips it saves; docs/PIPELINE_PERF.md section 8)
+        self.prefetch_all = os.environ.get("EXTERMINATION_PREFETCH", "counter") == "all"
+        self.hits = self.misses = 0
+
+    @staticmethod
+    def addrs(body: bytes) -> list[int] | None:
+        if len(body) % 5:
+            return None
+        out = []
+        for i in range(0, len(body), 5):
+            if body[i] != 2:
+                return None
+            out.append(struct.unpack_from("<I", body, i + 1)[0])
+        return out
+
+    def invalidate(self) -> None:
+        self.cache = {}
+
+    def request(self, body: bytes) -> bytes:
+        hit = self.cache.get(body)
+        if hit is not None:
+            self.hits += 1
+            if self.check:
+                live = super().request(body)
+                if live != hit:
+                    raise RuntimeError("prefetch cache differs from a live Pine read")
+        else:
+            self.misses += 1
+            hit = super().request(body)
+        if body == COUNTER_BODY or (self.prefetch_all and len(body) >= 40):
+            self.seen[body] = None
+            if len(self.seen) > 8:
+                self.seen.pop(next(iter(self.seen)))
+        return hit
+
+    def _compile(self, bodies: tuple):
+        """(runs, assembly) for a set of bodies, built once: runs = the (addr, len) reads, assembly
+        = per body the (run index, offset, length) slices that rebuild its answer."""
+        words: set[int] = set()
+        parsed = {}
+        for body in bodies:
+            a = self.addrs(body)
+            if a is not None:
+                parsed[body] = a
+                words.update(a)
+        if len(words) > self.MAX_WORDS:
+            return [], {}
+        runs: list[list[int]] = []
+        for a in sorted(words):
+            if runs and a - (runs[-1][0] + runs[-1][1]) <= self.GAP:     # read a small gap too: fewer, longer runs
+                runs[-1][1] = a + 4 - runs[-1][0]
+            else:
+                runs.append([a, 4])
+        starts = [r[0] for r in runs]
+        import bisect
+        assembly = {}
+        for body, a in parsed.items():
+            parts: list[list[int]] = []
+            for x in a:
+                ri = bisect.bisect_right(starts, x) - 1
+                off = x - runs[ri][0]
+                if parts and parts[-1][0] == ri and parts[-1][1] + parts[-1][2] == off:
+                    parts[-1][2] += 4
+                else:
+                    parts.append([ri, off, 4])
+            assembly[body] = [(ri, off, n) for ri, off, n in parts]
+        return [(a, n) for a, n in runs], assembly
+
+    def plan(self) -> list[tuple[int, int]]:
+        """The (addr, len) runs to read at the next stop: the bodies seen since the last step."""
+        key = tuple(self.seen) + (COUNTER_BODY,)
+        got = self._plans.get(key)
+        if got is None:
+            if len(self._plans) > 64:
+                self._plans.clear()
+            got = self._plans[key] = self._compile(key)
+        self._key = key
+        return got[0]
+
+    def fill(self, runs, data, all_mapped: bool) -> None:
+        """Make the stop's reads the cache for the bodies seen (then forget them)."""
+        key = self._key
+        self.seen = {}
+        self.cache = {}
+        if not all_mapped or not runs or len(data) != len(runs):
+            return
+        for body, parts in self._plans[key][1].items():
+            self.cache[body] = b"".join(data[ri][off:off + n] for ri, off, n in parts)
 
 
 class OriginalSession:
@@ -674,9 +850,10 @@ class ForkV1Debug(DebugServer):
     Every other command (set_breakpoint, evaluate, read_registers, pad_set,
     write_memory, ...) goes to the fork's v1 parser unchanged."""
 
-    def __init__(self, port: int, client, run_timeout: float = 3600.0):
+    def __init__(self, port: int, client, run_timeout: float = 3600.0, on_mutate=None):
         super().__init__(port)
         self.client = client
+        self.on_mutate = on_mutate       # called before a command that may change emulated memory
         self.run_timeout = run_timeout
         self.last_run_seq = None
         self._resume_cycle = None        # EE cycle when the last resume was issued
@@ -714,6 +891,8 @@ class ForkV1Debug(DebugServer):
         if name == "pause":
             self.client.call("halt")
             return {"ok": True}
+        if self.on_mutate is not None and name not in NO_MEMORY_EFFECT:
+            self.on_mutate(name)
         return super().call(cmd)
 
     def call_many(self, cmds: list[dict], chunk: int = 200) -> None:
@@ -769,7 +948,8 @@ class ForkSession(OriginalSession):
                  lock_wait: float = 3600.0, ready_timeout: float = 120.0,
                  lease_s: int = 1800, rtc: str = "2026-01-01 00:00:00", align: bool = True,
                  boundary_timeout: float | None = None, ini_overrides: dict | None = None,
-                 mtvu: bool | None = None, label: str | None = None, **_ignored):
+                 mtvu: bool | None = None, label: str | None = None, step_ticks: bool | None = None,
+                 **_ignored):
         """state None = a cold boot of the disc (fixed RTC `rtc`, so boots repeat).
         A state load starts paused ([UI] StartPaused), so nothing runs between
         the load and the first request.  align False = stay exactly on the loaded
@@ -778,6 +958,13 @@ class ForkSession(OriginalSession):
         tick at the loaded PC without executing).  Either way step(n) advances
         exactly n frames (see _resume_to_boundary)."""
         self.align = align
+        # step_ticks (DebugServer 0.3.0): the pad, the tick and the repeated reads in ONE request on
+        # the session's connection (docs/PIPELINE_PERF.md section 8).  False (or env
+        # EXTERMINATION_STEP_TICKS=0) = the earlier path: pad_set on a second connection,
+        # run {ticks: 1}, every read over PINE.
+        self.step_ticks = (os.environ.get("EXTERMINATION_STEP_TICKS", "1") != "0") if step_ticks is None else step_ticks
+        self._pending_pad: dict | None = None
+        self.pad_unconfirmed = 0
         self.ini_overrides = dict(ini_overrides or {})   # {section: {key: value}} for the scratch ini
         # VU1 on its own thread (None = the capture ini's vuThread, which is on).  With it on,
         # VU1 runs on host timing: GS memory at a loop top can differ between two runs whose
@@ -876,10 +1063,10 @@ class ForkSession(OriginalSession):
             cfg.port, cfg.pine_slot = LANE_PORT_BASE + lane, LANE_PINE_BASE + lane
         self._inst = self._fs.launch("orig", cfg)
         self.pid = self._inst.pid
-        self._client = c = self._inst.client()
+        self._client = c = self.make_client()
         c.wait_vm(self.ready_timeout)
         self.hello = c.call("hello").get("emulator", {})
-        self.debug = ForkV1Debug(self._inst.port, c)
+        self.debug = ForkV1Debug(self._inst.port, c, on_mutate=self._vm_mutated)
         self.load_state_info = c.call("state")
         c.call("halt")
         self.debug.call({"cmd": "pad_set", "clear": True})
@@ -888,7 +1075,7 @@ class ForkSession(OriginalSession):
         while True:
             try:
                 # 60 s: a fork read under heavy host load (a parallel build) took over 5 s once
-                self.pine = Pine(self._inst.pine_socket, timeout=60.0)
+                self.pine = self.make_pine()
                 break
             except OSError:
                 if time.monotonic() > deadline:
@@ -901,12 +1088,68 @@ class ForkSession(OriginalSession):
             self._run_tick()
         return self
 
+    # -- the driver's transport rules (docs/PIPELINE_PERF.md section 8) -------------------
+    def make_client(self) -> GuardedClient:
+        """The session's own DebugServer connection: a timeout or a drop is a TransportError."""
+        return GuardedClient(self._inst.port, before=self._before_command)
+
+    def make_pine(self) -> Pine:
+        """PINE for memory reads (60 s: a fork read under heavy host load took over 5 s once);
+        with step_ticks the repeated reads are prefetched at each stop."""
+        cls = PrefetchPine if self.step_ticks else Pine
+        return cls(self._inst.pine_socket, timeout=60.0)
+
+    def _vm_mutated(self, cmd: str | None = None) -> None:
+        if isinstance(self.pine, PrefetchPine):
+            self.pine.invalidate()
+
+    def _before_command(self, cmd: str | None) -> None:
+        """Before every command on the session's connection: a pad set since the last step goes
+        out before anything else runs the VM, and a command that may change memory drops the
+        prefetch cache."""
+        if cmd == "run":
+            self.flush_pad()
+        if cmd not in NO_MEMORY_EFFECT:
+            self._vm_mutated(cmd)
+
+    def pad(self, buttons: int | list[str] = 0, lx: int = 0x7F, ly: int = 0x7F,
+            rx: int = 0x7F, ry: int = 0x7F) -> None:
+        """With step_ticks the pad is held back and goes out inside the next step (the same
+        transaction: it reaches the controller at the step's first vsync, as a pad_set sent
+        while paused would).  Without it, the earlier pad_set."""
+        if isinstance(buttons, (list, tuple)):
+            buttons = sum(PAD[name] for name in buttons)
+        if self.step_ticks:
+            self._pending_pad = {"buttons": int(buttons), "lx": lx, "ly": ly, "rx": rx, "ry": ry}
+            return
+        super().pad(buttons, lx, ly, rx, ry)
+
+    def flush_pad(self) -> None:
+        """Send a held-back pad now (before a run that is not a step)."""
+        p = self._pending_pad
+        if p is not None and self._client is not None:
+            self._client.call("pad_set", **p)
+            self._pending_pad = None
+
     def _run_tick(self, timeout: float | None = None) -> dict:
         timeout = timeout or self.boundary_timeout
-        r = self._client.call("run", until={"ticks": 1}, timeout_s=timeout, timeout=timeout + 60)
+        if self.step_ticks:
+            pad = self._pending_pad
+            runs = self.pine.plan() if isinstance(self.pine, PrefetchPine) else []
+            r = self._client.step_ticks(1, pad=pad, reads=runs or None, timeout_s=timeout, read_format="base64")
+            if pad is not None:
+                self._pending_pad = None          # only a request that came back sent it
+                now = (r.get("pad") or {}).get("now") or {}
+                if now and (now.get("lx"), now.get("ly")) != (pad["lx"], pad["ly"]):
+                    self.pad_unconfirmed += 1
+            if isinstance(self.pine, PrefetchPine):
+                self.pine.fill(runs, r.get("data") or [], bool(r.get("reads_all_mapped", True)))
+        else:
+            r = self._client.call("run", until={"ticks": 1}, timeout_s=timeout, timeout=timeout + 60)
         stop = r.get("stop", {})
         if stop.get("reason") not in self.STOP_REASONS:
-            raise TimeoutError(f"frame boundary not reached: {stop}")
+            # the host's wall clock ran out (or something else paused the VM): not a game condition
+            raise TransportError(f"frame boundary not reached: {stop}")
         executed = stop.get("ee_cycle") != self._ee_cycle
         self._ee_cycle = stop.get("ee_cycle")
         stop["executed"] = executed
@@ -928,6 +1171,7 @@ class ForkSession(OriginalSession):
         return bool(self._client.call("state").get("paused"))
 
     def write(self, address: int, data: bytes) -> None:
+        self._vm_mutated("write_memory")
         self.debug.call({"cmd": "write_memory", "cpu": "ee", "address": hex(address),
                          "data": data.hex()})
 
@@ -965,8 +1209,9 @@ class ForkSession(OriginalSession):
             if self._client is not None:
                 try:
                     self.debug.call({"cmd": "pad_set", "clear": True})
-                except Exception:
+                except (Exception, TransportError):
                     pass
+                self._client.close()
             if self.pine is not None:
                 try:
                     self.pine.s.close()

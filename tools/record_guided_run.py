@@ -214,7 +214,7 @@ class GuidedSession(session.ForkSession):
         software renderer did not replay exact (GUIDED-2, 2026-11-16: the first moving
         tick differs in the low bits of the position, the pads equal), under Metal it does."""
         if self.mode == 'replay':
-            return 13
+            return int(os.environ.get('GUIDED_REPLAY_RENDERER', '13'))
         env = 'GUIDED_VISIBLE_RENDERER' if self.mode == 'visible' else 'GUIDED_HIDDEN_RENDERER'
         return int(os.environ.get(env, '17'))
 
@@ -237,15 +237,15 @@ class GuidedSession(session.ForkSession):
         finally:
             launcher._hide = hide
         self.pid = self._inst.pid
-        self._client = c = self._inst.client()
+        self._client = c = self.make_client()
         c.wait_vm(self.ready_timeout)
         self.hello = c.call('hello').get('emulator', {})
-        self.debug = session.ForkV1Debug(self._inst.port, c)
+        self.debug = session.ForkV1Debug(self._inst.port, c, on_mutate=self._vm_mutated)
         c.call('halt')
         deadline = time.monotonic() + self.ready_timeout
         while True:
             try:
-                self.pine = session.Pine(self._inst.pine_socket, timeout=60.0)
+                self.pine = self.make_pine()
                 break
             except OSError:
                 if time.monotonic() > deadline:
@@ -333,11 +333,19 @@ def replay(take: Path, shift: int = SHIFT) -> dict:
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
     rows = rop.records(take)
     card = take / 'card_start.ps2'
-    with GuidedSession(Path(start['state_abs']), take, card if card.exists() else None, 'replay') as s:
+    # GUIDED_REPLAY_EVENTS=1 arms the ev table as a take does (an experiment: docs/PIPELINE_PERF.md section 8)
+    with GuidedSession(Path(start['state_abs']), take, card if card.exists() else None, 'replay',
+                       events=os.environ.get('GUIDED_REPLAY_EVENTS') == '1') as s:
         c = s._client
         got0 = s.start_machine
         if {k: got0[k] for k in ('vsync', 'hashes')} != {k: start[k] for k in ('vsync', 'hashes')}:
-            print('the replay does not start from the take\'s machine', flush=True)
+            # a replay that does not start from the take's machine proves nothing: a hard failure
+            report = dict(exact=False, shift=shift, reason='start machine mismatch',
+                          take_start={k: start[k] for k in ('vsync', 'hashes')},
+                          replay_start={k: got0[k] for k in ('vsync', 'hashes')})
+            (take / 'verify.json').write_text(json.dumps(report, indent=1) + '\n')
+            print(f'{take.name}: replay FAILS: it does not start from the take\'s machine', flush=True)
+            return report
         c.call('input_timeline', entries=timeline(rows, start['vsync'], shift), index='vsync', mode='replace')
         t0 = time.time()
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
@@ -355,8 +363,11 @@ def replay(take: Path, shift: int = SHIFT) -> dict:
 
 def verify(take: Path, shift: int = SHIFT) -> bool:
     for attempt in range(REPLAY_TRIES):
-        if replay(take, shift)['exact']:
-            return True
+        try:
+            if replay(take, shift)['exact']:
+                return True
+        except session.TransportError as exc:      # a host failure: that attempt proves nothing, try again
+            print(f'{take.name}: replay transport failure: {exc}', flush=True)
         print(f'{take.name}: replay try {attempt + 2} of {REPLAY_TRIES}', flush=True)
     return False
 
@@ -447,6 +458,8 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
             result.update(reason='interrupted')
         except Diverged as exc:
             result.update(reason=f'diverged at {getattr(seg, "at", "?")}: {exc}'[:400], diverged=True)
+        except session.TransportError as exc:   # the host failed (timeout, a dropped socket), not the game
+            result.update(reason=f'at {getattr(seg, "at", "?")}: transport failure: {exc}'[:400], transport=True)
         except Exception as exc:  # noqa: BLE001  a failed try is a record, not a crash
             result.update(reason=f'at {getattr(seg, "at", "?")}: {type(exc).__name__}: {exc}'[:400])
         print('', flush=True)
@@ -467,8 +480,11 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
         shutil.copyfile(s.card_path(), folder / 'card_end.ps2')
         p = player(s)
         times = s.tick_times
+        xport = dict(step_ticks=s.step_ticks, pad_unconfirmed=s.pad_unconfirmed,
+                     pine_hits=getattr(s.pine, 'hits', None), pine_misses=getattr(s.pine, 'misses', None))
     end.update(seconds=round(time.time() - t_launch, 1), checkpoint=p, ok=result['ok'], reason=result['reason'])
     ticks = len(times)
+    end['transport'] = xport
     if ticks > 2:
         span = times[-1] - times[0]
         end['pacing'] = dict(ticks=ticks, ticks_per_s=round((ticks - 1) / span, 2) if span else None,
@@ -535,17 +551,17 @@ def take(args) -> int:
             res['ok'], rec['ok'], rec['reason'] = False, False, f'below the floor: {floor_why}'
         exact = verify(folder) if res['ok'] and not args.dry else False
         rec['exact'] = exact
-        chain['tries'].append(rec)
-        save_chain(chain)
-        if args.dry:
-            chain['tries'][-1]['reason'] = f'dry run (hidden, deleted): {rec["reason"]}'
+        if not args.dry:                   # a dry run leaves chain.json exactly as it was
+            chain['tries'].append(rec)
             save_chain(chain)
+        if args.dry:
             if (folder / 'timeline.json').exists():
                 for b in json.loads((folder / 'timeline.json').read_text())['beats']:
                     print(f'  {tl.clock(b["start_vsync"] / TICK_HZ):>7}  {b["objective"]} ({b["beat"]})')
             if args.compare_with and (folder / 'input.log').exists():
                 print(f'{name}: inputs against {args.compare_with}: '
                       f'{json.dumps(same_inputs(take_dir(args.compare_with), folder))}', flush=True)
+            print(f'{name}: pacing {json.dumps(res.get("pacing"))} transport {json.dumps((res.get("end") or {}).get("transport"))}', flush=True)
             remove_try(folder)
             if not any(tries_root.iterdir()):
                 tries_root.rmdir()

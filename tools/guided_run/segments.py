@@ -4079,11 +4079,10 @@ def g41_plane(r):
     ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
     n0 = len(r.rows)
     for k in range(count):
-        if k:
-            cli.call('checkpoint_restore', name='g41', timeout=60)
-            del r.rows[n0:]
-            sc.g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        cli.call('checkpoint_restore', name='g41', timeout=60)
+        del r.rows[n0:]
+        sc.g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
         n_ev = len(mon.events)
         err = None
         try:
@@ -4600,11 +4599,10 @@ def g42_deck(r):
     n0 = len(r.rows)
     best = None
     for k in range(count):
-        if k:
-            cli.call('checkpoint_restore', name='g42', timeout=60)
-            del r.rows[n0:]
-            sc.g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        cli.call('checkpoint_restore', name='g42', timeout=60)
+        del r.rows[n0:]
+        sc.g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
         n_ev = len(mon.events)
         sn0 = mon.read()
         err = None

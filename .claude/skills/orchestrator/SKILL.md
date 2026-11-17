@@ -164,5 +164,8 @@ measure or change something. Rules of thumb already learned:
 - Guided run: a wait found by a checkpoint search holds only for that timeline; after a fork-back re-run the search
   (GUIDED-19: the plane wait 40 died from the new g40, 200 was clean). A replay can differ under heavy host load;
   `take --tries 2` retried and kept (try 4).
+- Guided-run driver (DRIVER-FIX, 2026-11-16): host/socket timeouts are `pcsx2_session.TransportError` (a BaseException: no beat's
+  `except TimeoutError/Exception` reads it as "not reached"), the pad rides the `step_ticks` request, a dry run leaves chain.json untouched,
+  a replay whose start machine differs is a hard failure; results in docs/PIPELINE_PERF.md section 8.
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.

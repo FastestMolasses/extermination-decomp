@@ -309,7 +309,7 @@ remaining near-misses, 98-99.6%) 6 byte-identical + 2 improved, 339k tokens; wav
 easier residuals are used up: the rest are mostly register colouring and unit-order
 effects. Matching waves continue only when no porting work is waiting.
 
-## 8. Guided-run determinism under host load (review 2026-11-16, fix pending)
+## 8. Guided-run determinism under host load (review 2026-11-16; fixed by DRIVER-FIX, same day)
 
 Symptom: GUIDED-19 saw two replays of one scripted segment differ at load average 22-30, and
 a wait search's answer change after a fork-back (each retry costs a take). A read-only review
@@ -354,3 +354,34 @@ Upstream (v2.9.181, 144 commits): no merge now (no arm64 recompilers, savestate 
 would invalidate every state, VU timing fixes could shift replays). Upstream 82cac38b2 (MFC0
 Count writes 8 bytes) is irrelevant here: the game's code reads only COP0 Status ($12), never
 Count; not cherry-picked.
+
+**DRIVER-FIX result (2026-11-16): fixed, yes.** What changed (tools/pcsx2_session.py, route_capture.py,
+record_guided_run.py, guided_run/segments.py + scouts.py):
+
+- Transport timeouts are `TransportError`, a BaseException: no beat's `except TimeoutError / RuntimeError / Exception`
+  reads it as "not reached"; `record_try` records it as a failed try, `verify` retries the replay. `Pine.request`
+  closes and reopens its socket after a timeout (the late reply is never the next answer); `GuardedClient` does the
+  same for the DebugServer connection; the `run` stop reasons other than a stop (the host's wall clock) raise it too.
+- `Route.set_pad` records the pad only after `pad()` returned. A replay whose start machine differs is a hard failure
+  (`exact: false`, `reason: start machine mismatch`, both machines in verify.json). A `--dry` run no longer writes
+  chain.json (it used to append a try record; chain.json is byte-identical before and after the proof runs).
+- Wait searches restore before EVERY candidate (11 sites; the three restore-after-failure searches in scouts.py,
+  g16/g15 go and checkpoints, keep their shape).
+- `step_ticks` is the default tick (`EXTERMINATION_STEP_TICKS=0` = the earlier path): the pad is held in the session and
+  rides the step request (no second connection); the frame counter is read inside the step and served to the
+  `u32` before/after reads by `PrefetchPine` (any command that may change memory drops the cache). Reading the
+  sampler's and monitor's ~1000 scattered words in the step too (`EXTERMINATION_PREFETCH=all`) was SLOWER
+  (68-84 ticks/s vs 91): the server pays per read run, so only the counter is folded.
+
+Proof (g43 `g43_area14_area17`, `take --dry --tries 1 --compare-with`, from g42's end, host load average 25-100):
+input.log byte-identical (1450 records) in 2 idle runs (load 26), 2 runs under 10x `yes` (load 83 and 100,
+ticks/s halved to 38), and 8 more A/B runs; `pad.now` confirmed every pad (pad_unconfirmed 0); the prefetch cache
+equalled live PINE reads for all 5800 hits in a `EXTERMINATION_READ_CHECK=1` run. Verify on the new code:
+g01, g20, g41, g42, g43 all replay EXACT, and each replay's machine equals the one stored before.
+Speed (g43, interleaved A/B on a loaded host, load 21-25): 91.2 ticks/s (earlier path) -> 94.6 (step_ticks).
+Renderer / ev table (item 6): replaying g43 on renderer 13 and 17, with and without the ev table: four EXACT
+replays with the same ee_ram hash and EE cycle; a g43 take stepped tick by tick on 13 also gave the identical
+input.log. So neither changes a replay here; takes stay on 17 (GUIDED-2's low-bit difference was another beat) and
+nothing was made to match. Still suspect: GUIDED-2's renderer-13 take difference is not reproduced on this segment;
+the three restore-after-failure searches; a pad that lands one vsync off would still show only as equal logs.
+

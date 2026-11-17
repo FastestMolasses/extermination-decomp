@@ -3317,11 +3317,10 @@ def g15_battle(r, plan=None, search: bool = False, x: float = -103.0, z: float =
         out.setdefault('det', []).append((t0, det))
         found = 'S'
         for d in range(dmax + 1):
-            if d:
-                cli.call('checkpoint_restore', name='g15opp', timeout=60)
-                g15_refresh(r)
-                mload(ms)
-                st['t'] = t0
+            cli.call('checkpoint_restore', name='g15opp', timeout=60)
+            g15_refresh(r)
+            mload(ms)
+            st['t'] = t0
             for _ in range(d):
                 aim()
             e0 = g15_aim_err(r, node)
@@ -4243,11 +4242,10 @@ def g17_search(r, res, args) -> None:
     tries = res.setdefault('tries', [])
     for k in range(count):
         wait = k * step
-        if k:
-            cli.call('checkpoint_restore', name='g17s', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool, mon.events = ms[0], ms[1], dict(ms[2]), dict(ms[3]), list(ms[4])
+        cli.call('checkpoint_restore', name='g17s', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool, mon.events = ms[0], ms[1], dict(ms[2]), dict(ms[3]), list(ms[4])
         hp0 = mon.read().hp
         err = None
         class _Seg:
@@ -4378,10 +4376,9 @@ def g18_jumps(r, res, args) -> None:
     out = res.setdefault('jumps', [])
     first = True
     for i in idx:
-        if not first:
-            cli.call('checkpoint_restore', name='g18j', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
+        cli.call('checkpoint_restore', name='g18j', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
         first = False
         sx, sz, tx, tz, pz = G18_JUMPS[i]
         err = None
@@ -4482,10 +4479,9 @@ def g18_wjumps(r, res, args) -> None:
     idx = [int(v) for v in args.arg.split(',')] if args.arg else range(len(G18_WJ))
     out = res.setdefault('jumps', [])
     for k, i in enumerate(idx):
-        if k:
-            cli.call('checkpoint_restore', name='g18w', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
+        cli.call('checkpoint_restore', name='g18w', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
         sx, sz, yaw, tx, tz, px = G18_WJ[i]
         err = None
         try:
@@ -4621,11 +4617,10 @@ def g19_lead(r, res, args) -> None:
     n0 = len(r.rows)
     out = res.setdefault('plans', [])
     for k, plan in enumerate((args.arg or 'wj14+crate+exit').split(';')):
-        if k:
-            cli.call('checkpoint_restore', name='g19', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        cli.call('checkpoint_restore', name='g19', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
         n_ev = len(mon.events)
         rec = dict(plan=plan, steps=[])
         for st in plan.split('+'):
@@ -4659,11 +4654,10 @@ def g19_ramp(r, res, args) -> None:
     n0 = len(r.rows)
     out = res.setdefault('variants', [])
     for k, var in enumerate((args.arg or '590:1060,595:1100,570:1135,545:1160,512:1185,509:1200').split(';')):
-        if k:
-            cli.call('checkpoint_restore', name='g19r', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        cli.call('checkpoint_restore', name='g19r', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
         rec = dict(var=var, trace=[])
         try:
             with r.calm():
@@ -4716,11 +4710,10 @@ def g20_deck(r, res, args) -> None:
     out = res.setdefault('waits', [])
     waits = [int(v) for v in (args.arg or ','.join(str(v) for v in range(0, 221, 20))).split(',')]
     for k, wait in enumerate(waits):
-        if k:
-            cli.call('checkpoint_restore', name='g20', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        cli.call('checkpoint_restore', name='g20', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
         n_ev = len(mon.events)
         rec = dict(wait=wait, steps=[])
         r.set_pad(0)
@@ -4761,11 +4754,10 @@ def g20_exit(r, res, args) -> None:
     n0 = len(r.rows)
     out = res.setdefault('plans', [])
     for k, plan in enumerate(plans):
-        if k:
-            cli.call('checkpoint_restore', name='g20x', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        cli.call('checkpoint_restore', name='g20x', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
         n_ev = len(mon.events)
         rec = dict(plan=plan)
         try:
@@ -4811,11 +4803,10 @@ def g20_paths(r, res, args) -> None:
     n0 = len(r.rows)
     out = res.setdefault('variants', [])
     for k, var in enumerate(variants):
-        if k:
-            cli.call('checkpoint_restore', name='g20p', timeout=60)
-            del r.rows[n0:]
-            g15_refresh(r)
-            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        cli.call('checkpoint_restore', name='g20p', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
         rec = dict(var=var, steps=[])
         try:
             for pt in var.split(','):
