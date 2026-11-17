@@ -3868,6 +3868,41 @@ def g38_go(r):
 
 EXTRA_BEATS.update({'_g38_go': lambda r: g38_go(r)})
 S26D = ('_g38_go',)
+# ---- S27: AREA14 (GUIDED-16, FULL_RUN_PLAN 24) ----
+
+G39_TAG2_USES = [(352.5, 1283.6, -math.pi / 2), (349.5, 1286.6, math.pi), (349.5, 1280.6, 0.0),
+                 (346.5, 1283.6, math.pi / 2)]
+
+
+def g39_tag2(r):
+    """From the bench (k01_03_item19's end, item 0x19 held): k01_face_climb's line to the face's base, [0]'s
+    polygon (0x8238E0: script 0x826C10, CC3 0x16) played out, then dog tag 2 (C64 0x2E, AREA14's 0015AFA0 at
+    (349.5, 431.9, 1283.6)) by a Use facing -x."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, rc.AREA14_BENCH_TO_FACE[:-1], tol=2.0, limit=300)
+    with r.calm():
+        r.set_pad(0)
+        r.step(20)
+        rc.a19c_until_control(r, 6000)
+        rc.a13_settle(r, 5)
+    how = rc.a04_go(r, [(390.0, 1282.0), (372.0, 1284.0), (356.0, 1283.6)], tol=1.5, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the tag not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    for x, z, yaw in G39_TAG2_USES:
+        try:
+            take_item(r, x, z, yaw, 'dog tag 2')
+        except TimeoutError as exc:
+            r.monitor.log('tag2-use', at=(x, z), err=str(exc)[:80])
+        if c64(r, 0x2E):
+            break
+    if not c64(r, 0x2E):
+        raise RuntimeError('dog tag 2 not held: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g39_tag2': lambda r: g39_tag2(r)})
+S27A = ('k01_03_item19',)
+S27B = ('_g39_tag2',)    # not solved: the Use never takes dog tag 2 (FULL_RUN_PLAN 24)
 S23F = ('_g27_creature', '_g27_items')
 S25A = ('_g31_door14', '_g31_ladder', '_g31_reader9', '_g31_door10', '_g31_items', '_g31_back')
 S25B = ('_g32_conveyor', '_g33_seal', '_g33_door22', '_g34_bridge', '_g34_tunnel')
@@ -4086,6 +4121,17 @@ SEGMENTS = {
                                   'hidden (FULL_RUN_PLAN 23, 24: scouts.g16_fight / g16_go search); threats.py monitor',
                                   beats(S26D, guard={'rock', 'melee', 'heal'}), area_done('0e', 'AREA14 entry 0'),
                                   floor=(50.0, 100.0)),
+    's27a_area14_spikes': Segment('s27a_area14_spikes', 'S27 (1) AREA14 entry 0: the crate 1791, the block 1453, the ramp, '
+                                  'the climbing spikes g[1] (C64 0x19) on the bench',
+                                  'route_capture k01_beat_item19 (our constructed-start beat, port EIGHTEENTH 7d); '
+                                  'scouted hidden (FULL_RUN_PLAN 24)',
+                                  beats(S27A, guard={'rock', 'melee', 'shoot'}), done_item(0x19, 'the climbing spikes'),
+                                  floor=(50.0, 100.0)),
+    's27b_area14_tag2': Segment('s27b_area14_tag2', 'S27 (2) AREA14: the script of [0], dog tag 2 at the base of the face',
+                                'route_capture k01_face_climb (port EIGHTEENTH 7d); dog tag 2 at (349.5, 431.9, 1283.6) '
+                                '(FULL_RUN_PLAN 4); not solved (FULL_RUN_PLAN 24)',
+                                beats(S27B, guard={'rock', 'melee', 'shoot'}), done_item(0x2E, 'dog tag 2'),
+                                floor=(50.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -4105,4 +4151,6 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g29_area19_area04', 's24a_area19_area13'), ('g30_area04_area01', 's24b_area04_area22'),
         ('g31_area01_area22', 's25a_area01_area22'), ('g32_area04_area00', 's25b_area04_area00'),
         ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss'),
-        ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14')]
+        ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14'),
+        ('g37_area14_spikes', 's27a_area14_spikes')]
+# next: ('g38_area14_tag2', 's27b_area14_tag2'): the Use does not take dog tag 2 (FULL_RUN_PLAN 24)

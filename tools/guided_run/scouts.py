@@ -4063,3 +4063,31 @@ def g16_menu(r, res, args) -> None:
     sn = r.monitor.read()
     res['hp_inf'] = (sn.hp, sn.inf)
     res['inv26'] = r.s.read(0x810C64, 0x40)[0x26]
+
+
+def g16_area(r, res, args) -> None:
+    """GUIDED-16: every live pool record (radius 3000) where the state stands, with the player."""
+    rc.use_sixteenth_sampler(r)
+    res['at0'] = where(r)
+    res['pool'] = g16_pool(r, 3000.0)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+
+
+def g16_run(r, res, args) -> None:
+    """GUIDED-16: named segment beats (arg 'a,b,..[|guard1,guard2]') with the monitor; the hits taken."""
+    import segments
+    names, _, guard = (args.arg or '').partition('|')
+
+    class _Seg:
+        attempt = 0
+    res['at0'] = where(r)
+    try:
+        segments.beats(tuple(names.split(',')), guard=set(guard.split(',')) if guard else {'rock'})(_Seg, r, {'target': ''})
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:400]
+    res['end'] = where(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+    res['hits'] = [e for e in r.monitor.events if e['kind'] in ('hit', 'infected')][:20]
+    res['near'] = [e for e in r.monitor.events if e['kind'] == 'near'][:20]

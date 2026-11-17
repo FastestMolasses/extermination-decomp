@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-16: S26 (4) kept as g36: [23]'s bugs outrun, item 0x26 at the train panel [28], AREA14 entry 0 at 85 / 96, section 24; before it GUIDED-15: S26 (1)..(3) kept as g33..g35: the Section A boss is dead and item 0x26 held, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g36 (title to AREA14 entry 0 by the train; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 85 / 96 (one bite latches: take AREA14's boosters A g[2], g[8] first), charge 48, shells 20, napalm 4, recovery A 0 / B 0, boosters 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S27: AREA14 (boosters A g[2], g[8], recovery A g[4], g[6], dog tag 2 g[10] before [6], the climbing spikes g[1], B4). Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-16: S26 (4) and S27 (1) kept as g36 / g37: [23]'s bugs outrun, item 0x26 at the train panel [28], AREA14, the climbing spikes on the bench at 80 / 96, section 24; before it GUIDED-15: S26 (1)..(3) kept as g33..g35: the Section A boss is dead and item 0x26 held, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g37 (title to AREA14's bench with the climbing spikes; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 80 / 96 (one bite latches: take AREA14's boosters A g[2], g[8] first; item 0x19 held), charge 48, shells 20, napalm 4, recovery A 0 / B 0, boosters 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S27 (2): dog tag 2 at the face's base (the Use does not take it: section 24), then the face climb (k01_04) to booster A g[2] and recovery A g[4]. Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1892,11 +1892,12 @@ and no healing item left: AREA14's first items matter; infection is 96 (the latc
 place), `g15_stick` (R2 stick rates), `g15_post`, `g15_counter`, `g15_item`, `g15_bugs`, `g15_heal`.
 
 
-## 24. Recording lane GUIDED-16 (2026-11-16): S26 (4) kept, the train to AREA14
+## 24. Recording lane GUIDED-16 (2026-11-16): S26 (4) and S27 (1) kept, the train to AREA14, the climbing spikes
 
 | Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
 |---|---|---:|---:|---|---|---|
 | g36_area00_area14 | S26 (4): from the strip's foot straight through the opening at x 21.5, the ledge climb onto [23], [28]'s Use point, item 0x26 from the EVENT page: script 0x82D070, the train | 3,304 | 1 | AREA14 entry 0 | 85 / 96 / 48 | item 0x26 spent |
+| g37_area14_spikes | S27 (1): k01_beat_item19 as it is: the crate 1791, the block 1453 (the hang climb), the ramp, g[1] | 1,136 | 1 | AREA14 bench (402.1, 448.5, 1375.6) | 80 / 96 / 48 | the climbing spikes (C64 0x19) |
 
 **Why [23]'s bugs were not fought: the latch is (almost) permanent.** 0021C270 (C) caps health at 60 and sets
 D_00810707 = 1 once infection reaches 100; only 0015C750 (the bed with an MTS vaccine, HEALING kind 2) and
@@ -1927,6 +1928,22 @@ does not save infection: a lash adds infection too (+15: 92 -> 100 on the first 
 shells, death at 3,850 ticks). The fight's infection cost is about 16 a cycle wherever the player stands, so
 g34's 96 is close to the floor for this fight (only a shorter fight would lower it).
 
+**S27 (1), AREA14 (g37).** The arrival survey (`g16_area`): the eggs 0x156620 by the valley line, two 00141D20
+beasts far south on the plateau (y 690, z 930..955), turrets 0x823FC0 on the heights; pickups 0x219550 at
+(559.4, 579.2, 1151.1), (394.7, 448.5, 1375.5) (the spikes), (327.6, 679.3, 1358.2) (booster A g[2], the top's
+west), (687.6, 690, 1001.8), (479.4, 679.9, 1295.7) (recovery A g[4]), (450.4, 432.2, 1320.3), (502.2, 515.2,
+1210.4) (booster A g[8], a ledge), (546.7, 683, 946.4) (the box, recovery A g[6]), (380.8, 538.6, 1250.3),
+(638.5, 683, 1037.1); dog tag 2 is a 0015AFA0 at (349.5, 431.9, 1283.6). k01_beat_item19 played unchanged:
+one hit at (552, 390, 1364) cost 5 health and no infection.
+
+**S27 (2), not solved: dog tag 2 (segments `_g39_tag2`, S27B, not in PLAN).** After [0]'s script (the bench
+line, then control) the walk reaches the tag, but a Use (take_item) from 3 units east (facing -x), north,
+south or west never starts a take (600-tick timeouts; the walk crossed its spot at z 1284.6). 0015AE20 (C)
+starts the take only when the pickup's +0xB has bit 4 (its Use test) and picks the take animation by its y
+against the player's: read what sets +0xB bit 4 for this record (radius, facing, a deferred condition: its
++0xD is 87) before more presses. The tag must be held before [6] (AREA17, S29).
+
 **Tool changes.** scouts.py `g16_*` (`g16_pool`, `g16_survey`, `g16_r1`, `g16_bugs_live`, `g16_fight`, `g16_go`,
 `g16_search`, `g16_event26`, `g16_menu`, `g16_boss_rules` / `g16_boss`); `g15_battle` takes optional `stand` /
-`heal` callables (defaults unchanged); segments.py S26D is `_g38_go` (`G38_GO`), in PLAN.
+`heal` callables (defaults unchanged), `g16_area`, `g16_run`; segments.py S26D is `_g38_go` (`G38_GO`), S27A
+(`k01_03_item19`) and S27B (`_g39_tag2`, `G39_TAG2_USES`), PLAN through g37.
