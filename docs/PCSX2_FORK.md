@@ -100,7 +100,7 @@ the other's, and that the reaper leaves a live session alone.
 
 | Item | State |
 |---|---|
-| Fork build | `pcsx2-fork/build-x64/pcsx2-qt/PCSX2.app`: x86_64, runs under Rosetta 2, not installed. DebugServer **0.2.2** (fork commit `5a3048e8e`). Acceptance results on it: 70/70 v1 smoke, 82/82 BIOS, 21/21 MCP, 38/38 game (`--probes 1200`). The app's version string still reads `v2.9.114-11-gc105df140` (it is fixed when the build is configured), so identify a build by `hello.server_version`. |
+| Fork build | `pcsx2-fork/build-x64/pcsx2-qt/PCSX2.app`: x86_64, runs under Rosetta 2, not installed. DebugServer **0.3.0** (fork commit `dd58aad0c`, 2026-11-16: `step_ticks`; 0.2.2 was `5a3048e8e`). Acceptance results on it: 70/70 v1 smoke, 82/82 BIOS, 21/21 MCP, 38/38 game (`--probes 1200`). The app's version string still reads `v2.9.114-11-gc105df140` (it is fixed when the build is configured), so identify a build by `hello.server_version`. |
 | Metal | The Xcode Metal Toolchain was installed on 2026-10-09 (the user's decision) and the fork rebuilt with its Metal renderer (fork `36f3e3a50`; `EXTERMINATION_BUILD.md` section 6). Captures still use the software renderer (13): only it keeps rendered pixels in GS memory. |
 | Code signing | Signed with the stable local identity "Extermination PCSX2 Fork Local" (the user's login keychain) since 2026-10-10: CMake option `EXTERMINATION_SIGN_APP` (ON) runs `extermination/scripts/sign_app.sh` after macdeployqt (fork faeded218). The designated requirement (identifier `net.pcsx2.pcsx2` + certificate leaf `cd3b7275...`) is the same across rebuilds, so one `~/Documents` grant survives them. Never re-sign while an emulator from the bundle runs (take the run lock). Recipe to recreate it: `EXTERMINATION_BUILD.md` section 5. |
 | MCP bridge | `pcsx2-fork/extermination/mcp-server/pcsx2_agent_mcp.py` (55 tools), registered in Claude Code as `pcsx2-agent` (local scope, the user's decision of 2026-10-09). The legacy Node bridge in `../PCSX2-MCP` is no longer the registered server. |
@@ -110,6 +110,46 @@ the other's, and that the reaper leaves a live session alone.
 | GS fields against v2.6.3 | **Explained** in [PCSX2_FORK_GS_DIFF.md](PCSX2_FORK_GS_DIFF.md). Most compat-stage frames differed because the game's frame index and field phase differed after the longer load, not because of the renderer. With the phase matched, a fork run reproduces 1,152 of 1,173 v2.6.3 reference captures bit for bit. The fork's software renderer equals v2.6.3's on 906 conformance tests and 112 dumped game fields. The one exception is the half-pixel culling change of upstream `4fa2b8e45`: lines or points starting within half a pixel outside the scissor, 8 captures here. Pair captures by tick and field, and decode each run's own drawing buffer (section 8 there). |
 | Fixes of 2026-10-09 | **Presentation off** (fork 0.2.2): builds before it never submitted GPU work while presentation was off, leaked about 1 MB per vsync and aborted the GS thread after long free runs or movies; 0.2.2 submits every 4 vsyncs and the footprint stays flat (765 MB over 36,000 vsyncs). **Shutdown** (0.2.2): about 0.5 s, also after thousands of stops and on lease expiry (before: over 20 s after a long closed loop, then killed). **`-elf` boots** (fork `1e22fdc0c`): the launcher passes real paths, so an `-elf` override from the `$TMPDIR` scratch (under the `/var` symlink) loads and runs. **`ForkSession` steps** (decomp `184f6f1`): `step(n)` advances exactly n frames with `align` False or True (below). |
 | arm64 | No native build. Upstream has no arm64 recompilers, and the fork's probes and memwatches live in the x86 recompilers. Rosetta 2 is available through macOS 27. See `EXTERMINATION.md` section 14. |
+
+## One-request ticks: `step_ticks` (fork DebugServer 0.3.0, 2026-11-16)
+
+Behaviour only; the full contract is the fork's `extermination/docs/API.md`,
+section "step_ticks" (and `EXTERMINATION.md` section 9).
+
+- **What it is.** One v2 request on the caller's own DebugServer connection
+  that does a whole closed-loop tick: `{"cmd":"step_ticks", "ticks":1,
+  "pad":{"buttons":B,"lx":..,"ly":..,"rx":..,"ry":..,"port":0},
+  "reads":[[addr,len],[addr,len,"iop"]], "read_format":"base64",
+  "hash":["ee_ram"]}`. Python: `Client.step_ticks(...)` in the fork's
+  `pcsx2dbg` (reads decoded into `reply["data"]`); MCP: `pcsx2_step_ticks`.
+- **Refuses** (`ok:false`, nothing runs) unless the VM is paused with no run
+  active, and refuses a `pad` while an input timeline or replay owns the pad.
+- **Pad:** absent = keep the current hold; an object sets the same hold as v1
+  `pad_set` (libpad mask, 1 = pressed; sticks 0x7F neutral); `{clear:true}` =
+  `pad_set {clear:true}`. It reaches the controller at the first vsync start
+  inside the step, exactly where a `pad_set` sent while paused lands.
+- **Runs** `ticks` N (default 1) with `run {until:{ticks:N}}`'s stop semantics
+  (or any `until`), `timeout_s`, `halt_on_timeout`.
+- **Returns** `run`'s reply (`stop` {reason, pc, vsync, tick, ee_cycle,
+  iop_cycle, exact}, `ticks_run`, `vsyncs_run`), `paused: true`, `pad`
+  {holding, buttons.., `now`: what the controller holds at the stop, the
+  confirmation that the pad applied}, `reads` (one hex/base64 string per span,
+  1 MiB in all, taken at the stop like `mem_read`) and, with `hash`,
+  `hashes` + `root_hash` as `hash_regions` gives them.
+- **Proof** (fork `test_step.py`, from fork state `slot04_first_control`):
+  600 ticks of a pad script, 3 runs idle + 3 under 10 `yes` processes (host
+  load average up to 38) + `pad_set`-on-a-new-connection + `run` idle and under
+  load: all 8 runs identical in every per-tick stop, ee_cycle, iop_cycle and
+  region hash. So a pad sent with `pad_set` **while the VM is confirmed paused**
+  was already exact; `step_ticks` makes "paused" a checked precondition and
+  removes the second connection. The GUIDED-19 replay differences
+  (PIPELINE_PERF.md section 8) were therefore not caused by a correctly-paused
+  `pad_set` landing a vsync late.
+- **Speed** in gameplay under that host load: 83.4 ticks/s with the pad and
+  three reads in one request, against 74.9 for `pad_set` + PINE counter read +
+  `run` + PINE counter read + two PINE reads; a bare `run {ticks:1}` made 84.4.
+  Emulation (about 12 ms per tick there) dominates; the client overhead per
+  tick fell from about 1.5 ms to about 0.14 ms.
 
 ## The tools run on the fork by default (2026-10-09)
 
