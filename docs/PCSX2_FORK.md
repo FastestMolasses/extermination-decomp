@@ -100,7 +100,7 @@ the other's, and that the reaper leaves a live session alone.
 
 | Item | State |
 |---|---|
-| Fork build | `pcsx2-fork/build-x64/pcsx2-qt/PCSX2.app`: x86_64, runs under Rosetta 2, not installed. DebugServer **0.3.0** (fork commit `dd58aad0c`, 2026-11-16: `step_ticks`; 0.2.2 was `5a3048e8e`). Acceptance results on it: 70/70 v1 smoke, 82/82 BIOS, 21/21 MCP, 38/38 game (`--probes 1200`). The app's version string still reads `v2.9.114-11-gc105df140` (it is fixed when the build is configured), so identify a build by `hello.server_version`. |
+| Fork build | `pcsx2-fork/build-x64/pcsx2-qt/PCSX2.app`: x86_64, runs under Rosetta 2, not installed. DebugServer **0.4.0** (fork commit `42054772b`, 2026-11-17: canonical block shapes, checkpoints keep the pad hold; 0.3.0 `dd58aad0c` added `step_ticks`; 0.2.2 was `5a3048e8e`). Acceptance results on it: 70/70 v1 smoke, 82/82 BIOS, 21/21 MCP, 38/38 game (`--probes 1200`). The app's version string still reads `v2.9.114-11-gc105df140` (it is fixed when the build is configured), so identify a build by `hello.server_version`. |
 | Metal | The Xcode Metal Toolchain was installed on 2026-10-09 (the user's decision) and the fork rebuilt with its Metal renderer (fork `36f3e3a50`; `EXTERMINATION_BUILD.md` section 6). Captures still use the software renderer (13): only it keeps rendered pixels in GS memory. |
 | Code signing | Signed with the stable local identity "Extermination PCSX2 Fork Local" (the user's login keychain) since 2026-10-10: CMake option `EXTERMINATION_SIGN_APP` (ON) runs `extermination/scripts/sign_app.sh` after macdeployqt (fork faeded218). The designated requirement (identifier `net.pcsx2.pcsx2` + certificate leaf `cd3b7275...`) is the same across rebuilds, so one `~/Documents` grant survives them. Never re-sign while an emulator from the bundle runs (take the run lock). Recipe to recreate it: `EXTERMINATION_BUILD.md` section 5. |
 | MCP bridge | `pcsx2-fork/extermination/mcp-server/pcsx2_agent_mcp.py` (55 tools), registered in Claude Code as `pcsx2-agent` (local scope, the user's decision of 2026-10-09). The legacy Node bridge in `../PCSX2-MCP` is no longer the registered server. |
@@ -150,6 +150,51 @@ section "step_ticks" (and `EXTERMINATION.md` section 9).
   `run` + PINE counter read + two PINE reads; a bare `run {ticks:1}` made 84.4.
   Emulation (about 12 ms per tick there) dominates; the client overhead per
   tick fell from about 1.5 ms to about 0.14 ms.
+
+## Restore-then-run equals the straight run (fork DebugServer 0.4.0, `42054772b`, 2026-11-17)
+
+Behaviour only; the contract is the fork's `extermination/docs/API.md` (after
+the checkpoint table) and `DETERMINISM.md` ("Canonical block shapes").
+
+- **The GUIDED-23 finding was the emulator, not the driver.** On 0.3.0 every
+  state load, `checkpoint_save`/`checkpoint_restore` and `jit_reset` dropped
+  the compiled code, and the recompiled blocks then came out with different
+  extents, which shifts emulated cycles (ee_cycle 1 off within 5 ticks of a
+  checkpoint) and later whole game events. That is why a searched shot (tick
+  686, hit) fired at tick 688 and missed in the straight take.
+- **0.4.0 makes block extents independent of the cache's history**
+  (`hello.emulator.canonical_blocks: true`). Proven by the fork's
+  `test_restore.py`: from one state, a script run straight and the same script
+  with checkpoint / state-file / `jit_reset` detours at three ticks (a pad held
+  across one, changing at another; also under 10 `yes` processes; also from
+  the `g46_area17_ramp` end state under Metal, and with MTVU on) agree in every
+  later tick's stop, ee_cycle, iop_cycle and region hashes. Conditions: the
+  same pad per tick, the same armed stop probes (the tick PC), the same
+  renderer and MTVU setting.
+- **`checkpoint_restore` now restores the v1 pad hold** in force at the save
+  (reply `pad_hold`). On 0.3.0 the last pad sent before the restore (a
+  candidate's) stayed held and applied at the next vsync unless the client
+  re-sent the pad. `state_load` does not touch the hold (unchanged).
+- **0.4.0 times differently from 0.3.0 from the first block.** Takes and
+  input logs recorded on 0.3.0 or earlier replay exactly only in an instance
+  launched with `upstream_blocks=True` (fork `LaunchConfig`; environment
+  `PCSX2_AGENTDBG_UPSTREAM_BLOCKS=1`). Their states load and continue
+  normally on 0.4.0 timing. A take recorded on 0.4.0 replays on 0.4.0.
+- **What the decomp driver needs** (for a separate, firewalled lane):
+  1. nothing to make search equal take: restoring before every candidate
+     (DRIVER-FIX f2a46a3) is still right and now exact;
+  2. re-verifying a take kept before 0.4.0 (`record_guided_run.py replay`)
+     must launch with `upstream_blocks=True`, or it reports DIFFERS; decide by
+     the take's recorded `server_version` (or its date) and record which mode
+     a verification used;
+  3. searches run on 0.3.0 found their decisions under the shifted timing;
+     re-search the decisions of a stretch not yet kept on 0.4.0 rather than
+     reusing 0.3.0 tick numbers;
+  4. a client that rewinds its own pad bookkeeping with a checkpoint can rely
+     on the restored hold; sending the pad again with the first step after a
+     restore is still harmless;
+  5. `state_load` does not restore the session's tick counter unless given
+     `tick` (unchanged); `checkpoint_restore` does.
 
 ## The tools run on the fork by default (2026-10-09)
 
