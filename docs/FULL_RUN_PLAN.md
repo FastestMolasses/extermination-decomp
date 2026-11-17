@@ -337,7 +337,7 @@ door from entry 3's room leads to the supply room (not AREA02 entry 0).
 (the east balcony) -> door [43] -> AREA22 -> [8] -> AREA01 entry 6 (upper floor) -> [15] ->
 AREA06 -> now trigger the beam's collapse (a06_04, played) and fall into the pit -> door [3]
 (sub 0) / [1] (sub 1) with bit 2 -> AREA16 entry 0. Partly played (a06_04, a06_05 locked). **Measured (GUIDED-35, section 39):** after the disk AREA06 loads as **sub 1**: no beam [11], the pit's
-north end is a closed trap (rubble, the timed arcs) and the slider [1] is reached only from the west floor (open).
+north end is a closed trap (rubble, the timed arcs). **Solved (GUIDED-36, section 40):** a slide off the NE pad lands on the fallen beam's top, which leads into the pit south of the rubble; the slider [1] gives AREA16 entry 0 (s34b).
 
 **S33 AREA16, maximum security.** The guide: the water barrier (slash the pipe, freeze it with
 the wall's cooling unit), the 24-slot battery door, the third launcher part, the tanks opened.
@@ -1453,7 +1453,7 @@ the lift [57] -> AREA13 -> the hatch [63] -> AREA19 (S10..S12's line).
 - **Attribute 0x78 floors are not collision** (the grid gate: kinds 0x5A and above never pass,
   FINDINGS "surface attr"). The 55.9 floors over the platform's pit, the deck and the strip are
   markers; what stopped section 15's walks were live boxes and the forklift crate.
-- **Attribute 0x50 never collides** (the railings), 0x51 only for the player (query id 0).
+- **Attribute 0x50 never collides** (the railings), 0x51 only for the player (query id 0). **Revised (GUIDED-36, section 40):** that holds for the segment query; the movement probe 0019AD00 admits 0x50, so railings stop the walk.
 - 0x825510 subtype 0x11 (C): the platform's own script 0x82C060 raises it once counter 0x65 is
   set by the console [69]'s script 0x82BD60, and it sets flag 0x65 itself: the player need not
   wait at the console. 0x825B00 (C): the lift [36] stays raised (D_00810834 = 1).
@@ -3181,3 +3181,79 @@ After it: tags 13, recovery A 1, the knife, harness 0x18, battery 24; shells 7, 
 (the sub-1 placement table, the bar from the east, D_00810730[6]'s writer) before scouting; cap ~8 scouts. Then
 AREA16, the tag-11 loop and tag 8 as section 38 "Next".
 
+
+
+## 40. Lane GUIDED-36 (2026-11-17): B5 solved from the code (the fallen beam); S34 (2) registered (s34b): AREA06 sub 1 -> AREA16; no take kept
+
+Marks as section 3 (**C** code, **M** measured). Nine scouts in all, four of them before the hypothesis.
+
+**What the code and the data said (C).**
+- AREA06 sub 1's placement table (`tools/placements.py extract/OVERLAY/AREA06.BIN --vaddr 0x8283D0`, 68 records):
+  doors [1] (the slider to AREA16, gate D_00810847 bit 2), [4] (to AREA01 entry 7, at the arrival), [5] (the room
+  move into the keypad room, entries 2 / 1, both on the west side). Nothing links the floors: no lift, ladder or bar
+  on the east side. Sub 1 is sub 0 after the beam's fall: the beam [11] is gone, [30] 001C48C0 (the fallen beam) and
+  nine 001C4960 rubble props lie in the pit's north end, and a 0x78 marker pad sits at the east ramp's top.
+- The spawn table (0x24D650 -> 0x275520 -> sub 1 0x24C190) has four entries: e0 (-117, 60, -670.9) the arrival,
+  e1 / e2 either side of door [5], e3 (-240, 20, -788.5) in the pit before the slider (AREA16's [7] comes back here).
+  No other entry reaches the west floor.
+- Collision gates (the port's em_collision.c, read from 0019AD00 / 0019A570): the movement probe admits attribute
+  0x50, so the railings stop the player (section 16's "0x50 never collides" holds for the segment query only);
+  attributes 0x5A and above never collide for the player, so the sub-1 grid's 70 rubble polygons (0x5C) and the 0x78
+  pads are camera / creature data. The ledge column table skips attributes >= 0x50 and takes cell faces of type
+  0x2000 only, and a ledge top must be flatter than 36 degrees (the 0x19F330 slope); so neither the east railing nor
+  the 45-degree slab behind it (grid 790) is climbable.
+- The east rim (x -179.4, z -770..-599.5) is a 0x50 railing (M: the walk stops at x -174.9 at z -704 and -763); the
+  only opening is the NE pad (x -200..-180, z -600..-570). Both pit walls are 45-degree slopes of authored class 0x10
+  (a slide). The east ramp channel (x -220..-179, z -770..-750) is closed by 0x50 walls on both sides and a 0x51
+  box (x -228..-220) at its foot.
+- The live cell directory (*0x28A5A8, 59 uids; `scouts.g62_hulls`, `g62_hullbytes`): uid 0x24 is the fallen beam,
+  44 polygon primitives over x -284.7..-204.2, z -633.8..-577.9, y 16.9..39: a walkable top from its high north-west
+  end (about (-266, 39, -579)) down to y 25.7 at its east end, which lies in the east slope at x about -214 where
+  the slope is y 25.7, and a south-west branch (top y 26.1, x -242..-257, z -622..-634). Its north face (z -592 at
+  x -240) is what stopped GUIDED-35's walk in the pocket. The rubble cubes (uids 1..9) sit on and beside it.
+- The arc spawner 0x823580 (+5: 0 calm, 1 active; +0x1F0 counts down one per tick): calm 240 ticks, active 90 (M).
+
+**The line (M).** `_g62_beam`: from the arrival to the NE pad by (-165, -662), (-174, -640), (-176, -605), (-185, -596),
+(-196, -596) (kept moving past the tendril pad at (-168.2, -632)); the stick toward (-260, -610) for 90 ticks: off the
+pad's west edge, the slide (action 0x0B) down the east slope at z about -597, the landing (action 0x0F) on the beam at
+(-217, 26.6, -598.4); toward (-250, -612) for 60 ticks along the top to (-243, 25.7, -608.5). `_g62_slider`: the
+beam's south-west branch to (-247, -632), off its tip into the pit at (-250, -646), south along x -255 (24 from the pit
+gunner at (-230.8, 17, -678.9)), east round a box (x -268..-250, z -720..-700, top y 23) by x -246, then (-250, -745),
+(-243, -780) and Use facing -z at (-240, -791): the slider [1] (bit 2 set by the disk scene) gives AREA16 sub 0 entry 0.
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s34b_area06_area16` (`g60_area06_area16`) | `_g62_beam`, `_g62_slider` | 1,763 ticks; one hit (-15) on the beam, then the heal guard used recovery A (35 -> 65) | AREA16 sub 0 entry 0 (305, 175, 515.9), 65 / 44, charge 48 |
+
+After it: tags 13 (11 and 8 to get), no recovery item, the knife, harness 0x18, battery 24; shells 7, napalm 4, rifle
+full. The straight scout starts from s34a's straight-scout end (`scout g62_s34a --save` from g58's `end.p2s`, equal to
+GUIDED-35's: 1,754 ticks, 50 / 44 at AREA06 sub 1 entry 0).
+
+**What failed and why (M).**
+- Walking west off the east floor (z -704, z -763): the 0x50 railing; the tendril pad [48] at (-172.6, -751.7) took
+  -15 twice while standing at its end (keep moving past pads).
+- Waiting on the NE pad for a fresh calm phase of the arcs (277 ticks): a leaper woke and followed onto the beam (-15
+  twice, recovery A spent, knocked off the beam's south edge). The kept line slides at once: at the pad (tick 183) the
+  arcs are calm until tick 368, and the pit run has no hit.
+- The first pit line (-255, -690) -> (-252, -740) stopped at (-256.2, -695.6) on the box x -268..-250, z -720..-700.
+- The one hit on the beam (tick 276, calm phase, no creature within the monitor's range) is most likely the pit
+  gunner's ranged probe (reach 200); not avoided.
+
+**Tool changes.** segments.py `arc_phase`, `arc_wait_calm` (`G62_CALM = 0`: the kept line does not wait), `_g62_beam`,
+`_g62_slider`, `S34B`, `s34b_area06_area16`, PLAN row g60, OBJECTIVES; scouts.py `g62_s34a` (a segment's beats plus the
+live grid), `g62_ramp`, `g62_slide`, `g62_hulls`, `g62_hullbytes`, `g62_beats`. No SCENES label (no scene of 12 s or
+more; check with `record_guided_run.py timeline g60_area06_area16` after the take).
+
+**AREA16 at the arrival (M: the live pool within 400).** Items: CC3 0x67 (s0 g[1]) at (294.4, 175, 496.9), 19 from
+the arrival; shells 0x11 (s0 g[3]) at (338, 175.6, 378); missile launcher C 0x0E (s0 g[0]) at (445, 205, 167);
+recovery B 0x1F (s0 g[2]) at (460.9, 200.4, 184.6). The panel [2] (00158EC0 model 0x23, lock D_00810851 bit 1) at
+(454.5, 215, 205); sliders at (253.5, 200, 325), (445, 200, 203.5) and [7] (305, 175, 541) back to AREA06 entry 3.
+Three bugs 0x12A5D0 (30 HP) at y 214..228 and the objects 0x1BE6C0 / 0x1BECC0 / 0x1BF6B0 / 0x1BFFD0 (the water
+barrier the guide describes: not read).
+
+**Next.** Record g59 then g60 (dry run first, `--tries 1`; g60's `--dry` from g59's kept end). Then AREA16 (S33 in
+section 2): read 0x1BE6C0 / 0x1BECC0 / 0x1BF6B0 / 0x1BFFD0 (the barrier) and the panel [2]'s charge cost (model 0x23,
++0x34) before scouting; health is 65 with no recovery item, so take s0 g[2] (recovery B) and s1's recovery A g[0] /
+g[3], the vaccine g[7] and the shells g[3] / g[8] on the way; sub 1's [11] (0x824690) runs flag 0x31's event, then [7]
+back to AREA06 entry 3 (in the pit: the west stair to the west floor, the room, the roof, the y-100 catwalk and a jump
+east are the likely way back east; not read), then the tag-11 loop and tag 8 (section 38 "Next").

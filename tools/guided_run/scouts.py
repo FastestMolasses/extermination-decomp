@@ -6722,3 +6722,120 @@ def g61_jump(r, res, args) -> None:
             if how != 'ok':
                 break
     res['end'] = where(r)
+
+
+def g62_s34a(r, res, args) -> None:
+    """GUIDED-36: s34a's beats straight (g61_run, arg as g17_run), then the live grid copied as grid.bin (g18_grid)
+    for AREA06 sub 1's collision read; memory reads only after the beats (no ticks), so a --save end is s34a's end."""
+    g61_run(r, res, args)
+    if 'err' in res:
+        return
+    g18_grid(r, res, args)
+
+
+def g62_ramp(r, res, args) -> None:
+    """GUIDED-36: AREA06 sub 1's east ramp (grid 790: a 45-degree attribute-8 slope x -194.2..-179.3, z -770..-750,
+    top y 67.3 behind the 0x50 railing at x -179.4). arg 'x,z;x,z;...|yaw|mode': walk the points (a04_go, calm), face
+    yaw, then mode 'push' (the stick toward yaw 60 ticks), 'climb' (climb_at) or 'jump' (Cross while pushing);
+    log every 3 ticks for 200 ticks after."""
+    pts, yaw, mode = args.arg.split('|')
+    yaw = float(yaw)
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    with r.calm():
+        res['go'] = rc.a04_go(r, [tuple(float(v) for v in p.split(',')) for p in pts.split(';')], tol=1.0, limit=300)
+        res['at'] = where(r)
+        p = r.rows[-1]['pos']
+        tx, tz = p[0] + 80 * math.sin(yaw), p[2] + 80 * math.cos(yaw)
+        if mode == 'climb':
+            res['climb'] = climb_at(r, tx, tz, yaw, push=30, presses=3)
+        n0 = len(r.rows)
+        for k in range(200):
+            if mode in ('push', 'jump') and k < 60:
+                r.stick_toward(tx, tz)
+                if mode == 'jump' and k in (10, 11):
+                    r.press('CROSS', 2)
+            elif k == 60:
+                r.set_pad(0)
+            r.step(1)
+        for row in r.rows[n0::3]:
+            log.append(([round(v, 1) for v in row['pos']], row['m1F0']))
+        r.set_pad(0)
+    res['end'] = where(r)
+
+
+def g62_hulls(r, res, args) -> None:
+    """GUIDED-36: no ticks: the cell directory (*0x28A5A8; count, then one word per uid: the hull offset in the low
+    29 bits) and each hull's first 0x1C bytes (six floats, then the primitive count at +0x18) for every uid, plus
+    the live pool nodes within 80 of the pit's north end (-240, -600)."""
+    import struct
+    d = r.s.u32(0x28A5A8)
+    n = r.s.u32(d)
+    res['dir'] = [hex(d), n]
+    hulls = {}
+    for uid in range(n):
+        w = r.s.u32(d + 4 + 4 * uid)
+        if not w:
+            continue
+        h = d + (w & 0x1FFFFFFF)
+        b = r.s.read(h, 0x1C)
+        hulls[uid] = dict(word=hex(w), f=[round(v, 1) for v in struct.unpack_from('<6f', b)],
+                          prims=struct.unpack_from('<h', b, 0x18)[0])
+    res['hulls'] = hulls
+    res['nodes'] = g13_nodes_at(r, -240.0, -600.0, 80.0)
+
+
+def g62_hullbytes(r, res, args) -> None:
+    """GUIDED-36: no ticks: the raw hull bytes of the cell-directory uids in arg 'u,u,..' saved as hull_<uid>.bin in
+    the scout folder (scratch; decoded offline, never committed)."""
+    from pathlib import Path
+    d = r.s.u32(0x28A5A8)
+    n = r.s.u32(d)
+    words = [r.s.u32(d + 4 + 4 * u) & 0x1FFFFFFF for u in range(n)]
+    out = Path(__file__).resolve().parents[2] / 'build/guided_scout' / args.name
+    for u in (int(v) for v in args.arg.split(',')):
+        nxt = min([w for w in words if w > words[u]] or [words[u] + 0x2000])
+        (out / f'hull_{u}.bin').write_bytes(r.s.read(d + words[u], nxt - words[u]))
+    res['saved'] = args.arg
+
+
+def g62_slide(r, res, args) -> None:
+    """GUIDED-36: arg 'x,z;x,z..|tx,tz|N[|tx2,tz2|N2]': walk the points (a04_go, calm), then hold the stick toward
+    (tx, tz) N ticks (off the NE pad, the slide), then toward (tx2, tz2) N2 ticks; log every 3 ticks (position,
+    action, health)."""
+    a = args.arg.split('|')
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    with r.calm():
+        res['go'] = rc.a04_go(r, [tuple(float(v) for v in p.split(',')) for p in a[0].split(';')], tol=1.0,
+                              limit=300)
+        res['at'] = where(r)
+        n0 = len(r.rows)
+        for k in range(1, len(a), 2):
+            tx, tz = (float(v) for v in a[k].split(','))
+            for _ in range(int(a[k + 1])):
+                r.stick_toward(tx, tz)
+                r.step(1)
+            r.set_pad(0)
+        r.idle(20)
+        for row in r.rows[n0::3]:
+            log.append(([round(v, 1) for v in row['pos']], row['m1F0'], round(row.get('hp', -1))))
+    res['end'] = where(r)
+
+
+def g62_beats(r, res, args) -> None:
+    """GUIDED-36: g61_run (beats 'a,b,..[|guards]'), then segments.G62_ARCS (the arc phases the beats waited on) and
+    the arc phase every 3 ticks of a 120-tick idle tail when the arg ends with '|tail'."""
+    import segments
+    tail = args.arg.endswith('|tail')
+    if tail:
+        args.arg = args.arg[:-5]
+    segments.G62_ARCS.clear()
+    g61_run(r, res, args)
+    res['arcs'] = segments.G62_ARCS[::5] + segments.G62_ARCS[-3:]
+    if tail:
+        res['tail'] = []
+        for k in range(120):
+            r.step(1)
+            if k % 3 == 0:
+                res['tail'].append((r.rows[-1]['f'], segments.arc_phase(r)))

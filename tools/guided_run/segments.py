@@ -5920,6 +5920,76 @@ EXTRA_BEATS.update({'_g61_door15': lambda r: g61_door15(r)})
 # pit; FULL_RUN_PLAN 39 has the pit read and what was tried).
 S34A = ('a01u_00_gap_jump', '_g61_door15')
 
+
+# -- S34 (2) (GUIDED-36, FULL_RUN_PLAN 40): AREA06 sub 1 entry 0 -> the fallen beam -> the pit -> the slider [1] -> AREA16 --
+# The east floor's rim is a 0x50 railing (movement admits 0x50) except the NE pad; the fallen beam (cell uid 0x24, record
+# [30] 001C48C0, 44 polygon primitives, top y 25.7..39) lies across the pit's north end and its east end meets the east
+# slope (class 0x10, a slide) at about x -214, y 25.7: a slide off the NE pad's west edge at z about -596 lands on the
+# beam's top. The arc spawner 0x823580 ([28]) fires 90 frames of every 330 from (-255, 20, -635) (+5 = 1: active).
+G62_ARCS: list = []
+
+
+def arc_phase(r):
+    """(+5, +0x1F0) of AREA06's arc spawner 0x823580: (0, n) calm with n frames left, (1, n) active."""
+    import struct
+    for node, _ in live_nodes(r, 0x823580):
+        return r.s.read(node + 4, 4)[1], struct.unpack('<i', r.s.read(node + 0x1F0, 4))[0]
+    return None
+
+
+def arc_wait_calm(r, at_least: int, limit: int = 700) -> None:
+    """Idle until the arcs are calm with at least `at_least` frames of the calm left (a fresh calm phase)."""
+    for _ in range(limit):
+        ph = arc_phase(r)
+        G62_ARCS.append((r.rows[-1]['f'], ph))
+        if ph is None or (ph[0] == 0 and ph[1] >= at_least):
+            return
+        r.step(1)
+    raise RuntimeError('arcs: no calm phase in time')
+
+
+def g62_beam(r):
+    """AREA06 sub 1 entry 0 -> the NE pad (keeping moving past the tendril pad at (-168.2, -632)), a wait on the pad
+    for a fresh calm phase of the arcs, then the stick toward (-260, -610) off the pad's west edge: the slide down the
+    east slope lands on the fallen beam's top at about (-217, 26.6, -598.4); on along the beam to (-245, 25.7, -609.5)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    how = rc.a04_go(r, [(-165, -662), (-174, -640), (-176, -605), (-185, -596), (-196, -596)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the NE pad not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    arc_wait_calm(r, G62_CALM)
+    for tgt, n in (((-260.0, -610.0), 90), ((-250.0, -612.0), 60)):
+        for _ in range(n):
+            r.stick_toward(*tgt)
+            r.step(1)
+    r.set_pad(0)
+    rc.a13_settle(r, 3)
+    p = r.rows[-1]['pos']
+    if p[1] < 24.0 or p[0] > -235.0:
+        raise RuntimeError('not on the fallen beam: ' + rc.summary(r.rows[-1]))
+
+
+G62_CALM = 0
+
+
+def g62_slider(r):
+    """From the fallen beam's top at about (-245, 25.7, -609.5): south-west along its top (the branch at y 26.1, x -242..
+    -257, z -622..-634), off its south tip onto the pit floor, south along the pit's west side (x -255: 24 from the pit
+    gunner at (-230.8, 17, -678.9)), east round the box x -268..-250, z -720..-700 (top y 23) to the slider [1] (001BB860 model 0x3E at (-240, 20, -800.5), id 2|0x80, gate
+    D_00810847 bit 2: set by the disk scene), Use facing -z: AREA16 entry 0."""
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, [(-246, -620), (-247, -632), (-250, -646), (-255, -690), (-246, -700), (-246, -722), (-250, -745),
+                        (-243, -780)], tol=1.5,
+                    limit=300)
+    if how != 'ok':
+        raise RuntimeError('the slider [1] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.l18_door(r, -240.0, -791.0, math.pi, '10')
+
+
+EXTRA_BEATS.update({'_g62_beam': lambda r: g62_beam(r), '_g62_slider': lambda r: g62_slider(r)})
+# S34 (2): AREA06 sub 1 entry 0 -> the NE pad, the slide onto the fallen beam, the pit, the slider [1]: AREA16 entry 0.
+S34B = ('_g62_beam', '_g62_slider')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6155,6 +6225,8 @@ OBJECTIVES = {
     '_g59_door14': 'Back round the desk and out by door 14',
     '_g60_balcony': 'Along the east balcony to door 43',
     '_g61_door15': 'Along the catwalk to the control tower door',
+    '_g62_beam': 'Off the pad at the pit, slide down onto the fallen beam',
+    '_g62_slider': 'Along the beam, down into the pit and south to the sliding door to Maximum Security',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6494,6 +6566,14 @@ SEGMENTS = {
                                   'sub 1 (the catwalk first); WORLD_GRAPH (AREA01 sub 1 [15]); scouts.g61_run; FULL_RUN_PLAN 39',
                                   beats(S34A, guard={'rock', 'heal'}), sub_done('0601', 'AREA06 sub 1 entry 0'),
                                   floor=(40.0, 60.0)),
+    's34b_area06_area16': Segment('s34b_area06_area16', 'S34 (2) AREA06 sub 1 entry 0: the NE pad, the slide down the east '
+                                  'slope onto the fallen beam, along it and down into the pit, south round the box to the '
+                                  'slider [1]: AREA16 entry 0',
+                                  'AREA06 sub 1 placements (tools/placements.py 0x8283D0), the live grid and cell hulls '
+                                  '(scouts.g62_s34a / g62_hulls / g62_hullbytes), 0x823580 (the arcs); scouts.g62_beats; '
+                                  'FULL_RUN_PLAN 40',
+                                  beats(S34B, guard={'rock', 'heal'}), sub_done('1000', 'AREA16 sub 0 entry 0'),
+                                  floor=(30.0, 60.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6544,4 +6624,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g53_area03_tag7', 's32a_area03_tag7'), ('g54_area03_tag10', 's32b_area03_tag10'),
         ('g55_area03_area19', 's32c_area03_area19'), ('g56_area15_cindy', 's33a_area15_cindy'),
         ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01'),
-        ('g59_area01_area06', 's34a_area01_area06')]
+        ('g59_area01_area06', 's34a_area01_area06'), ('g60_area06_area16', 's34b_area06_area16')]
