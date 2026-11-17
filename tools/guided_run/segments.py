@@ -7109,6 +7109,186 @@ S37B2 = ('_g83_roof', '_g83_zip', '_g83_door_s', '_g83_items', '_g83_out', '_g83
          'a19b_01_ledge', '_g73_tag11', '_g73_back')
 
 
+# -- S37 (0) (GUIDED-61, FULL_RUN_PLAN 62): AREA04 sub 1 entry 1 -> AREA03 -> AREA19 entry 0 (the launcher's approach) ---
+# AREA04's upper level east -> west: g25's two running jumps reversed (the pillar top -> the alcove machine -> the north
+# strip; 0015EC50 tests the gap's floor, not the landing, so a jump up 4 onto the strip enters), the north and west
+# balconies as S20 (b1_crate39's walk, b1_boxes, b1_jump, b1_door44): AREA03 sub 1 entry 0.
+
+def turn_jump(r, sx: float, sz: float, yaw: float, fx: float, fz: float, turn, tx: float, tz: float, press) -> dict:
+    """A running jump with a turn (g11_gap / g11_gap2 in any direction): from (sx, sz) face `yaw`, run toward (fx, fz)
+    until pos[turn[0]] passes turn[1], then toward (tx, tz); Cross once pos[press[0]] passes press[1] (passes = moves
+    beyond it from the start's side); the stick toward (tx, tz) through the flight and a hang's pull-up."""
+    ax = {'x': 0, 'z': 2}
+    with r.calm():
+        rc.sixteenth_run(r, [(sx, sz)], tol=0.6, limit=300, soft=True)
+        r.set_pad(0)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, yaw, tol=0.05)
+        p0 = r.rows[-1]['pos']
+
+        def passed(lim):
+            i, v = ax[lim[0]], lim[1]
+            return (r.rows[-1]['pos'][i] - v) * (1 if v > p0[i] else -1) >= 0
+        for _ in range(300):
+            if passed(press):
+                break
+            if passed(turn):
+                r.stick_toward(tx, tz, 1.0)
+            else:
+                r.stick_toward(fx, fz, 1.0)
+            r.step(1)
+        else:
+            raise RuntimeError('the take-off not reached: ' + rc.summary(r.rows[-1]))
+        pressed = [round(v, 2) for v in r.rows[-1]['pos']] + [r.s.read(rc.PLAYER + 0x25C, 4)[0],
+                                                             round(r.rows[-1].get('yaw', 0.0), 2)]
+        r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+        r.step(2)
+        r.set_pad(0, r.pad_state[1], r.pad_state[2])
+        n = 0
+        trace = []
+        for _ in range(400):
+            row = r.rows[-1]
+            m = row['m1F0']
+            n += 1
+            if n % 3 == 1 and n < 90:
+                trace.append(([round(v, 1) for v in row['pos']], hex(m)))
+            if m == 0x0F or (n > 20 and rc.in_control(row) and m not in (0x0C, 8, 0x10, 0x11)):
+                r.set_pad(0)
+            else:
+                r.stick_toward(tx, tz, 1.0)
+            if n > 30 and rc.in_control(row) and m == 0 and row['clip'] in (0, 10, 20):
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.idle(10)
+    return dict(pressed=pressed, at=[round(v, 2) for v in r.rows[-1]['pos']], trace=trace)
+
+
+def g84_pillar(r):
+    """AREA04 sub 1 entry 1 (545.5, 54.9, 384.9) north along the east balcony (g60_balcony's walk reversed) to the pillar
+    top's east end (522, 156)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(545, 380), (545, 300), (552, 250), (552, 200), (540, 175), (522, 156)], answer=False)
+
+
+G84_MACHINE = (520.0, 158.0, -math.pi / 2, 400.0, 158.0, ('x', 486.0), 445.0, 122.0, ('x', 476.0))
+
+
+def g84_machine(r):
+    """The pillar top west (along z 156) and the turn toward the alcove machine (x 423.3..456.8, z 109.8..137.8, top
+    50.9; its open side z 140 between the walls at x 410 / 466): g25_east's jump reversed."""
+    rc.use_sixteenth_sampler(r)
+    out = turn_jump(r, *G84_MACHINE)
+    r.monitor.log('g84-machine', pressed=out['pressed'], at=out['at'])
+    row = r.rows[-1]
+    if not (49 < row['pos'][1] < 53 and 422 < row['pos'][0] < 458 and row['pos'][2] < 139):
+        raise RuntimeError('not on the machine: ' + rc.summary(row))
+
+
+G84_STRIP = (440.0, 113.0, 0.0, 440.0, 200.0, ('z', 130.0), 400.0, 160.0, ('z', 135.0))
+
+
+def g84_strip(r):
+    """The machine top south between its posts (x 433.7..446.1), the turn at z 130 toward (400, 160), Cross at z 135:
+    g25_machine's jump reversed. The strip's east end (x 384..407, z 140..168, y 55) is closed by the live box (401.7,
+    54.9, 157.5; it stopped jumps at x 413 at y 60, and the strip's east face at x 409.3 below y 55), so the jump goes
+    past the box's north side onto the lift [36]'s pillar top (x 392..405, z 168..182, y 53.9) or the strip's corner
+    beside it (scout s61_js: three of three in this family landed there; from x 427 two of four, the rest fell into
+    the pit)."""
+    rc.use_sixteenth_sampler(r)
+    # the machine's bug (0x12A5D0 about (447, 53, 136)) bit (+12 infection) while a calm walk stood here: a guarded
+    # walk to the start and a stand with the monitor's heavy stab first
+    lw_walk(r, [(438.6, 117.6)], tol=1.5, limit=200, answer=False)
+    calm = 0
+    with r.guarded(allow={'rock', 'stab'}):
+        for _ in range(240):
+            r.set_pad(0)
+            r.step(1)
+            calm = calm + 1 if nearest_bug(r) > 14.0 else 0
+            if calm >= 30:
+                break
+    out = turn_jump(r, *G84_STRIP)
+    r.monitor.log('g84-strip', pressed=out['pressed'], at=out['at'])
+    row = r.rows[-1]
+    if not (row['pos'][1] > 53 and 390 < row['pos'][0] < 408 and 166 < row['pos'][2] < 183):
+        raise RuntimeError('not on the pillar top: ' + rc.summary(row))
+
+
+def g84_sub1(r):
+    """AREA03 sub 1 entry 0 (257, 55, 636.5; door [44]'s arrival) east through the passage (a03e_passage's walk), the
+    stair 164 down, the y-45 platform, the stair 165 down (g25_door24's line reversed) past entry 1 to door [25]
+    (a03e_door25 from (425, 648), west of the pods' zones): AREA03 sub 0 entry 0."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(266, 639), (300, 639), (330, 639), (360, 639), (374, 642), (378, 664), (400, 672), (400, 708),
+                (424, 708), (425, 690), (425, 660), (425, 648)], keep=0)
+    a03e_door25(r, pts=((425, 648), (430, 625), (436, 606)))
+
+
+def g84_face(r, yaw: float, tol: float = 0.1, limit: int = 300) -> None:
+    """Face `yaw` and stand in control; every grab of A19D_GRABS rocked off (rc.a13_face shakes only 0x3B / 0x3E: a
+    leaper's hold 0x3C at the lift's use point was waited out, five bites to death, scout s61_a19)."""
+    for _ in range(limit):
+        row = r.rows[-1]
+        if row['m1F0'] in rc.A19D_GRABS:
+            rc.a19d_rock(r, 200)
+            continue
+        diff = (yaw - row['yaw'] + math.pi) % (2 * math.pi) - math.pi
+        if abs(diff) <= tol and rc.in_control(row) and row['m1F0'] == 0:
+            break
+        if abs(diff) > tol:
+            px, _py, pz = row['pos']
+            r.stick_toward(px + 100 * math.sin(yaw), pz + 100 * math.cos(yaw), 0.6)
+        else:
+            r.set_pad(0)
+        r.step(1)
+    r.set_pad(0)
+
+
+def g84_lift(r):
+    """g58_lift with every grab rocked off (g84_face) and up to 12 tries: the doorway walk, [10] facing -2.356, Cross
+    until the ride starts; then a03f_top (the tunnel, the slider [15]): AREA19 entry 0."""
+    rc.use_sixteenth_sampler(r)
+    for _ in range(12):
+        row = r.rows[-1]
+        if row['spad'][2:4] != '00' or row['area4'][:6] == '030003':
+            break
+        if row['m1F0'] in rc.A19D_GRABS:
+            rc.a19d_rock(r, 200)
+            continue
+        with r.calm():
+            if r.s.read(0x275CA0, 4)[0] != 0:
+                rc.a19d_go_rock(r, 533.5, 420.1, tol=0.6, limit=200)
+                g84_face(r, 0.785)
+                r.press('CROSS', 2)
+                r.step(30)
+                continue
+            for x, z in ((539.5, 415.5), (543.5, 419.0), (548.0, 422.5), (552.5, 417.5)):
+                rc.a19d_go_rock(r, x, z, tol=0.8 if (x, z) != (552.5, 417.5) else 0.6, limit=120)
+            g84_face(r, -2.356)
+            r.press('CROSS', 2)
+            for _ in range(40):
+                r.step(1)
+                if r.rows[-1]['spad'][2:4] != '00':
+                    break
+    else:
+        raise TimeoutError('the button [10] not taken: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        r.until(lambda row: row['area4'][:6] == '030003', 1500)
+        rc.a19c_until_control(r, 1500)
+    a03f_top(r, (0, 10, 20))
+
+
+EXTRA_BEATS.update({'_g84_pillar': lambda r: g84_pillar(r), '_g84_machine': lambda r: g84_machine(r),
+                    '_g84_strip': lambda r: g84_strip(r), '_g84_sub1': lambda r: g84_sub1(r),
+                    '_g84_lift': lambda r: g84_lift(r)})
+# S37 (0): g69's end (AREA04 sub 1 entry 1) -> the pillar top -> the machine -> the lift [36]'s pillar top -> S20's crate
+# [39], boxes, jump and door [44] -> AREA03 sub 1 -> door [25] -> sub 0 (S32C's walk and lift) -> AREA19 entry 0.
+S37X = ('_g84_pillar', '_g84_machine', '_g84_strip', '_b1_crate39', '_b1_boxes', '_b1_jump', '_b1_door44', '_g84_sub1',
+        '_g58_sub0', '_g84_lift')
+
+
 # -- S37 (3) (GUIDED-49, FULL_RUN_PLAN 51): AREA13 entry 7 back to the lift [10] -----------------------------------------
 # TWELFTH's south roof reversed (a13d_06 .. a13d_00), then ELEVENTH's slope, the fallen boom and the walkway up to the
 # roof (a13c_06 / a13c_05 / A13C_ROOF_TO_MACHINE reversed), the roof ladder down (a13b_s0's ladder), the button [15],
@@ -8157,6 +8337,11 @@ OBJECTIVES = {
     '_g83_door_s': 'Through the door at the end of the line', '_g83_items': 'Take the grenade launcher, recovery A and napalm',
     '_g83_out': 'Back out and drop to the floor below', '_g83_door27': 'Down the stair to the valve room door',
     '_g83_to_ledge': 'Across to the east ledge',
+    '_g84_pillar': 'North along the east balcony to the pillar top',
+    '_g84_machine': 'Running jump west onto the machine in the alcove',
+    '_g84_strip': 'Running jump onto the lift pillar by the north strip',
+    '_g84_sub1': 'Through the passage and down the stairs to the door for the lower section',
+    '_g84_lift': 'Board the lift, shaking off any grab, and ride it up to the slider',
     '_g80_phase1': 'Shoot the creature as it rises, knocking it under before each leap tops out (no blob spray)',
     '_g80_phase_end': 'The creature falls: watch it change into its second form',
     '_g82_fight': 'From the Gatling, cancel every burst with a shoulder shot and wear the second form down',
@@ -8606,6 +8791,15 @@ SEGMENTS = {
                                      's60_*; FULL_RUN_PLAN 61',
                                      beats(S37B2, guard={'rock', 'stab', 'heal'}), area_done('0d', 'AREA13 entry 7'),
                                      floor=(50.0, 50.0)),
+    's37x_area04_area19': Segment('s37x_area04_area19', 'S37 (0) AREA04 sub 1 entry 1: the east balcony north to the '
+                                  'pillar top, the running jumps west onto the alcove machine and the lift [36]\'s pillar '
+                                  'top, S20\'s crate [39], boxes, jump and door [44]; AREA03 sub 1 to door [25]; sub 0 '
+                                  'and the lift; the slider [15]: AREA19 entry 0',
+                                  "g25_east / g25_machine reversed (0015EC50 tests the gap's floor), S20's b1_crate39.."
+                                  "b1_door44, g25_door24 reversed, a03e_door25, S32C's a03f_sub0 / g58_lift; the live "
+                                  'grid and pool (AREA04 sub 1); scouts s61_*; FULL_RUN_PLAN 62',
+                                  beats(S37X, guard={'rock', 'stab', 'heal'}), area_done('13', 'AREA19 entry 0'),
+                                  floor=(50.0, 50.0)),
     's37c_area13_area04': Segment('s37c_area13_area04', 'S37 (3) AREA13 entry 7: door [20] out, the south roof '
                                   'reversed (the ladders up, the running jump west, the ladders down, the stair), the '
                                   'slope, the fallen boom and the walkway up, the roof ladder down, the button [15], door '
@@ -8724,8 +8918,8 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g67_area16_out', 's35g_area16_out'),
         ('g68_area06_area01', 's36a_area06_area01'),
         ('g69_area01_area04', 's36b_area01_area04'),
-        ('g70_area04_area13', 's37a_area04_area13'),
-        ('g71_area19_tag11', 's37b_area19_tag11'),
+        ('g70_area04_area19', 's37x_area04_area19'),        # GUIDED-61: the fork at g69 (FULL_RUN_PLAN 62)
+        ('g71_area19_tag11_gl', 's37b2_area19_tag11_gl'),
         ('g72_area13_area04', 's37c_area13_area04'),
         ('g73_area04_area20', 's38a_area04_area20'),
         ('g74_area20_tag8', 's38b_area20_tag8'),

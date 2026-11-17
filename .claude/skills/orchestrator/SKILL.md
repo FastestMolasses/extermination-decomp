@@ -196,6 +196,9 @@ measure or change something. Rules of thumb already learned:
   function at a time, then `python3 -c "import ast"` is not enough: re-run `backfill --force` on a take that uses it.
 - Guided run (GUIDED-58): after phase 2 (counter 0x36 = 0xFF) the player is penned round the double on the AREA21
   deck (faces not in the live grid, no ledge grab); the Gatling is outside. FULL_RUN_PLAN 59.
+- Guided run (GUIDED-61): `rc.a13_face` / `a13_settle` shake only grabs 0x3B / 0x3E; a leaper's hold (0x3C) inside a
+  calm block is waited out (five bites, death at AREA03's lift in a scout). New beats face with `segments.g84_face`
+  (rocks every A19D_GRABS); kept beats stay as recorded.
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.
 - An Xcode update can uninstall the Metal Toolchain (the fork's shader build then fails in a fresh

@@ -10079,3 +10079,35 @@ def g83_zipdbg(r, res, args) -> None:
                     break
             rc.a13_settle(r, 5)
     res['end'] = where(r)
+
+
+# ---- GUIDED-61 (FULL_RUN_PLAN 62): AREA04's upper level east -> west ----
+
+def g84_jsearch(r, res, args) -> None:
+    """GUIDED-61: segments.turn_jump tries from one fork checkpoint (arg 'p;p;..', each p 'sx,sz,yaw,fx,fz,tax,tv,tx,tz,
+    pax,pv'); per try the take-off, the landing, health and the monitor's hits. Ends on the last try's result."""
+    import segments
+    cli = r.s._client
+    mon = r.monitor
+    rc.use_sixteenth_sampler(r)
+    cli.call('checkpoint_save', name='g84j', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), list(mon.events))
+    n0 = len(r.rows)
+    tries = res.setdefault('tries', [])
+    sets = [s for s in (args.arg or '').split(';') if s]
+    for k, st in enumerate(sets):
+        if k:
+            cli.call('checkpoint_restore', name='g84j', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool, mon.events = ms[0], ms[1], dict(ms[2]), dict(ms[3]), list(ms[4])
+        p = st.split(',')
+        f = [float(v) if i not in (5, 9) else v for i, v in enumerate(p)]
+        err, out = None, None
+        try:
+            out = segments.turn_jump(r, f[0], f[1], f[2], f[3], f[4], (f[5], f[6]), f[7], f[8], (f[9], f[10]))
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:200]
+        sn = mon.read()
+        tries.append(dict(p=st, err=err, out=out, end=where(r), hp=sn.hp,
+                          hits=[e for e in mon.events[len(ms[4]):] if e['kind'] == 'hit'][:4]))

@@ -5039,3 +5039,125 @@ ticks[, drop]).
 - `build/guided_scout/s60_straight` (`--save`, the segment's end).
 
 The others were deleted.
+
+
+## 62. Lane GUIDED-61 (2026-11-17): the approach from g69's end registered (s37x); approach + s37b2 pass straight from g69
+
+Marks as section 3 (**C** code, **M** measured). Sources: heightmap.py on the port's AREA04 sub 1 EMCL and on the live grid
+(`scouts.g18_grid`, AREA04 sub 1), the live pool, 0015EC50 (section 16: the 4.01 test reads the gap's floor, not the
+landing). Scouts `s61_*` from g69's `end.p2s` and save-exact states made from it; `scouts.g84_jsearch` (running-jump tries
+from one fork checkpoint). Nothing forked, no take recorded.
+
+### 62.1 The route (M)
+
+1. **`_g84_pillar`.** Entry 1 (545.5, 54.9, 384.9) north along the east balcony (g60_balcony's walk reversed) to the
+   pillar top's east end (522, 156): 357 ticks, nothing met. Two live boxes stand on the pillar top at (487, 147); the
+   line along z 158 passes them.
+2. **`_g84_machine`** (g25_east reversed). Run west along z 158 from x 520, the stick toward (445, 122) from x 486, Cross
+   at x <= 476: past the wall corner (468, 140) through the alcove's open side (z 140, x 416..462), landing on the
+   machine (436.6, 50.9, 117.6). Presses at x 474, 476 and 478 all landed; x 471 fell into the pit (the corner).
+3. **`_g84_strip`** (g25_machine reversed). The strip's east end is closed. The live box 0x1551B0 (401.7, 54.9, 157.5,
+   about 20 wide, top 69) stopped jumps at x 413 at y 60, and the strip's own east face stopped them at x 409.3 below y
+   55. Of 24 tries, 15 fell into the pit (floor 15) and one stayed on the machine. So the jump goes past the box's north side onto
+   the lift [36]'s pillar top (x 392..405, z 168..182, y 53.9) or the strip's corner beside it.
+   - The line: from about (438.6, 117.6) run +z between the top's posts, the stick toward (400, 160) from z 130, Cross at
+     z 135.
+   - The family (from x 440, turn at z 129..130, targets (398..400, 152..165)) landed there three of three. From x 427,
+     two of four.
+   - The machine's bug (0x12A5D0 at about (447, 53, 136)) bit (+12 infection) while a calm walk stood on the machine. The
+     beat therefore first stands guarded with the heavy stab until no bug is within 14 for 30 ticks (at most 240), and
+     no bite followed.
+4. **S20's beats unchanged:** `_b1_crate39` (the crate climb from (396, 171.5) is on this pillar top), `_b1_boxes`,
+   `_b1_jump` (S20's own direction, south from the raised platform) and `_b1_door44`. The arrival is AREA03 sub 1 entry 0
+   (257, 55, 636.5).
+5. **`_g84_sub1`** (g25_door24 reversed). The passage east, the stair 164 down, the y-45 platform, the stair 165 down to
+   (425, 648), then `a03e_door25` from (425, 648) by (430, 625) to (436, 606), facing -z: sub 0 entry 0 (432, 25, 569.4).
+   The deck's leaper did not act.
+6. **`_g58_sub0`** as S32C. One pod strike (-5) at (257, 0, 480), as in g55.
+7. **`_g84_lift`.** This is `_g58_lift` with every grab rocked off: `g84_face` rocks all of A19D_GRABS, and it allows
+   12 tries. Then `a03f_top`, the tunnel and the slider [15]: AREA19 entry 0.
+   - **Failed with `_g58_lift` itself** (scout s61_a19, first run):
+     - A leaper spat (+20 infection) at the doorway, then held the player (action 0x3C) at [10]'s use point.
+     - `rc.a13_face` / `a13_settle` shake only 0x3B / 0x3E, and the beat is calm, so the hold was waited out: five
+       bites, 80 -> 0.
+   - `_g58_lift` is unchanged; g55 is kept and recorded with it.
+
+### 62.2 The segment
+
+`s37x_area04_area19` (`S37X`, guard rock, stab, heal; done = AREA19, entry 0): `_g84_pillar`, `_g84_machine`,
+`_g84_strip`, `_b1_crate39`, `_b1_boxes`, `_b1_jump`, `_b1_door44`, `_g84_sub1`, `_g58_sub0`, `_g84_lift`. OBJECTIVES has
+every new beat. PLAN rows: `('g70_area04_area19', 's37x_area04_area19')`, `('g71_area19_tag11_gl',
+'s37b2_area19_tag11_gl')`; g72..g78 rows unchanged.
+
+**Straight scouts (M, `g17_run`, no checkpoints, each `--save`):**
+
+| Run | From | Ticks | End | Vitals and items |
+|---|---|---|---|---|
+| s37x | g69's `end.p2s` | 7,932 | AREA19 entry 0 (1022, 265, 1103.19) in control | 80 / 17 (one pod strike), charge 48, tags 13, shells 4, napalm 4, grenades 0 |
+| s37b2 | s37x's straight end | 8,297 | AREA13 entry 7 (1070.14, 160, 844.9) in control | 80 / 29 (one bite on the ledge, +12, near (1098, 170, 902)), charge 48, **tags 14**, **grenades 6**, napalm 5, shells 4, recovery A taken, the knife |
+
+Shells at g69 are 4 (the pool, `player().pools`), not 7.
+
+### 62.3 What failed and why (M)
+
+- Pillar -> machine, Cross at x 471: hit the alcove's corner (468, 140) and fell into the pit.
+- Machine -> strip, 15 of 24 tries (the aims at the strip's open part, z 144..166, and the steep turns): stopped by the strip's east face (x 409.3, below
+  y 55) or the box (x 413, y 60), and fell into the pit (y 15).
+  - Pressing at x <= 425 from the west lane came after the walk-off at the machine's west edge (x 423.3): a fall
+    (0x0B), no jump.
+  - The way out of the pit is the hall floor (S20's lift [36] line, gunners), so the beat must not fall.
+- A guarded walk to (440, 113) on the machine stood at (438.6, 117.6): something on the machine top stops it there.
+  The stand point is (438.6, 117.6).
+- `_g58_lift` at the doorway: a leaper's hold (0x3C) waited out in calm, death (62.1 step 7).
+
+### 62.4 The fork and record commands (for the recording lanes)
+
+Run them in this order. Each take: `--dry --tries 1` first, then the take, then `verify`. The tool is the decomp `.venv`
+python on macOS arm64; the fork runs under Rosetta and is hidden.
+
+```
+.venv/bin/python tools/record_guided_run.py fork g69_area01_area04
+.venv/bin/python tools/record_guided_run.py take g70_area04_area19 --segment s37x_area04_area19 --dry --tries 1
+.venv/bin/python tools/record_guided_run.py take g70_area04_area19 --segment s37x_area04_area19 --hidden
+.venv/bin/python tools/record_guided_run.py verify g70_area04_area19
+.venv/bin/python tools/record_guided_run.py take g71_area19_tag11_gl --segment s37b2_area19_tag11_gl --dry --tries 1
+.venv/bin/python tools/record_guided_run.py take g71_area19_tag11_gl --segment s37b2_area19_tag11_gl --hidden
+.venv/bin/python tools/record_guided_run.py verify g71_area19_tag11_gl
+```
+
+Then re-record g72..g78 under their old names and segments, one at a time, each dry first:
+- `g72_area13_area04` with `s37c_area13_area04`;
+- `g73_area04_area20` with `s38a_area04_area20`;
+- `g74_area20_tag8` with `s38b_area20_tag8`;
+- `g75_area20_area21` with `s38c_area20_area21`;
+- `g76_area21_prep` with `s39a_area21_prep` (add the boxed grenades g[3] first, section 61.4);
+- `g77_area21_phase1` with `s39b_area21_phase1`;
+- `g78_area21_phase2` with `s39c_area21_phase2`.
+
+Re-run the checkpoint-found waits (the phase 1 / 2 aims) on the new timeline (section 8 pitfall).
+
+`fork` moves the old g70..g78 into `_tries/<take>/abandoned`. They are deleted only once the new branch passes them, so
+fork only when the dry runs above can follow at once.
+
+Notes for the recorders:
+- g70 and g71 differ from the straight scouts only if the replay differs: both segments passed with no checkpoint.
+- The vitals on the new branch are higher than the old g70/g71 (80 / 29 at g71's end against 55 / 20 on g55's
+  timeline), and grenades 6 / napalm 5 / one more recovery A are held from g71 on.
+- The `timeline` / `chapters` checks apply as usual. No scene of 12 s or more is expected in g70; g71 has none either
+  (section 61).
+
+### 62.5 States kept (save-exact unless noted; on g69's timeline, the fork's own)
+
+- `build/guided_scout/s61_mach` (on the machine, after `_g84_machine`): for a re-search of the strip jump.
+- `build/guided_scout/s61_door44b` (AREA03 sub 1 entry 0, after `_b1_door44`, 85 / 17).
+- `build/guided_scout/s61_straight_x` (`--save`, AREA19 entry 0: the approach's straight end).
+- `build/guided_scout/s61_straight_b2` (`--save`, AREA13 entry 7: s37b2's straight end).
+
+The other `s61_*` scratch folders were deleted.
+
+**Tool changes.**
+- segments.py:
+  - `turn_jump` (a running jump with a turn, any direction; returns the take-off, the landing and a trace);
+  - `g84_pillar`, `G84_MACHINE` / `g84_machine`, `G84_STRIP` / `g84_strip`, `g84_sub1`, `g84_face`, `g84_lift`;
+  - `S37X`, the segment, OBJECTIVES and the two PLAN rows.
+- scouts.py: `g84_jsearch`.
