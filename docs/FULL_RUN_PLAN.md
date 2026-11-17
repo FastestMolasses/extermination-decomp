@@ -4909,3 +4909,133 @@ The knife is a free finisher (60 a stab, any side, from the 14.8 stop) but canno
 beam. The choice is double.md's "If the knife fails": a fork back for the six-shot grenade launcher (280 a grenade,
 class 0x2000, every hit a hurt = no beam), with the knife between grenades. Tooling for it: `scouts.g84_knife`
 (stop-point stabbing, the per-stab and per-hit log) and `g84_steps` op `rel` (the player on the beam line).
+
+## 61. Lane GUIDED-60 (2026-11-17): the six-shot grenade launcher found and registered (s37b2); it is NOT reachable from g70's end
+
+Marks as section 3 (**C** code, **M** measured). Sources: heightmap.py and the attribute polygons of the port's AREA19
+sub 0 EMCL, the door table (port assets, placements 27 / 31), 0015D4C0 (C), 0017C580 (C), the live pool. Scouts
+`s60_*` from g55's end (the only kept state on the y-265 deck): `g71_steps` / `g74_steps` with the new beats,
+`scouts.g83_zipdbg` (a per-tick trace of the cable), and `g17_run` for the straight scout.
+
+### 61.1 The route (C, then M)
+
+- **The way up.** The deck's catwalk (x 1006..1030, y 265) carries a ladder (attribute 0x32, face x 1006.4, z
+  921.6..929.5, y 265 -> 290) onto the y-290 roof (x 950.6..1004.6, z 911..939.6; 0x50 railings with a gap at the ladder).
+  The cable's pad (attribute 0x20, x 959.5..970.5, z 919.6..933.6, y 292) is on that roof, under the cable (attribute
+  0x3C along x 965: y 317.8 over z 916..931, sloping to y 300.8 at z 810.6, level to z 790.6). Entry 0 (1022, 265, 1103)
+  south along x 1017 to (1009, 925.5), the ladder facing -x, west to (965, 926.5): 696 ticks (M).
+- **The ride (M, `g83_zipdbg`).** Cross facing -z: action 0x29 (about 100 ticks), then 0x2A; the stick held down (ly
+  0xFF) rides south at 1 a tick from z 926.6 to 795.6 (y 295 -> 278). At the end the player **stays hanging** (0x2A,
+  clip 0x181), not 0x2B as in AREA21. Holding the stick on there ended a first scout in the pit (y 130), so the beat
+  releases it at z < 796 and presses Cross: the player drops onto y 265 at (965, 795.6).
+- **The box and door [31] (M).** The ride ends inside a box (x 950..980, z 790..820, y 265; walls to y 305). Its south
+  wall holds door [31] (001BC350, door id 4, record (3, 4)) at (960.5, 265, 788.3). Use from (960.5, 795) facing -z:
+  entry 4 at (965.5, 265, 776.3), the launcher's room (x 925..980, z 720..787). The node at (928.2, 265, 759) is a
+  prop (0x1C4820), not a door; its Use is refused.
+- **The items (M, `take_item` from the floor).** g[1] the six-shot grenade launcher C64 0x03 (949, 265.2, 760.8) from
+  (953, 765) at yaw -2.38. g[5] recovery A (type 0x1E, 971, 274.9, 731.9) and g[6] napalm (type 0x15, 975, 275.6,
+  732.6) stand on boxes, and each is taken from the floor north of it facing -z. The three take about 1,050 ticks, and
+  they give **grenades 0 -> 6**, napalm 4 -> 5 and one recovery A. Another pickup (type 0x10) lies at (951.9, 130,
+  833.1) in the pit and was left.
+- **The way out (C, M).** Door [31] from the room side (Use facing +z at (960.5, 781)) gives entry 3, in the box. The
+  box's north wall (z 820) has no polygon between y 265 and 305 over x 950..980 (the cable's way in). A full-stick walk
+  north off its edge at x 958 drops 55 onto the y-210 floor, west of its railing (x 969.3). 0017C580 puts a 50..104
+  drop in the 5-damage band unless it is a gait-3 landing facing the stick. **Measured: no damage**, landing at (958,
+  210, 844.7); door to floor, 650 ticks.
+- **Into the entry-10 rooms (M).** This is a19c_06's line reversed. Go west and north round the floor's railing (z
+  879), then down the stair (0x35, z 881..894) east to y 159, then (978, 868), (985, 838), (1005, 833) to (1026,
+  837.3). Use door [27] facing +x (lock bit 2 has been set since g11): entry 1 at (1049.2, 170, 832.5). Then (1055, 836),
+  (1065, 845), (1072, 857) to (1088, 861), north of the entry-10 platform; a walk to (1080, 855) is blocked by the
+  platform. From there g71's beats run unchanged: a19b_01_ledge, `_g73_tag11`, `_g73_back`. The end is AREA13 entry 7.
+- **Why not from g70's end (C: EMCL; M: section 19).** The entry-10 rooms and the y-210 floor reach the deck (y 265)
+  nowhere:
+  - The deck and catwalk are 55..70 above them (the y-210 floor, the y-195 platform), and the ledge climb tops out
+    about 40 up (0015D4C0 case 0x3D).
+  - The 0x50 railings at x 1005.6 / 1006.2 collide in AREA19.
+  - The only ladders up from that side end at AREA13 (entry 10) and at sub 1 entry 7, west of [34]'s key-8 cell (a
+    dead end).
+  - The cable is one-way, and its box opens only downward.
+  
+  **So the launcher is reached only through AREA19 entry 0:** AREA03 sub 0's slider [15] (g55's line), door [25] from
+  AREA03 sub 0 entry 1, or the tower (sub 1, ladder 694). The loop then comes back through door [27] and entry 10's
+  ladder, so it can replace g71 and end where g71 ends.
+
+### 61.2 The segment
+
+`s37b2_area19_tag11_gl` (`S37B2`, guard rock, stab, heal; done = AREA13 entry 7) has these beats:
+1. `_g83_roof`
+2. `_g83_zip`
+3. `_g83_door_s`
+4. `_g83_items`
+5. `_g83_out`
+6. `_g83_door27`
+7. `_g83_to_ledge`
+8. `a19b_01_ledge`
+9. `_g73_tag11`
+10. `_g73_back`
+
+It starts at **AREA19 entry 0** (the deck). Its end is g71's end, so **s37c needs no change**. OBJECTIVES has an entry
+for every new beat. No PLAN row was added.
+
+**Straight scout (M, `g17_run`, from g55's end, no checkpoints, `--save`): passed.**
+- 8,253 ticks.
+- End: AREA13 entry 7 at (1070.14, 160, 844.9), the same as g71's end.
+- 55 / 20 (no hit, no bite), charge 48, **tags 14 (tag 11 taken)**, the knife.
+- **Grenades 6**, napalm 5, shells 7, recovery A taken.
+- Bugs came within 8.6..11 and two generator pads within 15, but nothing hit.
+
+On g55's timeline these are g55's vitals. From the real fork they will be the fork's vitals.
+
+### 61.3 What failed and why (M)
+
+- `_g83_zip` waiting for action 0x2B: the ride's end in AREA19 stays 0x2A. The stick held on for 900 ticks ended in the
+  pit (y 130); fixed (release at z < 796).
+- `_g83_to_ledge`'s first point (1046, 837): behind entry 1 (1049.2, 832.5), so 'blocked'; dropped. (1080, 855):
+  blocked by the entry-10 platform's corner; replaced by (1072, 857), (1088, 861).
+- One piecewise scout (`rbs` chain from s60_d27) stopped in `_g73_back`'s ledge shuffle at z 915.9 ('blocked', after
+  one bite: infection 32). The straight scout passed the same beat with no bite; treat it as the bugs' timing, and keep
+  the stab guard.
+
+### 61.4 Next (for the orchestrator)
+
+**Fork point: g69, not g70.** The brief's fork (g70's end, AREA13 entry 5) cannot reach the launcher without going
+back to AREA04 first. That would mean s37c's route twice, about 10,200 extra ticks. Forking at **g69's end** (AREA04 sub
+1 entry 1) replaces g70 and g71 with:
+1. **A new approach segment (not read or scouted):** AREA04 sub 1 east balcony -> AREA03 -> AREA19 entry 0. These
+   recorded lines apply, all in the other direction or from another entry:
+   - g58's upper-level line, with its two running jumps, reversed to entry 2 / door [44] (AREA03 sub 1);
+   - g57's door [13] / lift / tunnel reversed, or g52..g55's sub 1 -> sub 0 -> slider [15];
+   - S32C (`_g58_sub0`, `_g58_lift`) for the sub-0 lift and the slider.
+   
+   Read whether the AREA04 jumps reverse before scouting.
+2. Then `s37b2_area19_tag11_gl`, then g72 onward unchanged.
+
+Commands, in order, once the approach is registered (PLAN rows: g70 -> the approach segment, g71 -> s37b2):
+1. `.venv/bin/python tools/record_guided_run.py fork g69_area01_area04`. It moves g70..g78 into
+   `_tries/<take>/abandoned`, which is deleted once the new branch passes them. So fork only when the approach and
+   s37b2 have dry-run clean from g69's end.
+2. `take g70_<approach> --segment <approach> --dry --tries 1`, then the take.
+3. `take g71_area19_tag11_gl --segment s37b2_area19_tag11_gl --dry --tries 1`, then the take.
+4. Re-record g72..g78 with their segments in order, each `--dry --tries 1` first: `s37c_area13_area04`,
+   `s38a_area04_area20`, `s38b_area20_tag8`, `s38c_area20_area21`, `s39a_area21_prep` (with the grenades, below),
+   `s39b_area21_phase1`, `s39c_area21_phase2`.
+   
+   Re-run the checkpoint-found waits (phase 1 / 2 aims) on the new timeline (section 8 pitfall).
+5. Phase 3 with grenades (280 each, a hurt each: about 8 hits, six held + 12 from AREA21's pickup).
+
+If the orchestrator keeps the g70 fork: the new stretch is s37c's route back to AREA04, then the approach, then s37b2,
+then s37c again.
+
+**AREA21 prep (s39a) for the boxed grenades g[3] (47.8, 35.1, 74.4, type 0x14, +12):** break its box (the knife's
+heavy stab or the light melee, from the north) and `take_item` from the floor beside it before the trigger [32]. This
+needs one scout, since the box's kind and HP are not read.
+
+**Tool changes.** segments.py: beats `g83_roof`, `g83_zip`, `g83_door_s`, `g83_items`, `g83_out`, `g83_door27`,
+`g83_to_ledge`, `S37B2`, the segment `s37b2_area19_tag11_gl`, OBJECTIVES. scouts.py: `g83_zipdbg` (args yaw, lx, ly,
+ticks[, drop]).
+
+**States kept** (save-exact unless noted, on g55's timeline, not the fork's):
+- `build/guided_scout/s60_pad` (on the pad);
+- `build/guided_scout/s60_straight` (`--save`, the segment's end).
+
+The others were deleted.

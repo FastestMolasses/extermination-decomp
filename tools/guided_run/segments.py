@@ -6978,6 +6978,137 @@ S37A = ('_g73_lift57', '_g73_out', '_g73_boom', 'a13d_00_stair', 'a13d_01_ladder
 S37B = ('_g73_hatch63', 'a19b_01_ledge', '_g73_tag11', '_g73_back')
 
 
+# -- GUIDED-60 (FULL_RUN_PLAN 61): AREA19 sub 0's harness cable to the six-shot grenade launcher ------------------------
+# EMCL (heightmap.py, AREA19 sub 0): the y-265 deck's catwalk (x 1006..1030) carries a ladder (attribute 0x32, face x
+# 1006.4, z 921.6..929.5, y 265 -> 290) onto the y-290 roof (x 950.6..1004.6, z 911..939.6, railings 0x50 with a gap at the
+# ladder); the pad (attribute 0x20, x 959.5..970.5, z 919.6..933.6, y 292) lies under the cable (attribute 0x3C along x 965:
+# y 317.8 over z 916..931, sloping to y 300.8 at z 810.6, level to z 790.6). 0015D4C0 case 0x20 (C) as in AREA17 / AREA21.
+
+def g83_roof(r):
+    """AREA19 entry 0 (1022, 265, 1103) south along the catwalk (x 1017) to the roof ladder (face x 1006.4, z 921.6..929.5),
+    up it facing -x onto the y-290 roof, west to the cable's pad (965, 926.5)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(1017, 1090), (1017, 1050), (1017, 1000), (1017, 967), (1017, 940), (1015, 926)], answer=False)
+    rc.a13d_go(r, 1009.0, 925.5, tol=0.5, limit=150)
+    with r.calm():
+        rc.a13d_ladder_up(r, -math.pi / 2)
+    if r.rows[-1]['pos'][1] < 289:
+        raise RuntimeError('not on the y-290 roof: ' + rc.summary(r.rows[-1]))
+    rc.a13d_go(r, 985.0, 926.5, tol=1.0, limit=200)
+    rc.a13d_go(r, 965.0, 926.5, tol=0.6, limit=200)
+
+
+def g83_zip(r):
+    """The harness (C64 0x18) on AREA19's cable: Cross on the pad facing -z (action 0x29, then 0x2A), the stick held down
+    (ly 0xFF) rides it south (g79_zip's controls), action 0x2B at its end; Cross drops the player."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, math.pi, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x29, 0x2A), tries=4)
+        r.until(lambda row: row['m1F0'] == 0x2A, 300)
+        # the ride (scout s60_z1): about 130 ticks of hooking, then z 926.6 -> 795.6 at 1 a tick; at the end the player
+        # stays hanging (action 0x2A, clip 0x181), not 0x2B as in AREA21; the stick is released there (held on, a
+        # first scout ended in the pit at y 130)
+        r.set_pad(0, 0x7F, 0xFF)
+        r.until(lambda row: row['pos'][2] < 796.0 or row['m1F0'] == 0x2B, 900, 0, 0x7F, 0xFF)
+        r.set_pad(0)
+        r.step(10)
+        rc.a19_press_until(r, lambda row: row['m1F0'] not in (0x2A, 0x2B), tries=4)
+        r.until(lambda row: rc.in_control(row) and row['pos'][1] < 270, 600)
+        rc.a13_settle(r, 5)
+    if abs(r.rows[-1]['pos'][1] - 265.0) > 1.5 or r.rows[-1]['pos'][2] > 820:
+        raise RuntimeError('not in the box at the cable\'s end: ' + rc.summary(r.rows[-1]))
+
+
+def g83_door_s(r):
+    """The cable's end hangs over a closed box (x 950..980, z 790..820, y 265; walls to y 305): its south wall holds a
+    hinged door (001BC350) at (960.5, 265, 788.3), Use facing -z: a room move into the launcher's room."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_go(r, 960.5, 795.0, tol=0.6, limit=150)
+    e0 = r.rows[-1]['area4'][4:6]
+    _g26_use(r, 960.5, 795.0, math.pi, lambda row: row['area4'][4:6] != e0, "the box's south door")
+    with r.calm():
+        r.until(lambda row: row['area4'][4:6] != e0, 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+
+
+def g83_items(r):
+    """Entry 4 (965.5, 265, 776.3), the launcher's room (x 925..980, z 720..787): the six-shot grenade launcher C64 0x03
+    g[1] (949, 265.2, 760.8) from the floor, recovery A g[5] (971, 274.9, 731.9) and napalm g[6] (975, 275.6, 732.6) on
+    the boxes, each taken from the floor north of it facing -z (scout s60_items: all three, 1,150 ticks)."""
+    rc.use_sixteenth_sampler(r)
+    for x, z, yaw, what, item in ((953.0, 765.0, -2.38, 'the grenade launcher', 0x03),
+                                  (971.0, 739.0, math.pi, 'recovery A', None),
+                                  (975.0, 739.5, math.pi, 'napalm', None)):
+        if not take_item(r, x, z, yaw, what):
+            raise RuntimeError(what + ' not taken: ' + rc.summary(r.rows[-1]))
+        if item is not None and not c64(r, item):
+            raise RuntimeError(what + ' not held: ' + rc.summary(r.rows[-1]))
+
+
+def g83_out(r):
+    """Door [31] from the room side (Use facing +z: entry 3 in the box), then north out of the box: its north wall (z 820)
+    is open from y 265 to 305 over x 950..980 (the cable's way in), and the drop (55, 001C580's -50 band: 5 at most)
+    lands on the y-210 floor west of its railing (x 969.3)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_go(r, 960.5, 781.0, tol=0.6, limit=200)
+    e0 = r.rows[-1]['area4'][4:6]
+    _g26_use(r, 960.5, 781.0, 0.0, lambda row: row['area4'][4:6] != e0, "door [31] from the launcher's room")
+    with r.calm():
+        r.until(lambda row: row['area4'][4:6] != e0, 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 5)
+        rc.a13d_go(r, 958.0, 812.0, tol=1.0, limit=200)
+        for _ in range(300):
+            row = r.rows[-1]
+            if row['pos'][1] < 215 and rc.in_control(row):
+                break
+            r.stick_toward(958.0, 840.0, 1.0)
+            r.step(1)
+        r.set_pad(0)
+        r.until(lambda row: rc.in_control(row) and row['pos'][1] < 215, 600)
+        rc.a13_settle(r, 10)
+    if abs(r.rows[-1]['pos'][1] - 210.0) > 1.5:
+        raise RuntimeError('not on the y-210 floor: ' + rc.summary(r.rows[-1]))
+
+
+def g83_door27(r):
+    """The y-210 floor west and north round its railing (z 879), the stair (attribute 0x35, z 881..894) down east to
+    y 159, a19c_06's line reversed to door [27]'s west side, its Use facing +x (overlay 0x823580, lock D_00810854 bit 2
+    since g11): the room move to entry 1, the y-170 floor east of the door (the entry-10 rooms)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_walk(r, [(940, 835), (915, 850), (915, 870), (915, 885), (925, 887.5), (940, 887.5), (960, 887.5),
+                     (975, 887), (978, 868), (980, 850), (985, 838), (1005, 833), (1022, 836)], "to door [27]'s west side")
+    e0 = r.rows[-1]['area4'][4:6]
+    _g26_use(r, 1026.0, 837.3, math.pi / 2, lambda row: row['area4'][4:6] != e0, "door [27] from the west")
+    with r.calm():
+        r.until(lambda row: row['area4'][4:6] != e0, 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 5)
+
+
+def g83_to_ledge(r):
+    """Door [27]'s east side (entry 1) east over the y-170 floor to a19b_01's first point (1090, 862)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13d_walk(r, [(1055, 836), (1065, 845), (1072, 857), (1088, 861)], 'east of door [27]')
+
+
+EXTRA_BEATS.update({'_g83_roof': lambda r: g83_roof(r), '_g83_zip': lambda r: g83_zip(r),
+                    '_g83_door_s': lambda r: g83_door_s(r), '_g83_items': lambda r: g83_items(r),
+                    '_g83_out': lambda r: g83_out(r), '_g83_door27': lambda r: g83_door27(r),
+                    '_g83_to_ledge': lambda r: g83_to_ledge(r)})
+# S37 (2) with the launcher (GUIDED-60, FULL_RUN_PLAN 61): from AREA19 entry 0 (the y-265 deck; NOT reachable from the
+# entry-10 rooms or from g70's end), the roof ladder, the cable, door [31], the launcher / recovery A / napalm, door [31]
+# back and the drop to the y-210 floor, door [27] east into the entry-10 rooms, then g71's ledge, tag and way back up
+# entry 10's ladder: AREA13 entry 7 (s37c's start).
+S37B2 = ('_g83_roof', '_g83_zip', '_g83_door_s', '_g83_items', '_g83_out', '_g83_door27', '_g83_to_ledge',
+         'a19b_01_ledge', '_g73_tag11', '_g73_back')
+
+
 # -- S37 (3) (GUIDED-49, FULL_RUN_PLAN 51): AREA13 entry 7 back to the lift [10] -----------------------------------------
 # TWELFTH's south roof reversed (a13d_06 .. a13d_00), then ELEVENTH's slope, the fallen boom and the walkway up to the
 # roof (a13c_06 / a13c_05 / A13C_ROOF_TO_MACHINE reversed), the roof ladder down (a13b_s0's ladder), the button [15],
@@ -8022,6 +8153,10 @@ OBJECTIVES = {
     '_g78_reca': 'Take the recovery kit and get ready for the fight',
     '_g79_trigger': 'Step out onto the deck: the final battle begins', '_g79_tower': 'Climb to the top of the west tower',
     '_g79_zip': 'Ride the zip line down to the gun walkway', '_g79_mount': 'Take the Gatling gun',
+    '_g83_roof': 'Climb onto the roof to the zip line', '_g83_zip': 'Ride the zip line south',
+    '_g83_door_s': 'Through the door at the end of the line', '_g83_items': 'Take the grenade launcher, recovery A and napalm',
+    '_g83_out': 'Back out and drop to the floor below', '_g83_door27': 'Down the stair to the valve room door',
+    '_g83_to_ledge': 'Across to the east ledge',
     '_g80_phase1': 'Shoot the creature as it rises, knocking it under before each leap tops out (no blob spray)',
     '_g80_phase_end': 'The creature falls: watch it change into its second form',
     '_g82_fight': 'From the Gatling, cancel every burst with a shoulder shot and wear the second form down',
@@ -8461,6 +8596,16 @@ SEGMENTS = {
                                  "monitor's heavy stab for the bugs: 'stab')",
                                  beats(S37B, guard={'rock', 'stab', 'heal'}), area_done('0d', 'AREA13 entry 7'),
                                  floor=(50.0, 50.0)),
+    's37b2_area19_tag11_gl': Segment('s37b2_area19_tag11_gl', 'S37 (2) with the six-shot grenade launcher: AREA19 entry 0 '
+                                     '(the deck), the roof ladder, the harness cable, door [31]: the launcher, recovery A, '
+                                     'napalm; back out, the drop to the y-210 floor, door [27] to the entry-10 rooms, the '
+                                     'east ledge, dog tag 11, back up entry 10\'s ladder: AREA13 entry 7',
+                                     'heightmap.py and the attribute polygons of the AREA19 sub 0 EMCL (the ladder 0x32 at '
+                                     'x 1006.4, the pad 0x20, the cable 0x3C, the box\'s open north wall); 0015D4C0 case '
+                                     '0x20, 0017C580 (C); the door table (placements 27, 31); the live pool; scouts '
+                                     's60_*; FULL_RUN_PLAN 61',
+                                     beats(S37B2, guard={'rock', 'stab', 'heal'}), area_done('0d', 'AREA13 entry 7'),
+                                     floor=(50.0, 50.0)),
     's37c_area13_area04': Segment('s37c_area13_area04', 'S37 (3) AREA13 entry 7: door [20] out, the south roof '
                                   'reversed (the ladders up, the running jump west, the ladders down, the stair), the '
                                   'slope, the fallen boom and the walkway up, the roof ladder down, the button [15], door '

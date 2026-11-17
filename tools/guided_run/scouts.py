@@ -10045,3 +10045,37 @@ def g84_steps(r, res, args) -> None:
     res['end'] = where(r)
     row = r.rows[-1]
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
+
+
+def g83_zipdbg(r, res, args) -> None:
+    """GUIDED-60: from the AREA19 cable's pad: face arg[0] (yaw), Cross until action 0x29 / 0x2A, then hold the stick
+    (lx arg[1], ly arg[2]) arg[3] ticks; every tick (f, pos, action, clip, hp) logged every 3 ticks."""
+    p = (args.arg or '3.1416,127,255,400').split(',')
+    yaw, lx, ly, n = float(p[0]), int(p[1]), int(p[2]), int(p[3])
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    with r.calm():
+        r.set_pad(0)
+        r.step(3)
+        rc.a13_face(r, yaw, tol=0.08)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x29, 0x2A), tries=4)
+        for k in range(int(n)):
+            r.set_pad(0, lx, ly)
+            row = r.step(1)
+            if k % 3 == 0:
+                log.append((row['f'], [round(v, 1) for v in row['pos']], row['m1F0'], row['clip'], round(row.get('hp', -1))))
+            if row['m1F0'] == 0x2B and not res.get('end2b'):
+                res['end2b'] = (row['f'], [round(v, 1) for v in row['pos']])
+        if len(p) > 4 and p[4] == 'drop':       # release, Cross until the hang ends, then control
+            r.set_pad(0)
+            r.step(10)
+            rc.a19_press_until(r, lambda row: row['m1F0'] not in (0x2A, 0x2B), tries=4)
+            for k in range(600):
+                row = r.step(1)
+                if k % 3 == 0:
+                    log.append((row['f'], [round(v, 1) for v in row['pos']], row['m1F0'], row['clip'],
+                                round(row.get('hp', -1))))
+                if rc.in_control(row) and row['pos'][1] < 270:
+                    break
+            rc.a13_settle(r, 5)
+    res['end'] = where(r)

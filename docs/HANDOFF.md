@@ -33,15 +33,17 @@ code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
 Guided run: chain at g78 (77 takes, ~3:05, every take verify-exact, canonical blocks), all 15
-dog tags and Roger's knife held; g78 ends after phase 2 of the AREA21 fight: the player on the deck at
-(100, 35, 224), in control, 24 / 100 (infection latched: health cap 60, drain 2 per 240 ticks), recovery B x1
-and the vaccine left, rifle 30 + 120, shells 4, napalm 4. Phase 3 (the double, 2000 HP) penned round it
-(FULL_RUN_PLAN 59). GUIDED-59 scouted double.md's plan 1 and kept nothing: the knife's heavy stab does 60 a hit
-(from the stop ~14.8 from the double's centre, any side; ~100 ticks a stab, ~3,400 ticks for 2000), but the beam
-still hits there (15 + a throw every ~180 ticks): dead 730..890 ticks after recovery B (FULL_RUN_PLAN 60). Next
-(orchestrator's call): double.md's "If the knife fails", a fork back for the six-shot grenade launcher (280 a
-grenade, every hit a hurt without the beam) with the knife between; then the ending, the credits and the clear
-save (build/endgame_plan/). This paragraph keeps only the current position, so REPLACE it, never append.
+dog tags and Roger's knife held; g78 ends after phase 2 of the AREA21 fight (24 / 100, latched; recovery B x1,
+the vaccine, rifle 30 + 120, shells 4, napalm 4). The knife alone cannot kill the double under the beam
+(FULL_RUN_PLAN 60), so the plan is a fork back for the six-shot grenade launcher (280 a grenade, a hurt each).
+GUIDED-60 (FULL_RUN_PLAN 61) found and registered its stretch: `s37b2_area19_tag11_gl`, from AREA19 entry 0 (the
+deck) by the roof ladder, the harness cable, door [31] (launcher, recovery A, napalm: grenades 6), the drop to the
+y-210 floor, door [27], the east ledge, dog tag 11 and entry 10's ladder to AREA13 entry 7 (g71's end; s37c
+unchanged). Straight scout from g55's end passed, 8,253 ticks, no hit. The launcher is NOT reachable from g70's end
+(the entry-10 rooms never reach the deck), so the next lane registers an approach from g69's end (AREA04 sub 1
+entry 1 -> AREA03 -> the slider [15] -> AREA19 entry 0; not read yet), then the orchestrator forks to g69 and
+re-records g70..g78; AREA21's prep also takes the boxed grenades g[3] (+12). Nothing forked, no take recorded.
+This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 
 Standing facts (still true):
