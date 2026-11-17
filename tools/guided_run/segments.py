@@ -7375,7 +7375,10 @@ def g74_boom_up(r):
     [44]'s platform, the walkway up to the roof (A13C_ROOF_TO_MACHINE reversed) and west to the roof ladder's top floor
     (723.7, 215, 1213)."""
     rc.use_a13c_sampler(r)
-    rc.a13c_walk(r, list(reversed(rc.A13C_TO_SOUTH[:-1])), 'the slope up to the boom')
+    # tol 2.5 (GUIDED-63, FULL_RUN_PLAN 63): from g71's end a beast (0x141D20, 300 HP) follows up the slope and stands
+    # against (660, 972) at about 12; at tol 1.5 the walk held 1.9 short there and the beast's body pushed the player
+    # west up the slope (scout s62_boomt)
+    rc.a13c_walk(r, list(reversed(rc.A13C_TO_SOUTH[:-1])), 'the slope up to the boom', tol=2.5)
     rc.a13c_walk(r, list(reversed(rc.A13C_BOOM[:-1])), 'up the boom', tol=1.2)
     # the boom's top ends at (815.3, 211.4, 1137.6) on the platform's south slope: a walk to (812, 1135) was blocked
     # there (scout s49_a2), so on north-west to the walkway's foot

@@ -10111,3 +10111,40 @@ def g84_jsearch(r, res, args) -> None:
         sn = mon.read()
         tries.append(dict(p=st, err=err, out=out, end=where(r), hp=sn.hp,
                           hits=[e for e in mon.events[len(ms[4]):] if e['kind'] == 'hit'][:4]))
+
+
+# ---- GUIDED-63 (FULL_RUN_PLAN 63): the re-recorded s37c..s38c from g71's end ----
+
+def g85_trace(r, res, args) -> None:
+    """GUIDED-63: run beats (arg 'a,b,..[|guard1,..][@R]') with every tick from the first beat logged: frame, pos, yaw,
+    action, clip, stick pad, hp, and the pool's actors within R (default 60) as (slot, behaviour, hp, pos, distance)."""
+    import traceback
+    import segments
+    spec, _, rad = (args.arg or '').partition('@')
+    names, _, guard = spec.partition('|')
+    rad = float(rad) if rad else 60.0
+    log = res.setdefault('ticks', [])
+    orig = r.raw_step
+
+    def logged(orig=orig):
+        row = orig()
+        sn = r.monitor.read()
+        near = [(s_, hex(b), h, [round(t, 1) for t in p], round(math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])), 1))
+                for s_, b, h, p in sn.actors if math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < rad]
+        log.append((r.frame_index, [round(t, 2) for t in row['pos']], round(row['yaw'], 3), row['m1F0'], row['clip'],
+                    row['spad'][:16], round(row.get('hp', -1)), near))
+        return row
+    r.raw_step = logged
+
+    class _Seg:
+        attempt = 0
+    res['at0'] = where(r)
+    try:
+        segments.beats(tuple(names.split(',')), guard=set(guard.split(',')) if guard else {'rock'})(_Seg, r, {'target': ''})
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:400]
+        res['tb'] = traceback.format_exc()[-1500:]
+    r.raw_step = orig
+    res['end'] = where(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
