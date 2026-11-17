@@ -6624,3 +6624,15 @@ def det_check(r, res, args) -> None:
     if mode in ('straight', 'p2', 'vsync'):
         p2()
     res['last_pad'] = list(r.pad_state)
+
+
+def g33_run(r, res, args) -> None:
+    """GUIDED-33: g17_run (beats 'a,b,..[|guards]'), then the live pickups and creatures within 400 (g17_items)."""
+    g17_run(r, res, args)
+    if 'err' in res:
+        return
+    sub = dict(res)
+    g17_items(r, sub, args)
+    p = res['end']['pos']
+    res['items'] = sub['items']
+    res['near'] = [o for o in sub['other'] if o['hp'] > 1 and math.dist((o['pos'][0], o['pos'][2]), (p[0], p[2])) < 400]

@@ -5837,6 +5837,61 @@ S32B = ('_g56_tag10', '_g57_west', '_g57_door25')
 S32C = ('_g58_sub0', '_g58_lift')
 
 
+# -- S33 (GUIDED-33, FULL_RUN_PLAN 38): AREA19 entry 0 -> the tower -> AREA15 (Cindy takes the disk) --
+# S21's a19f_ladder694 / a19f_tower53 as written ([53]'s item 0x24 is held, so the tower beat stops at the
+# landing's edge); door [50]; the slider [13] to entry 1: 0x824990's script 0x824B40 (flag 0x30 = 0xFF) takes
+# C64 0x2B (the disk), D_00810847 bit 2, CC3 0x1C. Then back west by the slider and door [14].
+
+def g59_door14(r):
+    """From the infirmary (entry 1 side, after Cindy's scene, about (958.5, 901)) west round the desk (x 942..948,
+    z 901..909; a15e_bed's path reversed) to the slider [13] (to entry 2) and door [14]: AREA19 sub 1 entry 4."""
+    rc.use_a15b_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(952.5, 900.5), (952.0, 908.0), (948.0, 912.5), (943.5, 912.5), (935.0, 912.5)], tol=0.8,
+            answer=False)
+    a15c_slider(r, east=False)
+    rc.a19c_until_control(r, 2000, pred=lambda row: row['area4'][4:6] == '02')
+    a15c_door14(r)
+
+
+EXTRA_BEATS.update({'_g59_door14': lambda r: g59_door14(r)})
+
+
+def g59_cindy(r):
+    """a15c_cindy (the slider [13] to entry 1; the script plays with no input), then the disk must be gone:
+    C64 0x2B = 0, CC3 0x1C held, D_00810847 bit 2 set (0x824B40, C)."""
+    a15c_cindy(r)
+    cc3 = r.s.read(0x810CC0, 0x60)[3 + 0x1C]
+    bit = r.s.read(0x810844, 4)[3] & 4
+    if c64(r, 0x2B) or not cc3 or not bit:
+        raise RuntimeError(f'the disk scene did not finish: C64 0x2B {c64(r, 0x2B)}, CC3 0x1C {cc3}, bit {bit}')
+
+
+EXTRA_BEATS.update({'_g59_cindy': lambda r: g59_cindy(r),
+                    '_g59_tower': lambda r: a19f_tower53(r)})   # the Beta card is held: up to the landing only
+S33A = ('_a19f_ladder694', '_g59_tower', '_a15c_door50', '_g59_cindy', '_g59_door14')
+# S33 (2): S23's line again (g24, g25): the tower down, the ladder 694, the deck, the catwalk, door [25]; AREA03 sub 0
+# entry 1, the lift down (the car stood at the top since g55), sub 0 to door [13] (the five leapers wake and
+# follow at about 35; one pod strike), sub 1 to door [24]: AREA04 sub 1 entry 2.
+S33B = ('a19e_s0_down694', '_g24_door25', 'a19e_07_door25', '_g25_lift_down', '_g25_door13', '_g25_door24')
+
+
+def g60_balcony(r):
+    """From the pillar top by the east balcony (g25_east's landing, about (489.6, 54.9, 162)) east and south
+    along the balcony (g25_lift57's walk) past the lift [57], then g29_door43: door [43], AREA22 entry 0."""
+    rc.use_sixteenth_sampler(r)
+    lw_walk(r, [(510, 162), (540, 175), (552, 200), (552, 240)], answer=False)
+    g29_door43(r)
+
+
+EXTRA_BEATS.update({'_g60_balcony': lambda r: g60_balcony(r)})
+# S33 (3): AREA04's upper level west -> east by g25's two running jumps (the bugs on the west balcony and the
+# north strip bite: +12 infection each), the east balcony to door [43]; AREA22 (S07's a22_00 / a22_01); door [8]:
+# AREA01 sub 1 entry 6 (S24D's line).
+S33C = ('_g25_jump_north', '_g25_strip', '_g25_machine', '_g25_east', '_g60_balcony', 'a22_00_door7',
+        'a22_01_corridor', '_g29_door8')
+
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6067,6 +6122,10 @@ OBJECTIVES = {
     '_g57_door25': 'Past the pods to door 25',
     '_g58_sub0': 'Across Section D to the lift',
     '_g58_lift': 'Board the lift without stopping and ride it up',
+    '_g59_tower': 'Up the stair tower to the landing',
+    '_g59_cindy': 'Through the slider: Cindy takes the program disk',
+    '_g59_door14': 'Back round the desk and out by door 14',
+    '_g60_balcony': 'Along the east balcony to door 43',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6379,6 +6438,27 @@ SEGMENTS = {
                                   'walls); scouts.t7_hunt (W: leaper log); FULL_RUN_PLAN 37',
                                   beats(S32C, guard={'rock', 'heal'}), area_done('13', 'AREA19 entry 0'),
                                   floor=(40.0, 40.0)),
+    's33a_area15_cindy': Segment('s33a_area15_cindy', 'S33 (1) AREA19 entry 0: the deck, the ladder 694, the tower to the '
+                                 'y-450 landing, door [50]; AREA15 sub 0, the slider [13]: Cindy takes the program disk; '
+                                 'back by the slider and door [14]: AREA19 sub 1 entry 4',
+                                 "S21's a19f_ladder694 / a19f_tower53 and S22's a15c_door50 / a15c_cindy / a15c_door14 "
+                                 '(FULL_RUN_PLAN 17, 18); WORLD_GRAPH (AREA15 0x824990 / 0x824B40: C64 0x2B taken, '
+                                 'D_00810847 bit 2, CC3 0x1C); scouts.g33_run; FULL_RUN_PLAN 38',
+                                 beats(S33A, guard={'rock', 'heal'}), sub_done('1301', 'AREA19 sub 1 entry 4'),
+                                 floor=(50.0, 30.0)),
+    's33b_area19_area04': Segment('s33b_area19_area04', 'S33 (2) AREA19 sub 1 entry 4: the tower down, the ladder 694, '
+                                  'the deck, the catwalk, door [25]; AREA03 sub 0 entry 1, the lift down, sub 0 to door '
+                                  '[13], sub 1 to door [24]: AREA04 sub 1 entry 2',
+                                  "S23's g24 / g25 beats as written (FULL_RUN_PLAN 19); scouts.g17_run; FULL_RUN_PLAN 38",
+                                  beats(S33B, guard={'rock', 'heal'}), sub_done('0401', 'AREA04 sub 1 entry 2'),
+                                  floor=(40.0, 30.0)),
+    's33c_area04_area01': Segment('s33c_area04_area01', 'S33 (3) AREA04 sub 1 from entry 2: the upper level west -> east '
+                                  'by two running jumps, the east balcony, door [43]; AREA22; door [8]: AREA01 sub 1 '
+                                  'entry 6',
+                                  "S23's g25 jumps (FULL_RUN_PLAN 19), S24's door [43] / AREA22 / door [8] (20); "
+                                  'scouts.g17_run; FULL_RUN_PLAN 38',
+                                  beats(S33C, guard={'rock', 'heal'}), sub_done('0101', 'AREA01 sub 1 entry 6'),
+                                  floor=(40.0, 60.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6427,4 +6507,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g49_area11_area01', 's31a_area11_area01'), ('g50_area01_area02', 's31b_area01_area02'),
         ('g51_area02_area04', 's31c_area02_area04'), ('g52_area04_area03', 's31d_area04_area03'),
         ('g53_area03_tag7', 's32a_area03_tag7'), ('g54_area03_tag10', 's32b_area03_tag10'),
-        ('g55_area03_area19', 's32c_area03_area19')]
+        ('g55_area03_area19', 's32c_area03_area19'), ('g56_area15_cindy', 's33a_area15_cindy'),
+        ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01')]

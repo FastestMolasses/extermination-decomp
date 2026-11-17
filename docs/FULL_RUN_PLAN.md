@@ -561,7 +561,7 @@ public count of 15 holds. Every one is 0015AFA0 with library model 0x57.
 | 8 (0x34) | AREA20 g[6] | (27.7, 90.8, 231.2) | not taken | S34 | unknown |
 | 9 (0x35) | AREA15 s1 g[6] | (863.4, 290.1, 973.3) | not taken | **taken in S22 (g23)** | the lower floor's loop round the room under the mezzanine, two boxes broken (section 18) |
 | 10 (0x36) | AREA03 s2 g[0] | (763.3, 25.1, 629.9) | not taken | **S32 (2), s32b / g54 (registered, GUIDED-31)** | round the block's east end from sub 2's entry 0 (section 37); not walled off |
-| 11 (0x37) | AREA19 s0 g[10] | (1071.1, 190.2, 990.8) | not taken | S11 (or S21) | small (lead): the east y-190 platform of a19b_01 |
+| 11 (0x37) | AREA19 s0 g[10] | (1071.1, 190.2, 990.8) | not taken | S34, by AREA13's hatch [63] from AREA04's lift [57] (section 38) | bugs on the platform (S11: 0 -> 100 infection) |
 | 12 (0x38) | AREA13 g[10] | (772.5, 215.3, 1232.6) | not taken | S10 (the roof) | small: 6 units from a13b_s0's end |
 | 13 (0x39) | AREA03 s1 g[8] | (521.4, 55.1, 840.7) | not taken | S21 (taken, g21) | in the duct's z-840 branch: taken crawling |
 | 14 (0x3A) | AREA17 g[1] | (407.0, 220.1, 284.0) | not taken | S30 | unknown (not walked) |
@@ -3034,7 +3034,7 @@ scouts, as the rule already says. (Explained and fixed in section 38: `--save` i
 - Tag 8 (AREA20 g[6]) before AREA20 [32].
 - With 7 shells left, the next leaper fights need the hunt-while-asleep method (`leaper_fight`): three shells each.
 
-## 38. Lane GUIDED-33 (2026-11-17): the scout-state determinism check
+## 38. Lane GUIDED-33 (2026-11-17): the scout-state determinism check; S33 (1)..(3) registered (s33a..s33c): Cindy takes the disk, back to AREA01; no take kept
 
 Marks as section 3 (**C** code, **M** measured).
 
@@ -3055,4 +3055,67 @@ P1 = 60 ticks of the stick held forward, P2 = 45 ticks of the stick half right, 
 the hold with its first step and restores the monitor. P1 `--save-exact`, then P2 from it, equals the straight run
 on every tick (counter, `ee_cycle`, position). `--save` is unchanged: it is the take boundary, right for a segment's
 end and for straight scouts, since a take ends the same way.
+
+**Dog tag 11: deferred to S34 (C: EMCL and WORLD_GRAPH; M: the live pool).** The tag (AREA19 s0 g[10], live slot 7,
+type 0x37, (1071.1, 190.2, 990.8)) lies on a y-190 floor walled in under the y-220 walkway; the catwalk from entry 0
+(x 1012..1020) has walls on both sides (section 19). The entry-10 rooms connect only to entry 10's ladder (AREA13 e7,
+the hatch [63]) and, by [7]'s room and door [27], to the ladder at z 859.5, whose top lands west of [34]'s key-8 cell
+(enabled at load once flag 0x46 is set): a dead end. So the only way in and out is AREA13: the lift [57] from AREA04's
+east balcony, the south roof (a13d: a stair, ladders, a running jump), door [20], the hatch [63], the platform's bugs
+(six 0x12A5D0 live in sub 0, one 19 units from the tag; S11's scouts went 0 -> 100 infection there), the tag, entry 10's
+ladder back up, then AREA13 back to the lift [10] (whether the roof line reverses is not read).
+- Cost now: from AREA19 entry 0 two extra AREA03 + AREA04 crossings (there and back, about 10,000 ticks and a pod
+  strike each way; the AREA04 bugs cost +24 infection a crossing), plus the AREA13 loop.
+- Cost later: the run passes AREA04's east balcony beside the lift [57] in S33 (3) and again in S34 (AREA22 -> AREA04
+  sub 1 -> door [48], lock D_00810845 bit 4, AREA20); only the AREA13 loop remains.
+- Infection is 44 after S33 (3) and no cure is on the way before AREA16 (its sub 1 vaccine g[7] and recovery items).
+  So the loop goes on the S34 pass, after AREA16, with tag 8 (AREA20 g[6]) right after it.
+
+**Shells (M: g17_items at AREA19 entry 0, AREA19 sub 1, AREA15 subs 0 / 1).** Seven shells; nothing on S33's line
+gives more:
+- AREA19 s0 shells 0x11 (live slot 4, (872.6, 293.6, 896.0)) lie on the y-293 strip (x 856..872, z 880..992; walls at
+  x 852 / 876 from y 268 to 300), beside a striker 0x1C06E0 (864.6, 293, 952), missiles (854, 293.1, 955.8) and recovery
+  B (873.7, 293.1, 957.7); flyers (0x1383C0, 80 HP) patrol nearby. No way onto the strip was found in the EMCL.
+- AREA19's only harness cable (attribute 0x3C, x 965, y 317.8 -> 300.8, z 931 -> 791) starts over the attribute-0x20
+  floor (959.5..970.5, y 292, z 919.6..933.6) and runs south to the six-shot grenade launcher (949, 265.2, 760.8),
+  recovery A (971, 274.9, 731.9) and napalm (975, 275.6, 732.6); how the y-292 pad is reached and how one comes back
+  were not read.
+- AREA15 sub 1's booster A (949.2, 382.6, 841.0), booster B (1093.8, 369.5, 944.9) and two missiles stand on y-369..383
+  floors above the y-290 roof (no way up found in the EMCL); AREA19 sub 1's vaccine (835.8, 380.4, 941.0) is in the hall
+  with three 0x12E3A0 creatures (180 HP). None was taken.
+- Next shells: AREA22 g[3..5] (S07's generator pads; on S33 (3)'s line, not taken), AREA16 s0 g[3], s1 g[8].
+
+**AREA15 (M).** Door [50] (S22's beat), the slider [13] to entry 1: 0x824990's script plays with no input and takes
+the disk: C64 0x2B 1 -> 0, CC3 0x1C, D_00810847 bit 2 (`_g59_cindy` checks all three). The bed [16] needs a vaccine
+(none held, AREA15's g[4] was used at g23), so health stays 55. `_g59_door14` goes back round the desk to the slider
+and door [14].
+
+**AREA03 again (M).** S23's beats as written: the car stood at the top since g55, the lift down, sub 0 to door [13]:
+the five leapers (slots 6..10) wake and keep about 35 away, one pod strike (-5) at (272, 0, 464); sub 1 to door [24]
+met nothing. **AREA04:** g25's two running jumps passed unchanged; the west balcony's and the north strip's bugs bit
+once each (+12 infection each, no health). The east balcony to door [43] (`_g60_balcony`, then S24's g29_door43),
+AREA22 (S07's beats) and door [8]: AREA01 sub 1 entry 6, no hit.
+
+**Registered segments and their straight scouts (M).** Each from the previous one's straight-scout end (`scout
+--save`), the first from g55's `end.p2s`; guard `rock, heal`; no checkpoints.
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s33a_area15_cindy` (`g56_area15_cindy`) | `_a19f_ladder694`, `_g59_tower`, `_a15c_door50`, `_g59_cindy`, `_g59_door14` | 8,715 ticks; no hit | AREA19 sub 1 entry 4 (907, 450, 956), 55 / 20, disk given |
+| `s33b_area19_area04` (`g57_area19_area04`) | `a19e_s0_down694`, `_g24_door25`, `a19e_07_door25`, `_g25_lift_down`, `_g25_door13`, `_g25_door24` | 6,552 ticks; one pod strike | AREA04 sub 1 entry 2 (332, 54.9, 365.5), 50 / 20 |
+| `s33c_area04_area01` (`g58_area04_area01`) | `_g25_jump_north`, `_g25_strip`, `_g25_machine`, `_g25_east`, `_g60_balcony`, `a22_00_door7`, `a22_01_corridor`, `_g29_door8` | 6,178 ticks; two bug bites (+24 infection) | AREA01 sub 1 entry 6 (119, 60, -349.1), 50 / 44 |
+
+After all three: tags 13 (11 and 8 to get), recovery A 1, the knife, harness 0x18 (the disk is given); shells 7, napalm
+4, rifle full; charge 48.
+
+**Timeline.** OBJECTIVES for `_g59_tower` (S21's tower beat, reused: its Beta-card caption no longer fits),
+`_g59_cindy`, `_g59_door14`, `_g60_balcony`; a provisional `SCENES[('g56_area15_cindy', 0)]` = 'Cindy takes the
+program disk' (check with `record_guided_run.py timeline g56_area15_cindy`; drop it if the scene index differs).
+
+**Next (S34).** Record g56..g58 (dry run first, `--tries 1`). Then from AREA01 sub 1 entry 6: door [15] -> AREA06, the
+beam's collapse (a06_04, played) and the fall, door [3] / [1] with D_00810847 bit 2 (now set by the disk scene) ->
+AREA16 entry 0 (S32 in section 2; a06_05 was locked before the disk). AREA16: the panel [2] needs the 24-gauge pack
+(held since g28), missile launcher C s0 g[0], shells s0 g[3] / s1 g[8], the vaccine s1 g[7] and a bed if there is one.
+Then AREA06 -> AREA01 -> AREA22 -> AREA04 sub 1: the tag-11 loop by the lift [57], back, door [48] (D_00810845 bit 4, set by
+AREA06's script 0x8276C0 after AREA16's event), AREA20: tag 8 before [32].
 
