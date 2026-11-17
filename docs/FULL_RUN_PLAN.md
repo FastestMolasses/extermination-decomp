@@ -303,7 +303,7 @@ inside the quad D_0024A4B0 ((754.1, 829.6), (767.6, 795.0), (809.8, 814.3), (791
 AREA18's g[1] is C64 0x28 (the guide: Gary's bomb) at (521.3, 153.1, 184.4); its recharger [21];
 back at x <= 285 to AREA14 entry 1, where [4] (0x823E30: flag 0x3F, CC3 0x18) plays. The guide:
 Gunners in the cargo hold, crates to break, a jump to the opposite ledge. Scouted (section 26): the slide, the crate,
-the jump north and the crates up the ramp work; the north deck (gunner [5] and three bugs) is open. GUIDED-19 (section 27): the chain now enters AREA18 at 100 / 36 after AREA14's second booster A g[8] (g40_area14_booster, g41_area14_area18).
+the jump north and the crates up the ramp work; the north deck (gunner [5] and three bugs) is open. GUIDED-19 (section 27): the chain now enters AREA18 at 100 / 36 after AREA14's second booster A g[8] (g40_area14_booster, g41_area14_area18). GUIDED-20 (section 28): kept as g42_area18_area14 (item 0x28, back by the trench and the crates; AREA14 at 70 / 46).
 
 **S29 AREA14 [6] -> AREA17.** [6] (0x825FD0 at (229.5, 680, 1202.8)) is usable only while C64
 0x28 is held; Use point (222.5, 680.1, 1185.1), r 7, h 20, yaw about -1.85; script 0x828120, its
@@ -2186,3 +2186,36 @@ dead end costs a bite about every 100..370 ticks with three bugs at 5 units, and
 `g42_back`'s walk after the trench jump (it lands at z 222, the boxes 001551B0 at (416..444, 228) block x < 456:
 step north to z 213 first), and consider skipping gunner [5] (its burst costs about 9 shells and +30 while the bugs bite).
 Then the bridging crate from the south and `g42_exit`. Search the hold wait again from g41 (G42_SEARCH) before the take.
+
+## 28. Recording lane GUIDED-20 (2026-11-16): S28 (2) kept, Gary's bomb, back to AREA14
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g42_area18_area14 | S28 (2): the slide and gunner [6] (`a18_burst`), 240 ticks in the hold, the crate and the south deck, the jump north, the dash and item 0x28, gunner [5] passed, a walk off the north deck into the trench, west through it into the hold, the crate, the south deck and the bridging crate again, the crates up the ramp; [4]'s script at AREA14 entry 1 walks the player out of the cabin | 9,165 | 1 (replay exact) | AREA14 (709.5, 687.2, 946.5) | 70 / 46 / 48 | Gary's bomb (C64 0x28) |
+
+**The bugs, read first.** The bug brain 0012A5D0's idle sense 00128640 measures the 3D distance to the player
+(D_00810350): past 70 it stays idle; under 30.1 it picks (00128600's roll) the approach 0012B410, the pounce 0012B970 or
+the bite lunge 0012C490; under 60.1 the approach, the multi-phase attack 0012BE20 or the lunge. Every bite is
+001B5360's radius-6 contact sphere about 10 units ahead of the bug (FINDINGS "BUG BRAIN STATE MACHINES"); a latch
+gives +10 infection and is shaken off by Cross (the monitor's rock). So bugs within 70 always come: nothing makes a
+bug ignore the player, and speed (less time near them) is the only lever; the measured cost was +10 per latch.
+
+**Scouts (four, fork checkpoints in the hold; `scouts.g20_deck`, `g20_exit`).** (1) The fixed GUIDED-19 line (second
+Use, no gunner burst, `g42_back` with the step north) over waits 0..220: the dash with the second Use reached the item
+at 100 / 46 (waits 80, 120, 220) or 80 / 36 (140), but `g42_back`'s trench jump south from (455, 172) fell short into
+the trench at (450, 100, 204.6) in five of twelve tries, and landed on the boxes (y 167) in two. Falling took no
+damage. (2) So the way back is the trench on purpose (`g42_drop`): walk south off the north deck at x 452, west through
+the trench (it opens into the hold; the box g[4] at (433.8, 199.9) is passed on its south), and the way in again
+(`g42_climb`, then the bridging crate from the south). Waits 140, 160, 240 reached the bridging crate at 70..85 / 46;
+`g42_exit` then failed every time. (3) A trace showed why: the walk to (357, 199) on F stalled 180 ticks, the walk to
+(350, 225) on A stalled, and the walk to (343, 225.5) on B ran off B's north edge at z 218.5 (the full-stick run cannot
+stop in 4 units) and slid down the ramp into the bugs. (4) `g42_exit` now walks nowhere on the crates: each jump starts
+where the last landed (F: one jump at once, A: the ledge climb onto B straight from the landing, B: the run west along
+the landing's z): both plans reached AREA14 at 60..70 / 46. The take replays wait 240 without checkpoints (dry 1 of 1
+after a fix: control shows for one tick at the arrival before [4]'s script takes it, so the exit waits for 40 ticks of
+control). Host load 15..22 throughout; no replay mismatch.
+
+**Tool changes.** segments.py: `g42_dash` (a second Use), `g42_back` (`G42_BACK_BURST` off, the step north to z 213),
+`g42_drop` (`G42_DROP_PATH`, `G42_TRENCH`), `G42_RETURN` = 'drop', `G42_WAIT` = 240, `g42_exit` (no walks on the
+crates; waits for [4]'s script), OBJECTIVES for `_g42_drop` and the new `_g42_deck` line. scouts.py: `g20_deck`,
+`g20_exit`.

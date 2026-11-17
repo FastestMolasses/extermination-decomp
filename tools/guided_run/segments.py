@@ -4438,7 +4438,10 @@ def g42_dash(r):
     Gary's bomb) at (521.3, 184.4), taken from (516.5, 182.5)."""
     rc.use_sixteenth_sampler(r)
     rc.a04_go(r, [(485.0, 168.0), (510.0, 180.0)], tol=1.5, limit=400)
-    take_item(r, 516.5, 182.5, math.atan2(521.3 - 516.5, 184.4 - 182.5), 'item 0x28 g[1]', require=True)
+    # the first Use can play action 0x3A and take nothing (GUIDED-19: a bug at 5 units); a second Use takes it
+    for _ in range(2):
+        if take_item(r, 516.5, 182.5, math.atan2(521.3 - 516.5, 184.4 - 182.5), 'item 0x28 g[1]') or c64(r, 0x28):
+            break
     if not c64(r, 0x28):
         raise RuntimeError('item 0x28 not held: ' + rc.summary(r.rows[-1]))
 
@@ -4449,6 +4452,8 @@ def g42_dash(r):
 # climb (15) reaches B, and a running jump west along B lands on the ramp's top floor (x <= 287): 00190F20 sends the
 # player to AREA14 entry 1 at x <= 285.
 G42_TO_BULKHEAD = [(495.0, 168.0), (460.0, 170.0), (441.0, 178.0)]
+G42_BACK_BURST = False      # GUIDED-20: gunner [5] is skipped (its burst cost ~9 shells and +30 while the bugs bit)
+G42_BACK_PATH = [(495.0, 172.0), (470.0, 172.0), (455.0, 172.0)]
 
 
 def g42_back(r):
@@ -4458,13 +4463,47 @@ def g42_back(r):
     south-east corner (405, 204.5)."""
     import scouts as sc
     rc.use_sixteenth_sampler(r)
-    a18_burst(r, keep=2)
-    how = rc.a04_go(r, [(495.0, 172.0), (470.0, 172.0), (455.0, 172.0)], tol=1.5, limit=400)
+    if G42_BACK_BURST:
+        a18_burst(r, keep=2)
+    how = rc.a04_go(r, G42_BACK_PATH, tol=1.5, limit=400)
     sc.jump_dir(r, {}, 'jump', 455.0, 172.0, 0.0, lambda row: row['pos'][2] >= 189.0, 452.0, 228.0)
     row = r.rows[-1]
     if not (150 < row['pos'][1] < 158 and row['pos'][2] > 209):
         raise RuntimeError('the south deck not reached (' + how + '): ' + rc.summary(row))
-    rc.a04_go(r, [(425.0, 214.0), (400.0, 214.0), (400.0, 211.0)], tol=1.0, limit=300)
+    # the jump lands near z 222; west of x 456 the boxes 001551B0 (x 416..444, z 228) block the walk: north to z 213 first
+    rc.a04_go(r, [(row['pos'][0], 213.0), (425.0, 213.0), (400.0, 214.0), (400.0, 211.0)], tol=1.0, limit=300)
+    with r.calm():
+        rc.l19_climb(r, 400.0, 210.0, math.pi)
+        rc.a13_settle(r, 3)
+        rc.approach(r, 405.0, 204.5, tol=0.8, magnitude=0.4)
+    if r.rows[-1]['pos'][1] < 165:
+        raise RuntimeError('not on the bridging crate: ' + rc.summary(r.rows[-1]))
+
+
+G42_DROP_PATH = [(495.0, 172.0), (470.0, 177.0), (452.0, 186.0)]
+G42_TRENCH = [(446.0, 207.0), (425.0, 207.0), (398.0, 206.0)]   # west along the trench's south side (the box g[4] at (433.8, 199.9))
+
+
+def g42_drop(r):
+    """GUIDED-20: from the item west along the north deck to (452, 186), south off its edge into the trench (153 -> 100,
+    no damage measured), west through the trench into the hold, then the way in again: the crate and the south deck
+    (g42_climb) and the bridging crate from the south (a ledge climb facing -z at (400, 210)), its south-east corner."""
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, G42_DROP_PATH, tol=1.5, limit=400)
+    with r.calm():
+        for _ in range(200):
+            r.stick_toward(452.0, 205.0, 1.0)
+            row = r.step(1)
+            if row['pos'][1] < 101 and rc.in_control(row):
+                break
+        r.set_pad(0)
+        r.step(4)
+    if r.rows[-1]['pos'][1] > 101:
+        raise RuntimeError('not in the trench (' + how + '): ' + rc.summary(r.rows[-1]))
+    r.monitor.log('trench', pos=[round(v, 1) for v in r.rows[-1]['pos']])
+    rc.a04_go(r, G42_TRENCH, tol=1.5, limit=400)
+    g42_climb(r)
+    rc.a04_go(r, [(400.0, 214.0), (400.0, 211.0)], tol=1.0, limit=300)
     with r.calm():
         rc.l19_climb(r, 400.0, 210.0, math.pi)
         rc.a13_settle(r, 3)
@@ -4502,26 +4541,36 @@ def g42_exit(r):
     sc.jump_dir(r, {}, 'jump', p[0], p[2], -math.pi / 2, lambda row: row['pos'][0] <= 397.5, 350.0, 200.0)
     if r.rows[-1]['pos'][1] < 175:
         raise RuntimeError('F not reached: ' + rc.summary(r.rows[-1]))
-    with r.calm():
-        rc.approach(r, 357.0, 199.0, tol=0.8, magnitude=0.4)
+    # GUIDED-20: no walk on F, A or B (the bugs follow onto the crates; the walk to (343, 225.5) on B ran off its
+    # north edge at z 218.5): each jump starts where the last landed
     p = r.rows[-1]['pos']
     sc.jump_dir(r, {}, 'jump', p[0], p[2], 0.0, lambda row: row['pos'][2] >= 205.5, 354.0, 240.0)
     if r.rows[-1]['pos'][2] < 218:
         raise RuntimeError('A not reached: ' + rc.summary(r.rows[-1]))
     with r.calm():
-        rc.a04_go(r, [(350.0, 225.0)], tol=1.0, limit=200)
         rc.l19_climb(r, 348.0, 225.0, -math.pi / 2)
         rc.a13_settle(r, 3)
     if r.rows[-1]['pos'][1] < 190:
         raise RuntimeError('B not reached: ' + rc.summary(r.rows[-1]))
-    sc.jump_dir(r, {}, 'jump', 343.0, 225.5, -math.pi / 2, lambda row: row['pos'][0] <= 322.0, 270.0, 225.0)
-    r.until(lambda row: row['area4'][:2] == '0e' and rc.in_control(row), 3000)
-    rc.a13_settle(r, 5)
+    p = r.rows[-1]['pos']
+    sc.jump_dir(r, {}, 'jump', p[0], p[2], -math.pi / 2, lambda row: row['pos'][0] <= 322.0, 270.0, p[2])
+    # AREA14 entry 1: [4]'s script (0x823E30, item 0x28 held) runs at once and walks the player out of the cabin
+    # (control shows for a tick at the arrival before the script takes it: wait for 40 ticks of control)
+    r.until(lambda row: row['area4'][:2] == '0e', 3000)
+    r.set_pad(0)
+    held = 0
+    for _ in range(9000):
+        held = held + 1 if rc.in_control(r.step(1)) else 0
+        if held >= 40:
+            break
+    else:
+        raise RuntimeError('[4] script not finished: ' + rc.summary(r.rows[-1]))
 
 
 
-G42_WAIT = 30         # ticks in the hold before the climb (found by G42_SEARCH in a scout; the take replays it)
+G42_WAIT = 240        # ticks in the hold before the climb (GUIDED-20 from g41: scouts.g20_deck / g20_exit; GUIDED-18's 30 was from the old g40)
 G42_INF = 0           # the infection a search accepts
+G42_RETURN = 'drop'   # GUIDED-20: 'drop' (into the trench, the way in again) or 'back' (the trench jump south)
 G42_SEARCH = None     # scouts set (step, count): fork checkpoints over the wait, the first try with no bite and
                       # no hit through the item wins
 
@@ -4532,7 +4581,7 @@ def g42_deck_go(r, wait: int) -> None:
     g42_climb(r)
     g42_jump(r)
     g42_dash(r)
-    g42_back(r)
+    g42_drop(r) if G42_RETURN == 'drop' else g42_back(r)
 
 
 def g42_deck(r):
@@ -4576,7 +4625,66 @@ EXTRA_BEATS.update({'_g42_slide': lambda r: g42_slide(r), '_g42_climb': lambda r
                     '_g42_item': lambda r: g42_item(r), '_g42_jump': lambda r: g42_jump(r),
                     '_g42_dash': lambda r: g42_dash(r), '_g42_out': lambda r: g42_out(r),
                     '_g42_exit': lambda r: g42_exit(r), '_g42_deck': lambda r: g42_deck(r),
-                    '_g42_back': lambda r: g42_back(r)})
+                    '_g42_back': lambda r: g42_back(r), '_g42_drop': lambda r: g42_drop(r)})
+
+
+# ---- S29: AREA14 entry 1 -> [6] -> AREA17 (GUIDED-20) ----
+# AREA14 entry 1 (757.7, 705.1, 860.5) is the plane's cabin floor; [4] (0x823E30: flag 0x3F, CC3 0x18) plays there
+# with item 0x28 held. [6] (0x825FD0 at (229.5, 680, 1202.8)) is usable only while C64 0x28 is held: the Use point
+# (222.5, 680.1, 1185.1), r 7, h 20, facing about -1.85; script 0x828120, its op09 0x825C40 requests AREA17 entry 0.
+# The way: west off the cabin floor (the hull walls 0x51 end at the floor, y 705; the ground is 689..690), the
+# G41_TO_HULL line back, AREA14_PLATEAU south to the top, then west along the top floor (679..680; z <= 1228 west of
+# x 460, heightmap.py --below) to the Use point.
+G44_CABIN_OUT = [(745.0, 862.0), (728.0, 868.0), (712.0, 868.0)]
+G44_TO_TOP = [(705.0, 880.0), (696.0, 900.0), (702.0, 930.0), (700.0, 975.0), (650.0, 985.0), (600.0, 990.0),
+              (538.0, 990.0), (526.0, 1040.0), (517.0, 1080.0), (492.0, 1122.0), (468.0, 1150.0), (470.0, 1205.0)]
+G44_WEST = [(452.0, 1212.0), (400.0, 1214.0), (330.0, 1214.0), (270.0, 1205.0), (235.0, 1192.0)]
+G44_USE = (222.5, 1185.1, -1.85)
+
+
+def g44_arrive(r):
+    """AREA14 entry 1: [4]'s script played out (item 0x28 held), control back in the cabin."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    r.until(lambda row: row['area4'][:2] == '0e' and rc.in_control(row), 6000)
+    rc.a13_settle(r, 5)
+
+
+def g44_out(r):
+    """West off the cabin floor onto the ground, then the line back to the top (G44_TO_TOP)."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    path = G44_TO_TOP
+    if r.rows[-1]['pos'][1] > 700:
+        rc.sixteenth_run(r, G44_CABIN_OUT, tol=2.5, limit=300)
+    else:          # [4]'s script walks the player out of the cabin (GUIDED-20: to (709.5, 687.2, 946.6))
+        path = G44_TO_TOP[3:]
+    r.monitor.log('ground', pos=[round(v, 1) for v in r.rows[-1]['pos']])
+    rc.sixteenth_run(r, path, tol=2.5, limit=400)
+
+
+def g44_ride(r):
+    """West along the top to [6]'s Use point, one Cross facing G44_USE's yaw: script 0x828120, AREA17 entry 0."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.sixteenth_run(r, G44_WEST, tol=2.5, limit=400)
+    x, z, yaw = G44_USE
+    with r.calm():
+        for _ in range(4):
+            rc.a04_go(r, [(x, z)], tol=1.0, limit=200)
+            r.set_pad(0)
+            r.step(4)
+            rc.a13_face(r, yaw, tol=0.12)
+            r.press('CROSS', 2)
+            try:
+                r.until(lambda row: row['spad'][2:4] != '00' or row['area4'][:2] != '0e', 90)
+                break
+            except TimeoutError:
+                continue
+        r.until(lambda row: row['area4'][:2] == '11' and rc.in_control(row), 8000)
+        rc.a13_settle(r, 5)
+
+
+EXTRA_BEATS.update({'_g44_arrive': lambda r: g44_arrive(r), '_g44_out': lambda r: g44_out(r),
+                    '_g44_ride': lambda r: g44_ride(r)})
+S29 = ('_g44_arrive', '_g44_out', '_g44_ride')
 
 
 S27A = ('k01_03_item19',)
@@ -4806,7 +4914,10 @@ OBJECTIVES = {
     '_g42_cross': 'Cross the hold on the crate', '_g42_jump': 'Jump to the opposite ledge',
     '_g42_dash': "Run past the Gunner: take Gary's bomb", '_g42_out': 'Back over the bulkhead onto the crate',
     '_g42_exit': 'Jump the crates up the ramp and out of the plane',
-    '_g42_deck': "Up onto the deck, over the trench: shoot the Gunner, take Gary's bomb", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
+    '_g42_drop': 'Drop into the trench, back through the hold and up the crates',
+    '_g44_arrive': "Back at the power plant with Gary's bomb", '_g44_out': 'Out of the plane and back across the plateau',
+    '_g44_ride': 'West along the top to the ride down to the reactor',
+    '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
 }
 
 
@@ -5034,11 +5145,18 @@ SEGMENTS = {
                                   floor=(50.0, 100.0)),
     's28b_area18_area14': Segment('s28b_area18_area14', "S28 (2) AREA18: the slide into the hold, gunner [6] by the "
                                   "shotgun, the crate and the south deck, the jump north, item 0x28 (Gary's bomb), gunner "
-                                  "[5], the jump back south, the bridging crate, the crates up the ramp: AREA14 entry 1",
+                                  "[5] passed, down into the trench and back through the hold, the crate, the south deck and the bridging crate, "
+                                  "the crates up the ramp: AREA14 entry 1 ([4]'s script)",
                                   'the live grid (scouts.g18_grid: heightmap.py on grid.bin); 0015DF10 (ledge climb up to '
                                   '32), 0015EC50 (running jump); 00190F20 (C: x <= 285); scouts.g18_jumps / g18_wjumps / '
                                   'g18_AB (fork checkpoints), g18_search (the hold wait); FULL_RUN_PLAN 26',
                                   beats(S28B, guard={'rock'}), s28b_done, floor=(50.0, 100.0)),
+    's29_area14_area17': Segment('s29_area14_area17', "S29 AREA14: [4]'s script at entry 1, out of the cabin, back across "
+                                 "the plateau to the top, west to [6]'s Use point: AREA17 entry 0",
+                                 'AREA14 0x825FD0 / script 0x828120 / 0x825C40 (FULL_RUN_PLAN 2 S29); heightmap.py on '
+                                 'area14.emcl (the top floor west); G41_TO_HULL / AREA14_PLATEAU reversed',
+                                 beats(S29, guard={'rock', 'melee', 'shoot'}), area_done('11', 'AREA17 entry 0'),
+                                 floor=(50.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -5061,4 +5179,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14'),
         ('g37_area14_spikes', 's27a_area14_spikes'), ('g38_area14_tag2', 's27b_area14_tag2'),
         ('g39_area14_face', 's27c_area14_face'), ('g40_area14_booster', 's28z_area14_booster'),
-        ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14')]
+        ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14'),
+        ('g43_area14_area17', 's29_area14_area17')]

@@ -4697,3 +4697,90 @@ def g19_ramp(r, res, args) -> None:
             rec['end'] = _g19_vit(r, 'err')
         rec['trace'] = rec['trace'][::3]
         out.append(rec)
+
+
+def g20_deck(r, res, args) -> None:
+    """GUIDED-20: from g41's end (AREA18 entry 0, 100 / 36): the slide (gunner [6]); one fork checkpoint in the hold;
+    then for each wait (arg: waits ','; default 0..220 by 20): the wait, the climb, the jump north, the dash and the
+    take (a second Use if the first takes nothing), the way back (segments.g42_back: no gunner burst, north to z 213
+    after the trench jump), the exit; the vitals after every step and the hits / bites."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    segments.g42_slide(r)
+    res['slide'] = _g19_vit(r, 'slide')
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g20', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    out = res.setdefault('waits', [])
+    waits = [int(v) for v in (args.arg or ','.join(str(v) for v in range(0, 221, 20))).split(',')]
+    for k, wait in enumerate(waits):
+        if k:
+            cli.call('checkpoint_restore', name='g20', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        rec = dict(wait=wait, steps=[])
+        r.set_pad(0)
+        r.idle(wait)
+        for f in (segments.g42_climb, segments.g42_jump, segments.g42_dash,
+                  segments.g42_drop if segments.G42_RETURN == 'drop' else segments.g42_back, segments.g42_exit):
+            try:
+                f(r)
+            except Exception as exc:  # noqa: BLE001
+                rec['err'] = f'{f.__name__}: {str(exc)[:200]}'
+            rec['steps'].append(_g19_vit(r, f.__name__))
+            if 'err' in rec:
+                break
+        rec['bad'] = [dict(k=e['kind'], t=e.get('tick')) for e in mon.events[n_ev:] if e['kind'] in ('hit', 'infected')]
+        rec['area'] = r.rows[-1].get('area4')
+        out.append(rec)
+
+
+def g20_exit(r, res, args) -> None:
+    """GUIDED-20: g20_deck's line with one wait (arg 'WAIT;plan;plan...'), a fork checkpoint on the bridging crate
+    after segments.g42_drop, then each plan ('exit' = segments.g42_exit, 'idleN', 'settle'), with a trace of
+    (tick, pos, action) every 3 ticks from the checkpoint and the hits / bites."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    wait, *plans = (args.arg or '240;exit').split(';')
+    segments.g42_slide(r)
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    r.set_pad(0)
+    r.idle(int(wait))
+    pre = res.setdefault('prefix', [])
+    for f in (segments.g42_climb, segments.g42_jump, segments.g42_dash, segments.g42_drop):
+        f(r)
+        pre.append(_g19_vit(r, f.__name__))
+    res['actors'] = [a for a in r.monitor.read().actors if a[2] > 0 and a[1] in (segments.BUG, segments.GUNNER)]
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g20x', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    out = res.setdefault('plans', [])
+    for k, plan in enumerate(plans):
+        if k:
+            cli.call('checkpoint_restore', name='g20x', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        rec = dict(plan=plan)
+        try:
+            for st in plan.split('+'):
+                if st == 'exit':
+                    segments.g42_exit(r)
+                elif st.startswith('idle'):
+                    r.set_pad(0)
+                    r.idle(int(st[4:]))
+                else:
+                    _g19_step(r, st)
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:200]
+        rec['end'] = _g19_vit(r, 'end')
+        rec['trace'] = [(i, [round(v, 1) for v in row['pos']], hex(row['m1F0'])) for i, row in
+                        enumerate(r.rows[n0:]) if i % 3 == 0][:400]
+        rec['bad'] = [dict(k=e['kind'], t=e.get('tick')) for e in mon.events[n_ev:] if e['kind'] in ('hit', 'infected')]
+        out.append(rec)
