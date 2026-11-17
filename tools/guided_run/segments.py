@@ -5990,6 +5990,99 @@ EXTRA_BEATS.update({'_g62_beam': lambda r: g62_beam(r), '_g62_slider': lambda r:
 # S34 (2): AREA06 sub 1 entry 0 -> the NE pad, the slide onto the fallen beam, the pit, the slider [1]: AREA16 entry 0.
 S34B = ('_g62_beam', '_g62_slider')
 
+
+# -- S35 (GUIDED-39, FULL_RUN_PLAN 41): AREA16 sub 0, the water barrier. Counter 0x33 (D_0081080B): the pipe 0x8261A0
+# ([11], (307.1, 185.7, 427.5)) sets bit 1 when hit while the player's melee link (*D_008102C8) is live; the cooling
+# unit 0x8263D0 ([13], (318, 188.9, 504.2)) toggles bit 0 at frame 139 of its Use script; the water 0x825800 ([10])
+# pushes the player back in x 297..311, z 400..466 below y 205 (knockback script 0x82A1C0 under z 455), and once
+# (counter & 7) >= 3 freezes (state 0xC8, bit 2), then waits for a hit (+0x36): counter = flag 0x33 = 0xFF, open.
+def a16_c33(r) -> int:
+    return r.s.read(0x810808, 4)[3]
+
+
+def g63_water(r):
+    """AREA16 sub 0 entry 0: into the current to its closest point (z about 437), the light melee on the pipe (bit
+    1; the current knocks the player back to z 472), Use the cooling unit facing +x (bit 0: frozen), then the
+    light melee on the ice from its face (z about 476.7): counter 0x33 = 0xFF, the corridor south is open."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        if rc.a04_go(r, [(305, 470)], tol=1.0, limit=300) != 'ok':
+            raise RuntimeError('the water not reached: ' + rc.summary(r.rows[-1]))
+        for _ in range(46):
+            r.stick_toward(305.0, 400.0)
+            r.step(1)
+        r.press('CIRCLE', 2)
+        r.step(45)
+        if not a16_c33(r) & 2:
+            raise RuntimeError('the pipe not cut: ' + rc.summary(r.rows[-1]))
+        rc.next_control_kept(r, 600, 20)
+        rc.a04_use(r, 313.0, 504.2, math.pi / 2, rc.a04_program)
+        rc.next_control_kept(r, 1500, 60)
+        if a16_c33(r) & 7 != 7:
+            raise RuntimeError(f'the water not frozen ({a16_c33(r):#x}): ' + rc.summary(r.rows[-1]))
+        rc.a04_go(r, [(308, 476)], tol=1.0, limit=200)
+        rc.a13_face(r, math.pi, tol=0.08)
+        for _ in range(3):
+            r.press('CIRCLE', 2)
+            r.step(45)
+            if a16_c33(r) == 0xFF:
+                break
+        else:
+            raise RuntimeError('the ice not broken: ' + rc.summary(r.rows[-1]))
+        rc.next_control_kept(r, 600, 30)
+
+
+EXTRA_BEATS.update({'_g63_water': lambda r: g63_water(r)})
+
+
+def curtain_cut_xz(r, x: float, z: float, yaw: float) -> None:
+    """The curtain (001C1030) nearest (x, z), found live, cut by one light melee facing `yaw` (calm)."""
+    near = sorted((math.hypot(p[0] - x, p[2] - z), n) for n, p in live_nodes(r, 0x1C1030))
+    if not near or near[0][0] > 15:
+        raise RuntimeError(f'no curtain near ({x}, {z}): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        r.set_pad(0)
+        r.step(8)
+        rc.a13_face(r, yaw, tol=0.1)
+        rc.sixteenth_cut(r, near[0][1])
+
+
+def g63_corridor(r):
+    """From the broken ice (308, 476.6): south down the y-175 corridor and up the ramp (x 306, z 368..340) to the
+    y-200 corridor (x 315..450, z 310..340), the curtains (001C1030, cut by one light melee each) at x 350 and x
+    390, past the pod (417, 200.8, 326: zone 17, the corridor is 30 wide, two strikes of -5 measured; shots do not
+    hurt it) to the corner, the third curtain (445, 290) facing -z, south along the N-S corridor (x 430..460) to
+    (445, 240), short of the panel [2] (a bug drops onto the player there; FULL_RUN_PLAN 41)."""
+    rc.use_sixteenth_sampler(r)
+    walk = dict(allow={'rock', 'melee'})
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(310, 440), (306, 400), (306, 372), (306, 345), (310, 325), (330, 322), (341, 322)],
+                        tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the first curtain not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    curtain_cut_xz(r, 350.0, 325.0, math.pi / 2)
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(381, 322)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the second curtain not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    curtain_cut_xz(r, 390.0, 325.0, math.pi / 2)
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(420, 322), (445, 320), (445, 299)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the corner not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    curtain_cut_xz(r, 445.0, 290.0, math.pi)
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(445, 240)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('(445, 240) not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a13_settle(r, 5)
+
+
+EXTRA_BEATS.update({'_g63_corridor': lambda r: g63_corridor(r)})
+# S35 (1): AREA16 sub 0 entry 0 -> the water barrier -> the corridors and three curtains -> (445, 240).
+S35A = ('_g63_water', '_g63_corridor')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6227,6 +6320,8 @@ OBJECTIVES = {
     '_g61_door15': 'Along the catwalk to the control tower door',
     '_g62_beam': 'Off the pad at the pit, slide down onto the fallen beam',
     '_g62_slider': 'Along the beam, down into the pit and south to the sliding door to Maximum Security',
+    '_g63_water': 'Cut the pipe, freeze the water with the cooling unit and break the ice',
+    '_g63_corridor': 'Up to the upper corridor, cutting three curtains, past the pod',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6574,6 +6669,14 @@ SEGMENTS = {
                                   'FULL_RUN_PLAN 40',
                                   beats(S34B, guard={'rock', 'heal'}), sub_done('1000', 'AREA16 sub 0 entry 0'),
                                   floor=(30.0, 60.0)),
+    's35a_area16_water': Segment('s35a_area16_water', 'S35 (1) AREA16 sub 0 entry 0: the pipe cut in the current, the '
+                                 'cooling unit, the ice broken; the corridor south, the ramp, the upper corridor with '
+                                 'three curtains and the pod; south to (445, 240) short of the panel [2]',
+                                 'AREA16 overlay C (0x825800 / 0x8261A0 / 0x8263D0: counter 0x33, docs/AREA16_OVERLAY.md), '
+                                 'the sub-0 placements (tools/placements.py 0x82ADB0), the live grid (scouts.g18_grid) '
+                                 'and cell hulls (scouts.g62_hulls); scouts.g63_water / g61_run; FULL_RUN_PLAN 41',
+                                 beats(S35A, guard={'rock', 'heal'}), sub_done('1000', 'AREA16 sub 0 (445, 240)'),
+                                 floor=(30.0, 60.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6624,4 +6727,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g53_area03_tag7', 's32a_area03_tag7'), ('g54_area03_tag10', 's32b_area03_tag10'),
         ('g55_area03_area19', 's32c_area03_area19'), ('g56_area15_cindy', 's33a_area15_cindy'),
         ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01'),
-        ('g59_area01_area06', 's34a_area01_area06'), ('g60_area06_area16', 's34b_area06_area16')]
+        ('g59_area01_area06', 's34a_area01_area06'), ('g60_area06_area16', 's34b_area06_area16'),
+        ('g61_area16_water', 's35a_area16_water')]

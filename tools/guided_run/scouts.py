@@ -6839,3 +6839,92 @@ def g62_beats(r, res, args) -> None:
             r.step(1)
             if k % 3 == 0:
                 res['tail'].append((r.rows[-1]['f'], segments.arc_phase(r)))
+
+
+# -- GUIDED-39 (FULL_RUN_PLAN 41): AREA16 sub 0, the water barrier (0x825800 [10], the pipe 0x8261A0 [11], the
+# cooling unit 0x8263D0 [13]; counter 0x33 = D_0081080B: bit 0 the unit, bit 1 the pipe, bit 2 frozen, 0xFF open).
+A16_WATER = (0x825800, 0x8261A0, 0x8263D0)
+
+
+def a16_state(r) -> dict:
+    """No ticks: counter 0x33, flag 0x33 and the three barrier nodes' (state, sub, +0x36, pos)."""
+    import struct
+    import segments
+    out = dict(c33=hex(r.s.read(0x810808, 4)[3]), f33=hex(r.s.read(0x810788, 4)[3]))
+    for beh in A16_WATER:
+        for node, q in segments.live_nodes(r, beh):
+            b = r.s.read(node, 8)
+            out[hex(beh)] = (hex(node), b[4], b[5], struct.unpack('<h', r.s.read(node + 0x34, 4)[2:4])[0],
+                             [round(v, 1) for v in q])
+    return out
+
+
+def g63_water(r, res, args) -> None:
+    """GUIDED-39: arg of ';'-separated steps, each logged (position, action, hp, counter 0x33 every 3 ticks):
+    'go:x,z[,x,z..]' walk (a04_go, calm), 'push:x,z,N' the stick toward (x, z) N ticks, 'face:yaw',
+    'melee:N' Circle N times (45 ticks each), 'use:x,z,yaw' a04_use, 'idle:N', 'fire:N' (R1 held N ticks)."""
+    rc.use_sixteenth_sampler(r)
+    res['s0'] = a16_state(r)
+    log = res.setdefault('log', [])
+    with r.calm():
+        for st in (args.arg or '').split(';'):
+            if not st:
+                continue
+            op, _, v = st.partition(':')
+            n0 = len(r.rows)
+            nums = [float(x) for x in v.split(',')] if v else []
+            try:
+                if op == 'go':
+                    res.setdefault('go', []).append(rc.a04_go(r, list(zip(nums[::2], nums[1::2])), tol=1.0,
+                                                              limit=300))
+                elif op == 'push':
+                    for _ in range(int(nums[2])):
+                        r.stick_toward(nums[0], nums[1])
+                        r.step(1)
+                    r.set_pad(0)
+                elif op == 'face':
+                    rc.a13_face(r, nums[0], tol=0.08)
+                elif op == 'melee':
+                    for _ in range(int(nums[0])):
+                        r.press('CIRCLE', 2)
+                        r.step(45)
+                elif op == 'use':
+                    rc.a04_use(r, nums[0], nums[1], nums[2], rc.a04_program)
+                elif op == 'idle':
+                    r.idle(int(nums[0]))
+                elif op == 'take':
+                    import segments
+                    res.setdefault('took', []).append((st, segments.take_item(r, nums[0], nums[1], nums[2], st)))
+                elif op == 'kill':          # kill:x,z,limit: shoot the live actor nearest (x, z)
+                    sn = r.monitor.read()
+                    a = min(sn.actors, key=lambda a: math.hypot(a[3][0] - nums[0], a[3][2] - nums[1]))
+                    res.setdefault('kills', []).append((st, a[0], hex(a[1]), a[2]))
+                    r.monitor.shoot(r, a[0], a[1], 40.0, limit=int(nums[2]))
+                    sn = r.monitor.read()
+                    b = next((x for x in sn.actors if x[0] == a[0]), None)
+                    res['kills'][-1] += (b[2] if b else 'gone', r.monitor.events[-3:])
+                elif op == 'cut':
+                    import segments
+                    segments.curtain_cut_xz(r, nums[0], nums[1], nums[2])
+                elif op == 'door':
+                    rc.l18_door(r, nums[0], nums[1], nums[2], '%02X' % int(nums[3]) if len(nums) > 3 else '')
+                elif op == 'fire':          # aim 10 ticks, Square 4, aim on N ticks
+                    r.set_pad(rc.PAD['R1'])
+                    r.step(10)
+                    r.set_pad(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                    r.step(4)
+                    r.set_pad(rc.PAD['R1'])
+                    r.step(int(nums[0]))
+                    r.set_pad(0)
+            except Exception as exc:  # noqa: BLE001
+                res.setdefault('errs', []).append((st, str(exc)[:200]))
+            rows = r.rows[n0:]
+            log.append((st, [([round(x, 1) for x in row['pos']], row['m1F0'], round(row.get('hp', -1)))
+                             for row in rows[::6]][:40], a16_state(r)))
+    res['end'] = where(r)
+
+
+def g63_nodes(r, res, args) -> None:
+    """GUIDED-39: no ticks: the live pool nodes within rad of (x, z) (arg 'x,z,rad')."""
+    x, z, rad = (float(v) for v in args.arg.split(','))
+    res['nodes'] = g13_nodes_at(r, x, z, rad)

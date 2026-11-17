@@ -344,8 +344,9 @@ the wall's cooling unit), the 24-slot battery door, the third launcher part, the
 Code: sub 0's panel [2] (00158EC0, model 0x23: D_00810851 bit 1; its charge cost is +0x34 of that
 model, not read; the guide says it needs the 24-gauge pack) opens the room move [3]; [1] reloads
 sub 1 (the lab); sub 1's [11] (0x824690) runs flag 0x31's event; [7] -> AREA06 entry 3, where
-0x825E20 (flag 0x31 set) plays script 0x8276C0: flag 0x2A, D_00810845 bit 4, CC3 0x1F. Unplayed:
-code.
+0x825E20 (flag 0x31 set) plays script 0x8276C0: flag 0x2A, D_00810845 bit 4, CC3 0x1F. **Read and
+partly played (GUIDED-39, section 41):** the barrier is counter 0x33 (the pipe by melee, the cooling unit, a hit on the
+ice); s35a reaches the panel corridor at 55 / 44.
 
 **S34 AREA06 -> AREA01 -> AREA22 -> AREA04 sub 1 door [48] -> AREA20, the secret dock.** Door
 [48] needs bit 4 (the guide: the room right of the level-1 lab's entrance; recharge first).
@@ -3288,3 +3289,69 @@ section 2): read 0x1BE6C0 / 0x1BECC0 / 0x1BF6B0 / 0x1BFFD0 (the barrier) and the
 g[3], the vaccine g[7] and the shells g[3] / g[8] on the way; sub 1's [11] (0x824690) runs flag 0x31's event, then [7]
 back to AREA06 entry 3 (in the pit: the west stair to the west floor, the room, the roof, the y-100 catwalk and a jump
 east are the likely way back east; not read), then the tag-11 loop and tag 8 (section 38 "Next").
+
+
+## 41. Lane GUIDED-39 (2026-11-17): AREA16's water barrier read and solved; S35 (1) registered (s35a): AREA16 sub 0 to the panel corridor; no take kept
+
+Marks as section 3 (**C** code, **M** measured). Fifteen scouts in all (eight with ticks before the plan held; the
+rest memory reads, the beat checks and the straight scout).
+
+**The water barrier (C: the AREA16 overlay's byte-identical C, docs/AREA16_OVERLAY.md).** Counter 0x33
+(D_0081080B) holds it. The pipe 0x8261A0 ([11], (307.1, 185.7, 427.5)) sets bit 1 when it takes a hit while the
+player's melee link (*D_008102C8) reads 1 (a live swing), so shots do not count. The cooling unit 0x8263D0 ([13], (318,
+188.9, 504.2), facing -x) toggles bit 0 at frame 139 of its Use script. The water 0x825800 ([10]) acts on the player
+below y 205 in z 400..466: under z 430 it is held at 430, and under z 455 a walk that the current turns back starts
+the knockback script 0x82A1C0 (back to z 472). Once (counter & 7) >= 3 it freezes (state 0xC8, bit 2, its script),
+then waits for a hit on itself (+0x36): counter 0x33 = flag 0x33 = 0xFF, the ice breaks and stays open (state 2 on a
+reload).
+
+**The line (M).** `_g63_water`: the stick toward -z from (305, 470) for 46 ticks reaches z about 437 (the closest
+point), one light melee: bit 1 (the knockback follows). Use the unit from (313, 504.2) facing +x: the script and the
+freeze end with control back about 500 ticks later, counter 7. From (308, 476) (the ice's face: cell hull 5 at z
+472.2) facing -z, one light melee: 0xFF. `_g63_corridor`: south along x 306 (the y-175 corridor is x 297..311 here),
+up the ramp (x 306, z 368..340) to the y-200 corridor (x 315..450, z 310..340); three curtains 0x1C1030 (cell hulls
+1..3) at (350, 325), (390, 325) and (445, 290), one light melee each; past the pod (417, 200.8, 326) to the corner;
+south along the N-S corridor (x 430..460) to (445, 240).
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s35a_area16_water` (`g61_area16_water`) | `_g63_water`, `_g63_corridor` | 2,788 ticks; two pod strikes (-5 each, no infection) | AREA16 sub 0 (446.0, 200, 229.7), 55 / 44, charge 48 |
+
+After it: tags 13 (11 and 8 to get), no recovery item, the knife, harness 0x18, battery 24; shells 7, napalm 4,
+rifle full. The straight scout starts from g60's `end.p2s` (`scout g63_s35a --save`, script `g61_run`, arg
+`_g63_water,_g63_corridor|rock,heal`).
+
+**What failed and why (M).**
+- Walking into the current: it turns the walk back at z about 436 and the knockback carries the player to z 472; the
+  pipe is still in reach of the light melee from there.
+- The pod: the corridor is 30 wide and the pod's zone is 17, so it strikes twice (on the way in and out); the R1 lock
+  with Circle (three rounds at the pod, the south-wall bug and the hive) did no damage to any of them.
+- Calm walks past the corridor's bugs (0x12A5D0 on the walls at (369, 222.7, 310.4) and (459.2, 204.8, 310.2)): a bite
+  (+12 infection) and grabs on one line (65 -> 40); the beat walks guarded (`rock`, `melee`), which met none.
+- The panel [2] from (454.5, 210.5) facing -z (calm): a bug dropped onto the player's back (0x3B, -18) and took the
+  Use; the slider [3] then answered with its locked message (0x41), no room move.
+- Shells s0 g[3] (338, 175.6, 378): the y-175 corridor's east wall is at x 311 at z 374; they lie in another room (the
+  way in not found).
+
+**For the next stretch (C, unscouted).** The panel [2] (00158EC0) sets its cost from its model byte: 0x14 -> 4, 0x22 ->
+0x10, others 0x18, so model 0x23 costs 0x18 (24 half-units of the 48 held). It opens the slider [3] (room move e2 /
+e3, (445, 200, 203.5), facing -z from z about 209.5) into the room with missile launcher C (pedestal hull x 438..452,
+z 160..174) and recovery B (460.9, 200.4, 184.6). Sub 1 (the slider [1] at (253.5, 200, 325), the y-200 corridor's west
+end; a bug at (255.4, 212.4, 336)): [11] 0x824690 at (305, 100, 200) starts its script 0x829970 when the player stands
+on it (D_008104C4, the object under the player, as AREA02's turntable and AREA11's truck read it) and counter 0x31 < 2;
+its end sets counter / flag 0x31 = 0xFF and CC3 0x1E. [39] 0x824440 / 0x824540 (393.2, 245, 108.9) plays 0x829340 in its
+area at y > 195 (counter 0x31 = 1, item 0x1D's use); the C does not make it a precondition of [11]. Sub 1 also has the
+bed 00159620 [7] (161, 123.5, 147), the recharger [6] (155, 130.5, 216), the rifle refill [4] and the save terminal [5]
+behind the hinged door [3] (131.8, 123.5, 155.5). Door [48]'s bit 4: AREA06's 0x825E20 plays 0x8276C0 (D_00810845 bit 4)
+on the AREA06 load after flag 0x31 is set, so AREA16 must run [11]'s event and leave by sub 0's [7] (305, 175, 541) ->
+AREA06 entry 3 (sub 1's [0] gives sub 0 entry 1).
+
+**Tool changes.** segments.py `a16_c33`, `g63_water`, `curtain_cut_xz`, `g63_corridor`, `S35A`, `s35a_area16_water`,
+PLAN row g61, OBJECTIVES; scouts.py `a16_state`, `g63_water` (a step list: go, push, face, melee, use, take, cut, kill,
+door, idle, fire), `g63_nodes`. No SCENES label (the freeze is about 500 ticks, under 12 s; check with
+`record_guided_run.py timeline g61_area16_water` after the take).
+
+**Next.** Record g61 (dry run first, `--tries 1`). Then S35 (2) from s35a's straight-scout end: the panel walked guarded
+(the bug), the slider [3], launcher C and recovery B, back north and west along the y-200 corridor (the pod again) to the
+slider [1]; sub 1: the recovery A items, the vaccine g[7] and the bed, the shells g[8], the recharger, [11]'s event;
+then sub 1's [0] and sub 0's [7] back to AREA06 entry 3, then the tag-11 loop and tag 8 (section 38 "Next").
