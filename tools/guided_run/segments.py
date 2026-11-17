@@ -6083,6 +6083,79 @@ EXTRA_BEATS.update({'_g63_corridor': lambda r: g63_corridor(r)})
 # S35 (1): AREA16 sub 0 entry 0 -> the water barrier -> the corridors and three curtains -> (445, 240).
 S35A = ('_g63_water', '_g63_corridor')
 
+# -- S35 (2) (GUIDED-40, FULL_RUN_PLAN 42): AREA16 sub 0, the panel [2] (00158EC0 model 0x23: the whole charge of 48
+# half-units), the slider [3] (room move to the launcher room), recovery B; back north and west along the y-200 corridor
+# to the slider [1]: sub 1 entry 0. Generator pads (0015A2C0, FINDINGS "GENERATOR"): the worm emitter at (452.4, 237.2)
+# (box x 442.4..462.4, z 222.2..252.2) holds g61's end, so the walk leaves it at once; the tendril pair at the breather
+# (437.4, 222.6) lashes (+12 infection, action 0x3E) a player who lingers about 20.4 away, so the panel is Used from
+# x about 455 (20.7 away) with one press, not by approach()'s slow creep (scouts g64_a..g64_f).
+def g64_panel(r):
+    """g61's end (446, 229.7) -> out of the worm pad's box to (455, 211.5) by the panel [2] (454.5, 215, 205), facing
+    it (yaw -2.84), one Use press: the battery prompt's Yes; the charge 48 -> 0 opens the slider [3]."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.a04_go(r, [(452, 216), (456.5, 211.5)], tol=1.0, limit=300)     # stops on x 455 (the wall)
+    p = r.rows[-1]['pos']
+    if math.hypot(p[0] - 455.0, p[2] - 211.5) > 1.5:
+        raise RuntimeError('the panel [2] not reached: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a13_face(r, -2.84, tol=0.08)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['m1F0'] == 0x41, 60)
+        rc.next_prompt_yes(r)
+        r.until(rc.in_control, 3000)
+        rc.a13_settle(r, 10)
+    if r.rows[-1]['charge'] != 0:
+        raise RuntimeError(f"the panel [2] not powered (charge {r.rows[-1]['charge']}): " + rc.summary(r.rows[-1]))
+
+
+def g64_room(r):
+    """The slider [3] (445, 200, 203.5) from (445, 209.5) facing -z: the launcher room (missile launcher C lies on the
+    machine 0x8273F0 at (445, 205, 167): its round skirt stops the player 13.1..13.4 from the centre on every side, out
+    of the item's reach; left), recovery B (460.9, 200.4, 184.6) from (458, 187), then the slider back from (445,
+    197.5) facing +z with the monitor on (a wall bug waits at the slider's outside)."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.a04_go(r, [(445, 213)], tol=1.0, limit=200)
+    with r.calm():
+        rc.l18_door(r, 445.0, 209.5, math.pi, '1000')
+    if r.rows[-1]['pos'][2] > 200:
+        raise RuntimeError('not in the launcher room: ' + rc.summary(r.rows[-1]))
+    take_item(r, 458.0, 187.0, 2.27, 'recovery B', require=True)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.l18_door(r, 445.0, 197.5, 0.0, '1000')
+    if r.rows[-1]['pos'][2] < 205:
+        raise RuntimeError('not back out of the launcher room: ' + rc.summary(r.rows[-1]))
+
+
+def g64_west(r):
+    """North along the N-S corridor (x 440: between the two pads' boxes) and west along the y-200 corridor (z 331,
+    past the pod: one strike of -5 measured) and on west of x 315 at z 333 (north of the breather (285.5, 317.1),
+    box z 307..327) to (266, 328); the wall bug by the slider [1] (about (259, 209.9, 334.5)) shot at (it drops on the
+    player's back and is shaken off), the bugs cleared, the slider [1] (253.5, 200, 325) from (259.5, 325) facing -x:
+    AREA16 sub 1 entry 0 (228.4, 200, 325.5)."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(440, 222), (441, 260), (445, 290), (445, 320), (420, 331), (380, 331), (340, 331),
+                            (316, 332), (300, 333), (270, 333), (266, 328)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the slider [1] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        sn = r.monitor.read()
+        bugs = [a for a in sn.actors if a[1] == 0x12A5D0 and math.hypot(a[3][0] - 259.0, a[3][2] - 334.0) < 15]
+        if bugs:
+            r.monitor.shoot(r, bugs[0][0], bugs[0][1], 40.0, limit=300)
+    clear_bugs(r, 14.0)
+    with r.calm():
+        rc.l18_door(r, 259.5, 325.0, -math.pi / 2, '1001')
+
+
+EXTRA_BEATS.update({'_g64_panel': lambda r: g64_panel(r), '_g64_room': lambda r: g64_room(r),
+                    '_g64_west': lambda r: g64_west(r)})
+# S35 (2): AREA16 sub 0 (446, 229.7) -> the panel [2], the launcher room (recovery B), the corridors west, the slider
+# [1]: sub 1 entry 0.
+S35B = ('_g64_panel', '_g64_room', '_g64_west')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6322,6 +6395,9 @@ OBJECTIVES = {
     '_g62_slider': 'Along the beam, down into the pit and south to the sliding door to Maximum Security',
     '_g63_water': 'Cut the pipe, freeze the water with the cooling unit and break the ice',
     '_g63_corridor': 'Up to the upper corridor, cutting three curtains, past the pod',
+    '_g64_panel': 'Power the door panel with the battery, out of reach of the tendrils',
+    '_g64_room': 'Through the sliding door: a recovery item beside the launcher machine',
+    '_g64_west': 'Back along the upper corridor past the pod and west to the next block',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6677,6 +6753,14 @@ SEGMENTS = {
                                  'and cell hulls (scouts.g62_hulls); scouts.g63_water / g61_run; FULL_RUN_PLAN 41',
                                  beats(S35A, guard={'rock', 'heal'}), sub_done('1000', 'AREA16 sub 0 (445, 240)'),
                                  floor=(30.0, 60.0)),
+    's35b_area16_sub1': Segment('s35b_area16_sub1', 'S35 (2) AREA16 sub 0 from (446, 229.7): the panel [2] (the whole '
+                                'charge), the slider [3], recovery B in the launcher room; back, north and west along '
+                                'the y-200 corridor, the slider [1]: AREA16 sub 1 entry 0',
+                                'the sub-0 placements (tools/placements.py 0x82ADB0), generator pads (FINDINGS GENERATOR; '
+                                'scouts g64_steps pads), 00158EC0 cost by model, 0x8273F0 (C); scouts.g64_steps; '
+                                'FULL_RUN_PLAN 42',
+                                beats(S35B, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 entry 0'),
+                                floor=(30.0, 70.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6728,4 +6812,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g55_area03_area19', 's32c_area03_area19'), ('g56_area15_cindy', 's33a_area15_cindy'),
         ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01'),
         ('g59_area01_area06', 's34a_area01_area06'), ('g60_area06_area16', 's34b_area06_area16'),
-        ('g61_area16_water', 's35a_area16_water')]
+        ('g61_area16_water', 's35a_area16_water'), ('g62_area16_sub1', 's35b_area16_sub1')]

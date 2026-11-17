@@ -6928,3 +6928,146 @@ def g63_nodes(r, res, args) -> None:
     """GUIDED-39: no ticks: the live pool nodes within rad of (x, z) (arg 'x,z,rad')."""
     x, z, rad = (float(v) for v in args.arg.split(','))
     res['nodes'] = g13_nodes_at(r, x, z, rad)
+
+
+# -- GUIDED-40 (FULL_RUN_PLAN 42): S35 (2), AREA16 sub 0 -> the panel [2], the slider [3], sub 1.
+def g64_steps(r, res, args) -> None:
+    """GUIDED-40: g63_water's step list plus: 'gogo:x,z[,x,z..]' a guarded walk (rock, melee), 'clear:R' clear_bugs
+    within R, 'yes' the status page's prompt Yes, 'usep:x,z,yaw' a04_use waiting for any program or page,
+    'items' the live pickups within 120, 'beats:a,b' run segment beats, 'vit' the vitals and items, 'near:R' the
+    live pool nodes within R. A step's error is logged and the list goes on unless arg starts with '!'."""
+    import segments
+    from pathlib import Path
+    stop = (args.arg or '').startswith('!')
+    a = (args.arg or '').lstrip('!')
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in a.split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        n0 = len(r.rows)
+        nums = [float(x) for x in v.split(',')] if v and op not in ('beats', 'tr') else []
+        out = None
+        try:
+            if op == 'gogo':
+                with r.guarded(allow={'rock', 'melee'}):
+                    out = rc.a04_go(r, list(zip(nums[::2], nums[1::2])), tol=1.0, limit=300)
+            elif op == 'clear':
+                segments.clear_bugs(r, nums[0] if nums else 14.0)
+            elif op == 'yes':
+                with r.calm():
+                    rc.next_prompt_yes(r)
+                    r.until(rc.in_control, 3000)
+                    rc.a13_settle(r, 10)
+            elif op == 'usep':
+                with r.calm():
+                    rc.a04_use(r, nums[0], nums[1], nums[2],
+                               lambda row: not rc.in_control(row) or row['spad'][2:4] != '00' or row['m1F0'] == 0x41)
+                    r.step(40)
+                    out = (r.rows[-1]['ui'], r.rows[-1]['spad'], r.rows[-1]['m1F0'])
+            elif op == 'items':
+                sub = {}
+                g17_items(r, sub, args)
+                p = r.rows[-1]['pos']
+                rad = nums[0] if nums else 120.0
+                out = [i for i in sub['items'] if math.dist((i['pos'][0], i['pos'][2]), (p[0], p[2])) < rad]
+                res.setdefault('items', []).append(out)
+            elif op == 'near':
+                p = r.rows[-1]['pos']
+                out = g13_nodes_at(r, p[0], p[2], nums[0] if nums else 60.0)
+            elif op == 'beats':
+                for b in v.split(','):
+                    segments.EXTRA_BEATS[b](r)
+            elif op == 'watch':           # watch:N,R[,calm]: stand N ticks, every 10 the pool's movers within R
+                out = []
+                ctx = r.calm() if len(nums) > 2 else r.guarded(allow={'rock', 'melee'})
+                static = {0x15A2C0, 0x1546C0, 0x158BD0, 0x158EC0, 0x1BB860, 0x1BC350, 0x1C4820, 0x1C5680, 0x1E2560,
+                          0x1E2E80, 0x1EA240, 0x15AFA0, 0x219550, 0x1C1030, 0x1C1A80, 0x1BF6B0, 0x1BECC0}
+                with ctx:
+                    for k in range(int(nums[0])):
+                        r.set_pad(0)
+                        r.step(1)
+                        if k % 10 == 0:
+                            p = r.rows[-1]['pos']
+                            out.append((k, round(r.rows[-1].get('inf', -1)), r.rows[-1]['m1F0'],
+                                        [(b, q) for n, b, q, _ in g13_nodes_at(r, p[0], p[2], nums[1])
+                                         if int(b, 16) not in static]))
+            elif op == 'tr':              # tr:N[,BUTTON]: (press BUTTON 2 ticks, then) N calm ticks, each logged
+                out = []
+                with r.calm():
+                    btn = v.split(',')[1] if ',' in v else None
+                    if btn:
+                        r.set_pad(rc.PAD[btn])
+                    for k in range(int(v.split(',')[0])):
+                        if btn and k == 2:
+                            r.set_pad(0)
+                        row = r.step(1)
+                        out.append((k, [round(x, 2) for x in row['pos']], row['m1F0'], row.get('inf'), row['spad'][:8],
+                                    row['ui'][:8]))
+                nums = []
+            elif op == 'appr':            # appr:x,z,yaw: approach and face, calm, no press
+                with r.calm():
+                    rc.approach(r, nums[0], nums[1])
+                    rc.face(r, nums[2])
+                    out = where(r)
+            elif op == 'climb':           # climb:x,z,yaw: climb_at (push 30, three presses), calm
+                with r.calm():
+                    out = climb_at(r, nums[0], nums[1], nums[2], push=30, presses=3)
+            elif op == 'col':             # col: each 0x8273F0 within 80: (+4, +5, +0x28, +0x2D4, +0x2E0, +0x2E4, +0x2E8,
+                import struct            # +0x2EC, +0xE), D_00275B40[2] and its +0x80
+                p = r.rows[-1]['pos']
+                cell = r.s.u32(r.s.u32(0x275B40) + 8)
+                out = dict(cell2=hex(cell), y80=struct.unpack('<f', r.s.read(cell + 0x80, 4))[0], cols=[])
+                for n, q in segments.live_nodes(r, 0x8273F0):
+                    if math.dist((q[0], q[2]), (p[0], p[2])) < 80:
+                        b = r.s.read(n, 0x2F0)
+                        out['cols'].append((hex(n), [round(v, 1) for v in q], b[4], b[5],
+                                            struct.unpack_from('<h', b, 0x28)[0],
+                                            struct.unpack_from('<i', b, 0x2D4)[0],
+                                            round(struct.unpack_from('<f', b, 0x2E0)[0], 2),
+                                            struct.unpack_from('<i', b, 0x2E4)[0],
+                                            round(struct.unpack_from('<f', b, 0x2E8)[0], 2),
+                                            struct.unpack_from('<i', b, 0x2EC)[0], hex(struct.unpack_from('<H', b, 0xE)[0])))
+            elif op == 'png':             # png:N: the displayed field as field_N.png in the scout folder (scratch)
+                import shutil
+                k = int(nums[0]) if nums else 0
+                r.s._client.call('gs_field', path=f'field_{k}.png')
+                dst = Path(__file__).resolve().parents[2] / 'build/guided_scout' / args.name / f'field_{k}.png'
+                shutil.copyfile(r.s._inst.root / f'field_{k}.png', dst)
+                out = str(dst)
+            elif op == 'gdoor':           # gdoor:x,z,yaw: l18_door with the monitor on (rock, melee)
+                with r.guarded(allow={'rock', 'melee'}):
+                    rc.l18_door(r, nums[0], nums[1], nums[2], '')
+            elif op == 'rd':              # rd:addr,len (hex bytes, no ticks)
+                out = r.s.read(int(nums[0]), int(nums[1])).hex()
+            elif op == 'pads':            # the generator pads within R: (node, pos, kind +0x54, mode +0x56, +0x0A/+0x0B, +0x20)
+                p = r.rows[-1]['pos']
+                out = []
+                for n, q in segments.live_nodes(r, 0x15A2C0):
+                    if math.dist((q[0], q[2]), (p[0], p[2])) < (nums[0] if nums else 80.0):
+                        b = r.s.read(n, 0x60)
+                        out.append((hex(n), [round(v, 1) for v in q], b[0x54], b[0x56], b[4], b[5], b[0xA], b[0xB],
+                                    int.from_bytes(b[0x20:0x24], 'little', signed=True), b[0xD]))
+            elif op == 'vit':
+                row = r.rows[-1]
+                out = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'), area=row.get('area4'),
+                           inv=r.s.read(0x810C60, 0x60).hex())
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g63_water(r, sub, sub_args)
+                out = (sub.get('errs'), sub.get('go'), sub.get('took'), sub.get('kills'))
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:240]))
+            log.append((st, 'ERR', where(r)))
+            if stop:
+                break
+            continue
+        rows = r.rows[n0:]
+        log.append((st, out, [([round(x, 1) for x in row['pos']], row['m1F0'], round(row.get('hp', -1)))
+                              for row in rows[::12]][:25], where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'))

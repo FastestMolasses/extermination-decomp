@@ -3357,3 +3357,82 @@ door, idle, fire), `g63_nodes`. No SCENES label (the freeze is about 500 ticks, 
 (the bug), the slider [3], launcher C and recovery B, back north and west along the y-200 corridor (the pod again) to the
 slider [1]; sub 1: the recovery A items, the vaccine g[7] and the bed, the shells g[8], the recharger, [11]'s event;
 then sub 1's [0] and sub 0's [7] back to AREA06 entry 3, then the tag-11 loop and tag 8 (section 38 "Next").
+
+## 42. Lane GUIDED-40 (2026-11-17): g61 and g62 kept; S35 (2) registered (s35b): AREA16 sub 0 -> the panel, recovery B, sub 1
+
+Marks as section 3 (**C** code, **M** measured). g61_area16_water was kept first (section 41's result line). Then
+fourteen scouts from g61's end (`scouts.g64_steps`, a step list: g63_water's steps plus guarded walks `gogo`, `clear`,
+`yes`, `usep`, `items`, `pads`, `watch`, `tr` (a tick trace with an optional press), `appr`, `climb`, `col`, `gdoor`,
+`png`, `rd`, `vit`) and the straight scout.
+
+**The generator pads by the panel (C: FINDINGS "GENERATOR", M: `pads`).** Two 0015A2C0 pads stand by the slider [3]:
+(452.4, 200, 237.2) kind 3 (box x 442.4..462.4, z 222.2..252.2), mode 2, a worm emitter (a worm at the 121st
+consecutive frame in its box), and g61 ends inside its box; (437.4, 200, 222.6) kind 0 (box 5 x 5), mode 1, a breather
+with its pair of tendril fields (001546C0). A third, (285.5, 200, 317.1) kind 5 (x 270.5..300.5, z 307..327), mode 1,
+lies in the y-200 corridor's west end. Measured: standing about 20.3..20.5 from the tendril pair (the panel's Use point
+(454.5, 210.5) as `approach()` creeps toward it) draws a lash about 240 ticks in: action 0x3E, infection +12, nothing
+in the monitor's lists; at 20.7 (x 455) 300 ticks drew none.
+
+**The line (M).** `_g64_panel`: from g61's end straight out of the worm box to (455, 211.5) (the walk stops on x 455),
+face -2.84 (toward the panel), one Cross: the battery prompt's Yes. The panel [2] (00158EC0 model 0x23) takes the
+whole charge: 48 -> 0 (cost 2 x 0x18, as the panel [24]'s 2 x 0x10), about 1,270 ticks of its program. `_g64_room`:
+the slider [3] from (445, 209.5) facing -z (a room move, area4 1000.02), recovery B (460.9, 200.4, 184.6) from (458,
+187) facing 2.27, the slider back from (445, 197.5) facing +z with the monitor on. `_g64_west`: north at x 440 (between
+the two boxes), the y-200 corridor at z 331 past the pod, west at z 333 north of the breather's box to (266, 328); the
+wall bug by the slider [1] (12A5D0 at about (259.3, 209.9, 334.5)) shot at if it is within 15 of (259, 334), the bugs
+cleared, the slider [1] from (259.5, 325) facing -x: AREA16 sub 1 entry 0 (228.4, 200, 325.5).
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s35b_area16_sub1` (`g62_area16_sub1`) | `_g64_panel`, `_g64_room`, `_g64_west` | 4,517 ticks; one pod strike (-5), the slider [3]'s bug met by six melee swings, no infection | AREA16 sub 1 entry 0 (228.4, 200, 325.5), 50 / 44, charge 0, recovery B 1 |
+
+The straight scout starts from g61's `end.p2s` (`scout g64_s35b --save`, script `g61_run`, arg
+`_g64_panel,_g64_room,_g64_west|rock,heal`).
+
+**Recorded (this lane).** g62_area16_sub1 kept: the dry run (`--tries 1`) reached its end in 4,517 ticks, the take kept try 1, 4,517 ticks (1:15), replay exact at vsync 4517 (canonical blocks, shift -1), `verify` exact. End: AREA16 sub 1 entry 0 (228.4, 200, 325.5), 50 / 44, charge 0, recovery B 1, tags 13, shells 7, napalm 4; chain 61 takes, g62 starts at 2:32:30. The panel's program (about 21 s) is a scene event: `timeline.SCENES` ('g62_area16_sub1', 0) 'The door panel drains the battery' (`timeline.py refresh g62_area16_sub1`).
+
+**What failed and why (M).**
+- Standing in the worm box at the start (`clear` 40 ticks, then the walk): a lash or bite at the panel (44 -> 80 over
+  three in one scout); leaving the box at once avoids it.
+- `a04_use` / `approach()` to the panel's point (454.5, 210.5): it creeps for ~290 ticks about 20.4 from the tendril
+  pair and takes a lash (+12) before the press; one press from x 455 facing the panel does not.
+- Missile launcher C (00219550 type 0x0E at (445, 205, 167)) on the machine 0x8273F0 [9]: the machine's round skirt
+  stops the player 13.1..13.4 from its centre on all four sides (player radius about 4.4); `take` (a04_use) retries
+  until it gives up, Cross at the skirt does nothing, `climb_at` gets no ledge grab, the running jump does not start
+  there. Its column moves D_00275B40[2] (0 in sub 0 here) by 35.5 and only counter 0x31 / the +0x2E4 trigger move it;
+  0x824690's event ([11] in sub 1) starts the fifteen sub-1 columns, not sub 0's [9]. Left out.
+- The slider [3]'s way back: a wall bug (12A5D0) reaches its outside during the room move and bites as control
+  returns (+12) when the room stay is long (the launcher tries); with the straight line's short stay the monitor met it.
+- The slider [1] with `clear` and a calm Use: the wall bug beside it bit during the Use (+12); shooting at it first
+  (it drops on the back and the rock throws it off) then `clear`: none.
+
+**Sub 1 (M: `items`, `pads` at entry 0; C: section 41).** Pickups (all 00219550 unless noted; slot = g index): g[0]
+recovery A (382.6, 105, 206.6) and g[8] shells (195, 155, 299.2) and g[1] magazine (149, 205, 90.8) lie on 0x8273F0
+columns (+5 over the column's base, as launcher C: probably out of reach the same way); g[2] missiles (415.1, 135,
+297.9), g[3] recovery A (386.5, 55, 234.2), g[7] MTS vaccine (435.6, 150, 95.3), g[9] booster A (232.4, 55, 146.0),
+items 0x68 / 0x69 (162.8, 207.1, 167.4 / 232.6) and 0x6A (305, 100, 230.8) (family 2); 0015AFA0 napalm (271, 161.1,
+277) and recovery B (267.4, 160.4, 275.9), dot sight (175.9, 138.5, 199.1), six-shot grenade launcher (143, 215,
+153.1). Pads: (189.5, 200, 327.1) kind 5 inert (on the way west from entry 0), (169, 150, 269) inert, (348.5, 55, 180)
+breather, (355, 55, 213.6) inert, (277.5, 100, 249.1) kind 5 worm emitter, (258.8, 100, 204) breather (box 5 x 5),
+(213.8, 150, 276) inert.
+
+**Tool changes.** segments.py `g64_panel`, `g64_room`, `g64_west`, `S35B`, `s35b_area16_sub1`, PLAN row g62,
+OBJECTIVES; timeline.py SCENES (g62, 0); scouts.py `g64_steps`.
+
+**Next (S35 (3), unscouted).** From g62's end, AREA16 sub 1 entry 0 (228.4, 200, 325.5) at 50 / 44, charge 0, recovery B
+1: copy the live grid first (`scout ... --script g18_grid`, then `heightmap.py grid.bin --box ...` per level: y 200,
+150, 123.5, 100, 55) and read the sub-1 placements (tools/placements.py 0x82B0B0) before walking. The y-200 level has
+the sliders [1] (120, 200, 268.5) and [2] (136.5, 200, 130) (room moves) and the switch 00826C50 [44] (175, 200, 124)
+([45] at y 150, [46] at y 100: each starts one of three scripts and, 120 frames on, sets +0x2A on two chain members:
+probably the lifts between the levels; read 0x826C50's chain before using them). Targets: the vaccine g[7] (435.6, 150,
+95.3), recovery A g[3] (386.5, 55, 234.2), the hinged door [3] (131.8, 123.5, 155.5) to the bed [7] (161, 123.5, 147),
+the rifle refill [4] (140, 123.5, 186), the recharger [6] (155, 130.5, 216) and the save terminal [5] (169, 130.5,
+217.3) (vaccine + bed: 100 / 0; recharge); then [11]'s event at (305, 100, 200) (stand on it: flag / counter 0x31 =
+0xFF; the columns move), sub 1's [0] to sub 0 entry 1, sub 0's [7] (305, 175, 541) to AREA06 entry 3 (door [48]'s bit
+4). Keep moving past the breathers (100 frames in a box opens one) and the worm emitter (277.5, 100, 249.1) (121
+frames). Launcher C (the public guide, a lead only: "the third launcher part", "the tanks opened"): in the C, once counter
+0x31 is 0xFF each 0x8273F0 column counts +0x2D4 down and at 0 retires its child (class 8, 0x828200) with sound 0x453 and
+effect 0x80000077, and a column built after the event (counter 0x31 > 1) starts with no child; so look at launcher C again
+after [11]'s event: from sub 1's [0] (sub 0 entry 1, the slider [1]'s side) east along the y-200 corridor (the pod) to the
+slider [3] (open since the panel) and back, before sub 0's [7]; the same may open the sub-1 column items (g[0], g[1],
+g[8]).

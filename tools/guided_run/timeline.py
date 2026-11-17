@@ -124,7 +124,8 @@ SCENES = {('g47_area17_roger', 0): "Roger's death",
           ('g48_area17_cable', 4): 'The cable ride',
           ('g49_area11_area01', 0): 'The tower jump: east tower to the west tower',
           ('g49_area11_area01', 1): 'The exit fan: back into tunnel B',
-          ('g56_area15_cindy', 0): 'Cindy takes the program disk'}   # (take, n-th scene of that take) -> label
+          ('g56_area15_cindy', 0): 'Cindy takes the program disk',
+          ('g62_area16_sub1', 0): 'The door panel drains the battery'}   # (take, n-th scene of that take) -> label
 SCENE_MIN_S = 12.0           # a scripted stretch (selector set) at least this long is a scene event
                              # (a door's own stretch runs about 8.7 s)
 LOCATION_HOLD = 30           # ticks a new area / sub must hold to count (loads flicker)
