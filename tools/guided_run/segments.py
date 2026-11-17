@@ -4888,8 +4888,8 @@ def a17_walk(r, pts, limit: int = 400) -> None:
             row = r.rows[-1]
             if math.hypot(row['pos'][0] - x, row['pos'][2] - z) < 2.0:
                 break
-            if not rc.in_control(row):
-                r.set_pad(0)
+            if row['spad'][2:4] != '00' or row['ui'][2:4] != '00' or row['m1F0'] in (0x3E, 0x41):   # knockback, scene
+                r.set_pad(0)       # (a walk's own actions 1 / 5 are not waited out: GUIDED-23, in_control stuttered it)
                 r.step(1)
                 continue
             r.stick_toward(x, z, 1.0)
@@ -4906,8 +4906,8 @@ def g46_skip(r):
     import scouts as sc
     rc.use_sixteenth_sampler(r)
     r.set_pad(0)
-    r.until(lambda row: row['area4'] == '11000011', 4000)
-    r.idle(120)
+    r.until(lambda row: row['area4'] == '11000011' and row['m1F0'] == 0x41, 4000)   # the intro (action 0x41) runs
+    r.idle(60)            # GUIDED-23: START before 0x41 (120 ticks after the load) was not taken: the full intro played
     r.press('START', 2)
     r.until(lambda row: rc.in_control(row) and sc.g21_roger(r) and r.s.read(0x810804, 4)[1] >= 3, 6000)
     rc.a13_settle(r, 3)
@@ -4931,7 +4931,21 @@ def g46_ring(r):
         a17_walk(r, A17_RAMP)
 
 
-EXTRA_BEATS.update({'_g46_skip': lambda r: g46_skip(r), '_g46_ring': lambda r: g46_ring(r)})
+A17_CLIPS = (0, 10, 20, 75)
+G46_HEAL_BELOW = 50.0   # the ring costs two missile hits (35 -> 15, GUIDED-23): one recovery A on the ramp before the fight
+
+
+def g46_heal(r):
+    """Recovery A from the status screen on the ramp's waiting point (section 30: it worked there twice)."""
+    rc.use_sixteenth_sampler(r)
+    if r.monitor.read().hp > G46_HEAL_BELOW or not r.s.read(0x810C80, 8)[2]:
+        return
+    use_healing(r, 0x1E, clips=A17_CLIPS)     # on the roof the idle clip is 10 (GUIDED-23: a13_settle never ended)
+    settle_clips(r, 3, A17_CLIPS)
+
+
+EXTRA_BEATS.update({'_g46_skip': lambda r: g46_skip(r), '_g46_ring': lambda r: g46_ring(r),
+                    '_g46_heal': lambda r: g46_heal(r)})
 
 
 S27A = ('k01_03_item19',)
@@ -5166,6 +5180,8 @@ OBJECTIVES = {
     '_g44_ride': 'West along the top to the ride down to the reactor',
     '_g45_plane': 'Wait for the beasts to move, then climb back into the plane',
     '_g47_cabin': 'Wait in the cabin until the beasts move off',
+    '_g46_skip': 'Skip the reactor-roof intro', '_g46_ring': 'Round the ring and up the north arc, down the ramp toward Roger',
+    '_g46_heal': 'Heal on the ramp before the fight',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -5414,6 +5430,13 @@ SEGMENTS = {
                                   'scouts.g23_s29search (the cabin wait); the S29 line (FULL_RUN_PLAN 28); FULL_RUN_PLAN 32',
                                   beats(S29B, guard={'rock', 'melee'}), area_done('11', 'AREA17 entry 0'),
                                   floor=(30.0, 100.0)),
+    's30a_area17_ramp': Segment('s30a_area17_ramp', "S30 (1) AREA17 entry 0: [30]'s intro skipped (START once action "
+                                "0x41 runs), north along the ring, two ledge climbs onto the north arc, east, down the "
+                                "ramp to its waiting point, recovery A there",
+                                'scouts.g21_arrive / g21_lab (FULL_RUN_PLAN 30: the skip, the way onto the disc); '
+                                'scouts.g22_beats (GUIDED-23: the skip timing, the walk, the heal); FULL_RUN_PLAN 32',
+                                beats(('_g46_skip', '_g46_ring', '_g46_heal'), guard={'rock'}),
+                                area_done('11', 'AREA17, the ramp'), floor=(30.0, 100.0)),
     's28c_area14_area18': Segment('s28c_area14_area18', "S28 (3) AREA14 outside the plane (the fork-back from g42): "
                                   'G45_WAIT idle, the hull line, the cabin climb, the cargo ramp: AREA18 entry 0',
                                   'scouts.g22_search (13 waits from g42: 200..300 one beast hit of 25); 00190F20 (C); '
@@ -5450,4 +5473,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g39_area14_face', 's27c_area14_face'), ('g40_area14_booster', 's28z_area14_booster'),
         ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14'),
         ('g43_area14_area18', 's28c_area14_area18'), ('g44_area18_area14', 's28d_area18_area14'),
-        ('g45_area14_area17', 's29b_area14_area17')]
+        ('g45_area14_area17', 's29b_area14_area17'), ('g46_area17_ramp', 's30a_area17_ramp')]

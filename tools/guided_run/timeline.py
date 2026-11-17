@@ -111,6 +111,7 @@ def item_name(i: int) -> str:
 FIGHTS = {
     '_a04b_fight': ('Storage boss fight', 'Storage boss defeated'),
     '_g36_fight': ('Section A boss fight', 'Section A boss defeated'),
+    '_g48_fight': ('Roger fight', 'Roger defeated'),
 }
 # Named movies and scenes: (take, n-th movie or scene of that take) -> label.
 MOVIES = {('g01_title_newgame', 0): 'Opening movie'}

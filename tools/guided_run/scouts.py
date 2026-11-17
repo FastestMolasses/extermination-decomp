@@ -5156,7 +5156,7 @@ def g21_battle(r, plan=None, search: bool = False, x: float = 340.0, z: float = 
             if rs['st'] == 2 and rs['php'] <= heal_at and r.s.read(0x810C80, 8)[2] and m in (0, 0x32):
                 try:
                     import segments
-                    hv = segments.use_healing(r, 0x1E)
+                    hv = segments.use_healing(r, 0x1E, clips=segments.A17_CLIPS)
                 except Exception as exc:  # noqa: BLE001
                     hv = 'failed: ' + str(exc)[:120]
                 out['heals'].append((st['t'], hv))
@@ -5243,7 +5243,7 @@ G21_S = 38.0                                 # the stand distance from Roger (to
 
 def g21_cycle(r, plan=None, search: bool = False, ticks: int = 9000, fire_d: float = 55.0, tol: float = 0.03,
               dmax: int = 10, x5: int = 100, heal_at: float = 45.0, out: dict | None = None, W=None, S=None,
-              close: float = 0.0):
+              close: float = 0.0, pre=None, waits=None):
     """Roger by cycles (FULL_RUN_PLAN 30): OUT on the ramp (far; a step between G21_W's two points whenever a new
     missile flies); IN when he starts a ranged attack (+5 2/3/4): walk to G21_S, R2, aim at the x5 record facing
     the player (g15_target 'f'); FIRE when he comes within fire_d with ctl+0x52 = 0 (the decision: a delay d of
@@ -5326,20 +5326,26 @@ def g21_cycle(r, plan=None, search: bool = False, ticks: int = 9000, fire_d: flo
                        key=lambda j: (-faces['recs'][j][1], -faces['recs'][j][2]))
         det, landed, found = [], None, 'S'
         out['det'].append((t0, det, faces))
-        for i in ([None] + order)[:7]:
+        cands = [(i, 0) for i in ([None] + order)[:7]]
+        if waits:      # GUIDED-23: each record also after `e` more aimed ticks (the x5 depends on his pose)
+            first = [pre] + [j for j in order if j != pre][:3]
+            cands = [(i, e) for i in first for e in waits]
+        for i, e in cands:
             cli.call('checkpoint_restore', name='g21c', timeout=60)
             g15_refresh(r)
             mload(ms)
             st['t'] = t0
             ok = settle(i) if i is not None else True
+            for _ in range(e):
+                aim(i)
             fire(i)
             dh, dp = h0 - rhp(), p0 - mon.read().hp
-            det.append((i, ok, dh, dp))
+            det.append((i, e, ok, dh, dp))
             if dh >= x5 and dp <= 0:
-                found = i
+                found = f'{i}/{e}' if waits else i
                 break
             if landed is None and dh > 0 and dp <= 0:
-                landed = i
+                landed = f'{i}/{e}' if waits else i
         if found == 'S' and landed is not None:
             found = landed
         cli.call('checkpoint_restore', name='g21c', timeout=60)
@@ -5398,7 +5404,7 @@ def g21_cycle(r, plan=None, search: bool = False, ticks: int = 9000, fire_d: flo
                 continue
             if rs['php'] <= heal_at and r.s.read(0x810C80, 8)[2]:
                 try:
-                    hv = segments.use_healing(r, 0x1E)
+                    hv = segments.use_healing(r, 0x1E, clips=segments.A17_CLIPS)
                 except Exception as exc:  # noqa: BLE001
                     hv = 'failed: ' + str(exc)[:120]
                 out['heals'].append((st['t'], hv))
@@ -5439,7 +5445,7 @@ def g21_cycle(r, plan=None, search: bool = False, ticks: int = 9000, fire_d: flo
                         tick(R2, tag='r2')
                     phases.append(('close', st['t'], g21_rs(r, node)))
                     continue
-                ye, pe, _d = g15_aim_err(r, node, tgt())
+                ye, pe, _d = g15_aim_err(r, node, tgt(pre))      # GUIDED-23: `pre` pre-aims one record from the R2
                 if rs['st'] == 1 and rs['c52'] == 0 and rs['d'] <= (close + 8 if near else fire_d) and \
                         abs(ye) < tol and abs(pe) < tol:
                     d = decide2() if search else (plan[st['k']] if plan is not None and st['k'] < len(plan) else 0)
@@ -5448,7 +5454,14 @@ def g21_cycle(r, plan=None, search: bool = False, ticks: int = 9000, fire_d: flo
                     if d == 'S':
                         aim()
                         continue
-                    if d is not None:
+                    if isinstance(d, str):          # 'i/e': record i after e more aimed ticks (GUIDED-23)
+                        a_, e_ = d.split('/')
+                        d = None if a_ == 'None' else int(a_)
+                        if d is not None:
+                            settle(d)
+                        for _ in range(int(e_)):
+                            aim(d)
+                    elif d is not None:
                         settle(d)
                     h0 = rhp()
                     fire(d)
@@ -5459,7 +5472,7 @@ def g21_cycle(r, plan=None, search: bool = False, ticks: int = 9000, fire_d: flo
                     break
                 if rs['st'] == 2 and not close:
                     break
-                aim()
+                aim(pre)
             phases.append(('flee', st['t'], fired, g21_rs(r, node)['hp'], mon.read().hp))
             for _ in range(200):
                 if free():
@@ -5481,9 +5494,15 @@ def g21_cyc(r, res, args) -> None:
         bits = a.split(':')
         g21_cycle(r, search=True, out=res, ticks=int(bits[1]) if len(bits) > 1 else 9000,
                   S=float(bits[2]) if len(bits) > 2 else None, fire_d=float(bits[3]) if len(bits) > 3 else 55.0,
-                  tol=float(bits[4]) if len(bits) > 4 else 0.03)
+                  tol=float(bits[4]) if len(bits) > 4 else 0.03,
+                  pre=int(bits[5]) if len(bits) > 5 and bits[5] != '' else None,
+                  waits=[int(v) for v in bits[6].split('.')] if len(bits) > 6 else None)
+    elif a.startswith('P:'):     # GUIDED-23: 'P:S:pre:d,d,...' (the plan with the search's stand distance and pre-aim)
+        _p, s_, pre_, ds = a.split(':', 3)
+        g21_cycle(r, plan=[v if v == 'S' or '/' in v else int(v) for v in ds.split(',')], out=res, S=float(s_),
+                  pre=int(pre_) if pre_ else None)
     else:
-        g21_cycle(r, plan=[v if v == 'S' else int(v) for v in a.split(',')], out=res)
+        g21_cycle(r, plan=[v if v == 'S' or '/' in v else int(v) for v in a.split(',')], out=res)
 
 
 # ---- GUIDED-22: back into the plane for ammunition (FULL_RUN_PLAN 31) ----------------------------------------

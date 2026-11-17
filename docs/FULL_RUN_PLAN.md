@@ -2573,3 +2573,47 @@ gets down (hit 25 at (696, 899), then 10 at (535, 1005): dead from 35). A wait o
 bugs on the south deck took -5 health and **+20 infection** (46 -> 66) for a +30 item; with the refill and the
 trench still ahead among the gathered bugs, the cost outweighs it (orchestrator decision 1). Health comes from
 AREA17 instead.
+
+**S30 (1) kept: `g46_area17_ramp`** (`s30a_area17_ramp`: `_g46_skip`, `_g46_ring`, `_g46_heal`; 2,314 ticks, hidden,
+try 1, replay exact): the ramp's waiting point (363.6, 224.3, 368.1) at **35 / 46, shells 20, rifle 120, recovery A
+1**, Roger 1,000. Fixes found on the way (M):
+- **The skip:** START 120 ticks after the load came before the intro (action 0x41 starts about 315 ticks in) and
+  was not taken (the full intro played, 3,984 ticks). Now: wait for area4 11000011 and action 0x41, 60 ticks, START:
+  control 416 ticks into the take.
+- **The ring walk:** `a17_walk` waited out every tick that was not `in_control`, but walking is action 1 / 5, so the
+  player crept 1.5 units in 45 ticks. It now waits only on a scene, the status screen or a knockback (0x3E / 0x41).
+- **The ring costs two or three missile hits:** 35 -> 15 at the ramp's foot, and one more already in flight hit
+  23 ticks later (5). Recovery A (+30) then works on the ramp, but the roof's idle clip is **10**, so every heal
+  needs `use_healing(..., clips=A17_CLIPS)` (A17_CLIPS = 0, 10, 20, 75); with clip 0 only the heal never ran and the
+  player stood until he died (the first cycle scout).
+
+**The x5 shell, solved (M, `scouts.g21_cycle` with `pre` and `waits`, from g46's end state).** Stand 30 from him
+(walked in when he rests after a ranged attack), R2 25 ticks, aim **at hull record 1 from the start** (`pre=1`: the
+fire gate measures the error against record 1, not the default target), fire when he comes within 55 at ctl+0x52 =
+0. The decision searches record x extra aimed ticks (record 1 first, then three others; extra 0 / 4 / 8 / 12):
+**three shells, three x5 (175 each), decisions `1/0`, `1/12`, `1/12`** (at d 45, 50, 50), Roger 1,000 -> 475 in
+3,120 ticks, no shell-time damage. Without the extra ticks (record only) 2 of 4 shells were x5 (35 otherwise).
+Scout arg: `search:9000:30:55:0.05:1:0.4.8.12`; plan mode takes `i/e` entries (`1/0,1/12,1/12`).
+
+**What kills now: health and the edges.** Health went 35 -> 65 (the cycle's heal at <= 45, the last recovery A)
+-> 55 -> 35 between cycles (missiles on the ramp; one 'in' with no shot), and at t 3,597 a knockback threw the player
+off the ramp (y -35: death) with Roger at 475. An earlier run without the delay search died at cycle 6 (Roger 580).
+Three more x5 shells (525) finish him: about 2,000..3,000 more ticks.
+
+**Plan for the next lane (in order).**
+1. **The searched decisions do not transfer to a straight run (M).** From g46's end the plan replayed straight
+   (`g21_cyc` arg `P:30:1:1/0,1/12,1/12`: stand 30, pre-aim record 1) fired its first shell at t 688 for **0**
+   (the search's was at t 686 for 175) and its second for 35; the player died at t 3,323 with Roger at 965. The
+   search's shot follows a checkpoint restore, which shifts the timing by a tick or two. So bake incrementally:
+   replay the plan prefix straight, search only the next decision (fork checkpoints), append it, repeat (one scout
+   per shell), or make the fire rule closed-loop (fire only when the aim error on record 1 is under tol **and** the
+   pose test that made x5 is true, read from memory each tick) instead of a list of indices. Then make the OUT phase safe: the knockback near the
+   ramp's edge kills. Leads: a waiting point nearer the ramp's middle line or on the north arc's top (380, 430) (166
+   from the centre: far), the dodge step perpendicular to the missile when it is within about 25 (its turn rate is
+   0.7 degrees a tick at 2.2 units a tick: a turning circle of about 180), or walking during the whole OUT phase.
+2. Health: recovery A g[5] (572.2, 240.4, 258) on the east ring and recovery B g[0] (box, (432.9, 260, 99.3)) on the
+   south arc are unwalked; a fork back of g46 could fetch g[5] before the ramp (each ring stretch costs about one
+   missile hit per 700 ticks).
+3. Bake: a `_g48_fight` beat (timeline.FIGHTS has 'Roger fight' / 'Roger defeated') running `g21_cycle` in plan
+   mode with the searched decisions; segment `s30b_area17_roger` (floor about 5: the fight ends when he dies), then
+   section 31 step 4's knife, tags 14 / 15, [34], the cable, [38] (verify the knife and the tags before [38]).
