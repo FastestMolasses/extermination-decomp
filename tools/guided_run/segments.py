@@ -3842,7 +3842,32 @@ def g38_slab(r):
 
 
 EXTRA_BEATS.update({'_g38_slab': lambda r: g38_slab(r), '_g38_item26': lambda r: rc.k01_beat_item26(r)})
-S26D = ('_g38_slab', '_g38_item26')
+
+
+# S26 (4) (GUIDED-16, FULL_RUN_PLAN 24): at infection 96 one bite latches (100: health capped at 60, the
+# drain, boosters no longer cure: 002160B0 / 0021C270, C), so [23]'s bugs are not fought: scouts.g16_fight
+# with the checkpoint search tried a go every 20 ticks (scouts.g16_go: the run through the opening at x 21.5,
+# the ledge climb onto [23] facing +x, [28]'s Use point, START); the first, 20 ticks in, reached the status
+# hub with no hit (the bugs freeze while it is open). G38_GO replays that decision without checkpoints.
+G38_GO = 20
+
+
+def g38_go(r):
+    """From g35's end (the strip's foot, (-7.7, -60, -1599.3)): 20 ticks of g16_fight's policy (the stance
+    toward the nearest bug; no shell), then g16_go to [28]'s Use point with the status hub open, then the
+    EVENT page with item 0x26 (scouts.g16_event26): script 0x82D070, AREA14 entry 0."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        rc.a13_settle(r, 3)
+        out = sc.g16_fight(r, plan=[], reach=45.0, dmax=8, ticks=900, go_plan=G38_GO)
+        if out.get('go', (0, ''))[1] != 'ok':
+            raise RuntimeError(f"[28]'s Use point not reached: {out.get('go')}: " + rc.summary(r.rows[-1]))
+        sc.g16_event26(r)
+
+
+EXTRA_BEATS.update({'_g38_go': lambda r: g38_go(r)})
+S26D = ('_g38_go',)
 S23F = ('_g27_creature', '_g27_items')
 S25A = ('_g31_door14', '_g31_ladder', '_g31_reader9', '_g31_door10', '_g31_items', '_g31_back')
 S25B = ('_g32_conveyor', '_g33_seal', '_g33_door22', '_g34_bridge', '_g34_tunnel')
@@ -4058,7 +4083,7 @@ SEGMENTS = {
     's26d_area00_area14': Segment('s26d_area00_area14', 'S26 (4) AREA00 sub 2: onto [23], item 0x26 at the train panel '
                                   '[28] (the EVENT page): the train ride, AREA14 entry 0',
                                   'route_capture k01_beat_slab / k01_beat_item26 (0x826790, 00184D20: C / BM); scouted '
-                                  'hidden (FULL_RUN_PLAN 23); threats.py monitor',
+                                  'hidden (FULL_RUN_PLAN 23, 24: scouts.g16_fight / g16_go search); threats.py monitor',
                                   beats(S26D, guard={'rock', 'melee', 'heal'}), area_done('0e', 'AREA14 entry 0'),
                                   floor=(50.0, 100.0)),
 }
@@ -4080,5 +4105,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g29_area19_area04', 's24a_area19_area13'), ('g30_area04_area01', 's24b_area04_area22'),
         ('g31_area01_area22', 's25a_area01_area22'), ('g32_area04_area00', 's25b_area04_area00'),
         ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss'),
-        ('g35_area00_item26', 's26c_area00_item26')]
-# next: ('g36_area00_area14', 's26d_area00_area14'): unsolved (FULL_RUN_PLAN 23, S26 (4))
+        ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14')]

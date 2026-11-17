@@ -3269,7 +3269,7 @@ def g15_refresh(r) -> None:
 
 def g15_battle(r, plan=None, search: bool = False, x: float = -103.0, z: float = -1606.0, tol: float = 0.012,
                dmax: int = 12, ticks: int = 7000, gap: int = 50, heal_at: float = 35.0, out: dict | None = None,
-               rifle: int = 0, inf_at: float = 88.0):
+               rifle: int = 0, inf_at: float = 88.0, stand=None, heal=None):
     """The Section A boss by R2 shotgun shells at bone 28's x5 quad (FULL_RUN_PLAN 22, 23). Stand at (x, z)
     (walk back after a knockback), R2, the banded aim (g15_aim) at the quad; an opportunity is a tick
     where the tilt flag is set, ctl+0x52 is 0, the aim is within tol and `gap` ticks passed since the
@@ -3361,7 +3361,10 @@ def g15_battle(r, plan=None, search: bool = False, x: float = -103.0, z: float =
                     out['melee'].append((st['t'], bugs[0][1]))
                 st['inr2'] = 0
                 continue
-            if (sn.hp <= heal_at or sn.inf >= inf_at) and m in (0, 0x32) and r.s.read(0x810C80, 8)[6]:
+            if stand is not None:
+                x, z = stand(sn)
+            want_heal = heal(sn) if heal is not None else (sn.hp <= heal_at or sn.inf >= inf_at)
+            if want_heal and m in (0, 0x32) and r.s.read(0x810C80, 8)[6]:
                 if to_free():
                     f0 = r.rows[-1]['f']
                     try:
@@ -3609,3 +3612,454 @@ def g15_counter(r, res, args) -> None:
         res['err'] = str(exc)[:200]
     res['has26'] = r.s.read(0x810C64, 0x40)[0x26]
     res['end'] = where(r)
+
+
+# ---- GUIDED-16: S26 (4), [23]'s bugs and the train panel [28] (FULL_RUN_PLAN 24) ----
+
+def g16_pool(r, radius: float = 250.0) -> list:
+    """Every live pool record (any behaviour) within `radius` of the player: the behaviour, hp, position,
+    the state bytes +0 / +4 / +5 / +0xD, +0x28 (the bug's hold timer) and sub+0xE0 (0012A5D0: respawn in
+    place when set)."""
+    import struct
+    sn = r.monitor.read()
+    out = []
+    for i in range(0x100):
+        b = r.s.read(0x7A5640 + i * 0x2F0, 0x2F0)
+        if not b[0]:
+            continue
+        beh = struct.unpack_from('<I', b, 0x10)[0]
+        x, y, z = struct.unpack_from('<3f', b, 0xB0)
+        d = math.hypot(x - sn.pos[0], z - sn.pos[2])
+        if d > radius:
+            continue
+        out.append(dict(slot=i, beh=hex(beh), hp=struct.unpack_from('<h', b, 0x34)[0], pos=[round(x, 1), round(y, 1), round(z, 1)],
+                        d=round(d, 1), st=[b[0], b[4], b[5], b[0xD]], t28=struct.unpack_from('<h', b, 0x28)[0],
+                        e0=b[0x1F0 + 0xE0], b9a=b[0x9A]))
+    return sorted(out, key=lambda a: a['d'])
+
+
+def g16_survey(r, res, args) -> None:
+    """GUIDED-16: from g35's end: the pool near the player, then N idle ticks (monitor calm) and again."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['at0'] = where(r)
+    res['pool0'] = g16_pool(r)
+    res['spad31f4'] = r.s.read(0x700031F4, 4).hex()
+    with r.calm():
+        r.set_pad(0)
+        r.idle(int(args.arg or 300))
+    res['at1'] = where(r)
+    res['pool1'] = g16_pool(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+    res['cap'] = r.s.read(0x810704, 4).hex()
+
+
+def g16_bugs_live(r) -> list:
+    """(distance, slot, hp, pos, address) of the live bugs (0012A5D0), nearest first."""
+    sn = r.monitor.read()
+    return sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, hp, p, 0x7A5640 + s_ * 0x2F0)
+                  for s_, b, hp, p in sn.actors if b == 0x12A5D0 and hp > 0)
+
+
+def g16_r1(r, res, args) -> None:
+    """GUIDED-16: R1 held from the start (the stance and the lock); each tick the lock D_008106E0; when it
+    holds a bug within `reach` (arg 'reach,ticks[,weapon]', weapon 'sq' the shotgun or 'ci' the rifle) and
+    the stance is 30 ticks old, fire (2 ticks) and hold 30; log the shot and the bug's hp after."""
+    import struct
+    a = (args.arg or '16,900,sq').split(',')
+    reach, ticks, weapon = float(a[0]), int(a[1]), a[2] if len(a) > 2 else 'sq'
+    fire = rc.PAD['SQUARE'] if weapon == 'sq' else rc.PAD['CIRCLE']
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['at0'] = where(r)
+    log, shots = [], []
+    held, t = 0, 0
+    with r.calm():
+        while t < ticks:
+            row = r.rows[-1]
+            if row['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+                held = 0
+                t += 1
+                log.append((r.rows[-1]['f'], 'rock'))
+                continue
+            r.set_pad(rc.PAD['R1'])
+            r.step(1)
+            t += 1
+            held = held + 1 if r.rows[-1]['m1F0'] in (0, 0x32, 0x31, 0x33) else 0
+            lock = struct.unpack('<I', r.s.read(0x8106E0, 4))[0]
+            bugs = g16_bugs_live(r)
+            byaddr = {b[4]: b for b in bugs}
+            if t % 10 == 0:
+                sn = r.monitor.read()
+                log.append((r.rows[-1]['f'], r.rows[-1]['m1F0'], hex(lock), round(sn.hp), round(sn.inf),
+                            [(b[1], round(b[0], 1), round(b[3][1], 1)) for b in bugs[:3]]))
+            if held >= 30 and lock in byaddr and byaddr[lock][0] < reach:
+                b = byaddr[lock]
+                r.set_pad(rc.PAD['R1'] | fire)
+                r.step(2)
+                r.set_pad(rc.PAD['R1'])
+                r.step(6)
+                after = {x[1]: x[2] for x in g16_bugs_live(r)}
+                shots.append((r.rows[-1]['f'], b[1], round(b[0], 1), round(b[3][1] - r.rows[-1]['pos'][1], 1),
+                              b[2], after.get(b[1], 0)))
+                r.step(24 if weapon == 'sq' else 6)
+                t += 32
+        r.set_pad(0)
+    res['shots'] = shots
+    res['log'] = log
+    res['end'] = where(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+    res['pools'] = g15_pools(r)
+
+
+G16_HIT = (0x3E, 0x3B, 0x3C, 0x3D)
+
+
+def g16_go(r, inf0: float) -> str:
+    """GUIDED-16 phase B: from the east floor by the strip's foot to [28]'s Use point on [23] (k01_beat_slab's
+    line through the opening at x 21.5, the ledge climb facing +x from (26, -1630), k01_beat_item26's Use point
+    (33.9, -1630.4) facing 1.92) and START: 'ok' when the status hub is open with no hit taken, else why."""
+    mon = r.monitor
+
+    def hit(row):
+        return row['m1F0'] in G16_HIT or mon.read().inf > inf0 + 0.01
+
+    with r.calm():
+        how = rc.a04_go(r, [(0.0, -1612.0), (12.0, -1624.0), (20.0, -1629.0), (25.5, -1630.0)], tol=1.2, limit=200,
+                        until=hit)
+        if how != 'ok':
+            return 'walk ' + how
+        if r.rows[-1]['pos'][1] < -57:
+            rc.a13_face(r, math.pi / 2, tol=0.08)
+            if hit(r.rows[-1]):
+                return 'hit at the face'
+            for _ in range(4):
+                r.press('CROSS', 2)
+                for _ in range(30):
+                    r.step(1)
+                    if r.rows[-1]['m1F0'] in (8, 0x10) or hit(r.rows[-1]):
+                        break
+                if r.rows[-1]['m1F0'] in (8, 0x10) or hit(r.rows[-1]):
+                    break
+            if hit(r.rows[-1]):
+                return 'hit at the climb'
+            for _ in range(300):
+                r.step(1)
+                if r.rows[-1]['m1F0'] not in (8, 0x10, 0x11) or hit(r.rows[-1]):
+                    break
+            if hit(r.rows[-1]):
+                return 'hit in the climb'
+            if r.rows[-1]['pos'][1] < -57:
+                return 'no climb: ' + rc.summary(r.rows[-1])
+        how = rc.a04_go(r, [(33.9, -1630.4)], tol=1.0, limit=120, until=hit)
+        if how != 'ok':
+            return 'top ' + how
+        for _ in range(30):
+            row = r.rows[-1]
+            diff = (1.92 - row['yaw'] + math.pi) % (2 * math.pi) - math.pi
+            if abs(diff) <= 0.08 or hit(row):
+                break
+            px, _py, pz = row['pos']
+            r.stick_toward(px + 100 * math.sin(1.92), pz + 100 * math.cos(1.92), 0.6)
+            r.step(1)
+        r.set_pad(0)
+        r.step(2)
+        if hit(r.rows[-1]):
+            return 'hit at the Use point'
+        for _ in range(4):
+            r.press('START', 2)
+            for _ in range(40):
+                r.step(1)
+                if r.rows[-1]['t130'][2:6] == '0101' or hit(r.rows[-1]):
+                    break
+            if r.rows[-1]['t130'][2:6] == '0101' or hit(r.rows[-1]):
+                break
+        if hit(r.rows[-1]):
+            return 'hit at START'
+        if r.rows[-1]['t130'][2:6] != '0101':
+            return 'no status hub'
+    return 'ok'
+
+
+def g16_fight(r, plan=None, search: bool = False, reach: float = 22.0, near: float = 60.0, ticks: int = 1500,
+              dmax: int = 8, hold: int = 30, skip: int = 6, out: dict | None = None, quiet: int = 120,
+              backtrack: int = 3, go_every: int = 0, go_plan=None):
+    """GUIDED-16: [23]'s bugs (0012A5D0, 15 HP) by R1 shotgun shells (FULL_RUN_PLAN 24). Each tick: the
+    nearest live bug within `near` is the target; when the player does not face it (error > 0.35) R1 is
+    released and the stick turns toward it; else R1 is held (the stance and the lock D_008106E0). An
+    opportunity is a tick where the stance is `hold` ticks old and the lock is a live bug within `reach`:
+    decision plan[k] is a delay d (Square after d more ticks) or 'S' (wait `skip` ticks). search=True finds
+    each decision with fork checkpoints: the first d in 0, 1, .., dmax whose shell kills the bug with no
+    hit taken in the 12 ticks after, else 'S'; a hit taken later backtracks up to `backtrack` decisions
+    (the decision is banned and the next candidate tried). Ends when no bug is within `near` for `quiet`
+    ticks or after `ticks`. Returns the decisions, the shots and the hits."""
+    import struct
+    out = {} if out is None else out
+    R1, SQ = rc.PAD['R1'], rc.PAD['SQUARE']
+    cli = r.s._client
+    mon = r.monitor
+    decisions, shots, hits = [], [], []
+    out.update(decisions=decisions, shots=shots, hits=hits, backtracks=0)
+    st = dict(t=0, held=0, calm=0, inf=mon.read().inf)
+    cps = []          # (k, name, saved st, monitor state, rows len, tried set)
+
+    def msave():
+        return (mon.tick, mon.last, dict(mon.near), dict(mon.cool))
+
+    def mload(v):
+        mon.tick, mon.last, mon.near, mon.cool = v[0], v[1], dict(v[2]), dict(v[3])
+
+    def lock():
+        return struct.unpack('<I', r.s.read(0x8106E0, 4))[0]
+
+    def hit_now():
+        sn = mon.read()
+        return sn.inf > st['inf'] + 0.01 or r.rows[-1]['m1F0'] in G16_HIT
+
+    def tick(pad):
+        r.set_pad(pad)
+        r.step(1)
+        st['t'] += 1
+        st['held'] = st['held'] + 1 if (pad & R1) and r.rows[-1]['m1F0'] in (0x31, 0x32, 0x33) else 0
+
+    def shell(d, slot):
+        for _ in range(d):
+            tick(R1)
+        tick(R1 | SQ)
+        tick(R1 | SQ)
+        for _ in range(6):
+            tick(R1)
+        a = next((b for b in g16_bugs_live(r) if b[1] == slot), None)
+        return a is None
+
+    def try_d(d, slot):
+        ok = shell(d, slot)
+        for _ in range(12):
+            if hit_now():
+                return False
+            tick(R1)
+        return ok and not hit_now()
+
+    k = 0
+    with r.calm():
+        while st['t'] < ticks:
+            if hit_now():
+                hits.append((st['t'], r.rows[-1]['f'], round(mon.read().inf), r.rows[-1]['m1F0']))
+                if search and cps and out['backtracks'] < 40:
+                    # back to the last decision whose candidates are not exhausted
+                    while cps:
+                        ck, name, sst, ms, nrows, tried = cps[-1]
+                        if len(tried) < dmax + 2:
+                            break
+                        cps.pop()
+                    if cps and len(cps) and (k - cps[-1][0]) <= backtrack:
+                        ck, name, sst, ms, nrows, tried = cps[-1]
+                        cli.call('checkpoint_restore', name=name, timeout=60)
+                        del r.rows[nrows:]
+                        g15_refresh(r)
+                        mload(ms)
+                        st.update(sst)
+                        del decisions[ck:]
+                        del shots[len([s for s in shots if s[0] < sst['t']]):]
+                        k = ck
+                        out['backtracks'] += 1
+                        cps[-1] = (ck, name, sst, ms, nrows, tried)
+                        st['retry'] = tried
+                        continue
+                st['inf'] = mon.read().inf
+                if r.rows[-1]['m1F0'] in G16_HIT:
+                    rc.a19d_rock(r, 200) if r.rows[-1]['m1F0'] in rc.A19D_GRABS else tick(0)
+                    st['held'] = 0
+                    continue
+            if go_plan is not None and st['t'] >= go_plan:
+                out['go'] = (st['t'], g16_go(r, st['inf']))
+                break
+            if search and go_every and st['t'] and st['t'] % go_every == 0 and st['t'] != st.get('go_tried'):
+                st['go_tried'] = st['t']
+                cli.call('checkpoint_save', name='g16go', timeout=60)
+                gs, gm, gn = dict(st), msave(), len(r.rows)
+                how = g16_go(r, st['inf'])
+                out.setdefault('go_tries', []).append((st['t'], how))
+                if how == 'ok':
+                    out['go'] = (st['t'], how)
+                    break
+                cli.call('checkpoint_restore', name='g16go', timeout=60)
+                del r.rows[gn:]
+                g15_refresh(r)
+                mload(gm)
+                st.clear()
+                st.update(gs)
+            bugs = [b for b in g16_bugs_live(r) if b[0] < near]
+            if not bugs:
+                st['calm'] += 1
+                tick(0)
+                if st['calm'] >= quiet:
+                    break
+                continue
+            st['calm'] = 0
+            d0, slot, bhp, bp, addr = bugs[0]
+            row = r.rows[-1]
+            want = math.atan2(bp[0] - row['pos'][0], bp[2] - row['pos'][2])
+            err = abs((want - row['yaw'] + math.pi) % (2 * math.pi) - math.pi)
+            lk = lock()
+            locked = next((b for b in bugs if b[4] == lk), None)
+            if locked is None and err > 0.35 and row['m1F0'] in (0, 1, 2, 0x31, 0x32, 0x33):
+                px, _py, pz = row['pos']
+                r.stick_toward(px + 100 * math.sin(want), pz + 100 * math.cos(want), 0.6)
+                r.step(1)
+                st['t'] += 1
+                st['held'] = 0
+                continue
+            if locked is not None and locked[0] < reach and st['held'] >= hold:
+                lslot = locked[1]
+                if search:
+                    name = f'g16d{k % 8}'
+                    tried = st.pop('retry', None)
+                    fresh = tried is None
+                    if fresh:
+                        tried = set()
+                        cli.call('checkpoint_save', name=name, timeout=60)
+                        sst = dict(st)
+                        cps.append((k, name, sst, msave(), len(r.rows), tried))
+                        cps[:] = cps[-8:]
+                    else:
+                        ck, name, sst, ms, nrows, _t = cps[-1]
+                    found = 'S'
+                    for d in range(dmax + 1):
+                        if d in tried:
+                            continue
+                        ok = try_d(d, lslot)
+                        ck, name, sst, ms, nrows, _t = cps[-1]
+                        cli.call('checkpoint_restore', name=name, timeout=60)
+                        del r.rows[nrows:]
+                        g15_refresh(r)
+                        mload(ms)
+                        st.update(sst)
+                        if ok:
+                            found = d
+                            break
+                        tried.add(d)
+                    if found == 'S':
+                        tried.add('S')
+                    else:
+                        tried.add(found)
+                    d = found
+                else:
+                    d = plan[k] if plan is not None and k < len(plan) else 0
+                decisions.append(d)
+                k += 1
+                if d == 'S':
+                    for _ in range(skip):
+                        tick(R1)
+                    continue
+                f0 = r.rows[-1]['f']
+                killed = shell(d, lslot)
+                shots.append((st['t'], f0, lslot, round(locked[0], 1), d, killed))
+                for _ in range(20):
+                    tick(R1)
+                continue
+            tick(R1)
+        r.set_pad(0)
+    sn = mon.read()
+    out.update(t=st['t'], hp=sn.hp, inf=sn.inf, left=[(b[1], round(b[0], 1)) for b in g16_bugs_live(r)])
+    return out
+
+
+def g16_search(r, res, args) -> None:
+    """GUIDED-16: from g35's end: g16_fight with the checkpoint search (arg 'ticks,reach,dmax')."""
+    a = (args.arg or '1500,22,8').split(',')
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['at0'] = where(r)
+    g16_fight(r, search=True, ticks=int(a[0]), reach=float(a[1]), dmax=int(a[2]), out=res,
+              go_every=int(a[3]) if len(a) > 3 else 0)
+    res['end'] = where(r)
+    res['status'] = r.rows[-1]['t130'][:12]
+    res['pools'] = g15_pools(r)
+
+
+G16_IN, G16_OUT = (-117.0, -1592.0), (-103.0, -1606.0)
+
+
+def g16_boss_rules(post_hp: float = 101.0, pre_hp: float = 45.0):
+    """GUIDED-16: the Section A boss with the infection budget (FULL_RUN_PLAN 24). Inside 25 of the
+    creature it only gasses (+16 infection a cycle), outside it lashes (15..25 health): stand inside
+    (G16_IN, 17.8 from its centre: x5 shells 210) while infection is 83 or less (one more gas stays under
+    the latch at 100), else outside (G16_OUT, about 37: 175); booster B (100 / 0) when health is
+    `pre_hp` or less with infection 84 or more, or at 30. After the booster (none held) stand outside
+    while health is above `post_hp` (trades health for infection)."""
+    state = {}
+
+    def booster_held(sn):
+        return state.get('b', True)
+
+    def stand(sn):
+        if sn.inf > 83.0:
+            return G16_OUT
+        if not state.get('b', True) and sn.hp > post_hp:
+            return G16_OUT
+        return G16_IN
+
+    def heal(sn):
+        return (sn.inf >= 84.0 and sn.hp <= pre_hp) or sn.hp <= 30.0
+
+    return state, stand, heal
+
+
+def g16_boss(r, res, args) -> None:
+    """GUIDED-16: from g33's end (the fight's control): g15_battle with g16_boss_rules and the checkpoint
+    search (arg 'post_hp,pre_hp,dmax,ticks'), or a plan (arg '...|d0,d1,..')."""
+    a, _, plan = (args.arg or '101,45,12,8000').partition('|')
+    a = a.split(',')
+    plan = [p if p == 'S' else int(p) for p in plan.split(',') if p] if plan else None
+    rc.use_sixteenth_sampler(r)
+    state, stand, heal = g16_boss_rules(float(a[0]), float(a[1]))
+    real = heal
+
+    def heal2(sn):
+        state['b'] = bool(r.s.read(0x810C80, 8)[6])
+        return real(sn)
+    g15_battle(r, plan=plan, search=plan is None, dmax=int(a[2]), ticks=int(a[3]), tol=0.05, out=res,
+               stand=stand, heal=heal2)
+    res['pools'] = g15_pools(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+
+
+def g16_event26(r, res=None, args=None) -> None:
+    """GUIDED-16: with the status hub open on [23] at [28]'s Use point: ITEM, EVENT, item 0x26 (the list's
+    second entry), Cross, Left, Cross (k01_beat_item26's page sequence): script 0x82D070, AREA14 entry 0."""
+    rc.a15b_status_pick(r, 0x00, 0x7F)            # hub hover 4: ITEM
+    rc.a15b_status_pick(r, 0x00, 0x00)            # ITEM hover 4: EVENT
+    for _ in range(6):
+        if r.rows[-1]["t130"][0x17 * 2:0x17 * 2 + 2] == "01":
+            break
+        r.press("DOWN", 2)
+        r.step(20)
+    r.press("CROSS", 2)
+    r.until(lambda row: row["ui"][10:12] == "04", 200)
+    r.step(30)
+    r.press("LEFT", 2)
+    r.step(20)
+    r.press("CROSS", 2)
+    r.until(lambda row: row["area4"][:2] == "0e", 6000)
+    rc.a19c_until_control(r, 6000)
+    rc.a13_settle(r, 10)
+
+
+def g16_menu(r, res, args) -> None:
+    """GUIDED-16 scout: from g16_s3's end (the hub open at [28]'s Use point): g16_event26; the actors near
+    on the way."""
+    rc.use_sixteenth_sampler(r)
+    res['t130'] = r.rows[-1]['t130'][:60]
+    try:
+        g16_event26(r)
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:300]
+    res['end'] = where(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+    res['inv26'] = r.s.read(0x810C64, 0x40)[0x26]

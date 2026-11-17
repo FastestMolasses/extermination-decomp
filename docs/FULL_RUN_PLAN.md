@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-15: S26 (1)..(3) kept as g33..g35: the Section A boss is dead and item 0x26 held, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g35 (title to AREA00 sub 2's east floor below the strip with item 0x26; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 85 / 96, charge 48, shells 20, napalm 4, recovery A 0 / B 0, boosters 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (4): onto [23] and item 0x26 at the train panel [28] (unsolved: [23]'s bugs, section 23), then AREA14. Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-16: S26 (4) kept as g36: [23]'s bugs outrun, item 0x26 at the train panel [28], AREA14 entry 0 at 85 / 96, section 24; before it GUIDED-15: S26 (1)..(3) kept as g33..g35: the Section A boss is dead and item 0x26 held, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g36 (title to AREA14 entry 0 by the train; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 85 / 96 (one bite latches: take AREA14's boosters A g[2], g[8] first), charge 48, shells 20, napalm 4, recovery A 0 / B 0, boosters 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S27: AREA14 (boosters A g[2], g[8], recovery A g[4], g[6], dog tag 2 g[10] before [6], the climbing spikes g[1], B4). Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1891,3 +1891,42 @@ and no healing item left: AREA14's first items matter; infection is 96 (the latc
 `g15_search` / `g15_plan`, `g15_aim` / `g15_aim_err` / `g15_band` / `g15_target`, `g15_stand` / `g15_hold` (hits by
 place), `g15_stick` (R2 stick rates), `g15_post`, `g15_counter`, `g15_item`, `g15_bugs`, `g15_heal`.
 
+
+## 24. Recording lane GUIDED-16 (2026-11-16): S26 (4) kept, the train to AREA14
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g36_area00_area14 | S26 (4): from the strip's foot straight through the opening at x 21.5, the ledge climb onto [23], [28]'s Use point, item 0x26 from the EVENT page: script 0x82D070, the train | 3,304 | 1 | AREA14 entry 0 | 85 / 96 / 48 | item 0x26 spent |
+
+**Why [23]'s bugs were not fought: the latch is (almost) permanent.** 0021C270 (C) caps health at 60 and sets
+D_00810707 = 1 once infection reaches 100; only 0015C750 (the bed with an MTS vaccine, HEALING kind 2) and
+001AF2C0 clear it. On the HEALING page (002160B0, C) booster A (kind 3) lowers infection by 30 and booster B
+(kind 4) sets 100 / 0 **only while D_00810707 is 0**; latched, both give health up to 60 and leave infection at
+100. Latched, every hit costs at least 2 more (measured: bites 3, the creature's lashes 2) and the drain runs.
+The next bed is far (AREA15 at S31, AREA16 at S33), so at g35's 96 no bite may land before AREA14's boosters.
+
+**The bugs (0012A5D0, C; scouts `g16_survey`, `g16_r1`).** Five, 15 HP: slots 10..14 of the pool (slot 12 in the
+arena). 10, 12 and 14 respawn in place (sub+0xE0 set: state 3 -> 4, a random hold from D_00275380, then back
+when 001B13F0 finds the player more than 80 from the spawn point); 11 and 13 do not. From g35's end every
+standing scout was bitten at tick 226..300 (slot 11 from the strip's face, then 14 leaping from 8..16).
+- The R1 lock (D_008106E0) takes bugs from about 47 down to about 10 (then it drops); a bug behind the player
+  or the strip is not locked. One shotgun shell kills (a pellet of 35 / 42 > 15); the rifle needed 7 rounds for
+  3 hits at 40. A bite costs infection +10 (health not measured unlatched).
+- `g16_fight` (scouts.py): the stance toward the nearest bug, a shell at every opportunity (lock on a bug within
+  reach, the stance 30 ticks old), each delay found by fork checkpoints (the first that kills with no hit in 12
+  ticks), hits backtrack up to 3 decisions. With reach 45 it killed 11, 10 and 13 in 700 ticks with no bite
+  (`g16_s2`), but 10 respawned and 14 still came in.
+- **The lever: go at once.** `g16_go` (the run (0, -1612), (12, -1624), (20, -1629), (25.5, -1630), the ledge
+  climb facing +x, [28]'s Use point (33.9, -1630.4) facing 1.92, START) tried every 20 ticks of the fight, from
+  a checkpoint: the first try (20 ticks in) reached the status hub in 180 ticks with no hit; the bugs freeze
+  while the hub is open (the 0x70003B8D early-out of 0012A5D0). `g16_event26` then picks ITEM, EVENT, item 0x26
+  (k01_beat_item26's pages). The take replays the decision (`G38_GO = 20`) without checkpoints.
+
+**Rejected: re-fighting the boss for a lower infection (`g16_boss`, from g33).** Standing outside the gas range
+does not save infection: a lash adds infection too (+15: 92 -> 100 on the first lash, then the latch, 175-point
+shells, death at 3,850 ticks). The fight's infection cost is about 16 a cycle wherever the player stands, so
+g34's 96 is close to the floor for this fight (only a shorter fight would lower it).
+
+**Tool changes.** scouts.py `g16_*` (`g16_pool`, `g16_survey`, `g16_r1`, `g16_bugs_live`, `g16_fight`, `g16_go`,
+`g16_search`, `g16_event26`, `g16_menu`, `g16_boss_rules` / `g16_boss`); `g15_battle` takes optional `stand` /
+`heal` callables (defaults unchanged); segments.py S26D is `_g38_go` (`G38_GO`), in PLAN.
