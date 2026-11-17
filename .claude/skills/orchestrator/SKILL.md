@@ -157,3 +157,8 @@ measure or change something. Rules of thumb already learned:
 - Timing-sensitive actions (boss shots, jumps): search the delay with the fork's
   `checkpoint_save` / `checkpoint_restore` in a scout (GUIDED-15's `g15_search`), then bake the
   found plan into the segment; the take replays it without checkpoints (Section A boss: 6 of 6).
+- Guided run infection budget: plan boosters ahead of hard areas. GUIDED-18 entered AREA18 at
+  infection 66 and every line past the north deck's gunner ended at 96-100 (the latch). Use a
+  booster while unlatched before such an area, or fork back for one.
+- Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
+  context after every kept take or ~10 scouts and stop at ~180k.
