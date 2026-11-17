@@ -6816,7 +6816,10 @@ def g73_ladder_foot(r):
     is set), so the player is left on the ladder (action 0x17, scout s37_b1): the stick down until control at the foot
     (y 185)."""
     with r.calm():
-        r.until(lambda row: row['m1F0'] in (0x15, 0x16, 0x17) or (rc.in_control(row) and row['pos'][1] < 190), 2000)
+        # the area bytes change before the player is placed (the old AREA13 position, y 160, still reads for a few
+        # ticks): wait until the player stands on this ladder (y > 200; the load pose is action 0x44), straight scout
+        r.until(lambda row: row['area4'][:6] == '13000a' and row['pos'][1] > 200
+                and row['m1F0'] in (0x15, 0x16, 0x17), 3000)
         if r.rows[-1]['pos'][1] >= 190:
             r.set_pad(0, 0x7F, 0xFF)
             r.until(lambda row: row['m1F0'] in (0, 1) and row['pos'][1] < 190, 1500, 0, 0x7F, 0xFF)

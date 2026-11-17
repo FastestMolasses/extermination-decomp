@@ -3884,3 +3884,81 @@ infection passes 60.
 **Tool changes.** segments.py: `G71_*`, `g71_ramp`, `g71_roof`, `g71_catwalk`, `g71_door4`, `S36A`, `g72_door6`,
 `S36B`, segments `s36a_area06_area01` and `s36b_area01_area04`, PLAN rows g68 / g69, OBJECTIVES. scouts.py: `g71_steps`,
 `g71_jumplog`.
+
+
+## 49. Lane GUIDED-47 (2026-11-17): S37 (1) AREA04 -> AREA13 door [20] recorded (g70); S37 (2) the tag-11 loop registered, not kept
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g71_steps` with new ops `rb` (route or EXTRA beats by
+name, guarded), `blog` (the bugs within R every N ticks), `rk` / `sk` (`segments.rifle_bugs`: the rifle or the shotgun at
+the nearest bug); the live pool; heightmap.py on AREA19 sub 0's EMCL (scratch, deleted).
+
+**AREA04 sub 1's lower floor: not taken (M).** Recovery A (481.5, 314.8), the MTS vaccine (504.4, 356.6) and the
+magazines (479.1, 372.8) lie on the hall floor (y 15), closed from the east balcony (the 0x50 railing at x 533.5, section
+19) and guarded by the leaper, a pad and the gunner (section 19's drop scout ended at 60 / 100). No cheap way down and back
+up to the lift [57] was found; they fit a later bed trip (the hall floor -> the slider [41] -> AREA02, the bed [0]). Item
+0x4A at (557.7, 54.9, 299.1) on the balcony is a family-2 record (not a pickup the walk takes) and was left.
+
+**S37 (1): AREA04 sub 1 entry 1 -> AREA13 entry 5 (M).**
+- The east balcony north (g29_door43's line reversed), the lift [57] with g25_lift57's two button Uses: AREA13 entry 0.
+- Doors [8] and [14] as g26_doors (the scenes are over): entry 8 outdoors.
+- The roof ladder (723.7, 1199) from entry 8 by (740, 1150), (770, 1180), (770, 1190), (740, 1180), (728, 1195). A walk
+  toward (735, 1170) is blocked at (702.5, 1155.7). Outdoors a settled player plays the cold clip 20 and a Cross is not
+  taken (three straight scouts at z 1197.6..1197.9): the beat pushes half stick into the ladder and presses Cross every
+  10 ticks until action 0x15 / 0x17.
+- The roof, the walkway, [44]'s platform, the fallen boom and the slope (a13c_01 / 05 / 06's lines; [7]'s scene is over):
+  the south yard (637, 154, 891). TWELFTH a13d_00..06 unchanged: the stair, the ladders, the running jump, door [20]:
+  entry 5 (1064, 160, 872). One -5 hit on the way; the [7] beasts were seen at about 48, not met.
+
+**S37 (2): the hatch [63] and dog tag 11 (M, C: FINDINGS "bug brain", section 29.2).**
+- The hatch [63] (0x826850 at (1081, 160, 845)) stays open (state 2) since g10. Its Use point (1071.5, 844.9) facing +x
+  gives the ladder and AREA19 sub 0 entry 10. [7]'s arrival scripts ran on the first visit only: the player is left on
+  the ladder at y 238 (action 0x17), and the stick down reaches the foot (1086.5, 185, 845). The area bytes change before
+  the player is placed (the AREA13 position still reads for a few ticks), so the wait checks y > 200 on a ladder action.
+- a19b_01_ledge (the x-1097.5 shuffle, about 500 ticks, and the ledge climb at (1092, 955.5)) passes unchanged in the
+  iteration scouts.
+- **The bugs (0012A5D0) here are variant B, 30 HP.** The light melee does 3 a hit: the monitor's 88 swings killed none
+  and 7 bites took 17 -> 100 (s37_b3). The rifle's rounds pass over them (26 rounds at 5 units, no damage, s37_b6), and so
+  do three shotgun shells (s37_b9; GUIDED-19 saw the same in AREA18). Each bite (action 0x3E) is +12 infection. They climb
+  walls (y 150 -> 190) and hang on the platform's south face near the climb point. One (slot 27, home (1080.5, 971.6))
+  wakes about 190 ticks after the landing in these scouts, and closes on the player at about 0.2 a tick.
+- **The tag take that works (s37_b11): a half-stick walk toward (1073.5, 990.8) pressing Cross every 8 ticks from x
+  1077.5.** A full-stick press is a running jump off the west edge (s37_b7). A settle, a turn and a press took 40 ticks
+  and was not taken (s37_b10). The take program (action 0x41) lasts about 160 ticks, and the bug waits at about 11.
+  Control returns, and it bites within 15 ticks (+12) whether the player stands or walks off.
+- **The way back.** The ledge strip is flat only at x >= 1096 (heightmap: x 1088..1092 slope down to the y-150 floor),
+  so a line from the drop at (1093, 951) toward (1098, 946) slid the player off onto y 150 (-10, s37_b12 / b13). The
+  written return drops onto the step at x 1094, turns east to (1098, 953) first, then goes south along x 1098, along the
+  y-170 strip, with a ledge climb facing -z onto the entry-10 platform and the ladder up facing -x. **It is not scouted
+  to its end.** The heightmap also shows a floor way round: the y-150 floor's west ramp (x 1040..1052, z 864..884) rises
+  to the y-170 floor at z <= 860, which leads to the entry-10 platform. Its pads are at (1051.7, 847.4), (1077.9, 868.3),
+  (1069, 902.4) and (1055.2, 933.6).
+- **Straight scout from g70's end: failed.** On the chain's own timing the bugs gathered at the ledge climb point:
+  three bites at (1095..1096, 170, 950..956) during a19b_01's climb tries (17 -> 53), a fall to y 150 (-10) and 'no
+  ledge climb'. The iteration states (s37_a3 / a4, saved off the chain's timeline) had the bugs elsewhere, so their
+  results do not carry over. No s37b take was made.
+
+| Segment (take) | Beats | Result |
+|---|---|---|
+| `s37a_area04_area13` (`g70_area04_area13`) | `_g73_lift57`, `_g73_out`, `_g73_boom`, `a13d_00_stair` .. `a13d_06_door20` | straight scout, dry run and take try 1: 9,025 ticks (2:30), replay exact at vsync 9025 (canonical blocks), `verify` exact; end AREA13 entry 5 (1064, 160, 872), 80 / 17, charge 48, MTS vaccine 1, recovery B 1, launcher C, tags 13, shells 4, napalm 4; SCENES ('g70_area04_area13', 0) 'The lift ride up to the Front of Compound' (14.4 s, backfilled with --force) |
+| `s37b_area19_tag11` (`g71_area19_tag11`, PLAN row) | `_g73_hatch63`, `a19b_01_ledge`, `_g73_tag11`, `_g73_back` | registered; straight scout fails at the ledge climb (bugs); not recorded |
+
+Chain 70 takes, ending at g70 (2:46:27 over 160 chapters).
+
+**Next (S37 (2) again), from g70's end.**
+1. Do not climb at a19b_01's point while bugs hang there. Either wait on the ledge at a distance with `blog` until the
+   south face is clear, or take the floor way: from the ladder's foot down to the y-170 floor, west and the ramp down to
+   y 150, then a climb onto the y-190 platform's west or south face. The platform's west edge (x 1056) is a 40-unit face,
+   so a climb must be found.
+2. Take the tag with `_g73_tag11`'s walk-press. Expect one bite after the take (+12); the planned budget is two bites
+   (17 -> 41), and if it goes over 60, a bed before AREA20.
+3. Run `_g73_back` to its end (not yet seen), or the floor way back.
+4. Then S37 (3): AREA13 entry 7 back to the lift [10] (AREA04 entry 7) by door [20] and the south roof reversed (not
+   read: the running jump west and the ladders up), door [48], AREA20 and tag 8.
+
+Nothing kills these bugs that the run holds now, except perhaps the flamethrower (10 a hit with the burn bit; not tried,
+and its selection in the equipment page is not scripted). The orchestrator decides whether a flame attempt is worth
+napalm.
+
+**Tool changes.** segments.py: `g73_lift57`, `g73_out`, `g73_boom`, `g73_hatch63`, `g73_ladder_foot`, `g73_tag11`,
+`g73_back`, `BUGS`, `rifle_bugs`, `S37A`, `S37B`, segments `s37a_area04_area13` and `s37b_area19_tag11`, PLAN rows g70 /
+g71, OBJECTIVES. scouts.py: `g71_steps` ops `rb`, `blog`, `rk`, `sk`. timeline.py: the g70 SCENES label.
