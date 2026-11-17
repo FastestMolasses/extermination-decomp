@@ -308,3 +308,36 @@ remaining near-misses, 98-99.6%) 6 byte-identical + 2 improved, 339k tokens; wav
 (the next 7 reached) 1 byte-identical + 3 improved, ~330k tokens. Yield falls as the
 easier residuals are used up: the rest are mostly register colouring and unit-order
 effects. Matching waves continue only when no porting work is waiting.
+
+## 8. Guided-run determinism under host load (review 2026-11-16, fix pending)
+
+Symptom: GUIDED-19 saw two replays of one scripted segment differ at load average 22-30, and
+a wait search's answer change after a fork-back (each retry costs a take). A read-only review
+of our driver (not the fork's source) ranked the wall-clock dependences:
+
+1. **Pad on a second connection, unconfirmed.** `pad()` (tools/pcsx2_session.py, ForkV1Debug ->
+   `DebugServer.call`) opens a new TCP connection per pad change; `_run_tick` runs on the
+   persistent `_client`. Nothing checks the VM is paused or the pad applied before the next run,
+   and the fork applies a mutation "at the next vsync while it runs". input.log logs the pad per
+   vsync, so a pad one vsync early or late leaves the same log (GUIDED-2's signature: equal logs,
+   position differs at the first moving tick). Fix: send the pad on `_client` (an
+   `input_timeline` entry at offset 0); at least assert paused + `ee_cycle == last stop` and
+   check `input_status`.
+2. **Host timeouts read as "condition not reached".** `socket.timeout` is `TimeoutError`, which
+   beats catch as a game condition (segments.py, many sites); wait searches catch `Exception`;
+   `Route.set_pad` (tools/route_capture.py) records the pad before sending; a late Pine reply is
+   read as the next answer. Fix: wrap transport timeouts in their own exception that fails the
+   try; set pad state only after a send; reconnect Pine after a timeout.
+3. **Replay start mismatch only printed** (record_guided_run.py) — make it a hard failure in
+   verify.json.
+
+Setup differences: takes run renderer 17, replays 13 (DETERMINISM.md's evidence covers 13);
+the `ev` table is armed only in takes. Wait searches `checkpoint_restore` before candidates
+k >= 1 but not k = 0, and a restore clears code caches, so a found wait is only a hint until a
+dry run confirms it (restore before every candidate).
+
+Tests once the emulator is free (from a kept take's end.p2s): (a) dry run 3x idle and 3x under
+`yes > /dev/null` x10, compare input.log / rows.tbl bytes; (b) replay a kept take 3x under load
+with renderer 17 and 13 (differences there = emulator, not driver); (c) repeat (a) with fix 1.
+Pass: six byte-identical runs, every replay exact. Kept takes must still replay exact after
+the fix. Scheduled between guided stretches (the fix touches the driver the run uses).
