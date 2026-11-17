@@ -175,6 +175,10 @@ measure or change something. Rules of thumb already learned:
 - Guided-run driver (DRIVER-FIX, 2026-11-16): host/socket timeouts are `pcsx2_session.TransportError` (a BaseException: no beat's
   `except TimeoutError/Exception` reads it as "not reached"), the pad rides the `step_ticks` request, a dry run leaves chain.json untouched,
   a replay whose start machine differs is a hard failure; results in docs/PIPELINE_PERF.md section 8.
+- Guided run (GUIDED-38): a take whose replay differs in the pad row (0x810E70 block) with an equal input.log is an
+  outside write to the controller (a held stick read as released for one tick), not the route: re-run, don't
+  rewrite beats. Guided sessions unbind [Pad1] and `pad_strict` ends a live try on any `pad.now` != hold
+  (end.json `transport.pad_interference`); FULL_RUN_PLAN 40.
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.
 - An Xcode update can uninstall the Metal Toolchain (the fork's shader build then fails in a fresh

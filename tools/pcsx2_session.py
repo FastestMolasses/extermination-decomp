@@ -244,6 +244,13 @@ PAD = {
 }
 
 
+def _pad_equal(now: dict, hold: dict) -> bool:
+    """step_ticks' `pad.now` against a hold (buttons may come back as a hex string)."""
+    def num(v):
+        return int(v, 0) if isinstance(v, str) else v
+    return all(num(now.get(k)) == num(hold.get(k)) for k in ("buttons", "lx", "ly", "rx", "ry") if k in now)
+
+
 class TransportError(BaseException):
     """A host or socket failure (timeout, reset, a reply that never came), never a game
     condition.  A BaseException on purpose: a beat's `except TimeoutError`, `except
@@ -972,6 +979,15 @@ class ForkSession(OriginalSession):
         self.step_ticks = (os.environ.get("EXTERMINATION_STEP_TICKS", "1") != "0") if step_ticks is None else step_ticks
         self._pending_pad: dict | None = None
         self.pad_unconfirmed = 0
+        # The pad hold tripwire (GUIDED-38, FULL_RUN_PLAN 40): the hold this session last sent, and
+        # every step whose stop found the controller holding something else (`pad.now` of the
+        # step_ticks reply, free).  Only the session's own requests set the hold, so a difference is
+        # something outside the session writing the controller between the hold's vsync and the
+        # stop: the game may have read it, and input.log never shows it.  pad_strict (the guided
+        # run) ends the try there with a TransportError (a host failure, not a game condition).
+        self._hold: dict | None = None
+        self.pad_interference: list[dict] = []
+        self.pad_strict = False
         self.ini_overrides = dict(ini_overrides or {})   # {section: {key: value}} for the scratch ini
         # VU1 on its own thread (None = the capture ini's vuThread, which is on).  With it on,
         # VU1 runs on host timing: GS memory at a loop top can differ between two runs whose
@@ -1138,6 +1154,7 @@ class ForkSession(OriginalSession):
         if p is not None and self._client is not None:
             self._client.call("pad_set", **p)
             self._pending_pad = None
+            self._hold = p
 
     def _run_tick(self, timeout: float | None = None) -> dict:
         timeout = timeout or self.boundary_timeout
@@ -1145,11 +1162,19 @@ class ForkSession(OriginalSession):
             pad = self._pending_pad
             runs = self.pine.plan() if isinstance(self.pine, PrefetchPine) else []
             r = self._client.step_ticks(1, pad=pad, reads=runs or None, timeout_s=timeout, read_format="base64")
+            now = (r.get("pad") or {}).get("now") or {}
             if pad is not None:
                 self._pending_pad = None          # only a request that came back sent it
-                now = (r.get("pad") or {}).get("now") or {}
+                self._hold = pad
                 if now and (now.get("lx"), now.get("ly")) != (pad["lx"], pad["ly"]):
                     self.pad_unconfirmed += 1
+            elif self._hold is not None and now and r.get("vsyncs_run", 1) and not _pad_equal(now, self._hold):
+                stop = r.get("stop", {})
+                self.pad_interference.append(dict(tick=stop.get("tick"), vsync=stop.get("vsync"),
+                                                  hold=dict(self._hold), now=dict(now)))
+                if self.pad_strict:
+                    raise TransportError(f"the pad hold changed outside the session at tick {stop.get('tick')} "
+                                         f"(vsync {stop.get('vsync')}): held {self._hold}, the controller {now}")
             if isinstance(self.pine, PrefetchPine):
                 self.pine.fill(runs, r.get("data") or [], bool(r.get("reads_all_mapped", True)))
         else:

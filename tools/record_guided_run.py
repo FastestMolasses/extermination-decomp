@@ -101,6 +101,10 @@ REPLAY_TRIES = 3
 # (v - start vsync + SHIFT). Measured by the probe (FULL_RUN_PLAN section 9).
 SHIFT = int(os.environ.get('GUIDED_SHIFT', '-1'))
 TICK_HZ = 59.94
+# Every [Pad1] binding key of the launcher's source ini (build/startup-reference/inis/PCSX2.ini): unbound in
+# guided sessions (GuidedSession.config).
+PAD1_BINDS = ('Up', 'Right', 'Down', 'Left', 'Triangle', 'Circle', 'Cross', 'Square', 'Select', 'Start', 'L1', 'L2',
+              'R1', 'R2', 'L3', 'R3', 'LUp', 'LRight', 'LDown', 'LLeft', 'RUp', 'RRight', 'RDown', 'RLeft')
 
 # Player fields (FINDINGS; route_capture's decoders): +0x220 health, +0x228
 # infection (floats); D_00810CB2 the charge in half units; C64 the item bytes.
@@ -196,11 +200,16 @@ class GuidedSession(session.ForkSession):
         self.status = None                     # a callable printing the status line
         super().__init__(guard(state), log_dir=guard(take) / 'logs', lock_wait=LOCK_WAIT, lease_s=86400,
                          boundary_timeout=900.0, label='record_guided_run', **kw)
+        self.pad_strict = mode != 'replay'     # the hold tripwire ends a live try (pcsx2_session._run_tick)
 
     def config(self) -> LaunchConfig:
         visible = self.mode == 'visible'
+        # Pad1 bound to nothing (GUIDED-38, FULL_RUN_PLAN 40): the source ini binds every pad input to a
+        # keyboard key; the guided run's pad is the DebugServer hold alone, so no host-side bind (or the
+        # clearing of one on a host event) can write the controller between the hold's vsync and the game's read.
         over = {'UI': {'StartPaused': 'true'},
                 'InputSources': {'Keyboard': 'false', 'SDL': 'false', 'Mouse': 'false'},
+                'Pad1': {k: '' for k in PAD1_BINDS},
                 'SPU2/Output': {'OutputMuted': 'false' if visible else 'true'}}
         if self.card is not None:
             cards = Path(os.path.realpath(self._fs.dir / 'cards'))
@@ -497,7 +506,7 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
         shutil.copyfile(s.card_path(), folder / 'card_end.ps2')
         p = player(s)
         times = s.tick_times
-        xport = dict(step_ticks=s.step_ticks, pad_unconfirmed=s.pad_unconfirmed,
+        xport = dict(step_ticks=s.step_ticks, pad_unconfirmed=s.pad_unconfirmed, pad_interference=s.pad_interference[:20],
                      pine_hits=getattr(s.pine, 'hits', None), pine_misses=getattr(s.pine, 'misses', None))
     end.update(seconds=round(time.time() - t_launch, 1), checkpoint=p, ok=result['ok'], reason=result['reason'])
     ticks = len(times)

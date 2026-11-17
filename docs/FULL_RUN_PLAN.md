@@ -3253,7 +3253,36 @@ barrier the guide describes: not read).
 
 **GUIDED-37 results.** g59_area01_area06 kept on try 1: 1,754 ticks (matches the scout), verify exact (canonical blocks, shift -1), end AREA06 sub 1 entry 0 (area 060100) at (-130.11, 60.0, -670.9), hp 50 / inf 44 / charge 48, no new hits, 36 item flags set, 13 tags, shells 7 (grenades 0, napalm 4, missiles 0); chain now 58 takes. No scene of 12 s or more. g60_area06_area16 NOT kept: the dry run reached AREA16 sub 0 entry 0 (1,763 ticks, hp 65 / inf 44 / charge 48, tags 13), but both real tries replayed differently (try 1: 1,763 ticks, first difference at vsync 10 / tick 11, field pad, row 10; try 2: 1,746 ticks, first difference at vsync 26, field pad, row 26; the take had pad byte 0x20 where the replay had 0x1b / 0x0b). The failed tries were deleted; no beats were changed.
 
-**Next.** g59 is kept; investigate g60's pad-row replay mismatch (the take's pad bytes drift from the replay in the first 30 ticks of the beam beat), then record g60. Then AREA16 (S33 in
+**g60 determinism (lane GUIDED-38, 2026-11-17).** Not our Python and not the beats: something outside the
+session wrote the controller during GUIDED-37's live tries. The pad row's byte 0x810E7A is the held direction's
+repeat timer: 0x20 at rest, one less per tick while a direction is held. In a clean run the stick goes on at
+input.log vsync 3, the game sees it at row 5, and the timer reads 0x20 - (row - 5): 0x1B at row 10 and 0x0B at row 26,
+exactly the replay's values in GUIDED-37's two verify failures. So the replays were the clean runs and each take
+had a timer restart (0x20) mid-hold: the game read a released stick for a tick while the hold was unchanged, and
+input.log (sampled at the vsync where the hold is applied) does not record it. The same thing explains the two
+tries that fell into the pit (chain.json tries 1 and 3) and is the likely source of `record_original_play`'s
+"held key read as released for one tick" replays. It was environmental: GUIDED-37's four live runs (04:59 to
+05:01) all had it; six runs from g59's end afterwards (two pairs in one process as `take --tries 2`, idle and under
+10 `yes` processes, each replayed; then the dry run and the take) had none, all with the same end machine
+(ee_cycle 2740172281356, ee_ram 0x9d0d29c18808451c). What wrote the controller was not identified (the fork's
+source is firewalled); the likely path is the emulator's host input layer releasing its keyboard-bound pad inputs on
+a host event (upstream PCSX2 releases keyboard binds when the app loses focus), and the guided sessions' [Pad1]
+bound every input to a keyboard key. Fix (tools only, no route change): `GuidedSession.config` unbinds every [Pad1]
+input (`PAD1_BINDS`), so the DebugServer hold is the only writer; `pcsx2_session.ForkSession._run_tick` checks
+`step_ticks`' `pad.now` against the session's hold at every stop (free) and records any difference in
+`pad_interference` (end.json `transport`); `GuidedSession` sets `pad_strict` on live tries, so a difference ends the
+try at once as a `TransportError` (a host failure; `take --tries` retries) instead of surfacing as a replay
+mismatch after the run. Checked: an outside `pad_set` trips it on the next step; the unbound session's take and
+replay have the same end machine as the bound runs. For the fork: while a DebugServer hold or timeline owns a
+pad, host-side input writes should not reach it (or should be logged). Earlier kept takes are not affected: each
+was verified exact by a replay, which a one-tick release in the take would have broken.
+
+**GUIDED-38 results.** g60_area06_area16 kept on try 1: 1,763 ticks (matches the scout and the dry run), verify
+exact (canonical blocks, shift -1), end AREA16 sub 0 entry 0 (area 100000) at (305.0, 175.0, 515.89), hp 65 / inf
+44 / charge 48 (one hit of 15, then the heal guard's recovery A: 35 -> 65), item 0x1E spent (36 item bytes set), 13 tags, knife,
+shells 7 (grenades 0, napalm 4, missiles 0); pad_interference none; chain now 59 takes, 150 chapters over 2:31:43.
+
+**Next.** g60 is kept. Then AREA16 (S33 in
 section 2): read 0x1BE6C0 / 0x1BECC0 / 0x1BF6B0 / 0x1BFFD0 (the barrier) and the panel [2]'s charge cost (model 0x23,
 +0x34) before scouting; health is 65 with no recovery item, so take s0 g[2] (recovery B) and s1's recovery A g[0] /
 g[3], the vaccine g[7] and the shells g[3] / g[8] on the way; sub 1's [11] (0x824690) runs flag 0x31's event, then [7]
