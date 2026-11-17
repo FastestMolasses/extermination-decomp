@@ -1332,7 +1332,10 @@ read:
   (attribute 4) under a player-only panel (attribute 0x50) with no floor beneath; the pit round
   the ramp is walled (attribute 4) on the west and north-east, the plane's body is boxed by
   player-only walls, and the ridge east of it was not climbable on foot. Two 00141D20 creatures
-  (+0x34 300 each) roam there and hit for 20. Open.
+  (+0x34 300 each) roam there and hit for 20. **Crossed by the guided run (g40, FULL_RUN_PLAN
+  section 25):** the panel is attribute 0x50 (never solid) and the pit's fences are 0x53 walls; the
+  hull walls (0x51) end at the cabin floor (y 705.1), a 15-unit ledge from the ground at the
+  plane's west side, so a ledge climb into the cabin and the cargo ramp reach the quad.
 
 ## 9. Open
 

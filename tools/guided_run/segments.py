@@ -3992,6 +3992,102 @@ def g40_booster(r):
 
 EXTRA_BEATS.update({'_g40_face': lambda r: g40_face(r), '_g40_booster': lambda r: g40_booster(r)})
 S27C = ('_g40_face', '_g40_booster')
+
+# ---- S28: AREA14's plateau -> the plane (GUIDED-17, FULL_RUN_PLAN 25) ----
+# The pickups (scouts.g17_items at g39's end): recovery A g[6] in the box 0x7ABD10 (546.1, 946.6), napalm in the boxes
+# 0x7AC300 (638.6, 1036.5) and 0x7AC5F0 (687.4, 1001.9); the two 00141D20 beasts walk inside the plane (y 705).
+A14_BOX_G6, A14_BOX_N1, A14_BOX_N2 = 0x7ABD10, 0x7AC300, 0x7AC5F0
+
+
+def box_take(r, box: int, bx: float, bz: float, ix: float, iz: float, stand: tuple) -> None:
+    """Face the 001551B0 box at (bx, bz), the light melee until it breaks, then the pickup (ix, iz) from `stand`."""
+    with r.calm():
+        r.set_pad(0)
+        r.step(4)
+        rc.a13_face(r, math.atan2(bx - r.rows[-1]['pos'][0], bz - r.rows[-1]['pos'][2]), tol=0.12)
+        rc.sixteenth_melee_until(r, box)
+        r.step(40)
+        rc.a19e_take(r, ix, iz, stand)
+        settle_clips(r, 5, (0, 20))
+
+
+def g41_plateau(r):
+    """From g[4] (471.3, 677, 1295.5): rc.AREA14_PLATEAU north to the box over g[6] (k01_beat_plateau), recovery A
+    g[6]. The napalm boxes east along z 1030 are left: a beast came out to 10.8 units there (scout g17_t13)."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, rc.AREA14_PLATEAU, tol=2.5, limit=400)
+    box_take(r, A14_BOX_G6, 546.1, 946.6, 546.7, 946.4, (541.0, 951.0))
+
+
+# Into the plane (GUIDED-17, FULL_RUN_PLAN 25): 00190F20's quad D_0024A4B0 is an XZ test (001B1EA0 plane 0) over the
+# cargo ramp 1530. Read from the EMCL: the pit round the ramp is fenced by 0x53 walls (1675..1686: they stop the player's
+# own collision, 0019AD00 query id = +2 & 0x1F = 0; only rays at id -1 skip them), the panel 1531 is 0x50 (never solid),
+# the beasts' fence 1730 is 0x52 (id 2). The plane's hull walls 1574..1577 (0x51, id 0: the player) run only from y 674
+# to the cabin floor 1528 (y 705.1); the ground beside them is 689..690, so the floor is a 15-unit ledge from outside.
+G41_TO_HULL = [(600, 990), (650, 985), (700, 975), (702, 930), (696, 900), (705, 880), (716, 868)]
+G41_HULL_YAW = math.atan2(0.88, 0.47)
+G41_CABIN = [(745, 860), (765, 840), (775, 825), (780, 815)]
+G41_WAIT = 40     # scouts.g17_s28 (G41_SEARCH (40, 10), g17_t22): 0 took a beast's 30 at the climb, 40 none
+
+
+G41_SEARCH = None    # scouts set (step, count) to search the wait with fork checkpoints (the take never does)
+
+
+def g41_go(r, wait: int) -> None:
+    """`wait` idle ticks, G41_TO_HULL to the plane's west side, a ledge climb onto the cabin floor (y 705) facing
+    G41_HULL_YAW, then south-east through the cabin onto the ramp and into the quad (AREA18)."""
+    r.set_pad(0)
+    r.idle(wait)
+    rc.sixteenth_run(r, G41_TO_HULL, tol=2.5, limit=400)
+    r.monitor.log('hull', pos=[round(v, 1) for v in r.rows[-1]['pos']])
+    rc.l19_climb(r, 721.5, 868.0, G41_HULL_YAW)
+    r.monitor.log('cabin', pos=[round(v, 1) for v in r.rows[-1]['pos']])
+    for pt in G41_CABIN:
+        rc.sixteenth_run(r, [pt], tol=2.5, limit=300, soft=True)
+        r.monitor.log('ramp', at=pt, pos=[round(v, 1) for v in r.rows[-1]['pos']], area=r.rows[-1]['area4'])
+        if r.rows[-1]['area4'][:2] != '0e':
+            break
+    r.set_pad(0)
+    r.until(lambda row: row['area4'][:2] == '12' and rc.in_control(row), 3000)
+
+
+def g41_plane(r):
+    """From g[6]: g41_go after G41_WAIT ticks (found by the checkpoint search below, run only by scouts: a try fails
+    on any hit; a beast's 30 at the climb otherwise)."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    if not G41_SEARCH:
+        g41_go(r, G41_WAIT)
+        return
+    import scouts as sc
+    step, count = G41_SEARCH
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g41', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    for k in range(count):
+        if k:
+            cli.call('checkpoint_restore', name='g41', timeout=60)
+            del r.rows[n0:]
+            sc.g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        err = None
+        try:
+            g41_go(r, k * step)
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:120]
+        hits = [e for e in mon.events[n_ev:] if e['kind'] == 'hit']
+        mon.log('g41-try', wait=k * step, err=err, hits=len(hits), hp=mon.read().hp)
+        if err is None and not hits:
+            mon.log('g41-found', wait=k * step)
+            return
+    raise RuntimeError('g41: no clean wait')
+
+
+EXTRA_BEATS.update({'_g41_plateau': lambda r: g41_plateau(r), '_g41_plane': lambda r: g41_plane(r)})
+S28A = ('_g41_plateau', '_g41_plane')
 S27A = ('k01_03_item19',)
 S27B = ('_g39_tag2',)    # one Cross where the walk stops (FULL_RUN_PLAN 25)
 S23F = ('_g27_creature', '_g27_items')
@@ -4229,6 +4325,14 @@ SEGMENTS = {
                                 "top's west strip); scouted hidden (FULL_RUN_PLAN 25)",
                                 beats(S27C, guard={'rock', 'melee', 'shoot'}), done_item(0x1E, 'recovery A g[4]'),
                                 floor=(50.0, 100.0)),
+    's28a_area14_area18': Segment('s28a_area14_area18', 'S28 (1) AREA14: recovery A g[6] in the box, round to the plane\'s '
+                                  'west side, a ledge climb onto the cabin floor, down the cargo ramp into 00190F20\'s quad: '
+                                  'AREA18 entry 0',
+                                  'route_capture k01_beat_plateau (the box); the EMCL read (FULL_RUN_PLAN 25: the 0x53 '
+                                  'fences, the hull walls 0x51 up to the floor 705); scouts.g17_s28 (the wait, fork '
+                                  'checkpoints); 00190F20 / 001B1EA0 (C)',
+                                  beats(S28A, guard={'rock'}), area_done('12', 'AREA18 entry 0'),
+                                  floor=(50.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -4250,4 +4354,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss'),
         ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14'),
         ('g37_area14_spikes', 's27a_area14_spikes'), ('g38_area14_tag2', 's27b_area14_tag2'),
-        ('g39_area14_face', 's27c_area14_face')]
+        ('g39_area14_face', 's27c_area14_face'), ('g40_area14_area18', 's28a_area14_area18')]

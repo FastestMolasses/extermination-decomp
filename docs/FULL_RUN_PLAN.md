@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-17: S27 (2) and (3) kept as g38 / g39: dog tag 2 by one Cross where the walk stops (the old tries waited for clip 0, which never comes there), the 0x33 face to the top, booster A g[2] used at 100 / 66, recovery A g[4] held, section 25; before it GUIDED-16: S26 (4) and S27 (1) kept as g36 / g37, section 24; GUIDED-15: S26 (1)..(3) as g33..g35, the Section A boss dead, section 23; GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g39 (title to the top of AREA14's face; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 100 / 66, charge 48, shells 20, napalm 4, recovery A 1 / B 0, boosters 0; items 0x19, 0x0F (the summit script), battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9, 2; flag 0x2C = 1, CC3 0x15..0x17; next S28: the plateau (the box g[6], recovery A), round the two 00141D20 beasts to the block 2086 and the ridge, onto the panel 1531 above 00190F20's quad (XZ only) -> AREA18. Dog tags 7, 11, 10 are deferred; B1..B4 are crossed. Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-17: S27 (2), (3) and S28 (1) kept as g38..g40: dog tag 2 by one Cross where the walk stops, the 0x33 face, booster A g[2] used (100 / 66), recovery A g[4] and g[6], then into the plane by a ledge climb onto its cabin floor and down the cargo ramp into 00190F20's quad: AREA18 entry 0, section 25; before it GUIDED-16: S26 (4) and S27 (1) as g36 / g37, section 24; GUIDED-15: S26 (1)..(3) as g33..g35, section 23; GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g40 (title to AREA18 entry 0; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 100 / 66, charge 48, shells 20, napalm 4, recovery A 2 / B 0, boosters 0; items 0x19, 0x0F, battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9, 2; flag 0x2C = 1, CC3 0x15..0x17; next S28 (2): AREA18 (item 0x28 g[1] at (521.3, 153.1, 184.4) beside a Gunner 0x147390, section 25's survey), back at x <= 285 to AREA14 entry 1, then S29 ([6] -> AREA17). Dog tags 7, 11, 10 are deferred; B1..B4 and the plane are crossed. Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1954,6 +1954,7 @@ against the player's: read what sets +0xB bit 4 for this record (radius, facing,
 |---|---|---:|---:|---|---|---|
 | g38_area14_tag2 | S27 (2): the bench line, [0]'s script, the walk to (356, 1283.6) and one Cross at once | 3,232 | 3 (two failed on a settle) | AREA14 (355.3, 432, 1284.6) | 80 / 96 / 48 | dog tag 2 (C64 0x2E) |
 | g39_area14_face | S27 (3): k01_face_climb from the base, [2]'s summit script (item 0x0F), booster A g[2] used, recovery A g[4] | 14,274 | 1 | AREA14 top (471.3, 677, 1295.5) | 100 / 66 / 48 | booster A used; recovery A 1 |
+| g40_area14_area18 | S28 (1): the plateau, the box over g[6] (recovery A), 40 ticks' wait, round the eggs north to the plane's west side, a ledge climb onto the cabin floor, the cabin, the cargo ramp, 00190F20's quad | 2,063 | 1 | AREA18 entry 0 (294, 175, 199.5) | 100 / 66 / 48 | recovery A 2 |
 
 **Dog tag 2: the code accepts it; the old tries never pressed.** The record (slot 11, 0x7A7690) has +2 = 0xC7 (kind 7:
 the eye-ray test), +8 = 3, +3 = 0, tuning {10, 3.5, ...}. 00184BA0's gates were clear (3B8D, D_0028A9A0, D_008106EF
@@ -1974,4 +1975,37 @@ block (the straight line from the booster to (352, 1300) runs into it) and k01_b
 **Tool changes.** segments.py: `take_here`, `settle_clips`, `use_healing(clips=)`, `_g39_tag2` (one press), `_g40_face`,
 `_g40_booster` (`G40_TO_BOOSTER`, `G40_TO_G4`), S27C / `s27c_area14_face`, PLAN through g39. scouts.py: `g17_tagrec`,
 `g17_tag2`, `g17_gates`, `g17_press`, `g17_run` (g16_run with the traceback), `g17_items`.
+
+**S28 (1): the way into the plane (the open blocker of port EIGHTEENTH 7d / WORLD_GRAPH 8j), read then played.**
+00190F20's quad is an XZ test (001B1EA0 plane 0), so any height over the ramp counts. The EMCL (export_collision.py,
+read with a ray / polygon script in the scratchpad) and the grid walkers (0019D330 / 0019F730: 0x50 always skipped,
+0x51 only for query id 0, 0x52 only for id 2, 0x53 skipped only for id -1; 0019AD00 / 0019AFE0 / 0019AB20 set the id to
+the actor's +2 & 0x1F, the rays 0019A570 / 0019B2C0 to -1) show: the pit and the block 2086 are fenced by 0x53 walls
+1675..1686 (they stopped the walk to the block at x 751.8: the old "ledge climb onto the block" lead is walled), the
+panel 1531 is 0x50 (never solid; it is not a floor), the beasts (+2 = 2) are kept out of the pit by 1730 (0x52), and
+the plane's hull walls 1574..1577 (0x51, the player's id 0) run only from y 674 to the cabin floor 1528 (y 705.1). The
+ground beside the hull is 689..690, so from (721.5, 868) facing atan2(0.88, 0.47) the cabin floor is a 15-unit ledge
+(l19_climb takes it); inside, the cabin leads south-east onto the cargo ramp 1530 and the quad: AREA18 entry 0.
+Measured: the beasts (00141D20, 300 HP) leave the plane to meet the player (hits 20..30, no infection); the block probe
+lost 25, the cabin climb 30 at wait 0, and three of eight block tries died. `scouts.g17_s28` runs the take's own beats
+with `segments.G41_SEARCH = (40, 10)` (fork checkpoints inside `g41_plane`): wait 0 took a hit, 40 none; the take
+replays G41_WAIT = 40 without checkpoints. The napalm boxes east along z 1030 were left (a beast came to 10.8 units).
+
+**AREA14's pickups (g17_items at g39's end, type +0x2E / family +3):** grenades 0x13 at (559.4, 579.2, 1151.1); napalm
+0x15 in the boxes at (638.5, 683, 1037.1) and (687.6, 690, 1001.8); recovery A g[6] (taken); booster A 0x21 at
+(502.2, 515.2, 1210.4); missiles 0x16 in the box at (380.8, 538.6, 1250.3) (a ledge of the face); family-2 (key items)
+0x2C at (450.4, 432.2, 1320.3) by the bench, 0x46 in the valley box at (574.2, 390.1, 1337.0), 0x2D at (280.9, 696.7,
+1196.9) near [6]. Not taken: none is needed for S29..S30, and the top's are behind the beasts.
+
+**AREA18 at arrival (g17_t23):** item 0x28 g[1] at (521.3, 153.1, 184.4) with a Gunner 0x147390 (180 HP) at (502.9,
+154, 177.6); a second Gunner at (379.4, 98.4, 169.5); five bugs 0012A5D0 (slots 7..11, deferred: +0 = 2) round (453..499,
+122..180, 163..237); recovery A g[2] 0015AFA0 at (445.3, 153.5, 227.2); grenades 0x14 g[3] at (328.2, 207.9, 204.2); 0x11
+g[4] in the box at (433.8, 100.6, 199.9); CC3 0x5A g[0] at (391.2, 100.1, 169.9); the slider [18] 001BB860 at (456.3,
+100, 189), the panel 00159210 (lock bit 0) at (439.2, 100, 184.2), 00159970 at (521.5, 153, 170), 00159B90 at (472.9,
+100, 172.1). Infection 66: three bites before the latch. Leaving: x <= 285 -> AREA14 entry 1 (757.7, 705.1, 860.5),
+where [4] plays with item 0x28.
+
+**Tool changes (S28).** segments.py: `box_take`, `_g41_plateau`, `_g41_plane` (`g41_go`, `G41_TO_HULL`,
+`G41_HULL_YAW`, `G41_CABIN`, `G41_WAIT`, `G41_SEARCH`), S28A / `s28a_area14_area18`, PLAN through g40. scouts.py:
+`g17_search` (a wait search from a saved state; it drifts from the take, use `g17_s28`), `g17_s28`.
 

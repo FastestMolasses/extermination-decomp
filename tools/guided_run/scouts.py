@@ -4224,3 +4224,55 @@ def g17_items(r, res, args) -> None:
             other.append(rec)
     res['items'] = items
     res['other'] = other
+
+
+def g17_search(r, res, args) -> None:
+    """GUIDED-17: from g[6] (g17_t14's end): segments.g41_plane after a wait of 0, step, 2 step, ... (arg
+    'step,count'), each from a fork checkpoint; a try fails on any health loss or an error. The first clean wait wins."""
+    import segments
+    parts = (args.arg or '60,10').split(',')
+    step, count = int(parts[0]), int(parts[1])
+    args.state_need = parts[2] if len(parts) > 2 else 'clean'
+    cli = r.s._client
+    mon = r.monitor
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    cli.call('checkpoint_save', name='g17s', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), list(mon.events))
+    n0 = len(r.rows)
+    tries = res.setdefault('tries', [])
+    for k in range(count):
+        wait = k * step
+        if k:
+            cli.call('checkpoint_restore', name='g17s', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool, mon.events = ms[0], ms[1], dict(ms[2]), dict(ms[3]), list(ms[4])
+        hp0 = mon.read().hp
+        err = None
+        class _Seg:
+            attempt = 0
+        segments.G41_WAIT = wait
+        try:
+            segments.beats(('_g41_plane',), guard={'rock'})(_Seg, r, {'target': ''})
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:160]
+        sn = mon.read()
+        hits = [e for e in mon.events[len(ms[4]):] if e['kind'] == 'hit']
+        tries.append(dict(wait=wait, err=err, hp=sn.hp, inf=sn.inf, hits=len(hits), end=where(r),
+                          ridge=[e for e in mon.events[len(ms[4]):] if e['kind'] == 'ridge'][-3:]))
+        tries[-1]['events'] = [e for e in mon.events[len(ms[4]):] if e['kind'] in ('hull', 'cabin', 'ramp', 'hit')][:12]
+        if err is None and (not hits and sn.hp >= hp0 or args.state_need == 'area' and sn.hp > 40):
+            res['found'] = wait
+            break
+
+
+def g17_s28(r, res, args) -> None:
+    """GUIDED-17: S28's beats from g39's end exactly as the take plays them (guard rock), with segments.G41_SEARCH =
+    (step, count) from arg 'step,count': the checkpoint search for the plane's wait."""
+    import segments
+    step, count = (int(v) for v in (args.arg or '40,10').split(','))
+    segments.G41_SEARCH = (step, count)
+    args.arg = '_g41_plateau,_g41_plane|rock'
+    g17_run(r, res, args)
+    res['search'] = [e for e in r.monitor.events if e['kind'] in ('g41-try', 'g41-found')]
