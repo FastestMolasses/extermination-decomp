@@ -7011,6 +7011,27 @@ def g64_steps(r, res, args) -> None:
                     rc.approach(r, nums[0], nums[1])
                     rc.face(r, nums[2])
                     out = where(r)
+            elif op == 'stab':           # stab:n,button: face the nearest bug, press the button, 45 ticks logged; n times
+                import struct
+                from threats import POOL, STRIDE
+                n, btn = v.split(',')
+                out = []
+                with r.calm():
+                    for _ in range(int(n)):
+                        bug = sorted(g74_bugs(r), key=lambda b: b['d'])[0]
+                        p = r.rows[-1]['pos']
+                        try:
+                            rc.a13_face(r, math.atan2(bug['pos'][0] - p[0], bug['pos'][2] - p[2]), tol=0.2, limit=15)
+                        except Exception:  # noqa: BLE001
+                            pass
+                        r.press(btn, 2)
+                        seen = []
+                        for t in range(45):
+                            r.step(1)
+                            b = r.s.read(POOL + bug['slot'] * STRIDE, 0x40)
+                            seen.append((struct.unpack_from('<h', b, 0x34)[0], struct.unpack_from('<H', b, 0x36)[0],
+                                         hex(r.s.u32(0x8102C8)), r.rows[-1]['m1F0']))
+                        out.append((bug['slot'], bug['d'], bug['b07'], sorted(set(seen))[:8], round(r.rows[-1]['inf'])))
             elif op == 'climb':           # climb:x,z,yaw: climb_at (push 30, three presses), calm
                 with r.calm():
                     out = climb_at(r, nums[0], nums[1], nums[2], push=30, presses=3)
@@ -7445,3 +7466,163 @@ def g71_jumplog(r, res, args) -> None:
         log.append((row['f'], [round(x, 1) for x in row['pos']], row['m1F0'], round(row.get('hp', -1)),
                     round(row.get('inf', -1))))
     res['end'] = where(r)
+
+
+# ---- GUIDED-48: S37 (2) the tag-11 loop again (FULL_RUN_PLAN 50) ----
+
+def g74_bugs(r) -> list:
+    """Every live bug (0012A5D0 / 00128C10) in the pool: slot, position, the 3D distance to the player, HP (+0x34),
+    the mailbox (+0x36), bytes +0..+7, the class bytes (+2, +3), the pose (+0xD), the home (sub+0x50 = +0x240) and the
+    respawn byte (sub+0xE0 = +0x2D0)."""
+    import struct
+    from threats import POOL, STRIDE
+    p = r.rows[-1]['pos']
+    out = []
+    for i in range(0x100):
+        b = r.s.read(POOL + i * STRIDE, STRIDE)
+        if not b[0] or struct.unpack_from('<I', b, 0x10)[0] not in (0x12A5D0, 0x128C10):
+            continue
+        q = struct.unpack_from('<3f', b, 0xB0)
+        out.append(dict(slot=i, pos=[round(t, 1) for t in q], d=round(math.dist(q, p), 1),
+                        hp=struct.unpack_from('<h', b, 0x34)[0], mb=struct.unpack_from('<h', b, 0x36)[0],
+                        b07=b[0:8].hex(), cls=b[2:4].hex(), pose=b[0xD],
+                        home=[round(t, 1) for t in struct.unpack_from('<3f', b, 0x240)], resp=b[0x2D0]))
+    return out
+
+
+def g74_steps(r, res, args) -> None:
+    """GUIDED-48: g71_steps plus 'bugs' (g74_bugs), 'r2:hold,ly,limit,period' (the R2 stance at the nearest bug:
+    faced, R2 held `hold` ticks, the stick's y at `ly` while the gun's dir y is above the bug's, then Circle every
+    `period` ticks; per tick the locked target 0x8106E0, the gun dir and the bug's HP / mailbox), 'idle:N' (calm,
+    pad released; the bugs every 30 ticks). Every other op goes to g71_steps."""
+    import struct
+    stop = (args.arg or '').startswith('!')
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in (args.arg or '').lstrip('!').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            if op == 'bugs':
+                out = g74_bugs(r)
+            elif op == 'idle':
+                out = []
+                with r.calm():
+                    for k in range(int(v)):
+                        r.set_pad(0)
+                        r.step(1)
+                        if k % 30 == 0:
+                            out.append((r.rows[-1]['f'], round(r.rows[-1]['inf']),
+                                        [(b['slot'], b['pos'], b['d'], b['b07']) for b in g74_bugs(r) if b['d'] < 80]))
+            elif op == 'vol':            # every live actor's hit-volume list (+0x58) and filter bytes (+0x5C..+0x5E)
+                import struct
+                from threats import POOL, STRIDE
+                out = []
+                for i in range(0x100):
+                    b = r.s.read(POOL + i * STRIDE, 0x60)
+                    if not b[0]:
+                        continue
+                    vl = struct.unpack_from('<I', b, 0x58)[0]
+                    hdr = r.s.read(vl, 0x30).hex() if 0x100000 <= vl < 0x2000000 else ''
+                    out.append((i, hex(struct.unpack_from('<I', b, 0x10)[0]), b[2:4].hex(), hex(vl), b[0x5C:0x5F].hex(), hdr))
+            elif op == 'stab':           # stab:n,button: face the nearest bug, press the button, 45 ticks logged; n times
+                import struct
+                from threats import POOL, STRIDE
+                n, btn = v.split(',')
+                out = []
+                with r.calm():
+                    for _ in range(int(n)):
+                        bug = sorted(g74_bugs(r), key=lambda b: b['d'])[0]
+                        p = r.rows[-1]['pos']
+                        try:
+                            rc.a13_face(r, math.atan2(bug['pos'][0] - p[0], bug['pos'][2] - p[2]), tol=0.2, limit=15)
+                        except Exception:  # noqa: BLE001
+                            pass
+                        r.press(btn, 2)
+                        seen = []
+                        for t in range(45):
+                            r.step(1)
+                            b = r.s.read(POOL + bug['slot'] * STRIDE, 0x40)
+                            seen.append((struct.unpack_from('<h', b, 0x34)[0], struct.unpack_from('<H', b, 0x36)[0],
+                                         hex(r.s.u32(0x8102C8)), r.rows[-1]['m1F0']))
+                        out.append((bug['slot'], bug['d'], bug['b07'], sorted(set(seen))[:8], round(r.rows[-1]['inf'])))
+            elif op == 'rbs':            # rbs:a,b: route / EXTRA beats guarded with the heavy stab for bugs (threats 'stab')
+                import segments
+                table = dict(segments.EXTRA_BEATS)
+                for nm in dir(rc):
+                    grp = getattr(rc, nm)
+                    if nm.endswith('BEATS') and isinstance(grp, list):
+                        table.update({b[0]: b[2] for b in grp if isinstance(b, tuple) and len(b) == 3})
+                for b in v.split(','):
+                    with r.guarded(heal_below=50.0, allow={'rock', 'stab', 'heal'}):
+                        table[b](r)
+                out = where(r)
+            elif op == 'gidle':          # gidle:N: stand N ticks with the monitor's heavy stab on
+                with r.guarded(heal_below=50.0, allow={'rock', 'stab', 'heal'}):
+                    r.idle(int(v))
+                out = [(b['slot'], b['pos'], b['d'], b['hp']) for b in g74_bugs(r) if b['d'] < 80]
+            elif op == 'climb':          # climb:yaw,push: segments.climb_c (calm)
+                import segments
+                yaw, push = (float(t) for t in v.split(','))
+                with r.calm():
+                    segments.climb_c(r, yaw, int(push))
+                out = where(r)
+            elif op == 'dwalk':
+                nums = [float(t) for t in v.split(',')]
+                rc.use_a19b_sampler(r)
+                with r.calm():
+                    rc.a13d_walk(r, list(zip(nums[::2], nums[1::2])), 'dwalk')
+            elif op == 'r2':
+                from threats import POOL, STRIDE
+                hold, ly, limit, period = (int(t) for t in v.split(','))
+                gun = r.s.u32(rc.PLAYER + 0x20)
+                p = r.rows[-1]['pos']
+                bugs = sorted(g74_bugs(r), key=lambda b: b['d'])
+                bug = bugs[0]
+                out = dict(bug=bug, ticks=[])
+                with r.calm():
+                    try:
+                        rc.a13_face(r, math.atan2(bug['pos'][0] - p[0], bug['pos'][2] - p[2]), tol=0.2, limit=20)
+                    except Exception:  # noqa: BLE001
+                        pass
+                    for t in range(hold + limit):
+                        b = r.s.read(POOL + bug['slot'] * STRIDE, 0x40)
+                        g = struct.unpack('<3f', r.s.read(gun + 0xC0, 12))
+                        e0 = r.s.u32(0x8106E0)
+                        q = struct.unpack_from('<3f', r.s.read(POOL + bug['slot'] * STRIDE + 0xB0, 12))
+                        pp = r.rows[-1]['pos']
+                        want = (q[1] - pp[1] - 10.0) / max(1.0, math.dist((q[0], q[2]), (pp[0], pp[2])))
+                        btn = rc.PAD['R2']
+                        if t >= hold and (t - hold) % period == 0:
+                            btn |= rc.PAD['CIRCLE']
+                        sy = ly if g[1] > want / math.hypot(1, want) else 0x7F
+                        r.set_pad(btn, 0x7F, sy)
+                        r.step(1)
+                        if t % 3 == 0 or b[0x36] or b[0x37]:
+                            out['ticks'].append((t, hex(e0), [round(x, 2) for x in g], round(want, 2),
+                                                 struct.unpack_from('<h', b, 0x34)[0],
+                                                 hex(struct.unpack_from('<H', b, 0x36)[0]), b[0:8].hex(),
+                                                 r.rows[-1]['m1F0'], round(r.rows[-1]['inf'])))
+                        if not b[0] or struct.unpack_from('<h', b, 0x34)[0] <= 0:
+                            break
+                    r.set_pad(0)
+                    r.step(4)
+                out['after'] = [x for x in g74_bugs(r) if x['slot'] == bug['slot']]
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {'blog': res.setdefault('blog', [])}
+                g71_steps(r, sub, sub_args)
+                out = (sub.get('errs'), sub.get('log', [[None, None]])[-1][1] if sub.get('log') else None)
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:240]))
+            log.append((st, 'ERR', where(r)))
+            if stop:
+                break
+            continue
+        log.append((st, out, where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'))

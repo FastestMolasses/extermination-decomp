@@ -422,7 +422,7 @@ the start; the clear byte D_0081070A (section 5) raises HP and damage in a secon
 
 | Behaviour (where) | What it is | HP | Its attacks | Policy for the run |
 |---|---|---|---|---|
-| 0012A5D0, 00128C10 (crates, nests: AREA00..22) | small bugs (the guide's "Hydras"?, L) | 15 (30 after flag 0x30) (C, s-era) | bite +10 infection, no health; on the back -10 health (M); 00128C10 leaps (C) | light melee when in front, else run on; never open crates for nothing (bugs come out); shake off grabs |
+| 0012A5D0, 00128C10 (crates, nests: AREA00..22) | small bugs (the guide's "Hydras"?, L) | 15 (30 after flag 0x30) (C, s-era) | bite +10 infection, no health; on the back -10 health (M); 00128C10 leaps (C) | the unarmed heavy stab (Square, 15 a hit: two kill a 30-HP bug; the light melee's 3 and level shots do not, section 50) when in front, else run on; never open crates for nothing (bugs come out); shake off grabs |
 | 0013D2D0 (AREA03 x11, AREA16 x5, AREA06 x2, AREA04) | a leaping creature ("Watch Dog"?, L) | 60 (100 with bit 7; hard 100 / 200) (C) | leap -20 (C/M); second attack -10 and +15 infection (M); wakes on a hit or 90 frames of sight (180 ahead, 80 elsewhere, \|dy\| <= 18) (C) | pass at more than 20 without stopping; if it blocks a doorway: shotgun at under 20 (a 25 hit stuns it ~24 frames), or 12 pistol rounds from range; it respawns on a revisit (M) |
 | 0012E3A0 (the storage boss; AREA07 x4, AREA08 x4, AREA16 x2, AREA19 x5) | a large creature (the storage boss is the guide's "mutant Human") | boss 200; AREA07 80, AREA19 100 / 180 (M) | bite inside 24: -20 / -25; spit +10 infection; attacks inside 50, 45-degree cone, line of sight (C) | outside the boss fight: run past (it did not follow into the hall, M); the boss: section 3.3 |
 | 00147390 (AREA01, 02, 04, 06, 18, 20) | a ranged creature (the guide's "Gunner"?, L) | 180 (M) | a probe with reach 200: -15 (variant -10); bites 18..25 (C); measured -10 / -5 from a distance (M) | break line of sight; close in behind cover and use the shotgun at under 20; the guide: snipe from above with the zoom scope (storage) |
@@ -3962,3 +3962,56 @@ napalm.
 **Tool changes.** segments.py: `g73_lift57`, `g73_out`, `g73_boom`, `g73_hatch63`, `g73_ladder_foot`, `g73_tag11`,
 `g73_back`, `BUGS`, `rifle_bugs`, `S37A`, `S37B`, segments `s37a_area04_area13` and `s37b_area19_tag11`, PLAN rows g70 /
 g71, OBJECTIVES. scouts.py: `g71_steps` ops `rb`, `blog`, `rk`, `sk`. timeline.py: the g70 SCENES label.
+
+## 50. Lane GUIDED-48 (2026-11-17): why the bugs took no damage (the heavy stab kills them); S37 (2) the tag-11 loop recorded (g71), dog tag 11 held
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g74_steps` (ops `bugs`, `vol`, `r2`, `stab`, `rbs`,
+`gidle`, `climb`, `dwalk`, `idle`; everything else goes to `g71_steps`) from `scout --save-exact` states built on g70's
+end along the straight line (s48_foot at the ladder's foot, s48_plat on the platform), and `g17_run` for the straight
+scout of the whole segment. All scratch, deleted.
+
+**The bugs' hit intake (C, then M).**
+- 0012A5D0's only hurt trigger is the mailbox +0x36, polled every active tick by 00128B80; 00129FC0 subtracts its low
+  byte from HP +0x34 (30 for variant B). Nothing in the brain makes it invulnerable: no wall, hang or burrow state
+  skips the poll (state 1 runs it after 001B17A0 in every sub-phase), and the hit volume is there: every bug carries a
+  volume list at +0x58 whose first record's channel-0x20 filter byte is set, so the bullet and lock rays (mask 0x20)
+  can hit it (M, `vol`).
+- **Firearms:** the R1 stance's lock (00185A10) is a ray down the barrel, and the barrel stays level unless the stick
+  pitches it. A bug is about 2 units tall on the floor or on a wall below the gun, so the level ray never meets it: E0
+  (0x8106E0) stayed 0 through the R2 and R1 tries, and the rounds fly over (GUIDED-47's 26 rounds). In the R2 stance the
+  stick pitches the gun about 0.002 a tick (dir y -0.01 -> -0.63 in 300 ticks, ly 64; ly 192 pitches up), far too slow
+  for a bug that closes at 0.15..0.2 a tick, and 00199220's screen box (66 x 45 around the centre) does not reach a bug
+  below the level line. On the 0x39 ledge (action 0x2F, the wall shuffle) no stance is entered at all (gun dir 0).
+- **Melee:** the light combo (001735C0, Circle) writes 3 a hit through the player's melee link, and
+  a landed hit ends the combo; a 30-HP bug needs ten, and it bites (+12) between them. **The heavy stab (Square,
+  unarmed: mode 0x22, 00173E60) writes 15 (0x100F seen in the mailbox), and two kill a variant-B bug** (M, `stab`: bug
+  26 at 5 units, 30 -> 15 -> 0 in three presses, no bite). GUIDED-47's `sk` op pressed Square with R1 held (the armed
+  stance), which is not the stab.
+- **Waking (C, 00128640):** within 70 (3D) a bug picks the approach, the pounce or the bite lunge (30.1 / 60.1 bands,
+  00128600's roll); the gates are the selector 0x70003B8D, the fade and player context 0x28 (not reached on foot).
+  Killed bugs with sub+0xE0 set respawn at home (state 3 -> 4) once the player is more than 80 away; AREA19's six have
+  it clear, the two far ones (slots 23 / 24) set.
+
+**The fix (tools).** threats.py: a monitor action `stab` (allow set): a bug (0012A5D0) within reach gets up to three
+heavy stabs (Square, 40 ticks each) instead of the light melee; `melee()` takes the button, swings and wait. s37b's
+guard is now {'rock', 'stab', 'heal'}. segments.py: `g73_back`'s ladder up releases the stick when the area bytes
+change (a13d_ladder_up's wait for control above the foot never ends at a ladder whose top is another area: the stick
+held up walked the player into the hatch room's wall); the duplicate GUIDED-47 block (a second `BUGS`, `rifle_bugs`,
+`g73_tag11` and an older `g73_back` that overrode the newer one) removed.
+
+**What was tried (M).**
+- The y-150 floor way: the ramp at x 1038..1054 down, then east at z 955 toward the step: blocked at x 1068.5 by a
+  wall the EMCL floors do not show (the step's ramp starts at y 160.9 at x 1074); no ledge climb there. Dropped.
+- R2 at bug 26 from the y-170 floor edge (46 away, 20 below): no lock, no hit (above). Dropped.
+- a19b_01 unchanged with the monitor's stab: the shuffle and the ledge climb passed with no bite (bugs 26 and 27
+  stabbed down on the way, three rocks), 80 / 17 on the platform. Then `_g73_tag11` and `_g73_back` calm: no bite.
+
+| Segment (take) | Beats | Result |
+|---|---|---|
+| `s37b_area19_tag11` (`g71_area19_tag11`) | `_g73_hatch63`, `a19b_01_ledge`, `_g73_tag11`, `_g73_back` (guard rock, stab, heal) | straight scout from g70's end, dry run and take try 1: 5,880 ticks (1:38), replay exact at vsync 5880 (canonical blocks), `verify` exact; end AREA13 entry 7 (1070.1, 160, 844.9), 80 / 17, charge 48, **dog tag 11 taken (tags 14)**, MTS vaccine 1, recovery B 1, launcher C, shells 4, napalm 4, rifle full; no bite in the whole loop |
+
+The chain ends at g71.
+
+**Next (S37 (3)), from g71's end (AREA13 entry 7, the hatch room).** Back to the lift [10] (AREA04 entry 7): door [20]
+to the south yard, then TWELFTH's south roof reversed (a13d_06 .. a13d_00: the running jump west and the ladders up are
+not read in that direction), then door [48], AREA20 and tag 8. Use the `stab` guard wherever bugs (0012A5D0) are met.

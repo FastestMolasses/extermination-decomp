@@ -188,6 +188,9 @@ class Monitor:
             if pol == 'melee' and 'shoot_bugs' in self.allow and sn.mag + max(sn.reserve, 0) > 0:
                 self.shoot(r, slot, beh, reach)       # bugs by the pistol lock (3 rounds each)
                 return
+            if pol == 'melee' and 'stab' in self.allow and beh == 0x12A5D0:
+                self.melee(r, slot, beh, pos, button='SQUARE', swings=3, wait=40)   # GUIDED-48: the heavy stab
+                return
             if pol == 'melee' and 'melee' in self.allow:
                 self.melee(r, slot, beh, pos)
                 return
@@ -233,19 +236,21 @@ class Monitor:
         return (max(0, min(255, int(round(0x80 + 0x7F * 0.4 * right)))),
                 max(0, min(255, int(round(0x80 - 0x7F * 0.4 * up)))))
 
-    def melee(self, r, slot: int, beh: int, pos) -> None:
-        """Turn toward it (a few ticks of a light stick), then Circle; up to four swings."""
-        self.log('melee', what=POLICY[beh][0], slot=slot)
-        for _swing in range(4):
+    def melee(self, r, slot: int, beh: int, pos, button: str = 'CIRCLE', swings: int = 4, wait: int = 22) -> None:
+        """Turn toward it (a few ticks of a light stick), then Circle; up to four swings. GUIDED-48 (FULL_RUN_PLAN 50):
+        with button 'SQUARE' it is the heavy stab (00173E60: 15 a hit, two kill a 30-HP bug; the light combo's 3 a hit
+        is what the bugs outlast)."""
+        self.log('melee', what=POLICY[beh][0], slot=slot, **({} if button == 'CIRCLE' else dict(button=button)))
+        for _swing in range(swings):
             sn = self.last
             for _ in range(8):
                 want = math.atan2(pos[0] - sn.pos[0], pos[2] - sn.pos[2])
                 if abs((want - sn.yaw + math.pi) % (2 * math.pi) - math.pi) < 0.35:
                     break
                 sn = self._tick(r, 0, *self._stick_to(sn, pos[0], pos[2], r))
-            sn = self._tick(r, PAD['CIRCLE'])
-            sn = self._tick(r, PAD['CIRCLE'])
-            for _ in range(22):
+            sn = self._tick(r, PAD[button])
+            sn = self._tick(r, PAD[button])
+            for _ in range(wait):
                 sn = self._tick(r)
                 if sn.action in GRABS:
                     self.rock(r)

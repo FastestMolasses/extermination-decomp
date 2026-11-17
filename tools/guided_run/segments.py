@@ -6941,123 +6941,15 @@ def g73_back(r):
         rc.a13_settle(r, 3)
         climb_c(r, math.pi, push=10)
         rc.a13d_go(r, 1086.5, 846.0, tol=0.6, limit=100)
-        rc.a13d_ladder_up(r, -math.pi / 2)
-        r.until(lambda row: row['area4'][:2] == '0d', 1500)
-        rc.a13_control(r, 3000, 40)
-        rc.a13_settle(r, 10)
-
-
-BUGS = (0x12A5D0, 0x128C10)
-
-
-def rifle_bugs(r, radius: float, limit: int, n: int, dy: float = 25.0, button: str = 'CIRCLE',
-               period: int = 6, wait: int = 0) -> list:
-    """GUIDED-47: the rifle at the bugs (AREA19's are variant B, 30 HP; a rifle round is 5 and the light melee 3,
-    FULL_RUN_PLAN 29.2): up to `n` times, the nearest live bug within `radius` (and `dy` in height) is faced, R1 held
-    15 ticks (the lock), then R1 + Circle held (full auto, a round per 6 ticks) until it dies or `limit` ticks; a grab
-    is rocked off. Calm (the monitor only logs). Returns (slot, hp before, hp after, ticks, distance) per bug."""
-    import struct
-    from threats import POOL, STRIDE
-    out = []
-    with r.calm():
-        for _ in range(n):
-            for _w in range(wait + 1):
-                sn = r.monitor.read()
-                near = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, p, hp) for s_, b, hp, p in sn.actors
-                              if b in BUGS and hp > 0 and abs(p[1] - sn.pos[1]) < dy)
-                if near and near[0][0] <= radius:
-                    break
-                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
-                    rc.a19d_rock(r, 100)
-                r.set_pad(0)
-                r.step(1)
-            if not near or near[0][0] > radius:
-                break
-            d, slot, p, hp0 = near[0]
-            if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
-                rc.a19d_rock(r, 200)
-            try:
-                rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.3, limit=20)
-            except Exception:  # noqa: BLE001
-                pass
-            r.set_pad(rc.PAD['R1'])
-            r.step(15)
-            t = 0
-            for t in range(limit):
-                b = r.s.read(POOL + slot * STRIDE, 0x40)
-                if not b[0] or struct.unpack_from('<h', b, 0x34)[0] <= 0:
-                    break
-                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
-                    rc.a19d_rock(r, 100)
-                if t % period == 0:
-                    r.set_pad(rc.PAD['R1'] | rc.PAD[button])
-                elif t % period == 2:
-                    r.set_pad(rc.PAD['R1'])
-                r.step(1)
-            b = r.s.read(POOL + slot * STRIDE, 0x40)
-            sn2 = r.monitor.read()
-            out.append((slot, hp0, struct.unpack_from('<h', b, 0x34)[0] if b[0] else 0, t, round(d, 1),
-                        sn.mag, sn2.mag, sn2.reserve))
-            r.set_pad(0)
-            r.step(8)
-    return out
-
-
-def g73_tag11(r):
-    """Dog tag 11 (AREA19 s0 g[10], (1071.1, 190.2, 990.8)) from a19b_01's landing on the y-190 platform, calm: the
-    platform's bugs (variant B, 30 HP) answered with the light melee (3 a hit) bit 7 times (17 -> 100, scout s37_b3) and
-    the rifle's rounds pass over them (26 rounds, no damage, s37_b6); left alone, two bugs stayed on the south wall for
-    570 ticks with no bite (s37_b5). So a19_tag11's line (round the ladder post) with no stop, the take facing -x."""
-    rc.use_a19b_sampler(r)
-    with r.calm():
-        for x, z in [(1083, 968), (1083, 986)]:
-            rc.a13d_go(r, x, z, tol=1.2, limit=200)
-        # a walk at half stick toward the tag with Cross every 8 ticks from x 1077.5 (a full-stick press is a running
-        # jump off the west edge, s37_b7; a settle, a turn and a press took 40 ticks and a press was not taken, while
-        # the bug idle at (1080.5, 971.6) closed from 19.7 to 5 and bit, s37_b10)
-        pressed = False
-        for k in range(200):
-            row = r.rows[-1]
-            if pressed and (not rc.in_control(row) or row['ui'][2:4] == '03'):
-                break
-            if row['m1F0'] in rc.A04_GRABS:
-                rc.a04_shake(r)
-                continue
-            r.stick_toward(1073.5, 990.8, 0.5)
-            if row['pos'][0] < 1077.5 and k % 8 == 0:
-                r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
-                pressed = True
-            r.step(1)
+        # a13d_ladder_up's wait (control above the foot + 20) never ends here: the ladder's top is AREA13's hatch, and
+        # the stick held up walked the player into the hatch room's wall at entry 7 (scout s48_tag); release it as the
+        # area bytes change
+        rc.a13_settle(r, 5)
+        rc.a13_face(r, -math.pi / 2)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x15, 0x16, 0x17))
+        r.set_pad(0, 0x7F, 0x00)
+        r.until(lambda row: row['area4'][:2] == '0d', 1500, 0, 0x7F, 0x00)
         r.set_pad(0)
-        # the page closed and on at the first tick of control: a stand of 40 ticks there let the bug that had
-        # followed to 11 during the take close in and bite (s37_b11)
-        for _ in range(3000):
-            row = r.rows[-1]
-            if row['ui'][2:4] == '03':
-                r.idle(90)
-                r.press('TRIANGLE', 2)
-                r.until(lambda x: x['ui'][2:4] != '03', 900)
-                continue
-            if rc.in_control(row):
-                break
-            r.step(1)
-    if not c64(r, 0x37):
-        raise RuntimeError('dog tag 11 not taken: ' + rc.summary(r.rows[-1]))
-
-
-def g73_back(r):
-    """From the tag back to entry 10's ladder, calm: round the ladder post to the platform's south edge, a drop onto the
-    step (y 170, z 950..960), a19b_01's ledge reversed (the x-1097.5 shuffle south), north of the generator pads to the
-    ladder's foot (1086.5, 185, 845) and up it facing -x: 00196970's circle at entry 10 gives AREA13 entry 7."""
-    rc.use_a19b_sampler(r)
-    with r.calm():
-        for x, z in [(1083, 986), (1083, 968), (1093, 962), (1093, 952)]:
-            rc.a13d_go(r, x, z, tol=1.2, limit=200)
-        r.until(lambda row: rc.in_control(row) and row['pos'][1] < 172, 200)
-        rc.a13d_walk(r, [(1097.5, 948), (1097.5, 930), (1097.5, 890), (1096, 874), (1090, 862), (1086.5, 850),
-                         (1086.5, 846)], 'the ledge back')
-        rc.a13d_ladder_up(r, -math.pi / 2)
-        r.until(lambda row: row['area4'][:2] == '0d', 1500)
         rc.a13_control(r, 3000, 40)
         rc.a13_settle(r, 10)
 
@@ -7774,8 +7666,9 @@ SEGMENTS = {
                                  'down its ladder, the east ledge and the ledge climb onto the y-190 platform, dog tag '
                                  '11, back along the ledge and up entry 10\'s ladder: AREA13 entry 7',
                                  "TWELFTH a13d_07 / a19b_00..01 (route_capture), a19_tag11's line; the live pool and "
-                                 'heightmap.py (AREA19 sub 0); scouts s37_b1..b13; FULL_RUN_PLAN 49',
-                                 beats(S37B, guard={'rock', 'heal'}), area_done('0d', 'AREA13 entry 7'),
+                                 'heightmap.py (AREA19 sub 0); scouts s37_b1..b13, s48_*; FULL_RUN_PLAN 49, 50 (the '
+                                 "monitor's heavy stab for the bugs: 'stab')",
+                                 beats(S37B, guard={'rock', 'stab', 'heal'}), area_done('0d', 'AREA13 entry 7'),
                                  floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
