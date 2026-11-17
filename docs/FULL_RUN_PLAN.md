@@ -2760,8 +2760,8 @@ north part. A pipe crosses the plateau diagonally from (448, 344) to (488, 376).
   z 175.3..178.3); the rest of the face is attribute 0x50. A walk down the face's east side stopped at
   x 444.98 and Cross did nothing (three tries). Walking first to (476, 188) from the landing was blocked.
 - The tower jump (Cross at x <= 411.5) lands at (330, 289.75, 186). A scene of about 1,000 ticks follows
-  (not identified: flag 0x30 was already 0xFF before it). `timeline.SCENES` calls it "The west tower top"
-  (provisional: check it with `record_guided_run.py timeline g49_area11_area01`).
+  (not identified: flag 0x30 was already 0xFF before it). `timeline.SCENES` calls it "The tower jump: east
+  tower to the west tower" (the recorded timeline puts it 15.5 s long at tick 1,707, inside `_g50_tower`).
 - The exit fan (0x827630, the unit with +0x2E = 1, found live): its cycle is phase 4 (fast) -> 1 (a 60-tick
   countdown) -> 2 -> 3 (30) -> 4. A walk under it in phase 4 is blown back (action 0x3E, -5 health). A walk
   started from (329.5, 172) at phase 1 with the wait >= 55 passes z 156 in about 16 ticks. Roger's departure is
@@ -2795,6 +2795,17 @@ far side). `segments.g51_bed` is the draft: door [9], the vaccine, door [9] back
 
 Items, ammunition and tags are unchanged by both: recovery A 1, the knife, the disk 0x2B, the harness 0x18, shells
 14, napalm 4, magazines 4, tags 11 (1..6, 9, 12..15).
+
+**Recorded (GUIDED-28, 2026-11-17).** Both takes were dry-run first (one try each), then kept on try 1, hidden, with
+no hit; the chain is now g01..g26, g28..g50 (49 takes, 2:19:07 of chapters).
+- `g49_area11_area01`: 5,181 ticks (1:26), verify exact (canonical blocks, shift -1; one first replay of the take
+  differed by a pad row at vsync 38 and the second replay was exact). End: AREA01 sub 1 entry 4 (0, 0, -542.5), 55 / 46,
+  charge 48, tags 11, shells 14, napalm 4. Timeline: location Rear of Compound at 0:00, scene "The tower jump: east
+  tower to the west tower" (15.5 s, tick 1,707), location Section B and scene "The exit fan: back into tunnel B"
+  (27.5 s, tick 3,492). `timeline.SCENES` labels both (the provisional "west tower top" was the tower jump's scene).
+- `g50_area01_area02`: 1,237 ticks (0:20), verify exact (canonical blocks, shift -1). End: AREA02 sub 1, the supply
+  room, (78.1, 0, -225) in control, 55 / 46, charge 48, tags 11, shells 14, napalm 4. Timeline: location Section B,
+  then Section C, supply room at 0:18; no scene reaches 12 s.
 
 **Infection and health plan (S31 onward).** 55 / 46 with one recovery A and no vaccine or booster. The supply
 room's vaccine plus its bed gives 100 / 0 before AREA02 sub 0 / AREA04 (then the 0x147390 "Gunners" of storage).
