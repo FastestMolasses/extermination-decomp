@@ -5210,20 +5210,21 @@ def a17_scene(r, limit: int = 12000, every: int = 40) -> int:
     return r.rows[-1]['f'] - f0
 
 
-def a17_scene_to(r, area: str, limit: int = 12000) -> None:
-    """A scene that changes the area: its dialogue advanced as a17_scene, until area `area` and control."""
+def a17_scene_to(r, area: str, limit: int = 12000, every: int = 40) -> None:
+    """A scene that changes the area: its dialogue advanced as a17_scene (a Cross every `every` ticks while a line
+    waits), until area `area` and control."""
     f0 = r.rows[-1]['f']
     r.set_pad(0)
     while r.rows[-1]['area'][:2] != area:
         if r.rows[-1]['f'] - f0 > limit:
             raise RuntimeError(f'area {area} not reached: ' + rc.summary(r.rows[-1]))
         row = r.rows[-1]
-        if (row['f'] - f0) % 40 == 39 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
+        if (row['f'] - f0) % every == every - 1 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
             r.press('CROSS', 2)
         else:
             r.set_pad(0)
             r.step(1)
-    a17_scene(r)
+    a17_scene(r, every=every)
 
 
 def g49_major(r):
@@ -7316,6 +7317,57 @@ def g76_burst(r):
 EXTRA_BEATS.update({'_g76_tag8': lambda r: g76_tag8(r), '_g76_burst': lambda r: g76_burst(r)})
 EXTRA_BEATS.update({'_g76_ladders': lambda r: g76_ladders(r), '_g76_pod': lambda r: g76_pod(r),
                     '_g76_missiles': lambda r: g76_missiles(r), '_g76_boxes': lambda r: g76_boxes(r)})
+G77_RECB_USE = (55.5, 273.5, 0.28)   # recovery B g[4] (00219550 at (56.7, 90.1, 277.7)), the alcove's NE corner
+G77_QUAD = 0x81080C                  # counter 0x34: 2 once the player stands in [32]'s quad (0x8273B0)
+
+
+def g77_exit(r):
+    """S38 (3): out of the alcove at once (g74's end; the gunner 00147390 stands on the crates (83, 104, 176), 75 off,
+    and comes back to the alcove mouth later): north-east past the crate stack, recovery B g[4] from G77_RECB_USE,
+    then east along z 262..268 over the y-90 floor to its east edge (x 119, z 268), where a gangway (y 92, between
+    player-only walls at z 236 and z 304; the y-90 floor's walls x 118.5 stop at z 230..315) leads east to the
+    hovercraft (scouts s52_a1 / a2: no hit)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(35, 242), (45, 255), (54, 268)], tol=1.5, limit=400)
+    take_item(r, *G77_RECB_USE, 'recovery B g[4]', require=True)
+    rc.sixteenth_run(r, [(70, 262), (110, 265), (119, 268)], tol=1.5, limit=400)
+
+
+def g77_check(r):
+    """Before [32] (the point of no return): Roger's knife (C64 0x2C) and all 15 dog tags (C64 0x2D..0x3B)."""
+    inv = r.s.read(0x810C64, 0x60)
+    missing = [hex(t) for t in range(0x2D, 0x3C) if not inv[t]]
+    if not inv[0x2C] or missing:
+        raise RuntimeError(f'not ready for [32]: knife {inv[0x2C]}, tags missing {missing}')
+    r.monitor.log('ready', knife=inv[0x2C], tags=15)
+
+
+def g77_area21(r):
+    """[32] (0x8239B0, AREA20 sub 0): its quad x 148..180, z 226..305 (data 0x8273B0, an XZ point-in-polygon test,
+    no height) is entered on the gangway at (148, 92, 267); counter 0x34 = 2, script 0x8270B0, then AREA21 entry 3
+    and AREA21's arrival script 0x82B240 (flag 0x34); their lines are advanced every 120 ticks. Ends in control."""
+    rc.use_sixteenth_sampler(r)
+    for x, z in ((130.0, 268.0), (150.0, 268.0)):
+        for _ in range(400):
+            row = r.rows[-1]
+            if math.hypot(row['pos'][0] - x, row['pos'][2] - z) <= 1.5 or r.s.read(G77_QUAD, 4)[0] == 2:
+                break
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+        else:
+            raise TimeoutError(f'not reached ({x}, {z}): ' + rc.summary(r.rows[-1]))
+    r.set_pad(0)
+    r.until(lambda row: r.s.read(G77_QUAD, 4)[0] == 2, 300)
+    with r.calm():
+        a17_scene_to(r, '15', every=120)
+
+
+EXTRA_BEATS.update({'_g77_exit': lambda r: g77_exit(r), '_g77_check': lambda r: g77_check(r),
+                    '_g77_area21': lambda r: g77_area21(r)})
+# S38 (3): g74's end (the alcove): recovery B g[4], east over the y-90 floor, the knife and tags checked, the
+# gangway into [32]'s quad: script 0x8270B0, AREA21 entry 3 and its arrival script 0x82B240.
+S38C = ('_g77_exit', '_g77_check', '_g77_area21')
 # S38 (1): AREA04 sub 1 entry 7 (the lift [57]'s landing): the radio dialogue, the balcony, the pillar ledge, the drop
 # west, door [46] into the room under the balcony, door [48]: AREA20 entry 0, the secret dock.
 S38A = ('_g75_door48',)
@@ -7616,6 +7668,9 @@ OBJECTIVES = {
     '_g76_ladders': 'Wait on the deck for the flyer to circle away, then climb down two ladders to the dock floor',
     '_g76_boxes': 'Run past the pod and break the box that blocks the way north',
     '_g76_tag8': 'Wait for the gunner to move off, then sneak into the alcove for the last dog tag',
+    '_g77_exit': 'Leave the alcove at once, grab the recovery kit and cross the dock floor to the gangway',
+    '_g77_check': "Check the knife and all 15 dog tags before the point of no return",
+    '_g77_area21': 'Walk the gangway to the hovercraft and ride out to the final battle',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
@@ -8075,6 +8130,13 @@ SEGMENTS = {
                                 '(s51_pre: the deck wait; s51_w2: the box wait, fork checkpoints); FULL_RUN_PLAN 53',
                                 beats(S38B, guard={'rock', 'stab', 'melee', 'shoot'}),
                                 tag_done(0x34, 'dog tag 8 held in AREA20'), floor=(40.0, 50.0)),
+    's38c_area20_area21': Segment('s38c_area20_area21', 'S38 (3) AREA20 from the alcove (g74\'s end): recovery B g[4], '
+                                  'east over the y-90 floor, the knife and 15 tags checked, the gangway into [32]\'s '
+                                  'quad: script 0x8270B0, AREA21 entry 3 and its arrival script 0x82B240',
+                                  "[32] 0x8239B0 / 0x823BE0 and its quad 0x8273B0 (C, read live); the live grid "
+                                  "(scouts.g18_grid at g74's end); scouts s52_a1 / a2 (g77_search); FULL_RUN_PLAN 54",
+                                  beats(S38C, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}),
+                                  sub_done('150003', 'AREA21 entry 3'), floor=(30.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -8137,4 +8199,6 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g70_area04_area13', 's37a_area04_area13'),
         ('g71_area19_tag11', 's37b_area19_tag11'),
         ('g72_area13_area04', 's37c_area13_area04'),
-        ('g73_area04_area20', 's38a_area04_area20')]
+        ('g73_area04_area20', 's38a_area04_area20'),
+        ('g74_area20_tag8', 's38b_area20_tag8'),
+        ('g75_area20_area21', 's38c_area20_area21')]

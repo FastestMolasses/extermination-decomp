@@ -7736,3 +7736,194 @@ def g76_search(r, res, args) -> None:
         out.append(rec)
         if not rec['bad'] and 'err' not in rec and rec['c64_34']:
             break
+
+
+def g77_search(r, res, args) -> None:
+    """GUIDED-52: AREA20 S38 (3), g74's end to [32]'s quad (x 148..180, z 226..305, data 0x8273B0, an XZ test).
+    arg 'w:a,b,..;pts:x,z/x,z/..[;guard:rock,stab,..][;take:i,x,z,yaw]': a fork checkpoint, then for each wait W: W calm ticks (the
+    gunners every 20), a full-stick run through the points (guarded), then up to 300 ticks until counter 0x34
+    (D_0081080C) is 2; per wait the hits, the trace every 10 ticks and the gunners. 'take': segments.take_item from
+    (x, z) facing yaw before the run to point i."""
+    parts = dict(p.partition(':')[::2] for p in (args.arg or '').split(';') if p)
+    waits = [int(v) for v in parts.get('w', '0').split(',')]
+    pts = [tuple(float(t) for t in p.split(',')) for p in parts.get('pts', '').split('/') if p]
+    allow = set(parts.get('guard', 'rock,stab,melee,shoot').split(','))
+    take = [float(t) for t in parts['take'].split(',')] if parts.get('take') else None
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['gun0'] = g76_gunners(r)
+    cli, mon = r.s._client, r.monitor
+    if len(waits) > 1:
+        cli.call('checkpoint_save', name='g77', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    out = res.setdefault('waits', [])
+    for wait in waits:
+        if len(waits) > 1:
+            cli.call('checkpoint_restore', name='g77', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        rec = dict(wait=wait, gun=[], trace=[])
+        try:
+            with r.calm():
+                for k in range(wait):
+                    r.set_pad(0)
+                    r.step(1)
+                    if k % 20 == 0:
+                        rec['gun'].append((k, g76_gunners(r)))
+            with r.guarded(allow=allow):
+                for i, (x, z) in enumerate(pts):
+                    if take and i == int(take[0]):
+                        import segments
+                        rec['took'] = segments.take_item(r, take[1], take[2], take[3], 'take')
+                        rec['at_take'] = where(r)
+                    for _ in range(400):
+                        row = r.rows[-1]
+                        if math.hypot(row['pos'][0] - x, row['pos'][2] - z) <= 1.5 or r.s.read(0x81080C, 4)[0] == 2:
+                            break
+                        r.stick_toward(x, z, 1.0)
+                        r.step(1)
+                        if len(r.rows) % 10 == 0:
+                            rec['trace'].append((len(r.rows) - n0, [round(v, 1) for v in r.rows[-1]['pos']],
+                                                 r.rows[-1]['m1F0'], r.rows[-1].get('hp'),
+                                                 [(g[2], g[3]) for g in g76_gunners(r) if g[3] < 70]))
+                    else:
+                        raise TimeoutError(f'not reached ({x}, {z}): ' + str(where(r)))
+                r.set_pad(0)
+                for _ in range(300):
+                    if r.s.read(0x81080C, 4)[0] == 2:
+                        break
+                    r.step(1)
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:200]
+        r.set_pad(0)
+        rec['c34'] = r.s.read(0x81080C, 4)[0]
+        rec['end'] = where(r)
+        rec['ticks'] = len(r.rows) - n0
+        rec['gun_end'] = g76_gunners(r)
+        rec['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at')) for e in mon.events[n_ev:]
+                      if e['kind'] in ('hit', 'infected', 'rock', 'heal')]
+        out.append(rec)
+        if not rec['bad'] and 'err' not in rec and rec['c34'] == 2:
+            break
+
+
+G78_GUN = 0x8297C0      # AREA21 [62] the Gatling (overlay behaviour)
+G78_CANNON = 0x828700   # AREA21 [61] the cannon
+
+
+def g78_node(r, beh: int):
+    """The live pool node with behaviour `beh` (POOL + slot * STRIDE), or None."""
+    import struct
+    from threats import POOL, STRIDE, SLOTS
+    for i in range(SLOTS):
+        b = r.s.read(POOL + i * STRIDE, 0x14)
+        if b[0] and struct.unpack_from('<I', b, 0x10)[0] == beh:
+            return POOL + i * STRIDE
+    return None
+
+
+def g78_gun(r, node) -> dict:
+    """The Gatling's state bytes (+0, +4..+7), yaw +0xC4, heat +0x22C and the player's action / +0x230 / +0x302."""
+    import struct
+    from route_capture import PLAYER
+    b = r.s.read(node, 0x230)
+    p = r.s.read(PLAYER, 0x310)
+    return dict(st=b[0:8].hex(), yaw=round(struct.unpack_from('<f', b, 0xC4)[0], 3),
+                heat=round(struct.unpack_from('<f', b, 0x22C)[0], 1), m=p[0x1F0], m1=p[0x1F1],
+                ctx=struct.unpack_from('<i', p, 0x230)[0], p302=p[0x302],
+                pos=[round(v, 1) for v in struct.unpack_from('<3f', p, 0xA0)], pyaw=round(struct.unpack_from('<f', p, 0xC4)[0], 3))
+
+
+def g78_steps(r, res, args) -> None:
+    """GUIDED-52: AREA21 (before the trigger). Ops ';'-separated: 'grid' (g18_grid: grid.bin + the pool),
+    'go:x,z/x,z..' (full-stick run, soft), 'face:yaw', 'press:BTN,n' (press BTN, then n ticks logged),
+    'gun' (the Gatling and player state), 'hold:btns,lx,ly,n,every' (hold the pad n ticks, the gun state logged every
+    `every`; btns '+'-joined names or 0), 'idle:n', 'near:d' (the live pool within d: slot, behaviour, +0x34,
+    position), 'node:beh' (the node address), 'hp:slot' (+0x34 and mailbox +0x36 of a slot). Each op's output, the
+    place and the vitals are logged."""
+    import struct
+    from threats import POOL, STRIDE
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    log = res.setdefault('log', [])
+    stop = (args.arg or '').startswith('!')
+    for st in (args.arg or '').lstrip('!').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            if op == 'grid':
+                g18_grid(r, res, args)
+                out = res.get('grid')
+            elif op == 'go':
+                pts = [tuple(float(t) for t in p.split(',')) for p in v.split('/')]
+                with r.calm():
+                    rc.sixteenth_run(r, pts, tol=1.5, limit=400, soft=True)
+                out = where(r)
+            elif op == 'face':
+                with r.calm():
+                    rc.a13_face(r, float(v), tol=0.05, limit=60)
+                out = where(r)
+            elif op == 'press':
+                btn, n = v.split(',')
+                with r.calm():
+                    r.press(btn, 2)
+                    out = []
+                    for k in range(int(n)):
+                        r.set_pad(0)
+                        r.step(1)
+                        if k % 10 == 0:
+                            row = r.rows[-1]
+                            out.append((k, row['m1F0'], [round(t, 1) for t in row['pos']]))
+                gn = g78_node(r, G78_GUN)
+                if gn:
+                    out.append(g78_gun(r, gn))
+            elif op == 'gun':
+                gn = g78_node(r, G78_GUN)
+                out = dict(node=hex(gn) if gn else None, **(g78_gun(r, gn) if gn else {}))
+            elif op == 'hold':
+                btns, lx, ly, n, every = v.split(',')
+                mask = 0
+                for b in btns.split('+'):
+                    if b and b != '0':
+                        mask |= rc.PAD[b]
+                gn = g78_node(r, G78_GUN)
+                out = []
+                with r.calm():
+                    for k in range(int(n)):
+                        r.set_pad(mask, int(lx, 0), int(ly, 0))
+                        r.step(1)
+                        if k % int(every) == 0 and gn:
+                            out.append((k, g78_gun(r, gn)))
+                    r.set_pad(0)
+                    r.step(1)
+                if gn:
+                    out.append(('end', g78_gun(r, gn)))
+            elif op == 'idle':
+                with r.calm():
+                    r.idle(int(v))
+                out = where(r)
+            elif op == 'near':
+                sn = r.monitor.read()
+                out = sorted((round(math.dist(p, sn.pos), 1), s_, hex(b), h, [round(t, 1) for t in p])
+                             for s_, b, h, p in sn.actors if math.dist(p, sn.pos) < float(v))
+            elif op == 'node':
+                n_ = g78_node(r, int(v, 16))
+                out = hex(n_) if n_ else None
+            elif op == 'hp':
+                b = r.s.read(POOL + int(v) * STRIDE, 0x40)
+                out = (b[0:8].hex(), struct.unpack_from('<h', b, 0x34)[0], hex(struct.unpack_from('<H', b, 0x36)[0]))
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:240]))
+            log.append((st, 'ERR', where(r)))
+            if stop:
+                break
+            continue
+        log.append((st, out, where(r)))
+    res['end'] = where(r)
+    sn = r.monitor.read()
+    res['vitals'] = dict(hp=sn.hp, inf=sn.inf)

@@ -4227,3 +4227,64 @@ try 1 (3,862 ticks).
 `g76_boxes` (no missiles stop, the full-stick pod pass); `g76_tag8` (now the box wait, `g76_tag8_walk` and
 `g76_tag8_take` with `G76_TAG_USE`); `flyer_clear` (kept, but not used: it was bitten); `tag_done`; `S38B`; segment
 `s38b_area20_tag8`; three OBJECTIVES. scouts.py: `g76_gunners`, `g76_search`.
+
+## 54. Lane GUIDED-52 (2026-11-17): S38 (3) the alcove to [32] to AREA21 (g75); AREA21 scouted before the trigger
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g18_grid` at g74's end (AREA20's live grid),
+heightmap.py, two scratch listers (walls and floors by attribute), `scouts.peek` (the [32] quad), `scouts.g77_search`
+(the exit run, the recovery B detour), the straight scout `g17_run` and, in AREA21, `scouts.g78_steps`. All scratch,
+deleted.
+
+### 54.1 [32] and the way to it (C, M)
+
+- **[32] (0x8239B0) is not a door to walk up to.** Its state 1 calls 0x823BE0 once counter 0x34 (D_0081080C) is 1
+  (g73's arrival script 0x826830 set it). 0x823BE0 tests the player's XZ against the quad at 0x8273B0 (001B1EA0
+  mode 0, four corners, no height): **x 148..180, z 226..305** (read live). Inside, counter 0x34 = 2, script 0x8270B0
+  plays, and at its end 001B0C60(0x15, 0, 3) requests AREA21 entry 3. The model 0x5B at (224, 85, 238) is only the
+  placement's position.
+- **The way (M, live grid).** The y-90 floor's east wall (x 118.5, player-only 0x51 walls) stops at z 230..315. A low
+  curb (attribute 4, 3.5 high) at x 120 leads onto a gangway (y about 92), which runs east between player-only walls
+  at z 236 and z 304 over the basin (floor y 50). The heightmap misses the gangway floor (it rasterises only the
+  grid's up-facing polygons, and the gangway reads as y 50). A full-stick run east along z 265..268 crosses the curb.
+  The quad is entered at (148.7, 92.2, 267.3). East of it are the y-80 piers, the y-85 hovercraft deck (x 164..252,
+  z 228..308) and its y-135 roof, none of them needed.
+- **The gunner did not move.** From g74's end it stood on the crates at (83.8, 104, 175.5), 75 away, and stayed
+  there through both scouts and the take. The first scout's straight run (s52_a1, no wait) reached the quad in
+  191 ticks with no hit, so no checkpoint search of the start was needed.
+- **Recovery B g[4]** (00219550 at (56.7, 90.1, 277.7)) was taken from (55.5, 273.5) facing 0.28 on the way out
+  (s52_a2: no hit, recovery B 1 -> 2).
+- **AREA21 entry 3 puts the player at (35.7, 48.0, 210.3)**, on the y-48 floor next to Cindy [44] (32, 48, 218),
+  not at the placement's (44, 35.2, 203) (section 54.2).
+
+### 54.2 g75: registered, scouted, recorded (M)
+
+`s38c_area20_area21` = (`_g77_exit`, `_g77_check`, `_g77_area21`), guard rock / stab / melee / shoot / heal,
+done = AREA21 entry 3 in control (`sub_done('150003')`), floor 30 / 50.
+- `_g77_exit`: the settle, a full-stick run (35, 242), (45, 255), (54, 268), recovery B from `G77_RECB_USE`, then
+  (70, 262), (110, 265), (119, 268).
+- `_g77_check`: Roger's knife (C64 0x2C) and all 15 dog tags (C64 0x2D..0x3B, as `record_guided_run.TAGS`).
+  Otherwise the beat raises. Passed: knife 1, tags 15.
+- `_g77_area21`: the gangway into the quad (stops when counter 0x34 = 2), then `a17_scene_to(r, '15', every=120)`.
+  Its new `every` argument (default 40, so older beats are unchanged) also gives `a17_scene` its cadence.
+
+| Take | Result |
+|---|---|
+| `g75_area20_area21` | straight scout, dry run (`--tries 1`) and take: 4,417 ticks (1:39) every time, no hit. The take was kept on try 3 (tries 1 and 2: see 54.3). Replay exact at vsync 5968 (canonical, shift -1); `verify` exact (`GUIDED_REPLAY_RENDERER=17`). End: AREA21 entry 3 (35.7, 48.0, 210.33), 55 / 17, charge 48. Recovery B 2, MTS vaccine 1, launcher C, the knife, tags 15. Shells 4, napalm 4, missiles 0, rifle unchanged. Timeline: scene 'Boarding the hovercraft' at 0:10 (script 0x8270B0, about 24 s), movie 'The hovercraft movie' at 0:34 (about 32 s), location Hovercraft and scene 'Arrival on the hovercraft' at 1:06 (script 0x82B240, 1,963 ticks, about 33 s) |
+
+### 54.3 The renderer finding: the AREA21 load replays exact only under the take's renderer (M)
+
+- Tries 1 and 2 reached the end with identical inputs, and the take-side hashes were equal on both. Every software
+  replay (renderer 13, the replay default) ended at the same vsync, tick, `ee_cycle` and pc, with every rows / movie
+  row equal (`first_difference` null). But `ee_ram` and `iop_ram` differed, the same way six times out of six.
+- A diff of the two end states (the take's end.p2s against a saved software-replay end, scratch, deleted): 58 EE words
+  differ. They are pointers in a buffer list (0x4836EC, 0x767728..0x767B5C, the same buffers in a different order).
+  8 IOP words differ, and these look like IOP cycle timestamps about 1,000 cycles apart. Nothing the game shows
+  differs.
+- **The same try replayed under Metal (`GUIDED_REPLAY_RENDERER=17`, the renderer every live take uses) is EXACT.**
+  The take was then kept with that variable, and `verify` was run with it.
+- So during the AREA20 -> AREA21 transition (script 0x8270B0, the movie, the load, script 0x82B240), the IOP / EE
+  timing depends on the GS renderer. This matches the fork's own determinism condition "the same renderer"
+  (docs/PCSX2_FORK.md, 0.4.0). Every earlier take replayed exact under 13.
+- **Decision for the orchestrator:** keep verifying with the take's renderer (17) from g75 on. That means either
+  making 17 the replay default or always setting the variable. Note that a software-renderer capture of g75 (video)
+  differs in RAM, but not in anything shown.
