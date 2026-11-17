@@ -2885,3 +2885,34 @@ door [9] back by its own press, the bed's half-stick push), `g52_duct`, `g52_wre
 clips 10 / 20; the default is unchanged), `S31C`, `S31D`, the segments, PLAN rows and OBJECTIVES. scouts.py:
 `g52_recs` (active-list records near a point: the use-test fields), `g52_vacc`, `g52_a04`, `g53_watch` (creatures
 within 70 every 5 ticks), `g53_pickups`.
+
+**S31 (5), not solved: dog tag 7 (scouts from s31d's straight-scout end, AREA03 sub 1 entry 0 at 85 / 0).** The
+beats `_a03e_passage`, `_g54_duct` (new), `_a03e_door26`, `_a03e_tag7` (S21's draft, now with a box broken) were
+scouted in one run each. The live grid (scouts.g18_grid) and the pool show this:
+- **`_a03e_passage`** still meets the passage's leaper from the slope's top. One shell hit (42), and its bite cost
+  -20 / +20 at (375, 55, 690). Arrival in the corridor at about 65 / 20, shells 13.
+- **`_g54_duct` works** (C: the duct's map from a03e_tag13). Enter the mouth facing +x, crawl east to x 556.9, turn
+  south, and the hatch drops into door [26]'s room. Tag 13 was taken in g21, so the z-840 branch is skipped.
+  `_a03e_door26` works as in S21.
+- **The lane to tag 7's room.** The room (x 442..493, z 703..718, y 25) opens only by the lane x 484..495 from the band
+  (z 658..676); the y-45 block (x 442..478, z 682..697) stands west of the lane. A live box 0x1551B0 at (486.5, 25,
+  687) closes the lane. It stopped the walk at (490.1, 675.5), and the light melee from (489, 677) facing +z breaks
+  it (`scouts.break_box`, now in `_a03e_tag7`). A second box stands at (475.1, 662.7) in the band.
+- **The band's leapers.** Two leapers 0x13D2D0 (100 HP each) wake there. One was asleep at (484.5, 665.8), 11 units
+  from the lane, during the first scout.
+- **The second scout took dog tag 7 (tags 12) and then died on the way back** at (487, 655). The bites cost -25 /
+  +20, -20 / +20 and -20 / +20 at 6 to 9 units. Three shells killed one leaper (slot 12: 42 + 42 + 16); the other
+  (slot 9) was untouched when the player died, at infection 60 with shells 9. The recovery A was not used (heal_a's
+  threshold was 50 and the bites came faster than the walk's checks).
+
+**Next (S31 (5)).** Make `_a03e_tag7` survivable before registering it:
+1. Kill the band's leapers from the corridor before entering the band (the shotgun from 15 to 18 units; three
+   shells killed one).
+2. Use the recovery A once health is at or under 50, before the box.
+3. Do not walk back the band's west part: from the lane go straight south-east to (497, 652).
+4. Plan the shells: 14 at s31d's end. The passage costs one, the two leapers about six.
+
+Then `_a03e_door25` (S21) to sub 0, and tag 10 (AREA03 sub 2 g[0], (763.3, 25.1, 629.9)). Section 14 calls its room
+walled off from sub 2's entry, so read AREA03's door table for the sub-2 entry that opens it before scouting. Then
+`_a03f_sub0`, `_a03f_lift` to AREA19 entry 0, tag 11 on sub 0's east y-190 platform, then AREA15 (Cindy takes the
+disk, the bed [16]).

@@ -2169,9 +2169,12 @@ def a03e_tag7(r):
     (EMCL: the room x 440..496, z 700..716 is entered by x 484..496 from the band z 660..676,
     itself open to the south at x 460..496); from the corridor west, taken facing +z, then back
     south past the pods ((456, 640.5), (478.6, 619.2): zones of 17) to door [25]'s side."""
+    import scouts as sc
     rc.use_sixteenth_sampler(r)
-    lw_walk(r, [(530, 647), (500, 648), (490, 656), (488, 668), (490, 680), (490, 692), (488, 706), (470, 709),
-                (456, 710)], keep=0)
+    lw_walk(r, [(530, 647), (500, 648), (490, 656), (488, 668), (489, 675)], keep=0)
+    # GUIDED-29: a live box (001551B0) at (486.5, 25, 687) closes the lane x 484..496 between the band and the room
+    sc.break_box(r, {}, 'box', 486.5, 687.0, 489.0, 677.0)
+    lw_walk(r, [(490, 692), (488, 706), (470, 709), (456, 710)], keep=0)
     take_item(r, 452.2, 713.5, 0.0, 'dog tag 7')
     if c64(r, 0x33) == 0:
         raise RuntimeError('dog tag 7 not taken: ' + rc.summary(r.rows[-1]))
@@ -5577,6 +5580,32 @@ def g53_hall(r):
 
 
 EXTRA_BEATS.update({'_g53_hall': lambda r: g53_hall(r)})
+
+
+def g54_duct(r):
+    """S31 (5) (GUIDED-29): the duct from its mouth (a03e_tag13's entry: the square x 491.6..497.5, z 732..739, facing
+    +x), east to x 556.9, then south to the hatch over door [26]'s room and its drop (tag 13 was taken in g21, so
+    the z-840 branch is skipped)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        for _ in range(80):
+            if r.rows[-1]['pos'][0] >= 491.8:
+                break
+            r.stick_toward(496, 735.5, 0.7)
+            r.step(1)
+        rc.a13_settle(r, 5)
+        rc.a13_face(r, math.pi / 2)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x2C, 0x2D))
+        r.until(lambda row: row['m1F0'] == 0x2D, 300)
+        r.idle(90)
+        crawl_to(r, 0, 556.9, 1)
+        r.step(10)
+        rc.a01_turn_crawl(r, math.pi)
+        crawl_exit(r)
+        rc.sixteenth_hatch_drop(r)
+
+
+EXTRA_BEATS.update({'_g54_duct': lambda r: g54_duct(r)})
 S31B = ('_g51_bridge',)
 # S31 (3) (GUIDED-29): the vaccine and the bed, the duct, the tunnel, over the car, door [25]: AREA04 entry 0. S31 (4):
 # entry 0 to the lift [36], B1's upper level as S20, door [44]: AREA03 sub 1 entry 0.

@@ -6454,3 +6454,12 @@ def g53_pickups(r, res, args) -> None:
     res['at'] = where(r)
     res['pickups'] = [dict(a=q['a'], beh=q['beh'], b2=q['b2'], b3=q['b3'], bD=q['bD'], pos=q['pos'])
                       for q in g52_recs(r, near=(0.0, 0.0), radius=1e6) if q['beh'] in ('0x15afa0', '0x219550')]
+
+
+def g54_near(r, res, args) -> None:
+    """GUIDED-29: active-list records and live pool records within 25 of arg 'x,z'."""
+    x, z = (float(v) for v in (args.arg or '490,680').split(','))
+    res['recs'] = g52_recs(r, near=(x, z), radius=25.0)
+    sn = r.monitor.read()
+    res['pool'] = [a for a in g16_pool(r, 400.0) if math.hypot(a['pos'][0] - x, a['pos'][2] - z) < 25.0]
+    res['at'] = where(r)
