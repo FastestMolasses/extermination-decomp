@@ -35,7 +35,7 @@ dog tags 5, 4, 1, 12, 3; FULL_RUN_PLAN sections 12..16). The plane (AREA18) and
 AREA17 are not recorded. Pipeline (docs/PIPELINE_PERF.md): decomp build 8 jobs (~3 min),
 verify_all ~1.5 min, port `make -j8 INC=1`, `tools/worktree_link.py`; this HANDOFF and
 docs/INDEX.md slimmed; the orchestrator playbook is the skill
-`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g34 (GUIDED-15: S26 (1) / (2) kept as g33 / g34, the Section A boss killed by six R2 shotgun shells at its x5 quad from inside its gas range (FULL_RUN_PLAN section 23: the gas is harmless until infection 100, booster B at 92; the fire ticks found by fork checkpoints and replayed exactly); 100 / 96, shells 20, booster B 0; next S26 (3): the reader [19], slider [20], item 0x26, the train panel [28]; a cure is needed soon; GUIDED-14 / -13: sections 22 / 21); the byte-matching model trial
+`.claude/skills/orchestrator/SKILL.md`. Guided chain paused at g35 (GUIDED-15: S26 (1)..(3) kept as g33..g35: the Section A boss killed by six R2 shotgun shells at its x5 quad from inside its gas range (FULL_RUN_PLAN section 23: the gas is harmless until infection 100, booster B at 92; the fire ticks found by fork checkpoints and replayed exactly), then the reader [19], the slider [20], item 0x26 from the counter, back to the east floor; 85 / 96, shells 20, no healing item; next S26 (4): [23]'s five bugs stop every approach to the train panel [28] (section 23 leads), then AREA14; GUIDED-14 / -13: sections 22 / 21); the byte-matching model trial
 (build/match_ab/: haiku 0 of 15 matched; sonnet and fable pending).
 Next: AREA18/17 once recorded; fork batched step (PIPELINE_PERF P2); quiet tool output;
 take checks without the render path.

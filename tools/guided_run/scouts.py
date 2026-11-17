@@ -3518,3 +3518,94 @@ def g15_hold(r, res, args) -> None:
     res['moves'] = moves
     res['infs'] = infs[:30]
     res['end'] = g14_bstate(r, node)
+
+
+def g15_post(r, res, args) -> None:
+    """GUIDED-15: from g34's end (the boss dead): the arena's north-west corner, the corridor, the reader
+    [19] from (-178.5, -1499.1) facing -x (k00_beat_reader's Use), then the slider [20] and item 0x26 g[3]
+    (-214.3, -48.9, -1477.9); the actors near each step."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['start'] = where(r)
+    res['near0'] = [a for a in actors(r) if a['d'] < 90]
+    with r.guarded(allow={'rock', 'melee'}):
+        res['to_reader'] = rc.a04_go(r, [(-95.0, -1530.0), (-110.0, -1508.0), (-132.0, -1507.0), (-150.0, -1505.0), (-174.0, -1499.0)],
+                                     tol=2.0, limit=400)
+    res['at_reader'] = where(r)
+    if res['to_reader'] != 'ok':
+        return
+    with r.calm():
+        rc.l18_use(r, -178.5, -1499.1, -math.pi / 2, lambda row: row["spad"][2:4] != "00")
+        r.until(lambda row: rc.l18_lock(row, 1) & 0x10, 1500)
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 5)
+    res['lock'] = r.s.read(0x810840, 4).hex()
+    res['after_reader'] = where(r)
+    res['bugs'] = g15_bugs(r, 500)
+    with r.calm():
+        rc.l18_use(r, -181.5, -1492.2, -math.pi / 2, lambda row: row["spad"][2:4] != "00")
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 5)
+    res['after_slider'] = where(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        res['to_room'] = rc.a04_go(r, [(-192.0, -1492.0), (-205.0, -1485.0), (-212.0, -1481.0)], tol=1.5, limit=400)
+    res['in_room'] = where(r)
+    res['near1'] = [a for a in actors(r) if a['d'] < 60]
+    res['g3'] = segments.take_item(r, -213.5, -1480.5, math.pi, 'item 0x26 g[3]')
+    res['inv'] = g14_inv(r)
+    res['end'] = where(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+
+
+def g15_bugs(r, limit: int = 500, near: float = 60.0) -> list:
+    """While a live bug (0012A5D0) is within `near`: the monitor's melee (guarded) and, inside 22, the
+    shotgun (segments.shotgun_near, keep 6); up to `limit` ticks. Returns what was done."""
+    import segments
+    done = []
+    for _ in range(limit):
+        sn = r.monitor.read()
+        bugs = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_) for s_, b, hp, p in sn.actors
+                      if b == 0x12A5D0 and hp > 0 and abs(p[1] - sn.pos[1]) < 8)
+        if not bugs or bugs[0][0] > near:
+            break
+        if bugs[0][0] < 22:
+            done.append(('shells', r.rows[-1]['f'], segments.shotgun_near(r, {0x12A5D0}, radius=22.0, keep=6, per=2)))
+            continue
+        with r.guarded(allow={'rock', 'melee'}):
+            r.set_pad(0)
+            r.step(1)
+    return done
+
+
+def g15_item(r, res, args) -> None:
+    """GUIDED-15: take_item at (x, z) facing yaw (arg 'x,z,yaw'); the inventory before / after."""
+    import segments
+    x, z, yaw = (float(v) for v in args.arg.split(','))
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['inv0'] = g14_inv(r)
+    try:
+        res['ok'] = segments.take_item(r, x, z, yaw, 'item')
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:200]
+    res['inv1'] = g14_inv(r)
+    res['end'] = where(r)
+
+
+def g15_counter(r, res, args) -> None:
+    """GUIDED-15: in the room behind the slider [20]: a ledge climb onto the counter (x -226..-212, z
+    -1481..-1474, top -49) from (-216, -1484) facing +z, then item 0x26 g[3] (-214.3, -48.9, -1477.9)."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        res['climb'] = climb_at(r, -216.0, -1484.0, 0.0, push=20, presses=3)
+    res['top'] = where(r)
+    try:
+        res['ok'] = segments.take_item(r, -216.5, -1478.0, math.pi / 2, 'item 0x26 g[3]')
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:200]
+    res['has26'] = r.s.read(0x810C64, 0x40)[0x26]
+    res['end'] = where(r)

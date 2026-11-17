@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-15: S26 (1) and (2) kept as g33 / g34: the Section A boss is dead, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g34 (title to the Section A boss killed in AREA00 sub 2; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 100 / 96, charge 48, shells 20, napalm 4, recovery A 0 / B 0, booster B 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (3): the north-west corridor, the reader [19] (C64 0x24), the slider [20], item 0x26 g[3], the train panel [28] (section 22 "After the boss"); infection 96 needs a cure soon (booster A g[8] on the track bed, the vaccine / bed). Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-15: S26 (1)..(3) kept as g33..g35: the Section A boss is dead and item 0x26 held, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g35 (title to AREA00 sub 2's east floor below the strip with item 0x26; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 85 / 96, charge 48, shells 20, napalm 4, recovery A 0 / B 0, boosters 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (4): onto [23] and item 0x26 at the train panel [28] (unsolved: [23]'s bugs, section 23), then AREA14. Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1835,7 +1835,8 @@ remaining tag is lost at S26..S29 by taking the train now.
 | Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
 |---|---|---:|---:|---|---|---|
 | g33_area00_boss | S26 (1): the east floor, the ledge grab onto the strip, recovery A g[5] (spent: 45 -> 75), [30]'s quad, the trigger script | 2,666 | 1 | AREA00 sub 2, the fight's control at (-94, -59, -1543) | 75 / 60 / 48 | recovery A (taken, spent) |
-| g34_area00_boss | S26 (2): the Section A boss killed: six R2 shotgun shells, all x5 (210 each) | 4,931 | 1 | AREA00 sub 2, control after the death event (-112, -60, -1589) | 100 / 96 / 48 | booster B spent at infection 92; shells 26 -> 20 |
+| g34_area00_boss | S26 (2): the Section A boss killed: six R2 shotgun shells, all x5 (210 each) | 4,931 | 1 | AREA00 sub 2, control after the death event (-63, -60, -1594) | 100 / 96 / 48 | booster B spent at infection 92; shells 26 -> 20 |
+| g35_area00_item26 | S26 (3): the reader [19], the slider [20], item 0x26 on the counter, back through the arena, onto the strip and off its east face | 2,994 | 1 | AREA00 sub 2 east floor (-13, -60, -1600) | 85 / 96 / 48 | item 0x26 (C64) |
 
 **The lever: stand inside the gas range, R2 shotgun at the x5 quad.** Bone 28's two x5 records are one two-sided
 quad (centroid about (-128, -53.3, -1578.1), normals (0.72, 0, -0.7) and (-0.69, 0.11, -0.71)). Measured from the
@@ -1862,4 +1863,31 @@ fight's control (scouts.py `g15_*`):
   (none came). The fight took 3,400 ticks; the creature then runs state 2 move 1 and D_00810803 = 129.
 - **Booster B and the status screen:** the menu opened in the fight at control; it failed (a 600-tick timeout)
   when tried during a knockdown / with infection latched, so heal before 100.
+
+**S26 (3), after the boss (g35).** The death event leaves the player at (-63, -60, -1594). To the north-west
+corridor: (-95, -1530), (-110, -1508), (-132, -1507), (-150, -1505), (-174, -1499) (the arena's north edge z -1500
+stops a line through (-129.5, -1489); the pods (-108.6, -1513) and (-125.5, -1541.1) hit -5 each in passing). The
+reader [19] with C64 0x24 as k00_beat_reader (Use from (-178.5, -1499.1) facing -x: D_00810841 = 0x14). The slider
+[20] is a Use from (-181.5, -1492.2) facing -x (a walk alone stops at x -180.5) into area4 0002 0B; item 0x26 g[3]
+lies on a counter (x -226..-212, z -1481..-1474, top -49; `heightmap.py`), whose south face stops the player at z
+-1485.2: the Use takes it from (-212.7, -1485.2) facing +z (from x -213.9 / -214.3 it was not taken). Back: the
+slider from (-190.5, -1492.2) facing +x, the arena to (-54, -1600), a ledge grab facing +x onto the strip at z
+-1600, east along z -1600 off its east face (a drop of 16). A bug from the strip met the first scout at the slider
+(-30 and infection 60 -> 100 at once): `g15_bugs` waits for bugs before the slow Uses; the take met none.
+
+**S26 (4), not solved: [23] and the train panel [28].** The five bugs of [28]'s block (group 0x828060 records
+11..15) come at the player on the floor west of [23] (34.6, -60, -1628.9): every scout was bitten at once (-25,
+infection 96 -> 100, the latch) and then held in place by grabs (0x3B) and bites; the walk stopped at (26..32, -1613..
+-1630), never reaching [23]'s face, so k01_beat_item26's climb and the EVENT page were never reached. The shotgun
+(segments.shotgun_near) missed them for 2,000 ticks (14 shells: never again); the monitor's melee landed swings but
+killed none in 1,800 ticks. Leads for the next lane: (1) read the bugs' spawn / position first (they start on or by
+[23]; a scout's actors listed two at (22.9, -56.1, -1609.7) and (39, -60, -1621.3)); (2) melee them one at a time
+from the strip's foot before walking east (they come to the player); (3) the R2 rifle at them (no lock in R2) or the
+R1 rifle lock; (4) the approach k01 used ((18, -1629) east) is blocked at x 26 while a bug stands there. Health 85
+and no healing item left: AREA14's first items matter; infection is 96 (the latch at 100 costs 2 per 240 ticks).
+
+**Tool changes.** segments.py S26A..S26D (`_g35_*`.. `_g38_*`, `G36_PLAN`, S26D not yet in PLAN); scouts.py
+`g15_*`: `g15_battle` (the R2 aim, the fight loop with checkpoint search or a plan, bug melee, booster B),
+`g15_search` / `g15_plan`, `g15_aim` / `g15_aim_err` / `g15_band` / `g15_target`, `g15_stand` / `g15_hold` (hits by
+place), `g15_stick` (R2 stick rates), `g15_post`, `g15_counter`, `g15_item`, `g15_bugs`, `g15_heal`.
 

@@ -3748,6 +3748,101 @@ def s26b_done(seg, r, s):
 
 
 S26B = ('_g36_fight',)
+
+
+def g37_reader(r):
+    """From the boss's death (-63, -60, -1594): west by the arena's north side (the pods (-108.6, -1513)
+    and (-125.5, -1541.1) hit -5 each in passing) into the north-west corridor, the reader [19] with C64
+    0x24 from (-178.5, -1499.1) facing -x (k00_beat_reader's Use): D_00810841 bit 4."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    how = rc.a04_go(r, [(-95.0, -1530.0), (-110.0, -1508.0), (-132.0, -1507.0), (-150.0, -1505.0), (-174.0, -1499.0)],
+                    tol=2.0, limit=400)
+    if how != 'ok':
+        raise RuntimeError('the corridor not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.l18_use(r, -178.5, -1499.1, -math.pi / 2, lambda row: row["spad"][2:4] != "00")
+        r.until(lambda row: rc.l18_lock(row, 1) & 0x10, 1500)
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 5)
+    sc.g15_bugs(r, 500)
+
+
+def g37_item26(r):
+    """The slider [20] (-185.7, -60, -1492.2) from (-181.5, -1492.2) facing -x: the room x -228.8..-188.5
+    (area4 0002 0B); item 0x26 g[3] on the counter (x -226..-212, z -1481..-1474, top -49) from (-212.7,
+    -1485.2) facing +z (the Use reaches it there; from x -213.9 it did not)."""
+    with r.calm():
+        rc.l18_use(r, -181.5, -1492.2, -math.pi / 2, lambda row: row["spad"][2:4] != "00")
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 5)
+    rc.a04_go(r, [(-192.0, -1492.0), (-205.0, -1487.0)], tol=1.5, limit=300)
+    take_item(r, -212.7, -1485.2, 0.0, 'item 0x26 g[3]', require=True)
+    if not r.s.read(0x810C64, 0x40)[0x26]:
+        raise RuntimeError('item 0x26 not held: ' + rc.summary(r.rows[-1]))
+
+
+def g37_back(r):
+    """Back through the slider [20] from (-190.5, -1492.2) facing +x, the corridor, the arena to [30]'s
+    quad (x -60..-48), a ledge grab facing +x onto the strip (the 0x3 lip 1761, top -44) from (-53,
+    -1600), east over the strip at z -1600 and off its east face (x -20): the east floor (y -60)."""
+    import scouts as sc
+    with r.calm():
+        rc.l18_use(r, -190.5, -1492.2, math.pi / 2, lambda row: row["spad"][2:4] != "00")
+        rc.a19c_until_control(r, 3000)
+        rc.a13_settle(r, 5)
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, [(-174.0, -1499.0), (-150.0, -1505.0), (-132.0, -1507.0), (-105.0, -1535.0), (-85.0, -1570.0),
+                        (-60.0, -1600.0), (-54.0, -1600.0)], tol=1.5, limit=400)
+    if how != 'ok':
+        raise RuntimeError('the quad not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        sc.climb_at(r, -51.0, -1600.0, math.pi / 2, push=20, presses=3)
+    if r.rows[-1]['pos'][1] < -46:
+        raise RuntimeError('not on the strip: ' + rc.summary(r.rows[-1]))
+    how = rc.a04_go(r, [(-40.0, -1600.0), (-26.0, -1600.0), (-12.0, -1600.0)], tol=1.5, limit=300)
+    with r.calm():
+        r.set_pad(0)
+        for _ in range(200):
+            row = r.step(1)
+            if row['pos'][1] < -55 and rc.in_control(row):
+                break
+    if r.rows[-1]['pos'][1] > -55:
+        raise RuntimeError('not down on the east floor (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a13_settle(r, 5)
+
+
+EXTRA_BEATS.update({'_g37_reader': lambda r: g37_reader(r), '_g37_item26': lambda r: g37_item26(r),
+                    '_g37_back': lambda r: g37_back(r)})
+
+
+def s26c_done(seg, r, s):
+    row = r.rows[-1]
+    ok = row['area'][:2] == '00' and rc.in_control(row) and r.s.read(0x810C64, 0x40)[0x26] and row['pos'][1] < -55 \
+        and row['pos'][0] > -20
+    return ok, 'AREA00 sub 2: item 0x26 held, the east floor by the strip' if ok else \
+        'not on the east floor with item 0x26: ' + rc.summary(row)
+
+
+S26C = ('_g37_reader', '_g37_item26', '_g37_back')
+
+
+def g38_slab(r):
+    """The east floor from the strip's foot (-13, -1600) through the opening in the 0x50 walls at x 21.5
+    (z -1644..-1613), north of the pad (14.1, -1632.9), onto [23] (001C4820 at (34.6, -60, -1628.9)):
+    k01_beat_slab's end; its bugs (group 0x828060 records 11..15) are not fought (a scout's shells
+    missed them for 2,000 ticks): the item is used at once."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.a04_go(r, [(0.0, -1612.0), (15.0, -1616.0), (22.0, -1618.0)], tol=1.5, limit=300)
+    rc.sixteenth_run(r, [(24, -1629), (30, -1630), (34, -1630.4)], tol=1.2, limit=200, soft=True)
+    r.set_pad(0)
+    rc.a13_settle(r, 5)
+
+
+EXTRA_BEATS.update({'_g38_slab': lambda r: g38_slab(r), '_g38_item26': lambda r: rc.k01_beat_item26(r)})
+S26D = ('_g38_slab', '_g38_item26')
 S23F = ('_g27_creature', '_g27_items')
 S25A = ('_g31_door14', '_g31_ladder', '_g31_reader9', '_g31_door10', '_g31_items', '_g31_back')
 S25B = ('_g32_conveyor', '_g33_seal', '_g33_door22', '_g34_bridge', '_g34_tunnel')
@@ -3955,6 +4050,17 @@ SEGMENTS = {
                                 'the creature 0014D260 / 0014E670 / 0014E9C0 (C, port em_area00s2_creature*.c); '
                                 'scouts.py g15_search (checkpoint search) and g15_plan (replay); FULL_RUN_PLAN 22, 23',
                                 beats(S26B, guard={'rock'}), s26b_done, floor=(50.0, 100.0)),
+    's26c_area00_item26': Segment('s26c_area00_item26', 'S26 (3) AREA00 sub 2: the reader [19] (C64 0x24), the slider '
+                                  '[20], item 0x26 on the counter, back over the strip to the east floor',
+                                  'route_capture k00_beat_reader (the reader\'s Use); the room\'s EMCL (heightmap.py: the '
+                                  'counter); scouts.py g15_post / g15_counter (FULL_RUN_PLAN 23); threats.py monitor',
+                                  beats(S26C, guard={'rock', 'melee', 'heal'}), s26c_done, floor=(50.0, 100.0)),
+    's26d_area00_area14': Segment('s26d_area00_area14', 'S26 (4) AREA00 sub 2: onto [23], item 0x26 at the train panel '
+                                  '[28] (the EVENT page): the train ride, AREA14 entry 0',
+                                  'route_capture k01_beat_slab / k01_beat_item26 (0x826790, 00184D20: C / BM); scouted '
+                                  'hidden (FULL_RUN_PLAN 23); threats.py monitor',
+                                  beats(S26D, guard={'rock', 'melee', 'heal'}), area_done('0e', 'AREA14 entry 0'),
+                                  floor=(50.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -3973,4 +4079,6 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g26_area13_hatch62', 's23c_area13'), ('g28_area19_battery24', 's23d2_area19'),
         ('g29_area19_area04', 's24a_area19_area13'), ('g30_area04_area01', 's24b_area04_area22'),
         ('g31_area01_area22', 's25a_area01_area22'), ('g32_area04_area00', 's25b_area04_area00'),
-        ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss')]
+        ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss'),
+        ('g35_area00_item26', 's26c_area00_item26')]
+# next: ('g36_area00_area14', 's26d_area00_area14'): unsolved (FULL_RUN_PLAN 23, S26 (4))
