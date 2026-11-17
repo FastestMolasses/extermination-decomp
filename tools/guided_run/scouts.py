@@ -5698,3 +5698,425 @@ def g23_s29search(r, res, args) -> None:
         out.append(rec)
         if not rec['bad'] and 'err' not in rec and rec['area'][:2] == '11':
             break
+
+
+# ---- GUIDED-24: Roger, the searched cycle (FULL_RUN_PLAN 33) ---------------------------------------------------
+# OUT on the ramp (far: 101..128 from the centre); every missile launch is a decision: which ramp point to stand
+# on, searched by fork checkpoints (no health lost and still on the ramp over the next G48_H ticks). The ramp runs
+# along the line from the centre, so a missile from Roger pushes the player along it; the deaths (GUIDED-23) came
+# from fixed steps. IN when he rests after a ranged attack: to the disc's edge, R2, pre-aim, the searched shell.
+G48_LINE = [(361.0, 357.0), (364.5, 368.5), (366.5, 376.5), (369.0, 387.0), (372.0, 398.0), (375.0, 407.5),
+            (377.5, 416.0)]     # the ramp's middle line from the disc's edge (index 0, near) up; 1.. far (101..151)
+G48_DISC = [(348.0, 355.0), (378.0, 348.0), (335.0, 352.0), (390.0, 340.0)]   # beside the ramp's line (near)
+G48_H = 200
+
+
+def g48_fight(r, plan=None, search: bool = False, ticks: int = 16000, stand: float = 0.0, fire_d: float = 55.0,
+              tol: float = 0.05, pre: int = 1, waits=(0, 4, 8, 12), x5: int = 100, heal_at: float = 40.0,
+              out: dict | None = None, dodge: int = 1, disc: int = 1, anti: float = 78.0, r2_lead: int = 40,
+              kite: float = 85.0, face: int = 30, hold_d: float = 42.0):
+    """Roger by cycles (FULL_RUN_PLAN 33). OUT on the ramp: each new missile is a decision 'mK' (stand on G48_W[K]);
+    IN when he rests after a ranged attack with ctl+0x52 = 0: to G48_EDGE (and on to `stand` from him when > 0),
+    R2 25 ticks, pre-aim hull record `pre`; FIRE when he is within fire_d with ctl+0x52 = 0 and the aim error under
+    tol: the decision 'i/e' (record i after e more aimed ticks). Decisions are searched by fork checkpoints
+    (search=True) or taken from `plan` in order (one list, both kinds). Recovery A when health <= heal_at, free and
+    no missile flies. Ends when Roger's HP is 0, the player dies, or after `ticks`."""
+    import struct
+    import segments
+    out = {} if out is None else out
+    node = g21_roger(r)
+    R2, SQ = rc.PAD['R2'], rc.PAD['SQUARE']
+    cli = r.s._client
+    G15_PICK['mode'] = 'f'
+    decisions, shots, phases, hits, heals, det = [], [], [], [], [], []
+    out.update(decisions=decisions, shots=shots, phases=phases, hits=hits, heals=heals, det=det)
+    mon = r.monitor
+    st = dict(t=0, k=0, w=0, nm=0, php=mon.read().hp, mv=None)
+
+    def note():
+        hp = mon.read().hp
+        if hp < st['php'] - 0.5:
+            rs = g21_rs(r, node)
+            hits.append((st['t'], round(st['php'] - hp), rs['ppos'], rs['m'], f"{rs['st']}/{rs['mv']}"))
+        st['php'] = hp
+
+    def tick(pad=0, lx=0x7F, ly=0x7F):
+        r.set_pad(pad, lx, ly)
+        r.step(1)
+        st['t'] += 1
+        note()
+
+    def toward(x, z):
+        r.stick_toward(x, z, 1.0)
+        _b, lx, ly = r.pad_state
+        tick(0, lx, ly)
+
+    def go(x, z):
+        """One tick toward (x, z) (stand when within 2; half stick within 8: a full stick overshoots and turns)."""
+        p = r.rows[-1]['pos']
+        dd = math.hypot(p[0] - x, p[2] - z)
+        if dd >= 2.0:
+            r.stick_toward(x, z, 1.0 if dd > 8 else 0.5)
+            _b, lx, ly = r.pad_state
+            tick(0, lx, ly)
+        else:
+            tick(0)
+
+    def line_go(j):
+        """One tick along G48_LINE toward index j (through the points between: the ramp is 8..12 wide)."""
+        p = r.rows[-1]['pos']
+        n = min(range(len(G48_LINE)), key=lambda k: math.dist((p[0], p[2]), G48_LINE[k]))
+        if n != j and math.dist((p[0], p[2]), G48_LINE[n]) < 3.0:
+            n += 1 if j > n else -1
+        elif n != j and abs(j - n) > 1:
+            n += 1 if j > n else -1
+        go(*G48_LINE[n])
+
+    def line_walk(j, limit=300):
+        for _ in range(limit):
+            p = r.rows[-1]['pos']
+            if math.dist((p[0], p[2]), G48_LINE[j]) < 2.0 or mon.read().hp <= 0:
+                return
+            line_go(j)
+
+    def on_ramp():
+        p = r.rows[-1]['pos']
+        return p[1] > 222.0 or min(math.dist((p[0], p[2]), G48_LINE[k]) for k in range(1, len(G48_LINE))) < 5.0
+
+    def pos_go(c):
+        """One tick toward candidate c: 0..6 a G48_LINE point, 10+k the disc point G48_DISC[k] (by the ramp's foot,
+        G48_LINE[0], between the two)."""
+        if c < 10:
+            p = r.rows[-1]['pos']
+            if c > 0 and not on_ramp() and math.dist((p[0], p[2]), G48_LINE[0]) >= 3.0:
+                go(*G48_LINE[0])
+            else:
+                line_go(c)
+        elif on_ramp():
+            line_go(0)
+        else:
+            go(*G48_DISC[c - 10])
+
+    def walk(x, z, limit=160):
+        for _ in range(limit):
+            p = r.rows[-1]['pos']
+            if math.hypot(p[0] - x, p[2] - z) < 2.0 or mon.read().hp <= 0:
+                return
+            toward(x, z)
+
+    def rhp():
+        return struct.unpack_from('<h', r.s.read(node + 0x34, 4), 0)[0]
+
+    def msave():
+        return (mon.tick, mon.last, dict(mon.near), dict(mon.cool), dict(st), len(hits))
+
+    def mload(v):
+        mon.tick, mon.last, mon.near, mon.cool = v[0], v[1], dict(v[2]), dict(v[3])
+        st.update(v[4])
+        del hits[v[5]:]
+
+    def restore(ms):
+        cli.call('checkpoint_restore', name='g48c', timeout=60)
+        g15_refresh(r)
+        mload(ms)
+
+    def tgt(i=None):
+        recs = [x for x in g14_hullrecs(r, node) if x[0] == '008000' and x[3]]
+        if i is None or i >= len(recs):
+            return g15_target(r, node)
+        return list(recs[i][3])
+
+    def aim(i=None):
+        g15_aim(r, node, R2, tgt(i))
+        st['t'] += 1
+        note()
+
+    def settle(i, limit=8):
+        for _ in range(limit):
+            ye, pe, _d = g15_aim_err(r, node, tgt(i))
+            if abs(ye) < 0.02 and abs(pe) < 0.02:
+                return
+            aim(i)
+
+    def shoot(i, e):
+        settle(i)
+        for _ in range(e):
+            aim(i)
+        r.set_pad(R2 | SQ)
+        r.step(2)
+        st['t'] += 2
+        note()
+        for _ in range(8):
+            aim(i)
+
+    def take(kind):
+        """The next decision of `kind` ('m' a dodge, 's' a shell) from the plan."""
+        if plan is None or st['k'] >= len(plan):
+            raise RuntimeError(f'plan exhausted at decision {st["k"]} ({kind}) t {st["t"]}')
+        d = plan[st['k']]
+        if (d[0] == 'm') != (kind == 'm'):
+            raise RuntimeError(f'plan decision {st["k"]} is {d}, the fight asks for {kind} at t {st["t"]}')
+        return d
+
+    def decide_shell():
+        cli.call('checkpoint_save', name='g48c', timeout=60)
+        ms = msave()
+        h0, p0, d0 = rhp(), mon.read().hp, g21_rs(r, node)['d']
+        faces = g21_faces(r, node)
+        order = sorted([j for j in range(len(faces['recs'])) if faces['recs'][j][2] > 0],
+                       key=lambda j: (-faces['recs'][j][1], -faces['recs'][j][2]))
+        first = [pre] + [j for j in order if j != pre][:3]
+        found, landed, tried = 'S', None, []
+        for i in first:
+            for e in waits:
+                restore(ms)
+                shoot(i, e)
+                dh, dp = h0 - rhp(), p0 - mon.read().hp
+                tried.append((i, e, dh, round(dp)))
+                if dh >= x5 and dp <= 0:
+                    found = f'{i}/{e}'
+                    break
+                if landed is None and dh > 0 and dp <= 0:
+                    landed = f'{i}/{e}'
+            if found != 'S':
+                break
+        if found == 'S' and landed is not None and d0 <= hold_d:
+            found = landed           # no x5 now: aim on and search again next tick while he is beyond hold_d
+        restore(ms)
+        det.append(('s', ms[4]['t'], found, tried[-4:]))
+        return found
+
+    def decide_dodge():
+        cli.call('checkpoint_save', name='g48c', timeout=60)
+        ms = msave()
+        p0 = mon.read().hp
+        live = {k for k, _p in g21_missiles(r)}
+        cands = [st['w']] + [j for j in (10, 11, 12, 13, 1, 4, 6) if j != st['w']]
+        best, tried = None, []
+        for j in cands:
+            restore(ms)
+            miny, after, seen = 999.0, 0, set(live)
+            for _ in range(G48_H):
+                pos_go(j)
+                miny = min(miny, r.rows[-1]['pos'][1])
+                if mon.read().hp < p0 - 0.5 or miny < 215:
+                    break
+                now = {k for k, _p in g21_missiles(r)}
+                if not seen:
+                    seen = set(now)
+                    continue
+                if not seen & now:
+                    after += 1
+                    if after > 15:
+                        break
+            dp = round(p0 - mon.read().hp)
+            tried.append((j, dp, round(miny)))
+            key = (miny < 215, dp)
+            if best is None or key < best[0]:
+                best = (key, j)
+            if dp <= 0 and miny >= 215:
+                break
+        restore(ms)
+        det.append(('m', ms[4]['t'], best[1], tried))
+        return f'm{best[1]}'
+
+    def engage():
+        """R2 25 ticks, pre-aim record `pre`; the shell when he is within fire_d with ctl+0x52 = 0 and the aim
+        settled. Returns the shot (t, damage, d, health) or None (hit, he went down by other means, or no gate).
+        Facing away (after a reposition), `face` ticks of stick toward him first: R2 alone turns about 0.02 a tick."""
+        for _ in range(face):
+            rs = g21_rs(r, node)
+            px, pz, qx, qz = rs['ppos'][0], rs['ppos'][2], rs['rpos'][0], rs['rpos'][2]
+            err = (math.atan2(qx - px, qz - pz) - r.rows[-1]['yaw'] + math.pi) % (2 * math.pi) - math.pi
+            if abs(err) <= 0.25:
+                break
+            r.stick_toward(qx, qz, 0.5)
+            _b, lx, ly = r.pad_state
+            tick(0, lx, ly)
+        for _ in range(25):
+            tick(R2)
+        for _ in range(1500):
+            rs = g21_rs(r, node)
+            if rs['php'] <= 0 or r.rows[-1]['m1F0'] != 0x32 or rs['st'] == 2 or rs['hp'] <= 0:
+                break
+            ye, pe, _d = g15_aim_err(r, node, tgt(pre))
+            if rs['f'] % 24 == 0:
+                phases[-1].append((st['t'], rs['mv'], rs['d'], rs['c52'], round(ye, 2), round(pe, 2)))
+            if rs['st'] == 1 and rs['c52'] == 0 and rs['d'] <= fire_d and abs(ye) < tol and abs(pe) < 2 * tol:
+                d = decision('s')
+                if d == 'S':
+                    aim(pre)
+                    continue
+                a_, e_ = d.split('/')
+                h0 = rhp()
+                shoot(int(a_), int(e_))
+                shot = (st['t'], h0 - rhp(), rs['d'], round(mon.read().hp))
+                shots.append(shot)
+                phases[-1].append(('shot',) + shot)
+                return shot
+            aim(pre)
+        phases[-1].append(('noshot', st['t'], round(mon.read().hp)))
+        return None
+
+    def reposition():
+        """After a knockdown shell, on the disc: run to the point `anti` from the centre on the far side from him
+        (round him at 40 when he stands in the way), then stand until he is up with ctl+0x52 <= r2_lead."""
+        for _ in range(60):
+            if free():
+                break
+            tick(0)
+        rs = g21_rs(r, node)
+        qx, qz = rs['rpos'][0], rs['rpos'][2]
+        px, pz = rs['ppos'][0], rs['ppos'][2]
+        ux, uz = 340.0 - qx, 270.0 - qz
+        n = math.hypot(ux, uz)
+        if n < 15:
+            ux, uz, n = px - 340.0, pz - 270.0, math.hypot(px - 340.0, pz - 270.0) or 1.0
+        ux, uz = ux / n, uz / n
+        tx, tz = 340.0 + anti * ux, 270.0 + anti * uz
+        vx, vz = tx - px, tz - pz
+        L2 = vx * vx + vz * vz or 1.0
+        k = max(0.0, min(1.0, ((qx - px) * vx + (qz - pz) * vz) / L2))
+        if math.hypot(px + k * vx - qx, pz + k * vz - qz) < 40:
+            sx, sz = -uz, ux
+            if (px - qx) * sx + (pz - qz) * sz < 0:
+                sx, sz = -sx, -sz
+            walk(340.0 + anti * sx, 270.0 + anti * sz, limit=150)
+        walk(tx, tz, limit=150)
+        phases[-1].append(('repo', st['t'], [round(tx), round(tz)], g21_rs(r, node)['d']))
+        seen = False
+        for _ in range(600):
+            rs = g21_rs(r, node)
+            seen = seen or rs['st'] == 2 or rs['c52'] > 0
+            if rs['hp'] <= 0 or rs['php'] <= 0 or (seen and rs['st'] == 1 and rs['c52'] <= r2_lead):
+                break
+            if rs['d'] < kite and free():
+                # keep away round the circle `anti` (he chases at 0.8, the player runs about 1.5)
+                px, pz, qx, qz = rs['ppos'][0], rs['ppos'][2], rs['rpos'][0], rs['rpos'][2]
+                ap, aq = math.atan2(px - 340.0, pz - 270.0), math.atan2(qx - 340.0, qz - 270.0)
+                sgn = 1.0 if math.sin(ap - aq) >= 0 else -1.0
+                a2 = ap + sgn * 0.6
+                go(340.0 + anti * math.sin(a2), 270.0 + anti * math.cos(a2))
+                continue
+            tick(0)
+
+    def free():
+
+        return r.rows[-1]['m1F0'] in (0, 1, 2, 3, 4, 5, 6, 7)
+
+    def decision(kind):
+        d = (decide_dodge() if kind == 'm' else decide_shell()) if search else take(kind)
+        decisions.append(d)
+        st['k'] += 1
+        return d
+
+    with r.calm():
+        st['w'] = 1
+        line_walk(1)
+        while st['t'] < ticks:
+            rs = g21_rs(r, node)
+            if rs['php'] <= 0 or rs['hp'] <= 0 or rs['ppos'][1] < 200:
+                break
+            nm = len(g21_missiles(r))
+            if not free():
+                tick(0)
+                st['nm'] = nm
+                continue
+            if rs['php'] <= heal_at and nm == 0 and r.s.read(0x810C80, 8)[2]:
+                try:
+                    hv = segments.use_healing(r, 0x1E, clips=segments.A17_CLIPS)
+                except Exception as exc:  # noqa: BLE001
+                    hv = 'failed: ' + str(exc)[:120]
+                heals.append((st['t'], hv))
+                g15_refresh(r)
+                st['php'] = mon.read().hp
+                continue
+            prev, st['mv'] = st['mv'], rs['mv']
+            if dodge and (nm > st['nm'] or (dodge > 1 and rs['mv'] in (3, 4) and prev not in (3, 4) and on_ramp())):
+                st['w'] = int(decision('m')[1:])     # a launch, or a missile attack starting while on the ramp
+            st['nm'] = nm
+            if rs['st'] == 1 and rs['mv'] == 0 and prev in (2, 3, 4) and rs['c52'] == 0:
+                phases.append(['in', st['t'], prev, rs['hp'], round(rs['php']), st['w']])
+                if on_ramp():
+                    line_walk(0)
+                rs = g21_rs(r, node)
+                phases[-1].append(('edge', st['t'], f"{rs['st']}/{rs['mv']}", rs['d']))
+                if stand > 0:
+                    px, pz, qx, qz = rs['ppos'][0], rs['ppos'][2], rs['rpos'][0], rs['rpos'][2]
+                    n = math.hypot(px - qx, pz - qz) or 1.0
+                    if n > stand:
+                        walk(qx + (px - qx) * stand / n, qz + (pz - qz) * stand / n, limit=120)
+                fired = engage()
+                while fired and disc and rhp() > 0 and mon.read().hp > 0:
+                    reposition()
+                    fired = engage()
+                for _ in range(200):
+                    if free():
+                        break
+                    tick(0)
+                if rhp() > 0 and mon.read().hp > 0:
+                    st['w'] = 1
+                    walk(*G48_LINE[0])
+                    line_walk(1)
+                st['nm'] = len(g21_missiles(r))
+                phases[-1].append(('out', st['t']))
+                continue
+            pos_go(st['w'])
+        r.set_pad(0)
+    out.update(t=st['t'], end=g21_rs(r, node))
+    return out
+
+
+def g48_scout(r, res, args) -> None:
+    """GUIDED-24: g48_fight from g46's end; arg 'search[:key=val,...]' or 'P:d,d,...[:key=val,...]' (a plan).
+    The log goes to fight.json in the scout folder; res keeps the summary."""
+    import json
+    from pathlib import Path
+    rc.use_sixteenth_sampler(r)
+    a = args.arg or 'search'
+    kw = {}
+    head, _s, rest = a.partition(':')
+    if head == 'P':
+        plan, _s, rest = rest.partition(':')
+        kw['plan'] = plan.split(',') if plan else []
+    else:
+        kw['search'] = True
+    for kv in [v for v in rest.split(',') if '=' in v]:
+        k, v = kv.split('=')
+        kw[k] = tuple(int(x) for x in v.split('.')) if k == 'waits' else \
+            (int(v) if k in ('pre', 'ticks', 'x5', 'dodge', 'disc', 'r2_lead', 'face') else float(v))
+    o: dict = {}
+    try:
+        g48_fight(r, out=o, **kw)
+    finally:
+        out = Path(__file__).resolve().parents[2] / 'build/guided_scout' / args.name
+        (out / 'fight.json').write_text(json.dumps(o, indent=0, default=str) + '\n')
+        res['summary'] = dict(t=o.get('t'), decisions=o.get('decisions'), shots=o.get('shots'),
+                              heals=o.get('heals'), nhits=len(o.get('hits', [])),
+                              hits=o.get('hits', [])[-8:], end=o.get('end'))
+
+
+def g48_after(r, res, args) -> None:
+    """GUIDED-24: from a state just after Roger's death (g48_fight's end): wait for control (40 ticks held), the
+    pickups and the pool, then take arg 'x,z,yaw;...' in turn (segments.take_item; the stand point and the
+    facing), the vitals and the live grid (grid.bin) at the end."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    f0 = r.rows[-1]['f']
+    with r.calm():
+        r.set_pad(0)
+        r.until(lambda row: len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:]), 3000)
+    res['control'] = dict(ticks=r.rows[-1]['f'] - f0, at=where(r), f805=r.s.read(0x810804, 4)[1])
+    g17_items(r, res, args)
+    res['items'] = [i for i in res['items'] if i['st'][0]]
+    res['other'] = [o for o in res['other'] if o['hp'] > 0][:12]
+    got = res.setdefault('took', [])
+    for spec in [v for v in (args.arg or '').split(';') if v]:
+        x, z, yaw = (float(v) for v in spec.split(','))
+        try:
+            ok = segments.take_item(r, x, z, yaw, spec)
+        except Exception as exc:  # noqa: BLE001
+            ok = 'err ' + str(exc)[:160]
+        got.append((spec, ok, where(r), r.s.read(0x810C60, 0x60).hex()))
+    res['vit'] = _g19_vit(r, 'end')
+    g18_grid(r, res, args)

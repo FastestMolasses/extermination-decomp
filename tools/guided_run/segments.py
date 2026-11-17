@@ -4983,6 +4983,46 @@ def done_item(item: int, what: str):
     return done
 
 
+# ---- S30 (2): Roger (GUIDED-24, FULL_RUN_PLAN 33) ----
+# scouts.g48_fight: OUT on the ramp until his first rest after a ranged attack, then every shell from the disc:
+# after each knockdown run to the far side of the centre (78 out), turn to him, R2, pre-aim hull record 1, fire as
+# he charges in (within 55, ctl+0x52 = 0). The decisions were searched by fork checkpoints (scout g24_f13) and
+# replay straight (scout g24_p1: the same ticks): one missile dodge, six shells (five x5 175 and the last 125).
+G48_PLAN = ['m1', '1/12', '1/8', '1/16', '1/12', '1/16', '1/12']
+G48_KNIFE = (340.0, 276.0, math.pi)        # the stand point north of the knife (340, 269), facing it
+G48_TAG14 = (400.0, 284.0, math.pi / 2)    # west of dog tag 14 (407, 284), facing it
+
+
+def g48_fight(r):
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    o = sc.g48_fight(r, plan=G48_PLAN, tol=0.12)
+    if o['end']['hp'] > 0:
+        raise RuntimeError(f"Roger lives: {o['end']['hp']} HP, shots {o['shots']}")
+
+
+def g48_knife(r):
+    """His death script (the player held in action 0x41), then Roger's knife (C64 0x2C) and dog tag 14 (0x3A)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        r.set_pad(0)
+        r.until(lambda row: row['m1F0'] == 0x41, 1500)
+        r.until(lambda row: len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:]), 3000)
+    take_item(r, *G48_KNIFE, "Roger's knife", require=True)
+    take_item(r, *G48_TAG14, 'dog tag 14', require=True)
+
+
+EXTRA_BEATS.update({'_g48_fight': lambda r: g48_fight(r), '_g48_knife': lambda r: g48_knife(r)})
+
+
+def s30b_done(seg, r, s):
+    """Roger dead (his actor's HP 0), the knife and dog tag 14 held, in control on the roof."""
+    row = r.rows[-1]
+    ok = row['area4'] == '11000011' and rc.in_control(row) and c64(r, 0x2C) != 0 and c64(r, 0x3A) != 0
+    return ok, ("Roger dead; the knife and dog tag 14 held" if ok else
+                f'not done (knife {c64(r, 0x2C)}, tag 14 {c64(r, 0x3A)}): ' + rc.summary(row))
+
+
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
         row = r.rows[-1]
@@ -5182,6 +5222,8 @@ OBJECTIVES = {
     '_g47_cabin': 'Wait in the cabin until the beasts move off',
     '_g46_skip': 'Skip the reactor-roof intro', '_g46_ring': 'Round the ring and up the north arc, down the ramp toward Roger',
     '_g46_heal': 'Heal on the ramp before the fight',
+    '_g48_fight': 'Fight Roger: a shotgun blast into his core each time he charges',
+    '_g48_knife': "Take Roger's knife and dog tag 14",
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -5437,6 +5479,11 @@ SEGMENTS = {
                                 'scouts.g22_beats (GUIDED-23: the skip timing, the walk, the heal); FULL_RUN_PLAN 32',
                                 beats(('_g46_skip', '_g46_ring', '_g46_heal'), guard={'rock'}),
                                 area_done('11', 'AREA17, the ramp'), floor=(30.0, 100.0)),
+    's30b_area17_roger': Segment('s30b_area17_roger', "S30 (2) AREA17 from the ramp: Roger killed (one missile dodge, "
+                                 "six shells from the disc, G48_PLAN), his death script, the knife C64 0x2C, dog tag 14",
+                                 'scouts.g48_fight (searched g24_f13, straight g24_p1); 00133E30 / 001368D0 (C: the '
+                                 'fight, the hit intake); scouts.g48_after (the knife, tag 14); FULL_RUN_PLAN 33',
+                                 beats(('_g48_fight', '_g48_knife'), guard={'rock'}), s30b_done, floor=(5.0, 100.0)),
     's28c_area14_area18': Segment('s28c_area14_area18', "S28 (3) AREA14 outside the plane (the fork-back from g42): "
                                   'G45_WAIT idle, the hull line, the cabin climb, the cargo ramp: AREA18 entry 0',
                                   'scouts.g22_search (13 waits from g42: 200..300 one beast hit of 25); 00190F20 (C); '
@@ -5473,4 +5520,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g39_area14_face', 's27c_area14_face'), ('g40_area14_booster', 's28z_area14_booster'),
         ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14'),
         ('g43_area14_area18', 's28c_area14_area18'), ('g44_area18_area14', 's28d_area18_area14'),
-        ('g45_area14_area17', 's29b_area14_area17'), ('g46_area17_ramp', 's30a_area17_ramp')]
+        ('g45_area14_area17', 's29b_area14_area17'), ('g46_area17_ramp', 's30a_area17_ramp'),
+        ('g47_area17_roger', 's30b_area17_roger')]

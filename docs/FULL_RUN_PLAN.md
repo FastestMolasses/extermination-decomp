@@ -2622,3 +2622,55 @@ Three more x5 shells (525) finish him: about 2,000..3,000 more ticks.
 3. Bake: a `_g48_fight` beat (timeline.FIGHTS has 'Roger fight' / 'Roger defeated') running `g21_cycle` in plan
    mode with the searched decisions; segment `s30b_area17_roger` (floor about 5: the fight ends when he dies), then
    section 31 step 4's knife, tags 14 / 15, [34], the cable, [38] (verify the knife and the tags before [38]).
+
+## 33. Recording lane GUIDED-24 (2026-11-17): Roger killed, the knife and dog tag 14 (g47)
+
+Marks as section 3 (**C** code, **M** measured). Emulator: the fork's DebugServer 0.4.0 (canonical blocks), so a
+checkpoint search transfers to a straight run: the whole fight was searched once and replayed straight with the
+same ticks (scouts `g24_f13` searched, `g24_p1` the plan), then the dry take and the take matched it.
+
+**Kept: `g47_area17_roger`** (`s30b_area17_roger`: `_g48_fight`, `_g48_knife`; hidden, try 1): Roger 1,000 -> 0
+with **six shells (five x5 for 175, the last 125)** in 2,522 ticks, one missile hit (-10) on the ramp, recovery A
+used at the start (35 -> 65); then his death script, **Roger's knife** (C64 0x2C, at (340, 221.5, 269)) and **dog
+tag 14** (C64 0x3A, (407, 220.1, 284)). End: **55 / 46, shells 14, napalm 4, rifle 120, no recovery item**,
+Gary's bomb, tags 10 (1..6, 9, 12, 13, 14).
+
+**The fight that works (`scouts.g48_fight`, plan G48_PLAN = m1, 1/12, 1/8, 1/16, 1/12, 1/16, 1/12).**
+1. OUT once, on the ramp (far), until his first rest after a ranged attack; each missile launch is a searched
+   decision `mK` (which ramp / disc point to stand on, judged over the missile's flight).
+2. IN: down to the disc's edge (361, 357), R2 25 ticks, pre-aim hull record 1; the shell when he charges in
+   (within 55, ctl+0x52 = 0, aim error under 0.12 / 0.24); the decision `1/e` = record 1 after e more aimed ticks
+   (e 0..16), searched for x5 with no health lost (held a tick while no x5 and he is beyond 42).
+3. **The disc cycle (the key):** after each knockdown do not go far again. Run to the point 78 from the centre on
+   the far side from him (round him when he stands in the line), turn to him by the stick (R2 alone turns about
+   0.02 a tick), stand until he is up with ctl+0x52 <= 40, R2 and pre-aim: he charges (near: melee only, no
+   missiles), and the next shell lands as he crosses 55. Each cycle about 350 ticks, no damage.
+
+**What failed on the way (M; for the captions).**
+- Waiting on the north arc's top (y 258, 36 wide, no edge deaths): the walk down to the disc took about 150 ticks
+  and he had started the next volley by then; missiles still hit there (-10).
+- Dodging along the ramp: the ramp points straight at the centre, so a missile flying at the player passes
+  through every point of it: every ramp position took the hit. Side points on the disc beside the ramp's foot
+  dodge them, but only when reached before the launch (about 45 ticks of flight).
+- Walking straight from the ramp's upper points to the edge left the 8-wide ramp (the moat: death); walks now
+  follow the ramp's middle line point by point, with a half stick within 8 of a point (a full stick overshot
+  and turned).
+- Pre-dodging when a missile attack starts (+5 = 3 / 4) moved the player before the launch, so the missiles then
+  targeted the new spot: worse.
+- After a reposition the shot never came: the player faced away and R2 turned too slowly (yaw error 1.3..2.9 when
+  he arrived within 55; bites / charges landed 25 / 30). Turning by the stick first fixed it (all six shells).
+
+**Post-kill map (M, `scouts.g48_after` and the live grid, unchanged by his death).** Control returns at once,
+then his death script holds the player (action 0x41) a few hundred ticks. Pickups left: tag 15 (495, 228.2,
+215.6), recovery A g[5] (572.2, 240.4, 258), recovery B's box (432.9, 260, 99.3), a fam-2 record type 0x2E at
+(543.1, 246.6, 262). The disc reaches the east ring only by two 3-wide beams (y ~214) across the moat (north one
+from (432, 306) to (490, 324), south one from (432, 234) to (490, 218)): too narrow. **The way east is the outer
+ring walkway (y 220, 8..12 wide):** up the ramp to the north arc, east along it, drop to the ring at its east end
+(about (446, 444)), then south-east along the ring ((470, 420), (494, 396), (508, 378), (518, 360), (515, 335)) onto
+the east ring (x 496..536, z 240..340): the harness drop (511.5, 316.5), the Major [34] (534, 220, 293), tag 15 to
+the south (the y 226..228 floor at z 205..230), recovery A g[5] on the y-240 platform east of x 574.
+
+**Next (S30 (3)):** from g47's end (399.5, 285): the ring walk above (scout it with `l19`-free walking; the drop
+from the arc is 38), tag 15, recovery A g[5], then [34] (Use; C64 0x28 taken, 0x2B given, the harness dropped),
+the harness, the cable ride (0016BC40: a floor of attribute 0x20 under a cable of attribute 0x3C: find it in the
+grid), [38] -> AREA11 entry 3. Before [38] verify C64 0x2C, 0x3A and 0x3B are held (point of no return).

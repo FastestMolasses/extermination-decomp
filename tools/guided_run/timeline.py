@@ -115,6 +115,7 @@ FIGHTS = {
 }
 # Named movies and scenes: (take, n-th movie or scene of that take) -> label.
 MOVIES = {('g01_title_newgame', 0): 'Opening movie'}
+SCENES = {('g47_area17_roger', 0): "Roger's death"}     # (take, n-th scene of that take) -> label
 SCENE_MIN_S = 12.0           # a scripted stretch (selector set) at least this long is a scene event
                              # (a door's own stretch runs about 8.7 s)
 LOCATION_HOLD = 30           # ticks a new area / sub must hold to count (loads flicker)
@@ -321,7 +322,7 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
             events.append(dict(tick=t, vsync=a, kind='movie', label=label, source='take',
                                seconds=round((b - a + 1) / TICK_HZ, 1)))
     # scripted scenes: the selector set (not a load) for SCENE_MIN_S or longer
-    k = 0
+    k, ns = 0, 0
     while k < n:
         if tk['s8d'][k] and not tk['load'][k]:
             j = k
@@ -330,7 +331,8 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
             secs = (tk['vsync'][j - 1] - tk['vsync'][k]) / TICK_HZ
             if secs >= SCENE_MIN_S:
                 beat = next((b for b in beats if b['start_tick'] <= k < b['end_tick']), None)
-                label = 'Scene' + (f': {beat["objective"]}' if beat else '')
+                label = SCENES.get((take.name, ns)) or 'Scene' + (f': {beat["objective"]}' if beat else '')
+                ns += 1
                 events.append(_ev(k, tk, 'scene', label, 'take', seconds=round(secs, 1),
                                   beat=beat['beat'] if beat else None))
             k = j
