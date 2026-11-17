@@ -4835,3 +4835,17 @@ def g20_paths(r, res, args) -> None:
         except Exception as exc:  # noqa: BLE001
             rec['err'] = str(exc)[:200]
         out.append(rec)
+
+
+def g20_a17(r, res, args) -> None:
+    """GUIDED-20: from g43's end (the ride up from AREA14, AREA17 requested): idle arg ticks (default 3000) with the
+    position, area4, spad, action and ui every 50 ticks, then g18_grid (the live grid, every pickup / creature)."""
+    rc.use_sixteenth_sampler(r)
+    r.set_pad(0)
+    log = res.setdefault('log', [])
+    for i in range(int(args.arg or 3000)):
+        row = r.step(1)
+        if i % 50 == 0:
+            log.append((i, [round(v, 1) for v in row['pos']], row['area4'], row['spad'], hex(row['m1F0']), row['ui']))
+    res['arrival'] = where(r)
+    g18_grid(r, res, args)

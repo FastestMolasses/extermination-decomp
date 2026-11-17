@@ -2226,6 +2226,20 @@ then (235, 1195) and (224, 1187) reaches the point (the west loop round [6] work
 whole stretch. `g44_out` starts from where [4]'s script leaves the player (outside the cabin; the cabin exit points
 are kept for a start inside it).
 
+**Where g43 ends, and AREA17 read for S30 (`scouts.g20_a17`, idle from g43's end, no input).** g43 ends while the
+player stands on [6] at (223.9, 888.9, 1185.5): AREA17 is requested (area4 '1100000e', control shown), but the
+load comes 50..350 ticks into the next take (area4 '11000011', the pool still AREA14's until then; the take's
+done test read the request byte). Then [30]'s intro script 0x826A20 (action 0x41, 3B8D = 2) runs about 3,650
+ticks and leaves the player at (156.5, 220, 300), the position [30]'s skip path also sets (section 2 S30's
+0x823BA0 note: a skip via 001BA1F0 bit 1 jumps there at once). With no input Roger then hits about every 300..400
+ticks (action 0x3E; the player knocked back toward (150, 304..311)) and the player died about 2,700 ticks after
+control returned (health 0 at 70 / 46 start). The S30 lane starts from g43: wait for the load (the pool's
+behaviours change), let the intro play (or test the skip: it is play, the guide's START), then read 00133E30's
+attack states (00134300..00135D00; the arena centre (340, 270), the near / far flag at 94) and its hit intake
+001368D0 (x5 when bit 0x8000; a 25-damage sum knocks it down) before scouting. Ammunition at g43: shells 14,
+napalm 4, grenades 0, missiles 0; recovery A 2. AREA17's own recovery A g[5] and recovery B g[0] and dog tags
+14 (407, 220.1, 284) and 15 (495, 228.2, 215.6) are not yet surveyed (the grid copy needs the loaded area).
+
 **Tool changes.** segments.py: `g42_dash` (a second Use), `g42_back` (`G42_BACK_BURST` off, the step north to z 213),
 `g42_drop` (`G42_DROP_PATH`, `G42_TRENCH`), `G42_RETURN` = 'drop', `G42_WAIT` = 240, `g42_exit` (no walks on the
 crates; waits for [4]'s script), OBJECTIVES for `_g42_drop` and the new `_g42_deck` line. scouts.py: `g20_deck`,
