@@ -2879,6 +2879,15 @@ then S20's climbs and walks.
 Items after both: the vaccine taken and spent at the bed, recovery A 1 (not used), the knife, the disk 0x2B, the
 harness 0x18; shells 14, napalm 4, rifle 30 + 120; tags 11 (1..6, 9, 12..15).
 
+**GUIDED-30 results (2026-11-17): both kept, exact.** Each: dry run, then the take (try 1 kept), then verify
+(`exact: true`, `blocks: canonical`, shift -1).
+- `g51_area02_area04` (`s31c_area02_area04`): 6,113 ticks; replay exact at vsync 6113. End: AREA04 entry 0 (area 040100)
+  in control, 85 / 0, charge 48, tags 11, shells 14, napalm 4. One hit taken (-15, the gunner at the car). No scene of
+  12 s or more, so no `SCENES` label.
+- `g52_area04_area03` (`s31d_area04_area03`): 2,897 ticks; replay exact at vsync 2897. End: AREA03 sub 1 entry 0 (area
+  030100) in control, 85 / 0, charge 48, tags 11. No hit. No scene of 12 s or more, so no label. The chain holds g01..g26
+  and g28..g52.
+
 **Tool changes.** segments.py: `A02_VACCINE` (93.8, -270.1), `g51_bed` (rewritten: `walk_c` / `face_c` / `take_here`,
 door [9] back by its own press, the bed's half-stick push), `g52_duct`, `g52_wreck`, `g52_door25`,
 `A02_TUNNEL_NORTH`, `A02_TO_DOOR25`, `g53_hall`, `A04_ENTRY0_TO_LIFT`, `heal_a(..., clips)` (accepts the hurt idle
