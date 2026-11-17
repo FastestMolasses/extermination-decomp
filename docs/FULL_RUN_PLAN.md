@@ -336,7 +336,8 @@ door from entry 3's room leads to the supply room (not AREA02 entry 0).
 **S32 To AREA06 and down into maximum security.** AREA15 -> AREA19 sub 1 -> ... -> AREA04 sub 1
 (the east balcony) -> door [43] -> AREA22 -> [8] -> AREA01 entry 6 (upper floor) -> [15] ->
 AREA06 -> now trigger the beam's collapse (a06_04, played) and fall into the pit -> door [3]
-(sub 0) / [1] (sub 1) with bit 2 -> AREA16 entry 0. Partly played (a06_04, a06_05 locked).
+(sub 0) / [1] (sub 1) with bit 2 -> AREA16 entry 0. Partly played (a06_04, a06_05 locked). **Measured (GUIDED-35, section 39):** after the disk AREA06 loads as **sub 1**: no beam [11], the pit's
+north end is a closed trap (rubble, the timed arcs) and the slider [1] is reached only from the west floor (open).
 
 **S33 AREA16, maximum security.** The guide: the water barrier (slash the pipe, freeze it with
 the wall's cooling unit), the 24-slot battery door, the third launcher part, the tanks opened.
@@ -3126,3 +3127,57 @@ AREA06's script 0x8276C0 after AREA16's event), AREA20: tag 8 before [32].
 - `g57_area19_area04`: 6,552 ticks; exact at vsync 6,552; AREA04 sub 1 entry 2 at (332.0, 54.9, 365.5); 50 / 20, charge 48; one hit (55 to 50); tags 13; shells 7, napalm 4. No scene of 12 s or more, no label.
 - `g58_area04_area01`: 6,178 ticks; exact at vsync 6,178; AREA01 sub 1 entry 6 at (119.0, 60.0, -349.11); 50 / 44 (the second figure rose from 20), charge 48; no hit (50 held); tags 13; shells 7, napalm 4. No scene, no label.
 Chain: 57 takes; chapters 148 over 2:30:44. Next: S34 (the AREA01 sub-1 progression exit stopped at once in the probe above), dog tag 11, AREA06 -> AREA16.
+
+
+## 39. Lane GUIDED-35 (2026-11-17): S34 (1) registered (s34a): AREA01 sub 1 -> AREA06 sub 1; AREA06 sub 1 is a blocker (B5); no take kept
+
+Marks as section 3 (**C** code, **M** measured).
+
+**AREA01 sub 1 (M).** S34's probe stopped because `a01u_02` walks straight from the gap jump's landing to (0, -670): on
+this load that line hits the catwalk's east wall at (124.2, -634.1). `_g61_door15` walks a01u_01's catwalk line first
+(south to z -650, west along the arm), then a01u_02's points and its Use at (-103.5, -674.5) facing -x: door [15]
+(001BC350, at (-109.8, 60, -674.5) live) gives **AREA06 sub 1** entry 0 (-130.1, 60, -670.9). No event on the catwalk
+(0x82B590 played at g07); no hit.
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s34a_area01_area06` (`g59_area01_area06`) | `a01u_00_gap_jump`, `_g61_door15` | 1,754 ticks; no hit | AREA06 sub 1 entry 0 (-130.1, 60, -670.9), 50 / 44, charge 48 |
+
+After it: tags 13, recovery A 1, the knife, harness 0x18, battery 24; shells 7, napalm 4, rifle full. A gunner
+(0x147390, **250** HP here) stands 42 away at the arrival.
+
+**AREA06 sub 1 is not sub 0 (M: the live pool and its grid, scouts.g18_grid / g13_near).**
+- No beam: no 0x824560 node is placed, so a06_04's collapse cannot run. The pit (floor y 19, x -256..-224) has
+  slopes up to the y-60 floors; tall walls (x -180 east, x -300 west, y 60..90+) close both floors from the pit
+  except at the two pads: the north-east pad (x -200..-180, z -572..-596, y 63) and the west pad (x -300..-284, z
+  -574..-594, y 63).
+- The pit's live pool: rubble props 0x1C4960 (x -218..-224 and x -258..-272, z -590..-614, y 17..32) and a large
+  0x1C48C0 prop at (-236.5, 17.5, -606) close it at z about -592; a second gunner (250 HP) at about (-231, 19, -670)
+  south of them; a leaper (0x13D2D0, 100 HP) by the arrival and one at (-141.5, -765.5) that follows into the pit;
+  strikers on the slopes and the y-100 bar; the slider [1] (001BB860 model 0x3E) at (-240, 20, -800.5).
+- 0x823580 (record [28] in sub 1, AREA06_OVERLAY) spawns arcs (class 0x8000003B) from (-255, 20, -635) to random points
+  in x -255..-225, z -765..-595 for 90 frames of every 330 (C): the pit floor is a timed hazard.
+- **Off the north-east pad into the pit (tried, M):** `G61` walk (-165, -662), (-174, -640), (-176, -605), (-185,
+  -588), (-195, -585), then west down the slope to (-235, 18.6, -589): -15 on landing (no actor near: an arc), and
+  then it is a trap: south blocked at z -592 / -587.6 (x -230 / -240.5), west blocked at x -252, a stun (action 1)
+  and a bite cost the recovery A in one scout. A running jump south from there did not start (the stun). The slopes
+  push the player back down (action 6). Never take this drop in a take.
+- **The way to the slider [1] (lead, from the grid):** the west floor's platform (x -312..-300, z -750..-762, y 63)
+  has the only opening in the west wall: a ramp east down the slope to the pit floor at z about -760, 30 north of the
+  slider, about 90 south of the pit gunner; a 0x1C1A80 wall station stands at its top (-317.3, 60, -761.5). The east
+  side's matching ramp (x -229..-184, z -751..-769) ends at the x -180 wall. So the west floor must be reached first:
+  open. Leads: the overhead bar (sub 0: attribute 0x34, y 95.5, x -350..-201.3, hung from the west's raised block;
+  here the y-100 cells x -302..-212, z -626..-644 with a vaccine at (-238.5, 100.8, -630.3) and a striker on it), the
+  room door [5] (001BC350 at (-348.8, 60, -654.5)), and whatever set D_00810730[6] = 1 (not read: the disk script or
+  an AREA06 script; its writers 001AD360, 001AD740, 001AF220, 001FEFE0, 001FF030).
+- Pickups (sub 1): recovery A (-128, 60.4, -644.2) in the crate 0x1551B0 beside the arrival; magazines (-127.6,
+  60.2, -582.2) by the leaper; vaccines (0x219550) at (-201.9, 50, -731.4) on the east slope and on the bar.
+
+**Tool changes.** segments.py `_g61_door15`, `S34A`, `s34a_area01_area06`, PLAN row g59, OBJECTIVES; scouts.py
+`g61_run` (g33_run plus the doors and sliders near the end), `g61_moves`, `g61_climb`, `g61_jump`. No SCENES label
+(no scene of 12 s or more in s34a).
+
+**Next.** Record g59 (dry run first, `--tries 1`). Then **B5**: read how the west floor of AREA06 sub 1 is reached
+(the sub-1 placement table, the bar from the east, D_00810730[6]'s writer) before scouting; cap ~8 scouts. Then
+AREA16, the tag-11 loop and tag 8 as section 38 "Next".
+

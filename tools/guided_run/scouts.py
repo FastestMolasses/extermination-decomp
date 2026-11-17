@@ -6636,3 +6636,89 @@ def g33_run(r, res, args) -> None:
     p = res['end']['pos']
     res['items'] = sub['items']
     res['near'] = [o for o in sub['other'] if o['hp'] > 1 and math.dist((o['pos'][0], o['pos'][2]), (p[0], p[2])) < 400]
+
+
+def g61_run(r, res, args) -> None:
+    """GUIDED-35: g33_run (beats 'a,b,..[|guards]', then the live pickups and creatures within 400), plus the doors
+    and sliders (001BC350 / 001BB860) within 400 of the end and the area bytes."""
+    import segments
+    g33_run(r, res, args)
+    p = r.rows[-1]['pos']
+    res['doors'] = [(hex(n), hex(b), [round(v, 1) for v in q]) for b in (0x1BC350, 0x1BB860)
+                    for n, q in segments.live_nodes(r, b) if math.dist((q[0], q[2]), (p[0], p[2])) < 400]
+    res['area4'] = r.rows[-1].get('area4')
+
+
+def g61_moves(r, res, args) -> None:
+    """GUIDED-35: idle N ticks (arg 'N;x,z;x,z...'), then for each point hold the stick toward it 40 ticks (calm);
+    log the position and the action every 5 ticks."""
+    a = (args.arg or '30').split(';')
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    with r.calm():
+        for k in range(int(a[0])):
+            r.step(1)
+            if k % 10 == 0:
+                log.append(('idle', where(r)))
+        for p in a[1:]:
+            x, z = (float(v) for v in p.split(','))
+            for k in range(40):
+                r.stick_toward(x, z)
+                r.step(1)
+                if k % 5 == 0:
+                    log.append(((x, z), where(r)))
+            r.set_pad(0)
+    res['end'] = where(r)
+
+
+def g61_climb(r, res, args) -> None:
+    """GUIDED-35: arg 'x0,z0;x,z,yaw[;x,z...]': walk to (x0, z0), climb_at(x, z, yaw), then walk on through the rest."""
+    a = args.arg.split(';')
+    x0, z0 = (float(v) for v in a[0].split(','))
+    x, z, yaw = (float(v) for v in a[1].split(','))
+    rc.use_sixteenth_sampler(r)
+    res['nodes'] = g13_nodes_at(r, x, z, 25.0)
+    with r.calm():
+        res['go'] = rc.a04_go(r, [(x0, z0)], tol=1.0, limit=300)
+        res['at'] = where(r)
+        res['climb'] = climb_at(r, x, z, yaw, push=30, presses=3)
+        res['after'] = where(r)
+    with r.guarded(allow={'rock', 'heal'}):
+        res['legs'] = []
+        for p in a[2:]:
+            q = tuple(float(v) for v in p.split(','))
+            how = rc.a04_go(r, [q], tol=1.5, limit=300)
+            res['legs'].append((q, how, where(r)['pos']))
+            if how != 'ok':
+                break
+    res['end'] = where(r)
+
+
+def g61_jump(r, res, args) -> None:
+    """GUIDED-35: arg 'x,z0,z_edge[;x,z...]': walk to (x, z0), face -z, running jump (a01u_running_jump) pressing Cross
+    at z <= z_edge, log every 3 ticks; then walk on through the rest (guarded)."""
+    a = args.arg.split(';')
+    x, z0, ze = (float(v) for v in a[0].split(','))
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    with r.calm():
+        res['go'] = rc.a04_go(r, [(x, z0)], tol=0.8, limit=300)
+        rc.a13_face(r, math.pi, tol=0.08)
+        n0 = len(r.rows)
+        try:
+            rc.a01u_running_jump(r, x, ze, z0 - 120)
+        except Exception as exc:  # noqa: BLE001
+            res['jump_err'] = str(exc)[:200]
+        for row in r.rows[n0::3]:
+            log.append(([round(v, 1) for v in row['pos']], row['m1F0']))
+        rc.a13_settle(r, 5)
+        res['after'] = where(r)
+    with r.guarded(allow={'rock', 'heal'}):
+        res['legs'] = []
+        for p in a[1:]:
+            q = tuple(float(v) for v in p.split(','))
+            how = rc.a04_go(r, [q], tol=1.5, limit=300)
+            res['legs'].append((q, how, where(r)['pos']))
+            if how != 'ok':
+                break
+    res['end'] = where(r)

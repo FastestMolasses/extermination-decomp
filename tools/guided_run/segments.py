@@ -5892,6 +5892,34 @@ S33C = ('_g25_jump_north', '_g25_strip', '_g25_machine', '_g25_east', '_g60_balc
         'a22_01_corridor', '_g29_door8')
 
 
+
+# -- S34 (GUIDED-35, FULL_RUN_PLAN 39): AREA01 sub 1 entry 6 -> AREA06 -> the beam's collapse -> AREA16 --------------
+
+def g61_door15(r):
+    """S07's a01u_02 for AREA01 sub 1 (door [15], 001BC350 model 0x03, id 6|0x80: AREA06 entry 0): from the gap jump's
+    landing (about (130, -440)) south along the catwalk first (a01u_01's line; the catwalk event 0x82B590 played at
+    g07), then west along its arm to the door (a straight line to (0, -670) hits the catwalk's east wall)."""
+    rc.use_a01u_sampler(r)
+    rc.next_long_frames(r)
+    how = rc.a04_go(r, rc.A01U_CATWALK + rc.A01U_TO_DOOR19, until=lambda row: row['spad'][2:4] != '00')
+    if how == 'until':                      # an event of this load (none expected): wait for control
+        rc.next_control_kept(r, 6000, 60)
+        how = rc.a04_go(r, rc.A01U_TO_DOOR19)
+    if how != 'ok':
+        raise RuntimeError('door [15] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a04_use(r, -103.5, -674.5, -math.pi / 2, rc.a04_program)
+    r.until(lambda row: row['area4'][:2] == '06', 2500)
+    rc.next_control_kept(r, 12000, 60)
+    rc.settle(r, 30)
+    if r.rows[-1]['area4'][:2] != '06':
+        raise RuntimeError('not in AREA06: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g61_door15': lambda r: g61_door15(r)})
+# S34 (1): S07's gap jump as written, then door [15]: AREA06 entry 0, which this load gives as sub 1 (no beam over the
+# pit; FULL_RUN_PLAN 39 has the pit read and what was tried).
+S34A = ('a01u_00_gap_jump', '_g61_door15')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6126,6 +6154,7 @@ OBJECTIVES = {
     '_g59_cindy': 'Through the slider: Cindy takes the program disk',
     '_g59_door14': 'Back round the desk and out by door 14',
     '_g60_balcony': 'Along the east balcony to door 43',
+    '_g61_door15': 'Along the catwalk to the control tower door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6459,6 +6488,12 @@ SEGMENTS = {
                                   'scouts.g17_run; FULL_RUN_PLAN 38',
                                   beats(S33C, guard={'rock', 'heal'}), sub_done('0101', 'AREA01 sub 1 entry 6'),
                                   floor=(40.0, 60.0)),
+    's34a_area01_area06': Segment('s34a_area01_area06', 'S34 (1) AREA01 sub 1 entry 6: the gap jump, the catwalk south '
+                                  'and west, door [15]: AREA06 sub 1 entry 0',
+                                  "S07's a01u_00 / a01u_02 line (SEVENTH_LEVEL_ROUTE, route_capture A01U_*) re-steered for "
+                                  'sub 1 (the catwalk first); WORLD_GRAPH (AREA01 sub 1 [15]); scouts.g61_run; FULL_RUN_PLAN 39',
+                                  beats(S34A, guard={'rock', 'heal'}), sub_done('0601', 'AREA06 sub 1 entry 0'),
+                                  floor=(40.0, 60.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6508,4 +6543,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g51_area02_area04', 's31c_area02_area04'), ('g52_area04_area03', 's31d_area04_area03'),
         ('g53_area03_tag7', 's32a_area03_tag7'), ('g54_area03_tag10', 's32b_area03_tag10'),
         ('g55_area03_area19', 's32c_area03_area19'), ('g56_area15_cindy', 's33a_area15_cindy'),
-        ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01')]
+        ('g57_area19_area04', 's33b_area19_area04'), ('g58_area04_area01', 's33c_area04_area01'),
+        ('g59_area01_area06', 's34a_area01_area06')]
