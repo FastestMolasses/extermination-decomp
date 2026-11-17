@@ -329,7 +329,9 @@ grenade launcher and missiles), the ladder up to building B. Code: AREA01 sub 1 
 (bit 1, from S25) to AREA02 e0 -> sub 2 [25] (bit 3) -> AREA04 entry 0, sub 1 -> the upper level
 (as S20) -> door [44] -> AREA03 -> [15] -> AREA19 -> the tower -> AREA15: 0x824990 exists only
 with flag 0x30 = 0xFF and until flag 0x2A; at entry 1 its 0x824B40 script takes C64 0x2B and
-sets D_00810847 bit 2 (and CC3 0x1C). Unplayed: guide + code.
+sets D_00810847 bit 2 (and CC3 0x1C). Unplayed: guide + code. **Scouted (GUIDED-27, section 35):** AREA11 entry 3 to
+AREA01 sub 1 entry 4 (s31a) and on to AREA02 sub 1, the supply room (s31b), registered, not yet recorded; AREA01's east
+door from entry 3's room leads to the supply room (not AREA02 entry 0).
 
 **S32 To AREA06 and down into maximum security.** AREA15 -> AREA19 sub 1 -> ... -> AREA04 sub 1
 (the east balcony) -> door [43] -> AREA22 -> [8] -> AREA01 entry 6 (upper floor) -> [15] ->
@@ -2734,3 +2736,79 @@ cable ride. Next: S31 from AREA11 entry 3 (tags 7, 10 and 11 on the way back, ta
 ticks not counted, `scene_stop`), `a17_scene` (Cross on a held scene, one Triangle per item page), `a17_scene_to`,
 `g49_major` / `g49_booth` / `g49_items` / `g49_cable`, `S30C`, the segment and the PLAN row. scouts.py:
 `g49_flags`, `g49_east`, `g49_wait_free`, `g49_major`, `g49_press`, `g49_peek`, `g49_usetest`, `g49_dbg`.
+
+## 35. Lane GUIDED-27 (2026-11-17): S31 (1) and (2) scouted and registered (s31a, s31b); no take kept
+
+Marks as section 3 (**C** code, **M** measured). Scouts only, hidden, from g48's end and states made from it; the chain is
+unchanged (g48 last, 55 / 46). Two segments are registered with PLAN rows, OBJECTIVES and a SCENES label, each passed
+a straight scout from the previous one's end (no checkpoints). A cheaper lane records them.
+
+**AREA11 on the return (M, the live grid at g48).** Entry 3 (460, 269.65, 424) stands on the east 270 plateau's
+north part. A pipe crosses the plateau diagonally from (448, 344) to (488, 376). It is a 10-high box (attributes
+0x4 / 0x46, top 279.9) that cuts the north part off from the south part. Pickups present: recovery A (0x1E) at
+(467.3, 184.8, 227.4) on the crevice floor (not taken: no way back up was looked for), magazines at (311.6, 249.8,
+328.7) (off the line). The security gun 0x825940 at (387, 231.8, 290.3) is awake (lifecycle 4, flag 0x30 already
+0xFF at the arrival) but it never fired at this line. Roger is gone.
+
+**What works (M).**
+- The pipe: a Cross ledge climb facing -z from (477, 380) (a running Cross at the pipe also started action 8);
+  from (459, 366) facing it diagonally nothing started, and a 30-tick push did not move the player.
+- First-level line from there (route_capture beats 11..15): the east pipe end climbed from (470, 292) facing -z;
+  the crevice jump (Cross at z <= 249.5) lands at (476.5, 269.8, 183.8).
+- The east tower: route_capture's `goto(445, 178)` from the landing reaches about (445.6, 179.6), and the Cross
+  facing -x climbs onto the top (437.7, 289.75, 179.8). The climbable part is the 3-wide post (x 436.5..439.5,
+  z 175.3..178.3); the rest of the face is attribute 0x50. A walk down the face's east side stopped at
+  x 444.98 and Cross did nothing (three tries). Walking first to (476, 188) from the landing was blocked.
+- The tower jump (Cross at x <= 411.5) lands at (330, 289.75, 186). A scene of about 1,000 ticks follows
+  (not identified: flag 0x30 was already 0xFF before it). `timeline.SCENES` calls it "The west tower top"
+  (provisional: check it with `record_guided_run.py timeline g49_area11_area01`).
+- The exit fan (0x827630, the unit with +0x2E = 1, found live): its cycle is phase 4 (fast) -> 1 (a 60-tick
+  countdown) -> 2 -> 3 (30) -> 4. A walk under it in phase 4 is blown back (action 0x3E, -5 health). A walk
+  started from (329.5, 172) at phase 1 with the wait >= 55 passes z 156 in about 16 ticks. Roger's departure is
+  done, so the box requests 001B0C60(1, 1, 4): **AREA01 sub 1 entry 4 (0, 0, -542.5)**.
+- Tool pitfall: at 55 health the standing clip is 20, so `rc.settle` / `rc.face` / `rc.climb` (which wait for
+  clip 0) time out. The new `segments.face_c` / `climb_c` / `walk_c` / `run_jump` accept clip 20.
+  `rc.in_control` is false while walking (action 1), so a walk loop must not stop on it.
+
+**AREA01 sub 1 on the return (M).** It now holds four gunners 0x147390 (250 HP; at (4.9, -776.4), (55.9, -589.7),
+(4.4, -57.5, -1156.5), (-25.9, -638)), two flyers 0x1383C0 (one hovering over entry 4 at y 53, one over the bridge
+at (34, 51, -333)), pods and generators. The line north from entry 4 along x 0 (g34_bridge reversed) took no hit
+in three runs. The walk toward (30, -262) is blocked at (25.6, -263) (crates 0x156620 at (15, -270) / (33.8,
+-293.9)); the line goes (10, -250), (20, -225). Entry 3's room (x -28..48, z -200..-250) has two doors: the north
+one (-20.5, -192.5) is AREA02 sub 2's door [22] place, and **the east one (50, 0, -220.5), Use facing +x from
+(44, -220.5), leads to AREA02 sub 1, the supply room**, arriving at (78.1, 0, -225).
+
+**The supply room (M, live).** Bed [0] 00159620 (75, 0, -188.2), recharger 00159210 (80.1, 8.2, -244), the
+refill 00159970 (57.5, 15, -292.6), a save terminal (116.2, 8, -184). Door [9] (109, 0, -252.2), Use facing -z
+from (109, -246), is a room move to sub 1 entry 3 (104, 0, -272.1): a store south of the wall. **The vaccine
+C64 0x20 g[1] is there at (88.4, 9.7, -269.9)**, on a box beside a shelf (x 82..86, height 17). A Use from
+(93.8, -270.1) facing -x was refused ("Use not taken"); that is the open item (try other stand points, or the
+far side). `segments.g51_bed` is the draft: door [9], the vaccine, door [9] back, then the bed
+(route_capture a02_s0_mts_bed's stand point (75, -195) facing +z, the HEALING prompt, Yes).
+
+**Registered segments and their straight scouts (M).**
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s31a_area11_area01` (`g49_area11_area01`) | `_g50_plateau` 1,019, `_g50_tower` 1,669, `_a11_fan_exit` 2,493 | 5,181 ticks, no hit | AREA01 sub 1 entry 4 (0, 0, -542.5) in control, 55 / 46, charge 48 |
+| `s31b_area01_area02` (`g50_area01_area02`) | `_g51_bridge` 1,237 | from s31a's scouted end, no hit | AREA02 sub 1 (78.1, 0, -225) in control, 55 / 46 |
+
+Items, ammunition and tags are unchanged by both: recovery A 1, the knife, the disk 0x2B, the harness 0x18, shells
+14, napalm 4, magazines 4, tags 11 (1..6, 9, 12..15).
+
+**Infection and health plan (S31 onward).** 55 / 46 with one recovery A and no vaccine or booster. The supply
+room's vaccine plus its bed gives 100 / 0 before AREA02 sub 0 / AREA04 (then the 0x147390 "Gunners" of storage).
+After that the next beds are AREA15 sub 0 [16] (S31's end, with AREA15 s0 g[4]'s vaccine if not taken) and
+AREA16. Booster B in AREA15 s1 g[2] (if still there) is the reserve. Keep the recovery A for AREA03's leapers.
+
+**Next (S31 (3)):** solve the vaccine's Use (`_g51_bed`), then the bed; from the supply room door [9]'s other
+exits to AREA02 sub 0 -> door [25] (D_00810843 bit 3) -> AREA04 entry 0, sub 1 -> the upper level (as g20, S20)
+-> door [44] -> AREA03 sub 1: **tag 7** (452.2, 25.2, 718.2), sub 2's entry 0: **tag 10** (763.3, 25.1, 629.9) if
+the route passes it, AREA03 -> AREA19 s0: **tag 11** (1071.1, 190.2, 990.8, the east y-190 platform), then AREA15
+(Cindy takes the disk). Tag 8 (AREA20 g[6]) must be held before AREA20 [32] (a beat checks C64 0x34).
+
+**Tool changes.** segments.py: `face_c`, `climb_c` (push), `run_jump` (a landing scene waited out), `walk_c`,
+`door_c` (room moves too), `a11_fan`, `a11_fan_exit`, `g50_plateau`, `g50_tower`, `g51_bridge`, `g51_bed` (draft),
+`S31A`, `S31B`, the segments and PLAN rows. scouts.py: `g50_walk` (a token plan: walk, climb, jump, goto, door,
+item, beat), `g50_fan` (the fan pair's phase log). timeline.py: one SCENES label.
+

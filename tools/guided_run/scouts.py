@@ -6248,3 +6248,101 @@ def g49_dbg(r, res, args) -> None:
     """GUIDED-25: g22_beats with segments.a17_scene's change log (ui, selector, action) kept in res['scene']."""
     r.scene_log = res.setdefault('scene', [])
     g22_beats(r, res, args)
+
+
+def g50_walk(r, res, args) -> None:
+    """GUIDED-27: a token plan (arg ';'-separated), logged after each token: 'x,z' walk (segments.walk_c),
+    'c:yaw' a Cross climb (segments.climb_c), 'j:tx,tz:x<v' a running jump (segments.run_jump; '>' too),
+    'w:N' wait N ticks, 'f:yaw' face, 'x:N' Cross then N ticks, 'g' wait for control (a scene),
+    'i:x,z,yaw' take an item there (segments.take_item), 'b:name' a segments beat (EXTRA_BEATS)."""
+    import segments as sg
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+
+    def mark(tok, **kw):
+        sn = r.monitor.read()
+        log.append(dict(tok=tok, at=where(r), hp=sn.hp, inf=sn.inf, area=r.rows[-1]['area4'], **kw))
+    mark('start')
+    with r.calm():
+        for tok in [t for t in (args.arg or '').split(';') if t]:
+            try:
+                if tok.startswith('c:'):
+                    a = tok[2:].split(':')
+                    sg.climb_c(r, float(a[0]), int(a[1]) if len(a) > 1 else 0)
+                elif tok.startswith('f:'):
+                    sg.face_c(r, float(tok[2:]))
+                elif tok.startswith('D:'):          # D:x,z,yaw,area: a door's Use and the load (segments.door_c)
+                    a = tok[2:].split(',')
+                    sg.door_c(r, float(a[0]), float(a[1]), float(a[2]), a[3])
+                elif tok.startswith('G:'):          # G:x,z,tol,mag: route_capture's goto (stuck_ok)
+                    a = [float(v) for v in tok[2:].split(',')]
+                    r.goto(a[0], a[1], tol=a[2], magnitude=a[3], stuck_ok=True)
+                    r.set_pad(0)
+                    r.step(2)
+                elif tok.startswith('h:'):          # h:x,z,N[,mag]: stick toward (x, z) N ticks, then Cross with it held
+                    a = [float(v) for v in tok[2:].split(',')]
+                    mag = a[3] if len(a) > 3 else 1.0
+                    for _ in range(int(a[2])):
+                        r.stick_toward(a[0], a[1], mag)
+                        r.step(1)
+                    r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+                    r.step(2)
+                    r.set_pad(0, r.pad_state[1], r.pad_state[2])
+                    for _ in range(30):
+                        if r.rows[-1]['m1F0'] in (8, 0x0C):
+                            break
+                        r.step(1)
+                    r.until(lambda row: rc.in_control(row) and row['m1F0'] not in (8, 0x0C, 0x0F), 400)
+                    r.set_pad(0)
+                    r.step(10)
+                elif tok.startswith('w:'):
+                    r.set_pad(0)
+                    r.step(int(tok[2:]))
+                elif tok.startswith('x:'):
+                    r.press('CROSS', 2)
+                    r.step(int(tok[2:]))
+                elif tok == 'g':
+                    g49_wait_free(r, 12000)
+                elif tok.startswith('i:'):
+                    x, z, yaw = (float(v) for v in tok[2:].split(','))
+                    sg.take_item(r, x, z, yaw, tok, require=False)
+                elif tok.startswith('b:'):
+                    sg.EXTRA_BEATS[tok[2:]](r)
+                elif tok.startswith('j:'):
+                    _, tgt, cond = tok.split(':')
+                    tx, tz = (float(v) for v in tgt.split(','))
+                    sg.run_jump(r, tx, tz, cond[0], cond[1] == '<', float(cond[2:]))
+                else:
+                    x, z = (float(v) for v in tok.split(','))
+                    sg.walk_c(r, [(x, z)])
+            except Exception as exc:  # noqa: BLE001
+                mark(tok, err=str(exc)[:200])
+                raise
+            mark(tok)
+
+
+def g50_fan(r, res, args) -> None:
+    """GUIDED-27: AREA11's fan pair (behaviour 0x827630) logged every tick (+5, +0x28, +0x2E) with the player while
+    walking from (329.5, 172) toward (329.5, 140) after arg ticks of waiting (default: segments.a11_fan_exit's
+    window)."""
+    import struct
+    import segments as sg
+    rc.use_sixteenth_sampler(r)
+    fans = [0x7A5640 + s * 0x2F0 for s in range(64)
+            if struct.unpack_from('<I', r.s.read(0x7A5640 + s * 0x2F0 + 0x10, 4))[0] == 0x827630]
+    log = res.setdefault('log', [])
+
+    def snap(tag):
+        row = r.rows[-1]
+        fb = [r.s.read(a, 0x30) for a in fans]
+        log.append((tag, row['f'], [round(v, 1) for v in row['pos']], row['m1F0'], row['area'][:6],
+                    [(b[5], struct.unpack_from('<h', b, 0x28)[0], b[0x2E], b[4]) for b in fb]))
+    with r.calm():
+        sg.walk_c(r, [(331.0, 177.0), (329.5, 172.0)], tol=0.8)
+        for _ in range(int(args.arg or 0)):
+            r.step(1)
+            snap('w')
+        for _ in range(240):
+            r.stick_toward(329.5, 140.0)
+            r.step(1)
+            snap('go')

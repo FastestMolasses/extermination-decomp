@@ -5199,10 +5199,253 @@ def g49_cable(r):
         a17_scene_to(r, '0b')
 
 
+EXTRA_BEATS.update({'_a11_fan_exit': lambda r: a11_fan_exit(r)})
 EXTRA_BEATS.update({'_g49_major': lambda r: g49_major(r), '_g49_booth': lambda r: g49_booth(r),
                     '_g49_items': lambda r: g49_items(r), '_g49_cable': lambda r: g49_cable(r)})
 S30C = ('_g49_major', '_g49_booth', '_g49_items', '_g49_cable')
 
+
+
+# GUIDED-27 (S31 on): helpers that accept the hurt idle clip 20 (at 55 health standing plays clip 20, so rc.settle /
+# rc.face / rc.climb, which wait for clip 0, time out).
+def face_c(r, yaw: float, tol: float = 0.12, limit: int = 40) -> None:
+    """rc.face, settling with clips 0 or 20."""
+    for _ in range(limit):
+        row = r.rows[-1]
+        diff = (yaw - row['yaw'] + math.pi) % (2 * math.pi) - math.pi
+        if abs(diff) <= tol:
+            break
+        px, _py, pz = row['pos']
+        r.stick_toward(px + 100 * math.sin(yaw), pz + 100 * math.cos(yaw), 0.6)
+        r.step(1)
+    r.set_pad(0)
+    settle_clips(r, 10, (0, 20))
+
+
+def climb_c(r, yaw: float, push: int = 0) -> None:
+    """A Cross ledge climb facing `yaw` (the player's ledge fallback: action 8), after `push` ticks of half stick
+    into the face; raises when none starts."""
+    px, _py, pz = r.rows[-1]['pos']
+    for _ in range(push):
+        r.stick_toward(px + 100 * math.sin(yaw), pz + 100 * math.cos(yaw), 0.5)
+        r.step(1)
+    face_c(r, yaw)
+    r.press('CROSS', 2)
+    for _ in range(30):
+        if r.rows[-1]['m1F0'] == 8:
+            break
+        r.step(1)
+    else:
+        raise RuntimeError(f'no climb facing {yaw:.2f}: ' + rc.summary(r.rows[-1]))
+    r.until(rc.in_control, 300)
+    r.set_pad(0)
+    settle_clips(r, 10, (0, 20))
+
+
+def run_jump(r, tx: float, tz: float, axis: str, below: bool, v: float) -> None:
+    """A running jump toward (tx, tz): full stick until pos[axis] passes v (below or above), Cross (action 0x0C),
+    held until the landing has ended."""
+    ax = 0 if axis == 'x' else 2
+    for _ in range(300):
+        p = r.rows[-1]['pos'][ax]
+        if (p < v) if below else (p > v):
+            break
+        r.stick_toward(tx, tz)
+        r.step(1)
+    else:
+        raise RuntimeError(f'the jump edge {axis} {v} not reached: ' + rc.summary(r.rows[-1]))
+    r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+    r.step(2)
+    r.set_pad(0, r.pad_state[1], r.pad_state[2])
+    r.until(lambda row: row['m1F0'] == 0x0C, 10, 0, r.pad_state[1], r.pad_state[2])
+    if r.rows[-1]['m1F0'] != 0x0C:
+        raise RuntimeError('no running jump: ' + rc.summary(r.rows[-1]))
+    r.until(lambda row: row['m1F0'] not in (0x0C, 0x0F), 240, 0, r.pad_state[1], r.pad_state[2])
+    r.set_pad(0)
+    r.step(10)
+    if not rc.in_control(r.rows[-1]):
+        a17_scene(r)        # a scene started by the landing (GUIDED-27: AREA11's west tower top)
+    settle_clips(r, 10, (0, 20))
+
+
+def walk_c(r, pts, tol: float = 1.5, limit: int = 600, floor: float = -1e9) -> None:
+    """Walk each point (full stick, half within 6); raises when blocked 45 ticks, not reached or below `floor`."""
+    for x, z in pts:
+        hist = []
+        for _ in range(limit):
+            p = r.rows[-1]['pos']
+            if p[1] < floor:
+                raise RuntimeError(f'fell below {floor} toward ({x}, {z}): ' + rc.summary(r.rows[-1]))
+            dd = math.hypot(p[0] - x, p[2] - z)
+            if dd <= tol:
+                break
+            r.stick_toward(x, z, 1.0 if dd > 6 else 0.5)
+            row = r.step(1)
+            hist.append((row['pos'][0], row['pos'][2]))
+            if len(hist) > 45 and math.dist(hist[-1], hist[-45]) < 0.3:
+                raise RuntimeError(f'blocked toward ({x}, {z}): ' + rc.summary(r.rows[-1]))
+        else:
+            raise RuntimeError(f'({x}, {z}) not reached: ' + rc.summary(r.rows[-1]))
+    r.set_pad(0)
+    r.step(2)
+
+
+def a11_fan(r) -> int:
+    """The pool slot of AREA11's exit fan: behaviour 0x827630 with unit byte +0x2E == 1 (route_capture's beat 15
+    called it record [2]; the pool differs on the return visit, so it is found live)."""
+    import struct
+    for slot in range(64):
+        a = 0x7A5640 + slot * 0x2F0
+        b = r.s.read(a, 0x30)
+        if struct.unpack_from('<I', b, 0x10)[0] == 0x827630 and b[0x2E] == 1:
+            return a
+    raise RuntimeError('the exit fan is not in the pool')
+
+
+def a11_fan_exit(r) -> None:
+    """The west tower top's exit (route_capture beat 15, read from 0x827630): fan [2] tests the player inside
+    y 280..320, x 318..340, z < 156; with Roger's departure done (D_00810758[0] = 0xFF) it requests
+    001B0C60(1, 1, 4) itself: AREA01 sub 1, entry 4. Under the fan (z < 166.5) its fast spin blows the player
+    back, so the walk starts at the slow window (+5 phase 1, the +0x28 wait >= 55)."""
+    import struct
+    with r.calm():
+        _a11_fan_exit(r, struct)
+
+
+def _a11_fan_exit(r, struct) -> None:
+    fan = a11_fan(r)
+    walk_c(r, [(331.0, 177.0), (329.5, 172.0)], tol=0.8)
+    for _ in range(400):
+        b = r.s.read(fan, 0x30)
+        if b[5] == 1 and struct.unpack_from('<h', b, 0x28)[0] >= 55:
+            break
+        r.set_pad(0)
+        r.step(1)
+    else:
+        raise RuntimeError('the fan never slowed: ' + rc.summary(r.rows[-1]))
+    for _ in range(300):
+        row = r.rows[-1]
+        if row['area'][:2] != '0b' or row['spad'][2:4] != '00':
+            break               # the area request's scene (action 0x41) holds the player
+        if row['m1F0'] == 0x3E:
+            raise RuntimeError('blown back by the fan: ' + rc.summary(row))
+        r.stick_toward(329.5, 140.0)
+        r.step(1)
+    r.set_pad(0)
+    r.until(lambda row: row['area'][:2] == '01', 3000)
+    a17_scene(r)
+
+
+
+def door_c(r, x: float, z: float, yaw: float, area: str, limit: int = 4000) -> None:
+    """A door's Use (rc.a04_use: approach (x, z), face yaw, Cross, a grab's press retried), then the area load until
+    area byte `area` (hex) and control held 40 ticks (a scene's dialogue advanced as a17_scene)."""
+    with r.calm():
+        a0 = r.rows[-1]['area4']
+        rc.a04_use(r, x, z, yaw, lambda row: not rc.in_control(row))
+        f0 = r.rows[-1]['f']
+        r.set_pad(0)
+        while r.rows[-1]['area'][:2] != area or r.rows[-1]['area4'] == a0:     # a room move changes the entry
+            if r.rows[-1]['f'] - f0 > limit:
+                raise RuntimeError(f'the door did not lead to area {area}: ' + rc.summary(r.rows[-1]))
+            r.step(1)
+        a17_scene(r)
+
+# S31 (1) AREA11 again (GUIDED-27, scouted from g48's end; FULL_RUN_PLAN 35). Entry 3 (460, 269.65, 424) stands on the
+# east 270 plateau's north part; the pipe (a 10-high box, attributes 0x4 / 0x46, from (448, 344) to (488, 376)) cuts
+# it off from the south part, and a Cross ledge climb facing -z from (477, 380) gets onto it. Then route_capture's
+# first-level line: the east pipe end climbed from the north (z 292, facing -z), the crevice jump (beat 12), the east
+# tower's climb from the north block (beat 13's approach: goto (445, 178) from the landing; a straight approach stops
+# at x 445 and Cross does nothing), the tower jump (beat 14; Roger is gone, a scene of about 1,000 ticks plays on
+# the landing), the exit fan (beat 15; Roger's departure done, so the fan's box requests AREA01 sub 1 entry 4).
+A11_PLATEAU = [(480.0, 424.0), (483.0, 400.0), (470.0, 385.0), (477.0, 386.0), (477.0, 380.0)]
+A11_SOUTH = [(476.0, 356.0), (470.0, 320.0), (470.0, 292.0)]
+A11_PIPE_END = [(475.0, 284.0), (484.0, 285.0), (485.0, 275.0), (477.0, 262.0)]
+
+
+def g50_plateau(r):
+    """From entry 3: the plateau's north part, the climb onto the pipe facing -z, down its south side, the east pipe
+    end's climb, onto the plateau's south part, the crevice jump (Cross at z <= 249.5) onto the north block."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        walk_c(r, A11_PLATEAU)
+        climb_c(r, math.pi)
+        walk_c(r, A11_SOUTH)
+        climb_c(r, math.pi, push=20)
+        walk_c(r, A11_PIPE_END)
+        face_c(r, math.pi)
+        run_jump(r, 477.0, 150.0, 'z', True, 249.5)
+    if r.rows[-1]['pos'][2] > 210 or r.rows[-1]['pos'][1] < 265:
+        raise RuntimeError('the crevice jump fell short: ' + rc.summary(r.rows[-1]))
+
+
+def g50_tower(r):
+    """The east tower's climb (facing -x at about (444.5, 179.6), reached by route_capture's goto from the landing),
+    the run west and the jump onto the west tower top (Cross at x <= 411.5); the landing's scene waited out."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        r.goto(445.0, 178.0, tol=0.7, magnitude=0.6, stuck_ok=True)
+        r.set_pad(0)
+        r.step(2)
+        climb_c(r, -math.pi / 2)
+        if r.rows[-1]['pos'][1] < 285:
+            raise RuntimeError('not on the east tower top: ' + rc.summary(r.rows[-1]))
+        walk_c(r, [(436.0, 190.0)])
+        face_c(r, -math.pi / 2)
+        run_jump(r, 300.0, 190.0, 'x', True, 411.5)
+    if r.rows[-1]['pos'][0] > 360 or r.rows[-1]['pos'][1] < 285:
+        raise RuntimeError('the tower jump fell short: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g50_plateau': lambda r: g50_plateau(r), '_g50_tower': lambda r: g50_tower(r)})
+S31A = ('_g50_plateau', '_g50_tower', '_a11_fan_exit')
+
+
+# S31 (2) AREA01 sub 1 -> AREA02 sub 1 (GUIDED-27, scouted). From entry 4 north along x 0 over the flat drawbridge
+# (g34_bridge reversed) into entry 3's room; its east door (001BC350 at (50, 0, -220.5), Use facing +x) leads to
+# AREA02 sub 1, the supply room (arrival (78, 0, -225)). There: the vaccine C64 0x20 g[1] (88.4, 9.7, -269.9), the
+# bed [0] 00159620 (75, 0, -188.2; route_capture a02_s0_mts_bed: from (75, -195) facing +z, the HEALING page's
+# prompt, Yes): health 100, infection 0. AREA01 sub 1 now holds four gunners 0x147390 (250) and two flyers
+# 0x1383C0; none came near this line in the scouts.
+A01_NORTH = [(0.0, -520.0), (0.0, -470.0), (0.0, -420.0), (0.0, -380.0), (0.0, -340.0), (0.0, -300.0),
+             (10.0, -250.0), (20.0, -225.0)]
+A02_VACCINE = (93.0, -270.0, -math.pi / 2)  # east of the vaccine g[1] (88.4, 9.7, -269.9), facing -x
+
+
+def g51_bridge(r):
+    """Entry 4 north over the drawbridge to entry 3's room, its east door: AREA02 sub 1 (the supply room)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        walk_c(r, A01_NORTH)
+    door_c(r, 44.0, -220.5, math.pi / 2, '02')
+    if r.rows[-1]['area4'][2:4] != '01':
+        raise RuntimeError('not the supply room: ' + rc.summary(r.rows[-1]))
+
+
+def g51_bed(r):
+    """Door [9] (001BC350 at (109, 0, -252.2), Use facing -z: a room move to sub 1 entry 3 (104, 0, -272.1), the
+    south store behind the wall), the vaccine g[1], door [9] back, then the bed [0] with it: health 100,
+    infection 0."""
+    rc.use_sixteenth_sampler(r)
+    door_c(r, 109.0, -246.0, math.pi, '02')
+    take_item(r, *A02_VACCINE, 'the vaccine g[1]', require=True)
+    door_c(r, 105.0, -259.0, 0.0, '02')
+    with r.calm():
+        walk_c(r, [(78.0, -205.0), (75.0, -197.0)])
+        rc.approach(r, 75.0, -195.0)
+        face_c(r, 0.0)
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03' and row['ui'][10:12] == '04', 1500)
+        r.idle(30)
+        r.press('LEFT', 2, after=20)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['hp'] >= 99.9 and row['inf'] == 0.0, 1500)
+        r.until(rc.in_control, 1500)
+        settle_clips(r, 10, (0, 20))
+
+
+EXTRA_BEATS.update({'_g51_bridge': lambda r: g51_bridge(r), '_g51_bed': lambda r: g51_bed(r)})
+S31B = ('_g51_bridge',)     # _g51_bed is a draft: the vaccine's Use was not taken from (93.8, -270.1) facing -x
 
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
@@ -5409,6 +5652,11 @@ OBJECTIVES = {
     '_g49_booth': 'Recovery A in the control booth, then the console for the Major',
     '_g49_items': 'Take the pulley harness and dog tag 15',
     '_g49_cable': 'Check the knife and all roof tags, then ride the cable down off the roof',
+    '_g50_plateau': 'Back at the rear entrance: climb over the pipe and jump the crevice again',
+    '_g50_tower': 'Climb the east tower and jump across to the west tower',
+    '_a11_fan_exit': 'Slip under the exit fan while it slows: back into tunnel B',
+    '_g51_bridge': 'North over the lowered drawbridge, then the east door into the supply room',
+    '_g51_bed': 'Fetch a vaccine from the store behind the supply room, then rest on the bed',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -5677,6 +5925,21 @@ SEGMENTS = {
                                  '[36] 0x825EA0 / [38] 0x825470 (C); 0015D4C0 case 0x20, 0016BC40 (C: the cable); '
                                  '00183EF0 (C: the use test); scouts.g49_major / g49_usetest / g22_beats; FULL_RUN_PLAN 34',
                                  beats(S30C, guard={'rock'}), area_done('0b', 'AREA11 entry 3'), floor=(5.0, 100.0)),
+    's31a_area11_area01': Segment('s31a_area11_area01', 'S31 (1) AREA11 again: the plateau, the climb onto the pipe, '
+                                  'the east pipe end, the crevice jump, the east tower, the tower jump, the exit fan: '
+                                  'AREA01 sub 1 entry 4',
+                                  'the live grid (scouts.g18_grid at g48); route_capture beats 11..15 (FIRST_LEVEL_ROUTE.md '
+                                  '11..15: the pipe end, the crevice, the tower climb approach, the tower jump, the fan '
+                                  'window); overlay AREA11 0x827630 (C: the fan pair); scouts.g50_walk / g50_fan; '
+                                  'FULL_RUN_PLAN 35',
+                                  beats(S31A, guard={'rock'}), area_done('01', 'AREA01 sub 1 entry 4'),
+                                  floor=(50.0, 60.0)),
+    's31b_area01_area02': Segment('s31b_area01_area02', 'S31 (2) AREA01 sub 1: north from entry 4 over the flat '
+                                  "drawbridge to entry 3's room, its east door: AREA02 sub 1, the supply room",
+                                  'the live grid (scouts.g18_grid at the scouted AREA01 arrival); segments.g34_bridge '
+                                  'reversed; scouts.g50_walk; FULL_RUN_PLAN 35',
+                                  beats(S31B, guard={'rock'}), area_done('02', 'AREA02 sub 1 (the supply room)'),
+                                  floor=(50.0, 60.0)),
     's28c_area14_area18': Segment('s28c_area14_area18', "S28 (3) AREA14 outside the plane (the fork-back from g42): "
                                   'G45_WAIT idle, the hull line, the cabin climb, the cargo ramp: AREA18 entry 0',
                                   'scouts.g22_search (13 waits from g42: 200..300 one beast hit of 25); 00190F20 (C); '
@@ -5714,4 +5977,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14'),
         ('g43_area14_area18', 's28c_area14_area18'), ('g44_area18_area14', 's28d_area18_area14'),
         ('g45_area14_area17', 's29b_area14_area17'), ('g46_area17_ramp', 's30a_area17_ramp'),
-        ('g47_area17_roger', 's30b_area17_roger'), ('g48_area17_cable', 's30c_area17_cable')]
+        ('g47_area17_roger', 's30b_area17_roger'), ('g48_area17_cable', 's30c_area17_cable'),
+        ('g49_area11_area01', 's31a_area11_area01'), ('g50_area01_area02', 's31b_area01_area02')]
