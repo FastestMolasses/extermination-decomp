@@ -6967,6 +6967,139 @@ S37A = ('_g73_lift57', '_g73_out', '_g73_boom', 'a13d_00_stair', 'a13d_01_ladder
 # climb onto the y-190 platform, dog tag 11 (calm), the way back along the ledge and up entry 10's ladder: AREA13 entry 7.
 S37B = ('_g73_hatch63', 'a19b_01_ledge', '_g73_tag11', '_g73_back')
 
+
+# -- S37 (3) (GUIDED-49, FULL_RUN_PLAN 51): AREA13 entry 7 back to the lift [10] -----------------------------------------
+# TWELFTH's south roof reversed (a13d_06 .. a13d_00), then ELEVENTH's slope, the fallen boom and the walkway up to the
+# roof (a13c_06 / a13c_05 / A13C_ROOF_TO_MACHINE reversed), the roof ladder down (a13b_s0's ladder), the button [15],
+# door [8], the lift [10]. Floors from heightmap.py on AREA13 sub 0's EMCL (ladder top floors: attribute 0x32).
+
+def g74_door20(r):
+    """From entry 7 (the hatch [63]'s room) north to door [20] (001BC350, room move id 4) from inside facing +z: entry
+    10 (1064, 160, 889) outdoors, door [20]'s north side."""
+    rc.use_a13d_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.a04_go(r, [(1066, 860), (1064, 874)], limit=200, tol=1.2)
+    _g26_use(r, 1064.0, 881.0, 0.0, lambda row: row['area4'][:6] == '0d000a', 'door [20] from inside')
+    with r.calm():
+        r.until(lambda row: row['area4'][:6] == '0d000a', 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+
+
+def g74_roof_up(r):
+    """a13d_06's walk reversed to the ladder at z 836.4 (foot floor x 1016.2..1027.6, z 836.4..845.4, y 176.5): up it
+    facing -z to the roof corridor (y 240); west to the second block's east-face ladder (x 991.4, z 806.3..813.7) and up
+    it facing -x onto the block's top (y 281)."""
+    rc.use_a13d_sampler(r)
+    rc.a13d_walk(r, [(1050, 893), (1035, 885), (1025, 870), (1022, 852)], 'to the ladder at z 836.4')
+    rc.a13d_go(r, 1022.0, 840.5, tol=0.8, limit=150)
+    with r.calm():
+        rc.a13d_ladder_up(r, math.pi)
+    if r.rows[-1]['pos'][1] < 239:
+        raise RuntimeError('not on the roof corridor: ' + rc.summary(r.rows[-1]))
+    rc.a13d_walk(r, [(1012, 824), (1000, 812)], 'the corridor west')
+    rc.a13d_go(r, 994.0, 810.0, tol=0.8, limit=150)
+    with r.calm():
+        rc.a13d_ladder_up(r, -math.pi / 2)
+    if r.rows[-1]['pos'][1] < 279:
+        raise RuntimeError('not on the second block: ' + rc.summary(r.rows[-1]))
+
+
+def g74_jump_west(r):
+    """a13d_03 mirrored: on the second block's top (x 960..990, y 281) to (984, 820), facing -x, the run west and Cross
+    once x < 968 (the block ends at x 960; a13d_03 pressed at 914.1 and landed at 974.1): 0015EC50's running jump over
+    the y-240 gap onto the first block's top (x 892..920, y 280)."""
+    rc.use_a13d_sampler(r)
+    with r.calm():
+        rc.a13d_walk(r, [(984, 815), (984, 820)], "the second block's top", tol=1.0)
+        rc.a13_settle(r, 5)
+        rc.a13_face(r, -math.pi / 2)
+        run_jump(r, 880.0, 820.0, 'x', True, 968.0)
+    row = r.rows[-1]
+    if row['pos'][0] > 921 or row['pos'][1] < 279:
+        raise RuntimeError('the jump did not land on the first block: ' + rc.summary(row))
+
+
+def g74_roof_down(r):
+    """The first block's west-face ladder (x 888.5, top floor at (893, 831)) down facing -x to the corridor (y 240), the
+    corridor west to the ladder at x 798.5 (top floor x 800..803, z 815.6..823) and down it facing -x to the stair's
+    top (y 203.5)."""
+    rc.use_a13d_sampler(r)
+    rc.a13d_walk(r, [(900, 828), (894, 831)], "the first block's top", tol=1.0)
+    rc.a13d_go(r, 893.0, 831.0, tol=0.6, limit=100)
+    with r.calm():
+        rc.a13d_ladder_down(r, -math.pi / 2)
+    if r.rows[-1]['pos'][1] > 241:
+        raise RuntimeError('not down in the corridor: ' + rc.summary(r.rows[-1]))
+    rc.a13d_walk(r, [(870, 830), (850, 822), (825, 820), (806, 819.3)], 'the corridor west')
+    rc.a13d_go(r, 802.0, 819.3, tol=0.6, limit=100)
+    with r.calm():
+        rc.a13d_ladder_down(r, -math.pi / 2)
+    if r.rows[-1]['pos'][1] > 205:
+        raise RuntimeError("not at the stair's top: " + rc.summary(r.rows[-1]))
+
+
+def g74_stair_down(r):
+    """a13d_00 reversed: the upper flight west, the landing, the lower flight east, south under the upper flight and west
+    through the region south of the pipe fence to (660, 870)."""
+    rc.use_a13d_sampler(r)
+    rc.a13d_walk(r, list(reversed(rc.A13D_STAIR_UP[:-1])), 'down the stair')
+    rc.a13d_walk(r, list(reversed(rc.A13D_TO_STAIR)), 'west through the south region')
+    if r.rows[-1]['pos'][1] > 162:
+        raise RuntimeError('not down in the south region: ' + rc.summary(r.rows[-1]))
+
+
+def g74_boom_up(r):
+    """a13c_06 / a13c_05 reversed: the slope north up to the fallen boom's south-west end, up the boom north-east to
+    [44]'s platform, the walkway up to the roof (A13C_ROOF_TO_MACHINE reversed) and west to the roof ladder's top floor
+    (723.7, 215, 1213)."""
+    rc.use_a13c_sampler(r)
+    rc.a13c_walk(r, list(reversed(rc.A13C_TO_SOUTH[:-1])), 'the slope up to the boom')
+    rc.a13c_walk(r, list(reversed(rc.A13C_BOOM[:-1])), 'up the boom', tol=1.2)
+    # the boom's top ends at (815.3, 211.4, 1137.6) on the platform's south slope: a walk to (812, 1135) was blocked
+    # there (scout s49_a2), so on north-west to the walkway's foot
+    rc.a13c_walk(r, [(810, 1145), (806, 1150), (802.4, 1157)], "[44]'s platform")
+    rc.a13c_walk(r, list(reversed(rc.A13C_ROOF_TO_MACHINE[:-1])), 'the walkway up to the roof')
+    if r.rows[-1]['pos'][1] < 214:
+        raise RuntimeError('not on the roof: ' + rc.summary(r.rows[-1]))
+
+
+def g74_ladder_down(r):
+    """The roof ladder (wall attribute 0x32 at z 1208.6, x 720..727.4; top floor (723.7, 1212..1218)) down facing -z to
+    the ground (723.7, 160, 1199)."""
+    rc.use_a13c_sampler(r)
+    rc.a13d_walk(r, [(735, 1220), (724, 1216)], "the roof ladder's top", tol=1.0)
+    rc.a13d_go(r, 723.7, 1213.0, tol=0.6, limit=100)
+    with r.calm():
+        rc.a13d_ladder_down(r, math.pi)
+    if r.rows[-1]['pos'][1] > 162:
+        raise RuntimeError('not on the ground: ' + rc.summary(r.rows[-1]))
+
+
+def g74_button15(r):
+    """g28_button15 from the roof ladder's foot: west round the building's south side to door [14], its button [15]
+    facing +z at (665.7, 1151.5): entry 3."""
+    rc.use_a13b_sampler(r)
+    # g73_boom's line from entry 8 reversed: straight lines west from the ladder's foot were blocked at (719.5, 1169.9)
+    # and (728.2, 1156.1) (scouts s49_a3 / a4)
+    how = rc.a04_go(r, [(728, 1195), (740, 1180), (770, 1190), (770, 1180), (740, 1152), (700, 1152), (670, 1150)],
+                    limit=300)
+    if how != 'ok':
+        raise RuntimeError('door [14] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    _g26_use(r, 665.7, 1151.5, 0.0, lambda row: row['area4'][:6] == '0d0003', 'the button [15]')
+    with r.calm():
+        r.until(lambda row: row['area4'][:6] == '0d0003', 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+
+
+EXTRA_BEATS.update({'_g74_door20': lambda r: g74_door20(r), '_g74_roof_up': lambda r: g74_roof_up(r),
+                    '_g74_jump_west': lambda r: g74_jump_west(r), '_g74_roof_down': lambda r: g74_roof_down(r),
+                    '_g74_stair_down': lambda r: g74_stair_down(r), '_g74_boom_up': lambda r: g74_boom_up(r),
+                    '_g74_ladder_down': lambda r: g74_ladder_down(r), '_g74_button15': lambda r: g74_button15(r)})
+S37C = ('_g74_door20', '_g74_roof_up', '_g74_jump_west', '_g74_roof_down', '_g74_stair_down', '_g74_boom_up',
+        '_g74_ladder_down', '_g74_button15', 'a13b_03_door8', '_g28_lift10')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -7236,6 +7369,15 @@ OBJECTIVES = {
     '_g73_hatch63': 'Down the open hatch to the filtration plant',
     '_g73_tag11': 'Take dog tag 11 without stopping near the bugs',
     '_g73_back': 'Back along the ledge and up the ladder to the compound',
+    # S37 (3) back to the lift
+    '_g74_door20': 'Out through door 20 to the yard north of the hatch room',
+    '_g74_roof_up': 'Up the two ladders onto the roof blocks',
+    '_g74_jump_west': 'Running jump west across the gap between the roof blocks',
+    '_g74_roof_down': 'Down the ladders to the top of the stair',
+    '_g74_stair_down': 'Down the stair and west through the south yard',
+    '_g74_boom_up': 'Up the slope, the fallen boom and the walkway to the roof',
+    '_g74_ladder_down': 'Down the roof ladder',
+    '_g74_button15': 'Round the building to door 14',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7670,6 +7812,14 @@ SEGMENTS = {
                                  "monitor's heavy stab for the bugs: 'stab')",
                                  beats(S37B, guard={'rock', 'stab', 'heal'}), area_done('0d', 'AREA13 entry 7'),
                                  floor=(50.0, 50.0)),
+    's37c_area13_area04': Segment('s37c_area13_area04', 'S37 (3) AREA13 entry 7: door [20] out, the south roof '
+                                  'reversed (the ladders up, the running jump west, the ladders down, the stair), the '
+                                  'slope, the fallen boom and the walkway up, the roof ladder down, the button [15], door '
+                                  '[8], the lift [10]: AREA04 sub 1 entry 7',
+                                  "TWELFTH a13d_00..06 and ELEVENTH a13c_05 / 06 reversed (route_capture), a13b_03 / "
+                                  "g28_lift10; heightmap.py (AREA13 sub 0); scouts s49_a1..a4; FULL_RUN_PLAN 51",
+                                  beats(S37C, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}),
+                                  sub_done('040107', 'AREA04 sub 1 entry 7'), floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -7730,4 +7880,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g68_area06_area01', 's36a_area06_area01'),
         ('g69_area01_area04', 's36b_area01_area04'),
         ('g70_area04_area13', 's37a_area04_area13'),
-        ('g71_area19_tag11', 's37b_area19_tag11')]
+        ('g71_area19_tag11', 's37b_area19_tag11'),
+        ('g72_area13_area04', 's37c_area13_area04')]
