@@ -341,3 +341,16 @@ Tests once the emulator is free (from a kept take's end.p2s): (a) dry run 3x idl
 with renderer 17 and 13 (differences there = emulator, not driver); (c) repeat (a) with fix 1.
 Pass: six byte-identical runs, every replay exact. Kept takes must still replay exact after
 the fix. Scheduled between guided stretches (the fix touches the driver the run uses).
+
+**Update (FORK-STEP, fork dd58aad0c, DebugServer 0.3.0):** the fork gained `step_ticks` (pad +
+N ticks + reads + hashes in one request on the caller's connection; refuses unless paused;
+docs/PCSX2_FORK.md). Its proof (600 ticks from `slot04_first_control`, 3 runs idle + 3 under
+10x `yes`, plus pad_set-on-a-new-connection + run idle and loaded) gave 8 identical runs: the
+old pad path is exact WHILE the VM is paused, so suspect 1 is unlikely; the remaining suspects
+are 2 (timeouts read as conditions), 3 (start mismatch only printed) and the wait searches'
+uneven restores / renderer 17 vs 13. Speed: 74.9 -> 83.4 ticks/s on a loaded host (emulation
+dominates at ~12 ms/tick; client overhead 1.5 -> 0.14 ms), not the 2x P2 hoped for.
+Upstream (v2.9.181, 144 commits): no merge now (no arm64 recompilers, savestate 0x9A59 -> 0x9A5C
+would invalidate every state, VU timing fixes could shift replays). Upstream 82cac38b2 (MFC0
+Count writes 8 bytes) is irrelevant here: the game's code reads only COP0 Status ($12), never
+Count; not cherry-picked.
