@@ -2408,3 +2408,79 @@ path to g[0] / g[5].
 G36_PLAN): every shell's tick after ctl+0x52 reaches 0 (delays 0..16: x5 or not, landed or not); the side-step
 after each launch cue when far; the first heal; the step into the near zone (so his first pick is a windup, not a
 charge from 50+ already running).
+
+## 30. Recording lane GUIDED-21 (2026-11-16): Roger scouted from g43; no take kept
+
+Scouts only (all from g43's end or states made from it; `scouts.g21_*`); the chain is unchanged (g43 last, 70 / 46).
+Marks as section 3 (**C** code, **M** measured).
+
+**Arrival and the intro skip (M, `g21_arrive`).** AREA17 is loaded (area4 '11000011', 3B8D = 2) a few hundred ticks
+into the next take, long before Roger's actor exists (it spawns about 2,900 ticks in, near the intro's end). START
+during the intro skips it: control 62 ticks after the press, at (156.5, 220, 300), the same place as the full intro
+(START at 400, 1,500, 2,400 or 2,928 ticks: control at 462 / 1,562 / 2,462 / 2,990; the full intro gives control
+about 3,980 ticks in). So S30 opens: wait for 3B8D = 2 in AREA17, START, wait for control.
+
+**What the player holds (M).** The rifle magazine 20 and D_00810CB4 = 80, and **both drop by one per round**: the
+rifle has 80 rounds in all (at most 400 damage), not 100. Shells 14, napalm 4.
+
+**The roof (M, the live grid `g18_grid` + heightmap.py).** Not one floor: the **disc** (y 220, radius about 94 round
+(340, 270): exactly the near / far line) is ringed by a **moat** 40 below (y 179.5, attribute 0x5D) and, beyond it,
+a **ring walkway** (y 220, radius about 150..190: the start, tags none) with raised arcs (y 258..260) north (z
+410..460) and south (z 80..150); outside the ring the roof ends (falls to y -324 / 115 are death). **The only way
+found onto the disc:** from the start north along the ring ((160, 330), (175, 360), (195, 385), (205, 392)), a ledge
+climb onto a 14-high block (`l19_climb` from (207.5, 392) facing +x: (210.3, 234, 387.6)), a second onto the north arc
+(from (219.5, 396.5) facing yaw 0.785: the arc's edge runs diagonally there; facing +x from (224.5, 391.5) never
+grabs), east along the arc ((240, 410), (260, 440), (300, 440), (360, 434), (380, 430)), then **a narrow ramp down**
+((372, 400), (366, 375), (362, 360): y 259 -> 221) onto the disc. Control to the disc: about 1,350 ticks, two
+missile hits on the way (50 left). The east ring (tag 15 at y 228, recovery A g[5] at y 240) and the south arc
+(recovery B's box, y 260) were not walked.
+
+**Roger's attacks as measured.** Far (player beyond 94): Roger stays within about 12 of the centre (he did not walk
+to a far point); beams (+5 = 2, about 275 ticks) never reached the ring or the ramp; missile pairs / volleys (+5 3 /
+4) hit **-10 each** with a knockback (action 0x3E) about 35..80 ticks after launch, on a player who stands; a
+walk of 20 units after each launch dodges most but not all. **Knockbacks near an edge kill** (twice the player was
+thrown off the ring / the ramp). Near: from rest he charges (+5 6) at once; the strike lands 30 (-30). The
+**knockdown** (a landed shell) lasts about 71 ticks (clip), then he attacks at once while ctl+0x52 counts the 120
+(C): the charge strike landed about 104 ticks after he rose, **inside the immunity**, so after every knockdown the
+player must leave the near zone (to the ramp, beyond 94): the charge then aborts (C, M).
+
+**Damage (M).** Shotgun: 0 from 110..195 (out of range), 35 at about 50, 42 at 16..22, every landed shell knocks
+him down. Rifle from the ring (R1, about 186..230): 5 a round, 5 of 8 landed; holding Circle fires one round (each
+press is a round). **No x5 at all:** R2 shells aimed at each x5 record (bones 25, 13, 15, 3: the cores, 16..31 above
+his feet, on his front: their normals face the player during a charge, dot 0.6..0.96) gave 35 at 50 for every delay
+0..10 and every record, and 42 at 16..22. The shotgun keeps the last pellet's record (section 22): at 50 the spread
+covers the body; at close range the R2 aim (`g15_aim`, banded) did not settle on a core within 60 ticks before the
+bite landed (-25). R2 rays go along the gun (no lock, section 22), so this is the aim's speed, not the targeting.
+
+**The cycle that works (`g21_cycle`, measured three times, 35 each).** Wait on the ramp (far; step between (366.5,
+376.5) and (372, 398) when a missile is launched); when he rests after a ranged attack, walk to 38 from him, R2 for
+25 ticks, aim, fire when he comes within 55 (he charges): knockdown; run back to the ramp before he rises; heal
+(recovery A from the status screen worked twice on the ramp, 40 -> 70). About 1,000 ticks and one shell per cycle;
+at 35 a shell the 14 shells are 490.
+
+**Budget, therefore.** Without x5: shells 14 x 35..42 = 490..588, rifle at most 400, napalm unknown: **under 1,000**.
+So S30 needs either x5 shells (each 175..210; five or six suffice) or more ammunition.
+
+**x5 is possible at close range (M, the last scout, `g21_cyc` arg `search:4000:18:26`).** Standing 18 from him
+(walked in when he rested after a volley), R2 with the 'f' target gate, he chose the bite; at the opportunity
+(d 26) `decide2`'s candidates aimed for up to 8 ticks at records 1, 5 and 4 (the bones 25 / 15 cores, about 30 above
+his feet) and **each shell took 210 (42 x 5)**, but the bite also landed (-25) because those aims came 8 ticks late;
+records 2, 6, 7 (bones 13 / 3, lower) gave 42 with no damage. Pre-aiming at the highest facing core from the start
+(a 'high' target) never reached the fire gate (even at tol 0.1) before the bite: reverted. So the lever exists; what
+is missing is aiming at a high core **before** the windup ends.
+
+**Leads for the next lane (in order).**
+1. A fast close aim: walk in during his rest to 16..20 from him, R2, and pre-aim at the core facing the player
+   **before** he starts the bite / charge (he is still while resting); test the pitch first (the cores are 16..31
+   above his feet, the muzzle 15: the gun must pitch up 0.1..0.5); g21_cycle's `decide2` searches the records with
+   checkpoints. Also test the R2 shell from 20..30 during the charge windup (clip 0xD, 100+ ticks from near).
+2. The flamethrower: 10 a hit (C), 4 napalm; measure the hits per unit and whether its 30-tick immunity (0x4000)
+   lets the rifle's sum still knock him down.
+3. Ammunition by a fork back (section 29.2): g42 (AREA18) shells +6 (g[4]) and 00159970 (likely the rifle refill to
+   magazines x 30, unread); 20 shells x 35 + 400 = 1,100 only with every round landing: x5 is still the safer lever.
+4. The guide's grenade launcher is not held (C64 0x02 / 0x03).
+
+**Tool changes.** scouts.py: `g21_roger`, `g21_rs` (Roger's states, ctl fields, the player), `g21_wait_roger`,
+`g21_arrive` (the skip variants, pools, hull, grid, pickups), `g21_missiles`, `G21Log` (transitions), `g21_lab`
+(idle / walk / climb / l19 / hold / stalk / fire_at / rifle / shot / r2shot steps), `g21_battle` (stand-and-shoot,
+superseded), `g21_faces` (the cores against the player), `g21_cycle` / `g21_cyc` (the ramp cycle with searches).

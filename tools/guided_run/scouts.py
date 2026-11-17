@@ -4840,3 +4840,647 @@ def g20_a17(r, res, args) -> None:
             log.append((i, [round(v, 1) for v in row['pos']], row['area4'], row['spad'], hex(row['m1F0']), row['ui']))
     res['arrival'] = where(r)
     g18_grid(r, res, args)
+
+
+# ---- GUIDED-21: S30 Roger (FULL_RUN_PLAN 29) -------------------------------------------------------------
+ROGER = 0x133E30
+A17_CENTRE = (340.0, 270.0)
+
+
+def g21_roger(r):
+    """Roger's actor (D_008106C0 when it runs 00133E30, else the live pool's 00133E30 node), or None."""
+    from threats import POOL, STRIDE
+    node = r.s.u32(0x8106C0)
+    if node and r.s.u32(node + 0x10) == ROGER and r.s.read(node, 4)[0]:
+        return node
+    for n in range(POOL, POOL + STRIDE * 256, STRIDE):
+        if r.s.u32(n + 0x10) == ROGER and r.s.read(n, 4)[0]:
+            return n
+    return None
+
+
+def g21_rs(r, node) -> dict:
+    """Roger's states +4/+5/+6, HP +0x34, the mailbox +0x36, ctl +0x34 / 0x50 / 0x52 / 0x54 / 0x56 / 0x58 /
+    0x5B / 0x5C, his position, D_00810805, and the player (position, health, distance to the centre)."""
+    import struct
+    b = r.s.read(node, 0x40)
+    c = r.s.read(node + 0x1F0, 0x60)
+    x, y, z = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+    sn = r.monitor.read()
+    p = sn.pos
+    return dict(f=r.rows[-1]['f'], st=b[4], mv=b[5], sp=b[6], hp=struct.unpack_from('<h', b, 0x34)[0],
+                mb=hex(struct.unpack_from('<H', b, 0x36)[0]), d=round(struct.unpack_from('<f', c, 0x34)[0], 1),
+                c50=struct.unpack_from('<h', c, 0x50)[0], c52=struct.unpack_from('<h', c, 0x52)[0],
+                c54=struct.unpack_from('<h', c, 0x54)[0], c56=struct.unpack_from('<h', c, 0x56)[0],
+                c58=struct.unpack_from('<h', c, 0x58)[0], parts=hex(c[0x5B]), far=c[0x5C],
+                rpos=[round(x, 1), round(y, 1), round(z, 1)], f805=r.s.read(0x810804, 4)[1],
+                ppos=[round(v, 1) for v in p], php=round(sn.hp, 1), pc=round(math.hypot(p[0] - 340, p[2] - 270), 1),
+                m=r.rows[-1]['m1F0'], mag=sn.mag, res=sn.reserve)
+
+
+def g21_wait_roger(r, limit: int = 3000) -> int:
+    for i in range(limit):
+        if g21_roger(r):
+            return i
+        r.set_pad(0)
+        r.step(1)
+    raise TimeoutError('Roger never spawned')
+
+
+def g21_arrive(r, res, args) -> None:
+    """GUIDED-21: from g43's end: the intro skip tested (START at arg ticks from the start, 'n1,n2,...'; 'full' lets
+    the intro play), each from a fork checkpoint at the start; the run continues from the last variant. At
+    control: the pools, the rifle's magazine / reserve, Roger's state and hull records, the live grid and the
+    pickups."""
+    import struct
+    rc.use_sixteenth_sampler(r)
+    cli = r.s._client
+    with r.calm():
+        cli.call('checkpoint_save', name='g21a', timeout=60)
+        variants = [v for v in (args.arg or '2928').split(',') if v]
+        out = res.setdefault('variants', [])
+        for v in variants:
+            cli.call('checkpoint_restore', name='g21a', timeout=60)
+            g15_refresh(r)
+            f0 = r.rows[-1]['f']
+            log = []
+            if v != 'full':
+                r.idle(int(v))
+                r.press('START', 2)
+                for _ in range(60):
+                    r.step(1)
+                    log.append((r.rows[-1]['f'] - f0, r.rows[-1]['area4'], r.rows[-1]['spad'], r.rows[-1]['ui'],
+                                r.s.read(0x810804, 4)[1], bool(g21_roger(r))))
+            try:
+                r.until(lambda row: rc.in_control(row) and g21_roger(r) and r.s.read(0x810804, 4)[1] >= 3, 6000)
+                ok = True
+            except TimeoutError:
+                ok = False
+            node = g21_roger(r)
+            out.append(dict(v=v, ok=ok, ticks=r.rows[-1]['f'] - f0, at=g21_rs(r, node) if node else None,
+                            log=log[::6]))
+        r.idle(5)
+    node = g21_roger(r)
+    res['control'] = g21_rs(r, node)
+    res['pools'] = g15_pools(r)
+    res['c60'] = r.s.read(0x810C60, 4).hex()
+    res['cb4'] = struct.unpack('<h', r.s.read(0x810CB4, 4)[:2])[0]
+    res['hull'] = [h for h in g14_hullrecs(r, node)]
+    res['bones'] = g14_bones(r, node)
+    g18_grid(r, res, args)
+
+
+def g21_missiles(r) -> list:
+    """Roger's live missiles (001370C0 / 001373B0 records): (slot, position)."""
+    import struct
+    from threats import POOL, STRIDE
+    out = []
+    for i in range(0x100):
+        n = POOL + i * STRIDE
+        if r.s.read(n, 4)[0] and r.s.u32(n + 0x10) in (0x1370C0, 0x1373B0):
+            out.append((i, [round(v, 1) for v in struct.unpack('<3f', r.s.read(n + 0xB0, 12))]))
+    return out
+
+
+class G21Log:
+    """Transitions of Roger's state and HP, the player's health, the missiles, every tick of a scout."""
+
+    def __init__(self, r, node, out: list):
+        self.r, self.node, self.out = r, node, out
+        self.last = None
+        self.nm = 0
+
+    def tick(self, tag: str = '') -> dict:
+        st = g21_rs(self.r, self.node)
+        key = (st['st'], st['mv'], st['hp'], st['php'], st['c52'] > 0)
+        nm = len(g21_missiles(self.r)) if st['f'] % 4 == 0 else self.nm
+        if key != self.last or nm != self.nm:
+            self.out.append((st['f'], tag, f"{st['st']}/{st['mv']}/{st['sp']}", st['hp'], st['mb'], st['c52'], st['c54'],
+                             st['parts'], st['far'], st['rpos'][0], st['rpos'][2], st['php'], st['ppos'][0], st['ppos'][2],
+                             st['pc'], st['m'], nm, st['mag'], st['res']))
+            self.last, self.nm = key, nm
+        return st
+
+
+def g21_lab(r, res, args) -> None:
+    """GUIDED-21: Roger lab from a control state: arg is ';'-separated steps: 'idle:N', 'walk:x,z',
+    'rifle:N[,gap]' (R1 held, N bursts of 4 rounds (Circle held 20 ticks) with `gap` ticks off, default 12),
+    'shot:N' (R1, Square, then wait for ctl+0x52 = 0 again), 'r2shot:N' (R2 aimed at the x5 records),
+    'face' (toward Roger); every Roger / health / missile transition is logged."""
+    rc.use_sixteenth_sampler(r)
+    node = g21_roger(r)
+    log = res.setdefault('log', [])
+    L = G21Log(r, node, log)
+    R1, CI, SQ, R2 = rc.PAD['R1'], rc.PAD['CIRCLE'], rc.PAD['SQUARE'], rc.PAD['R2']
+
+    def run(n, pad=0, tag=''):
+        for _ in range(n):
+            r.set_pad(pad)
+            r.step(1)
+            L.tick(tag)
+    with r.calm():
+        for stp in (args.arg or 'idle:600').split(';'):
+            kind, _, val = stp.partition(':')
+            if kind == 'idle':
+                run(int(val), 0, 'idle')
+            elif kind == 'face':
+                st = g21_rs(r, node)
+                rc.a13_face(r, math.atan2(st['rpos'][0] - st['ppos'][0], st['rpos'][2] - st['ppos'][2]), tol=0.1)
+            elif kind == 'walk':
+                x, z = (float(v) for v in val.split(','))
+                for _ in range(600):
+                    p = r.rows[-1]['pos']
+                    if math.hypot(p[0] - x, p[2] - z) < 2.0:
+                        break
+                    r.stick_toward(x, z, 1.0)
+                    r.step(1)
+                    L.tick('walk')
+                run(3, 0, 'walk')
+                res.setdefault('walks', []).append(((x, z), [round(v, 1) for v in r.rows[-1]['pos']], r.rows[-1]['f']))
+            elif kind == 'climb':
+                for _ in range(3):
+                    y0 = r.rows[-1]['pos'][1]
+                    c = try_climb(r, float(val))
+                    res.setdefault('climbs', []).append(c)
+                    if r.rows[-1]['pos'][1] > y0 + 5:
+                        break
+                L.tick('climb')
+            elif kind == 'l19':
+                x, z, yaw = (float(v) for v in val.split(','))
+                try:
+                    rc.l19_climb(r, x, z, yaw)
+                except TimeoutError as exc:
+                    res.setdefault('fails', []).append(str(exc)[:200])
+                L.tick('l19')
+                res.setdefault('walks', []).append(('l19', [round(v, 1) for v in r.rows[-1]['pos']], r.rows[-1]['f']))
+            elif kind == 'hold':
+                n, btn = val.split(',')
+                run(int(n), rc.PAD[btn] if btn != '0' else 0, 'hold')
+            elif kind == 'stalk':
+                x, z, n, btn = val.split(',')
+                for _ in range(int(n)):
+                    r.stick_toward(float(x), float(z), 1.0)
+                    b, lx, ly = r.pad_state
+                    r.set_pad(rc.PAD[btn], lx, ly)
+                    r.step(1)
+                    L.tick('stalk')
+                res.setdefault('walks', []).append(('stalk', [round(v, 1) for v in r.rows[-1]['pos']], r.rows[-1]['f']))
+            elif kind == 'fire_at':
+                dist, btn = val.split(',')
+                for _ in range(900):
+                    st = g21_rs(r, node)
+                    if st['d'] <= float(dist) and st['c52'] == 0 and st['st'] == 1:
+                        break
+                    run(1, rc.PAD[btn], 'wait')
+                h0 = g21_rs(r, node)['hp']
+                d0 = g21_rs(r, node)['d']
+                run(2, rc.PAD[btn] | SQ, 'fire')
+                run(10, rc.PAD[btn], 'fire')
+                res.setdefault('shots', []).append((r.rows[-1]['f'], h0 - g21_rs(r, node)['hp'], d0, g15_pools(r)[0]))
+            elif kind == 'rifle':
+                n, gap = (val.split(',') + ['12'])[:2]
+                run(20, R1, 'lock')
+                for _ in range(int(n)):
+                    h0 = g21_rs(r, node)['hp']
+                    run(20, R1 | CI, 'rifle')
+                    run(int(gap), R1, 'rifle')
+                    res.setdefault('bursts', []).append((r.rows[-1]['f'], h0 - g21_rs(r, node)['hp']))
+                run(4, 0)
+            elif kind == 'shot':
+                for _ in range(int(val)):
+                    for _ in range(600):
+                        if g21_rs(r, node)['c52'] == 0 and g21_rs(r, node)['st'] == 1:
+                            break
+                        run(1, R1, 'wait')
+                    run(25, R1, 'lock')
+                    h0 = g21_rs(r, node)['hp']
+                    run(2, R1 | SQ, 'shot')
+                    run(20, R1, 'shot')
+                    res.setdefault('shots', []).append((r.rows[-1]['f'], h0 - g21_rs(r, node)['hp'], g21_rs(r, node)['d']))
+                run(4, 0)
+            elif kind == 'r2shot':
+                for _ in range(int(val)):
+                    run(25, R2, 'r2')
+                    for _ in range(300):
+                        ye, pe, _d = g15_aim(r, node, R2)
+                        L.tick('aim')
+                        if abs(ye) < 0.015 and abs(pe) < 0.015 and g21_rs(r, node)['c52'] == 0:
+                            break
+                    h0 = g21_rs(r, node)['hp']
+                    run(2, R2 | SQ, 'r2shot')
+                    run(20, R2, 'r2shot')
+                    res.setdefault('shots', []).append((r.rows[-1]['f'], h0 - g21_rs(r, node)['hp'], g21_rs(r, node)['d']))
+                run(4, 0)
+    res['end'] = g21_rs(r, node)
+
+
+def g21_battle(r, plan=None, search: bool = False, x: float = 340.0, z: float = 312.0, tol: float = 0.02,
+               dmax: int = 12, ticks: int = 6000, gap: int = 30, heal_at: float = 60.0, out: dict | None = None,
+               x5: int = 100):
+    """Roger by R2 shotgun shells at his x5 records (FULL_RUN_PLAN 29, 30): stand at (x, z) on the disc (near),
+    R2, the banded aim (g15_aim on the '008000' records); an opportunity is a tick with Roger fighting (+4 = 1),
+    ctl+0x52 = 0, the aim within tol and `gap` ticks since the last shell. plan[k] is a delay d (fire after d more
+    aimed ticks) or 'S' (none; 15 ticks). search=True finds each decision by fork checkpoints: the first d in
+    0..dmax whose shell takes `x5` or more without the player losing health, else the first that lands at all,
+    else 'S'. Recovery A at `heal_at` while Roger is down (+4 = 2). Ends at Roger's death."""
+    import struct
+    out = {} if out is None else out
+    node = g21_roger(r)
+    R2, SQ = rc.PAD['R2'], rc.PAD['SQUARE']
+    cli = r.s._client
+    decisions, shots, log = [], [], []
+    out.update(decisions=decisions, shots=shots, log=log, heals=[], det=[])
+    mon = r.monitor
+    L = G21Log(r, node, log)
+
+    def msave():
+        return (mon.tick, mon.last, dict(mon.near), dict(mon.cool))
+
+    def mload(v):
+        mon.tick, mon.last, mon.near, mon.cool = v[0], v[1], dict(v[2]), dict(v[3])
+
+    def rhp():
+        return struct.unpack_from('<h', r.s.read(node + 0x34, 4), 0)[0]
+    st = dict(t=0, last=-999, inr2=0)
+
+    def aim():
+        g15_aim(r, node, R2)
+        st['t'] += 1
+        L.tick('aim')
+
+    def fire():
+        r.set_pad(R2 | SQ)
+        r.step(2)
+        st['t'] += 2
+        for _ in range(8):
+            aim()
+
+    def decide():
+        cli.call('checkpoint_save', name='g21opp', timeout=60)
+        ms, lg = msave(), len(log)
+        t0, h0, p0 = st['t'], rhp(), mon.read().hp
+        det, landed = [], None
+        out['det'].append((t0, det))
+        found = 'S'
+        for d in range(dmax + 1):
+            cli.call('checkpoint_restore', name='g21opp', timeout=60)
+            g15_refresh(r)
+            mload(ms)
+            st['t'] = t0
+            for _ in range(d):
+                aim()
+            fire()
+            dh, dp = h0 - rhp(), p0 - mon.read().hp
+            det.append((d, dh, dp))
+            if dh >= x5 and dp <= 0:
+                found = d
+                break
+            if landed is None and dh > 0 and dp <= 0:
+                landed = d
+        if found == 'S' and landed is not None:
+            found = landed
+        cli.call('checkpoint_restore', name='g21opp', timeout=60)
+        g15_refresh(r)
+        mload(ms)
+        del log[lg:]
+        L.last = None
+        st['t'] = t0
+        return found
+    k = 0
+    with r.calm():
+        while st['t'] < ticks:
+            rs = g21_rs(r, node)
+            if rs['php'] <= 0 or rs['hp'] <= 0:
+                break
+            m = rs['m']
+            if rs['st'] == 2 and rs['php'] <= heal_at and r.s.read(0x810C80, 8)[2] and m in (0, 0x32):
+                try:
+                    import segments
+                    hv = segments.use_healing(r, 0x1E)
+                except Exception as exc:  # noqa: BLE001
+                    hv = 'failed: ' + str(exc)[:120]
+                out['heals'].append((st['t'], hv))
+                g15_refresh(r)
+                st['inr2'] = 0
+                continue
+            p = r.rows[-1]['pos']
+            if math.hypot(p[0] - x, p[2] - z) > 8.0 and m in (0, 1, 2, 3, 4, 5, 6, 7, 0x32):
+                for _ in range(200):
+                    q = r.rows[-1]['pos']
+                    r.stick_toward(x, z, 1.0 if math.hypot(q[0] - x, q[2] - z) > 5 else 0.5)
+                    r.step(1)
+                    st['t'] += 1
+                    L.tick('back')
+                    q = r.rows[-1]['pos']
+                    if math.hypot(q[0] - x, q[2] - z) < 2.0:
+                        break
+                st['inr2'] = 0
+            if r.rows[-1]['m1F0'] != 0x32:
+                st['inr2'] = 0
+            if st['inr2'] < 25:
+                r.set_pad(R2)
+                r.step(1)
+                L.tick('r2')
+                st['t'] += 1
+                st['inr2'] += 1
+                continue
+            ye, pe, _dist = g15_aim_err(r, node)
+            if rs['st'] == 1 and rs['c52'] == 0 and abs(ye) < tol and abs(pe) < tol and st['t'] - st['last'] > gap:
+                if search:
+                    d = decide()
+                else:
+                    d = plan[k] if plan is not None and k < len(plan) else 0
+                decisions.append(d)
+                k += 1
+                if d == 'S':
+                    st['last'] = st['t'] - gap + 15
+                    aim()
+                    continue
+                for _ in range(d):
+                    aim()
+                h0 = rhp()
+                fire()
+                shots.append((st['t'], h0 - rhp(), g21_rs(r, node)['d'], mon.read().hp, g15_pools(r)[0]))
+                st['last'] = st['t']
+                continue
+            aim()
+        r.set_pad(0)
+    out.update(t=st['t'], end=g21_rs(r, node))
+    return out
+
+
+def g21_fight(r, res, args) -> None:
+    """GUIDED-21: g21_battle from a state on the disc; arg 'search' or a plan 'd,d,S,...'; ',x=..,z=..' not used."""
+    rc.use_sixteenth_sampler(r)
+    a = args.arg or 'search'
+    if a == 'search':
+        g21_battle(r, search=True, out=res)
+    else:
+        g21_battle(r, plan=[v if v == 'S' else int(v) for v in a.split(',')], out=res)
+
+
+def g21_faces(r, node) -> dict:
+    """The x5 records ('008000') against the player: per record the bone, the centroid's height above Roger's feet and
+    the normal's horizontal dot with the direction to the player (> 0: facing the player); Roger's yaw (+0xC4)."""
+    import struct
+    p = r.rows[-1]['pos']
+    rp = struct.unpack('<3f', r.s.read(node + 0xB0, 12))
+    out = []
+    for m, bone, _vc, c, n in g14_hullrecs(r, node):
+        if m == '008000' and c:
+            v = (p[0] - c[0], p[2] - c[2])
+            k = math.hypot(*v) or 1.0
+            out.append((bone, round(c[1] - rp[1], 1), round((n[0] * v[0] + n[2] * v[1]) / k, 2)))
+    gm, gd = g15_gun(r)
+    return dict(recs=out, yaw=round(struct.unpack('<f', r.s.read(node + 0xC4, 4))[0], 2),
+                to_p=round(math.atan2(p[0] - rp[0], p[2] - rp[2]), 2), muzzle_y=round(gm[1] - rp[1], 1),
+                gun=[round(v, 2) for v in gd])
+
+
+G21_W = [(366.5, 376.5), (372.0, 398.0)]     # the ramp (far: 108 / 128 from the centre): the waiting points
+G21_S = 38.0                                 # the stand distance from Roger (toward the player)
+
+
+def g21_cycle(r, plan=None, search: bool = False, ticks: int = 9000, fire_d: float = 55.0, tol: float = 0.03,
+              dmax: int = 10, x5: int = 100, heal_at: float = 45.0, out: dict | None = None, W=None, S=None,
+              close: float = 0.0):
+    """Roger by cycles (FULL_RUN_PLAN 30): OUT on the ramp (far; a step between G21_W's two points whenever a new
+    missile flies); IN when he starts a ranged attack (+5 2/3/4): walk to G21_S, R2, aim at the x5 record facing
+    the player (g15_target 'f'); FIRE when he comes within fire_d with ctl+0x52 = 0 (the decision: a delay d of
+    aimed ticks, or 'S' none; search=True tries d in 0..dmax by fork checkpoints for a x5 hit with no health
+    lost, else the first landed shell); then FLEE to the ramp. Recovery A on the ramp under heal_at."""
+    import struct
+    import segments
+    out = {} if out is None else out
+    W = W or G21_W
+    S = S or G21_S
+    node = g21_roger(r)
+    R2, SQ = rc.PAD['R2'], rc.PAD['SQUARE']
+    cli = r.s._client
+    G15_PICK['mode'] = 'f'
+    decisions, shots, log, phases = [], [], [], []
+    out.update(decisions=decisions, shots=shots, log=log, heals=[], det=[], phases=phases)
+    mon = r.monitor
+    L = G21Log(r, node, log)
+    st = dict(t=0, w=0, nm=0, k=0)
+
+    def tick(pad=0, lx=0x7F, ly=0x7F, tag=''):
+        r.set_pad(pad, lx, ly)
+        r.step(1)
+        st['t'] += 1
+        return L.tick(tag)
+
+    def walk(x, z, limit=120, tag='walk'):
+        for _ in range(limit):
+            p = r.rows[-1]['pos']
+            if math.hypot(p[0] - x, p[2] - z) < 2.0:
+                break
+            r.stick_toward(x, z, 1.0)
+            b, lx, ly = r.pad_state
+            tick(0, lx, ly, tag)
+        tick(0, tag=tag)
+
+    def rhp():
+        return struct.unpack_from('<h', r.s.read(node + 0x34, 4), 0)[0]
+
+    def msave():
+        return (mon.tick, mon.last, dict(mon.near), dict(mon.cool))
+
+    def mload(v):
+        mon.tick, mon.last, mon.near, mon.cool = v[0], v[1], dict(v[2]), dict(v[3])
+
+    def tgt(i=None):
+        recs = [x for x in g14_hullrecs(r, node) if x[0] == '008000' and x[3]]
+        if i is None or i >= len(recs):
+            return g15_target(r, node)
+        return list(recs[i][3])
+
+    def aim(i=None):
+        g15_aim(r, node, R2, tgt(i))
+        st['t'] += 1
+        L.tick('aim')
+
+    def fire(i=None):
+        r.set_pad(R2 | SQ)
+        r.step(2)
+        st['t'] += 2
+        for _ in range(8):
+            aim(i)
+
+    def settle(i, limit=8):
+        for _ in range(limit):
+            ye, pe, _d = g15_aim_err(r, node, tgt(i))
+            if abs(ye) < 0.02 and abs(pe) < 0.02:
+                return True
+            aim(i)
+        return False
+
+    def decide2():
+        """Each x5 record facing the player (best first) as the aim: settle on it, fire; the first x5 wins, else
+        the first landed record, else 'S'."""
+        cli.call('checkpoint_save', name='g21c', timeout=60)
+        ms, lg, t0 = msave(), len(log), st['t']
+        h0, p0 = rhp(), mon.read().hp
+        faces = g21_faces(r, node)
+        order = sorted([j for j in range(len(faces['recs'])) if faces['recs'][j][2] > 0],
+                       key=lambda j: (-faces['recs'][j][1], -faces['recs'][j][2]))
+        det, landed, found = [], None, 'S'
+        out['det'].append((t0, det, faces))
+        for i in ([None] + order)[:7]:
+            cli.call('checkpoint_restore', name='g21c', timeout=60)
+            g15_refresh(r)
+            mload(ms)
+            st['t'] = t0
+            ok = settle(i) if i is not None else True
+            fire(i)
+            dh, dp = h0 - rhp(), p0 - mon.read().hp
+            det.append((i, ok, dh, dp))
+            if dh >= x5 and dp <= 0:
+                found = i
+                break
+            if landed is None and dh > 0 and dp <= 0:
+                landed = i
+        if found == 'S' and landed is not None:
+            found = landed
+        cli.call('checkpoint_restore', name='g21c', timeout=60)
+        g15_refresh(r)
+        mload(ms)
+        del log[lg:]
+        L.last = None
+        st['t'] = t0
+        return found
+
+    def decide():
+        cli.call('checkpoint_save', name='g21c', timeout=60)
+        ms, lg, t0 = msave(), len(log), st['t']
+        h0, p0 = rhp(), mon.read().hp
+        det, landed, found = [], None, 'S'
+        out['det'].append((t0, det, g21_faces(r, node)))
+        for d in range(dmax + 1):
+            cli.call('checkpoint_restore', name='g21c', timeout=60)
+            g15_refresh(r)
+            mload(ms)
+            st['t'] = t0
+            for _ in range(d):
+                aim()
+            fire()
+            dh, dp = h0 - rhp(), p0 - mon.read().hp
+            det.append((d, dh, dp))
+            if dh >= x5 and dp <= 0:
+                found = d
+                break
+            if landed is None and dh > 0 and dp <= 0:
+                landed = d
+        if found == 'S' and landed is not None:
+            found = landed
+        cli.call('checkpoint_restore', name='g21c', timeout=60)
+        g15_refresh(r)
+        mload(ms)
+        del log[lg:]
+        L.last = None
+        st['t'] = t0
+        return found
+
+    def free():
+        return r.rows[-1]['m1F0'] in (0, 1, 2, 3, 4, 5, 6, 7)
+
+    with r.calm():
+        walk(*W[0], limit=200, tag='out')
+        while st['t'] < ticks:
+            rs = g21_rs(r, node)
+            if rs['php'] <= 0 or rs['hp'] <= 0:
+                break
+            # OUT: on the ramp, dodge each new missile by a step to the other waiting point
+            nm = len(g21_missiles(r))
+            if not free():
+                tick(0, tag='hit')
+                st['nm'] = nm
+                continue
+            if rs['php'] <= heal_at and r.s.read(0x810C80, 8)[2]:
+                try:
+                    hv = segments.use_healing(r, 0x1E)
+                except Exception as exc:  # noqa: BLE001
+                    hv = 'failed: ' + str(exc)[:120]
+                out['heals'].append((st['t'], hv))
+                g15_refresh(r)
+                continue
+            if nm > st['nm']:
+                st['w'] ^= 1
+                walk(*W[st['w']], tag='dodge')
+                st['nm'] = len(g21_missiles(r))
+                continue
+            st['nm'] = nm
+            prev, st['mv'] = st.get('mv'), rs['mv']
+            if not (rs['st'] == 1 and rs['mv'] == 0 and prev in (2, 3, 4) and rs['c52'] == 0):
+                tick(0, tag='out')
+                continue
+            # IN: Roger rests after a ranged attack; to `S` from him toward the player
+            phases.append(('in', st['t'], prev, rs['hp']))
+            px, pz = rs['ppos'][0], rs['ppos'][2]
+            gx, gz = rs['rpos'][0], rs['rpos'][2]
+            n = math.hypot(px - gx, pz - gz) or 1.0
+            walk(gx + (px - gx) * S / n, gz + (pz - gz) * S / n, tag='in')
+            for _ in range(25):
+                tick(R2, tag='r2')
+            fired = False
+            near = False
+            for _ in range(1500):
+                rs = g21_rs(r, node)
+                if rs['php'] <= 0 or r.rows[-1]['m1F0'] != 0x32:
+                    break
+                if close and rs['st'] == 2 and not near:
+                    # down: walk in to `close` from him, R2 again (the next shell from inside the spread)
+                    near = True
+                    px, pz = rs['ppos'][0], rs['ppos'][2]
+                    gx, gz = rs['rpos'][0], rs['rpos'][2]
+                    n = math.hypot(px - gx, pz - gz) or 1.0
+                    walk(gx + (px - gx) * close / n, gz + (pz - gz) * close / n, tag='close')
+                    for _ in range(25):
+                        tick(R2, tag='r2')
+                    phases.append(('close', st['t'], g21_rs(r, node)))
+                    continue
+                ye, pe, _d = g15_aim_err(r, node, tgt())
+                if rs['st'] == 1 and rs['c52'] == 0 and rs['d'] <= (close + 8 if near else fire_d) and \
+                        abs(ye) < tol and abs(pe) < tol:
+                    d = decide2() if search else (plan[st['k']] if plan is not None and st['k'] < len(plan) else 0)
+                    decisions.append(d)
+                    st['k'] += 1
+                    if d == 'S':
+                        aim()
+                        continue
+                    if d is not None:
+                        settle(d)
+                    h0 = rhp()
+                    fire(d)
+                    shots.append((st['t'], h0 - rhp(), rs['d'], mon.read().hp, g15_pools(r)[0]))
+                    fired = True
+                    if close and not near:
+                        continue
+                    break
+                if rs['st'] == 2 and not close:
+                    break
+                aim()
+            phases.append(('flee', st['t'], fired, g21_rs(r, node)['hp'], mon.read().hp))
+            for _ in range(200):
+                if free():
+                    break
+                tick(0, tag='hit')
+            st['w'] = 0
+            walk(*W[0], limit=200, tag='flee')
+            st['nm'] = len(g21_missiles(r))
+        r.set_pad(0)
+    out.update(t=st['t'], end=g21_rs(r, node))
+    return out
+
+
+def g21_cyc(r, res, args) -> None:
+    """GUIDED-21: g21_cycle from a state on the ramp; arg 'search[:ticks]' or a plan 'd,d,S,...'."""
+    rc.use_sixteenth_sampler(r)
+    a = args.arg or 'search'
+    if a.startswith('search'):
+        bits = a.split(':')
+        g21_cycle(r, search=True, out=res, ticks=int(bits[1]) if len(bits) > 1 else 9000,
+                  S=float(bits[2]) if len(bits) > 2 else None, fire_d=float(bits[3]) if len(bits) > 3 else 55.0,
+                  tol=float(bits[4]) if len(bits) > 4 else 0.03)
+    else:
+        g21_cycle(r, plan=[v if v == 'S' else int(v) for v in a.split(',')], out=res)
