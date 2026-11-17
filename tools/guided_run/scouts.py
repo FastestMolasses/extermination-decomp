@@ -4091,3 +4091,136 @@ def g16_run(r, res, args) -> None:
     res['hp_inf'] = (sn.hp, sn.inf)
     res['hits'] = [e for e in r.monitor.events if e['kind'] in ('hit', 'infected')][:20]
     res['near'] = [e for e in r.monitor.events if e['kind'] == 'near'][:20]
+
+
+# ---- GUIDED-17: S27 (2), dog tag 2 (FULL_RUN_PLAN 25) ----
+
+def g17_tagrec(r) -> dict:
+    """The dog tag 2 record (0015AFA0 near (349.5, 431.9, 1283.6)) and 00183EF0's archetype 3/4 terms
+    against the player as it stands: +2, +3, +8, +0xB, +0xD, the tuning record at +0x30, the XZ distance,
+    dy, the facing term (sub 1: the item's front; else the bearing, auto-pass within 7)."""
+    import struct
+    sn = r.monitor.read()
+    for i in range(0x100):
+        a = 0x7A5640 + i * 0x2F0
+        b = r.s.read(a, 0x2F0)
+        if not b[0] or struct.unpack_from('<I', b, 0x10)[0] not in (0x15AFA0, 0x15B030, 0x219550):
+            continue
+        x, y, z = struct.unpack_from('<3f', b, 0xB0)
+        if math.hypot(x - 349.5, z - 1283.6) > 3.0:
+            continue
+        tp = struct.unpack_from('<I', b, 0x30)[0]
+        tune = list(struct.unpack('<6f', r.s.read(tp, 24))) if 0x100000 <= tp < 0x2000000 else None
+        rot = struct.unpack_from('<3f', b, 0xC0)
+        px, py, pz = sn.pos
+        bx, bz = x - px, z - pz
+        bd = math.hypot(bx, bz)
+        pyaw = r.rows[-1].get('yaw')
+        return dict(slot=i, addr=hex(a), b2=b[2], b3=b[3], b4=b[4], b5=b[5], b8=b[8], bB=b[0xB], bD=b[0xD],
+                    beh=hex(struct.unpack_from('<I', b, 0x10)[0]), pos=[x, y, z], rot=[round(v, 3) for v in rot],
+                    tune=tune, player=[round(v, 2) for v in sn.pos], yaw=pyaw, bd=round(bd, 2), dy=round(py - y, 2),
+                    bearing=round(math.atan2(bx, bz), 3), t2e=b[0x2E], t3=b[3], b9a=b[0x9A])
+    return {}
+
+
+def g17_tag2(r, res, args) -> None:
+    """GUIDED-17: from g37's end: g39's walk to the tag ([0]'s script on the way), then the record and the
+    predicate terms at each of the four Use stands; arg 'probe' only walks and dumps."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    res['rec0'] = g17_tagrec(r)
+    rc.sixteenth_run(r, rc.AREA14_BENCH_TO_FACE[:-1], tol=2.0, limit=300)
+    with r.calm():
+        r.set_pad(0)
+        r.step(20)
+        rc.a19c_until_control(r, 6000)
+        rc.a13_settle(r, 5)
+    res['after0'] = where(r)
+    how = rc.a04_go(r, [(390.0, 1282.0), (372.0, 1284.0), (356.0, 1283.6)], tol=1.5, limit=300)
+    res['go'] = how
+    res['rec1'] = g17_tagrec(r)
+    res['row'] = {k: r.rows[-1].get(k) for k in ('pos', 'yaw', 'm1F0', 'p5', 'spad')}
+
+
+def g17_gates(r, tag: int = 0x7A7690) -> dict:
+    """00184BA0's gates where the player stands: 0x70003B8D, D_0028A9A0, D_008106EF, the active list
+    (D_00275B5C / D_00275B64) and whether `tag` is in it, the tag's +0 / +2 / +0xB."""
+    import struct
+    lst = struct.unpack('<I', r.s.read(0x275B5C, 4))[0]
+    cnt = struct.unpack('<h', r.s.read(0x275B64, 4)[:2])[0]
+    ptrs = list(struct.unpack(f'<{max(cnt, 0)}I', r.s.read(lst, 4 * max(cnt, 0)))) if 0 < cnt < 512 else []
+    b = r.s.read(tag, 0x10)
+    sp = r.s.read(0x70003B8C, 4)
+    return dict(spad3B8D=sp[1], a9a0=struct.unpack('<h', r.s.read(0x28A9A0, 4)[:2])[0],
+                e106ef=r.s.read(0x8106EC, 4)[3], lst=hex(lst), cnt=cnt, tag_in=tag in ptrs, tag0=b[0], tag2=b[2],
+                tagB=b[0xB], m1F0=r.rows[-1]['m1F0'])
+
+
+def g17_press(r, res, args) -> None:
+    """GUIDED-17: g17_tag2's walk, then at the stand (arg 'x,z,yaw'): the gates, a Cross press and 60
+    ticks of the gates / the player's action."""
+    g17_tag2(r, res, args)
+    if args.arg:
+        x, z, yaw = (float(v) for v in args.arg.split(','))
+        with r.calm():
+            try:
+                rc.approach(r, x, z)
+                rc.face(r, yaw)
+            except TimeoutError as exc:
+                res['approach_err'] = str(exc)[:200]
+            rc.settle(r, 10)
+    res['stand'] = g17_tagrec(r)
+    res['gates0'] = g17_gates(r)
+    r.press('CROSS', 2)
+    log = []
+    for i in range(60):
+        r.step(1)
+        if i % 4 == 0:
+            log.append(g17_gates(r))
+    res['press'] = log
+
+
+def g17_run(r, res, args) -> None:
+    """GUIDED-17: g16_run with the traceback kept (arg 'a,b,..[|guard1,guard2]')."""
+    import traceback
+    import segments
+    names, _, guard = (args.arg or '').partition('|')
+
+    class _Seg:
+        attempt = 0
+    res['at0'] = where(r)
+    try:
+        segments.beats(tuple(names.split(',')), guard=set(guard.split(',')) if guard else {'rock'})(_Seg, r, {'target': ''})
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:400]
+        res['tb'] = traceback.format_exc()[-2500:]
+    res['end'] = where(r)
+    sn = r.monitor.read()
+    res['hp_inf'] = (sn.hp, sn.inf)
+    res['tags'] = r.s.read(0x810C64, 0x60)[0x2E]
+    res['events'] = r.monitor.events[-30:]
+
+
+def g17_items(r, res, args) -> None:
+    """GUIDED-17: every pickup record (0015AFA0 / 0015B030 / 00219550) of the area with its type (+0x2E),
+    take family (+3), position, state; the live pool's other records within 3000 (creatures)."""
+    import struct
+    rc.use_sixteenth_sampler(r)
+    res['at0'] = where(r)
+    items, other = [], []
+    for i in range(0x100):
+        b = r.s.read(0x7A5640 + i * 0x2F0, 0x2F0)
+        if not b[0]:
+            continue
+        beh = struct.unpack_from('<I', b, 0x10)[0]
+        x, y, z = struct.unpack_from('<3f', b, 0xB0)
+        rec = dict(slot=i, beh=hex(beh), pos=[round(x, 1), round(y, 1), round(z, 1)], st=[b[0], b[2], b[4], b[5], b[8], b[0xB]])
+        if beh in (0x15AFA0, 0x15B030, 0x219550):
+            rec.update(type=hex(b[0x2E]), fam=b[3], b9a=b[0x9A])
+            items.append(rec)
+        else:
+            rec['hp'] = struct.unpack_from('<h', b, 0x34)[0]
+            other.append(rec)
+    res['items'] = items
+    res['other'] = other

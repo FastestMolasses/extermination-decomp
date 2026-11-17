@@ -309,7 +309,13 @@ def take_item(r, x: float, z: float, yaw: float, what: str, require: bool = Fals
 HEAL_KINDS = {0x1E: 0, 0x1F: 1, 0x20: 2, 0x21: 3, 0x22: 4}
 
 
-def use_healing(r, item: int, move: str = 'DOWN') -> tuple:
+def settle_clips(r, frames: int, clips=(0,)) -> None:
+    """rc.settle with the idle clips allowed (AREA14 at infection 96: standing plays clip 20, never 0)."""
+    r.idle(frames)
+    r.until(lambda row: rc.in_control(row) and row['clip'] in clips, 600)
+
+
+def use_healing(r, item: int, move: str = 'DOWN', clips=(0,)) -> tuple:
     """Use a healing item (C64 0x1E..0x22) from the status screen's HEALING page (002160B0, BM):
     the page lists kinds 0..4 whose counts D_00810C82..86 are not 0, cursor 0 first; `move` is
     pressed once per entry before the item's. Kind 3 (booster A, 0x21): health +30 and infection
@@ -330,7 +336,7 @@ def use_healing(r, item: int, move: str = 'DOWN') -> tuple:
     before = hi()
     with r.calm():
         r.set_pad(0)
-        rc.settle(r, 10)
+        settle_clips(r, 10, clips)
         rc.a15b_status_open(r)
         rc.a15b_status_pick(r, 0x00, 0x7F)            # ITEM
         rc.a15b_status_pick(r, 0x00, 0x7F)            # ITEM hover 5: HEALING
@@ -355,7 +361,7 @@ def use_healing(r, item: int, move: str = 'DOWN') -> tuple:
             r.press('TRIANGLE', 2)
             r.step(30)
         r.until(rc.in_control, 900)
-        rc.settle(r, 5)
+        settle_clips(r, 5, clips)
     after = hi()
     now = heal_counts()
     if now[HEAL_KINDS[item]] >= counts[HEAL_KINDS[item]]:
@@ -3870,14 +3876,38 @@ EXTRA_BEATS.update({'_g38_go': lambda r: g38_go(r)})
 S26D = ('_g38_go',)
 # ---- S27: AREA14 (GUIDED-16, FULL_RUN_PLAN 24) ----
 
-G39_TAG2_USES = [(352.5, 1283.6, -math.pi / 2), (349.5, 1286.6, math.pi), (349.5, 1280.6, 0.0),
-                 (346.5, 1283.6, math.pi / 2)]
+# Dog tag 2 (GUIDED-17, FULL_RUN_PLAN 25): 00184BA0 / 00183EF0 archetype 3 (XZ <= 10, dy <= 3.5, facing
+# within pi/2 of the bearing, the eye ray from y+16) accept the tag from the walk's end, 7.4 units east
+# facing about -1.78: one Cross there starts the take (+0xB = 4, action 0x41). The earlier tries from 3 units
+# (take_item's approach) never started it; the press from where the walk stops is what was measured.
+
+
+def take_here(r, what: str) -> bool:
+    """Calm: one Cross at once where the player is (no approach, no settle: standing by the tag the player
+    plays clip 20 and rc.settle's clip == 0 never comes), the take's page closed with Triangle, control held
+    40 ticks. True when the inventory changed."""
+    inv0 = r.s.read(0x810C60, 0x60)
+    with r.calm():
+        r.press('CROSS', 2)
+        for _ in range(1200):
+            row = r.step(1)
+            if row['ui'][2:4] == '03':
+                r.idle(90)
+                r.press('TRIANGLE', 2)
+            if len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:]):
+                break
+        r.set_pad(0)
+        r.step(10)
+    got = r.s.read(0x810C60, 0x60) != inv0
+    if not got:
+        raise RuntimeError(f'{what} not taken: ' + rc.summary(r.rows[-1]))
+    return got
 
 
 def g39_tag2(r):
     """From the bench (k01_03_item19's end, item 0x19 held): k01_face_climb's line to the face's base, [0]'s
     polygon (0x8238E0: script 0x826C10, CC3 0x16) played out, then dog tag 2 (C64 0x2E, AREA14's 0015AFA0 at
-    (349.5, 431.9, 1283.6)) by a Use facing -x."""
+    (349.5, 431.9, 1283.6)) by one Cross where the walk stops (356.8, 1284.6), facing the tag."""
     rc.use_sixteenth_sampler(r)
     rc.a13_settle(r, 3)
     rc.sixteenth_run(r, rc.AREA14_BENCH_TO_FACE[:-1], tol=2.0, limit=300)
@@ -3889,20 +3919,81 @@ def g39_tag2(r):
     how = rc.a04_go(r, [(390.0, 1282.0), (372.0, 1284.0), (356.0, 1283.6)], tol=1.5, limit=300)
     if how != 'ok':
         raise RuntimeError('the tag not reached (' + how + '): ' + rc.summary(r.rows[-1]))
-    for x, z, yaw in G39_TAG2_USES:
-        try:
-            take_item(r, x, z, yaw, 'dog tag 2')
-        except TimeoutError as exc:
-            r.monitor.log('tag2-use', at=(x, z), err=str(exc)[:80])
-        if c64(r, 0x2E):
-            break
+    take_here(r, 'dog tag 2')
     if not c64(r, 0x2E):
         raise RuntimeError('dog tag 2 not held: ' + rc.summary(r.rows[-1]))
 
 
 EXTRA_BEATS.update({'_g39_tag2': lambda r: g39_tag2(r)})
+
+
+def g40_face(r):
+    """From dog tag 2's stand (355.3, 1284.6) to the top of the 0x33 face: rc.k01_face_climb after [0]'s
+    script (already played in g38): the base (383.5, 1272.5) against the face 1618, the lower patches, the
+    side jump onto the y-602 shelf, the ledge climb, the upper face, the climb-over onto 1482 (y 678.9) and
+    the script it starts."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, rc.AREA14_BENCH_TO_FACE[-1:], tol=2.0, limit=300)
+    rc.a19d_go_rock(r, 383.5, 1272.5, tol=0.8, limit=120)     # against the face 1618
+    rc.a13_settle(r, 3)
+    rc.a13_face(r, rc.FACE_YAW, tol=0.08)
+    rc.a19_press_until(r, lambda row: row["p5"] == 0xD, tries=4, wait=40)
+    rc.face_climb_lower(r)
+    rc.face_move(r, "R", until=lambda row: row["pos"][0] >= 453.5)
+    rc.face_move(r, "U", until=lambda row: row["pos"][1] >= 587.0)
+    rc.face_side_jump(r, "L")
+    rc.a19c_until_control(r, 600, need=20)
+    if r.rows[-1]["pos"][1] < 600:
+        raise RuntimeError("not on the y-602 shelf: " + rc.summary(r.rows[-1]))
+    rc.l19_climb(r, 426.8, 1244.2, math.atan2(-0.91, 0.42))
+    rc.sixteenth_run(r, [(418, 1248), (400, 1252), (380, 1262)], tol=2.5, limit=300)
+    rc.a19d_go_rock(r, 377.0, 1261.0, tol=0.8, limit=60)
+    rc.a13_settle(r, 3)
+    rc.a13_face(r, rc.FACE_YAW, tol=0.08)
+    rc.a19_press_until(r, lambda row: row["p5"] == 0xD, tries=4, wait=40)
+    r.until(lambda row: row["p5"] == 0xE, 300)
+    rc.face_move(r, "U", until=lambda row: row["pos"][1] >= 647.8)
+    rc.face_move(r, "R", until=lambda row: row["pos"][0] >= 418.5)
+    rc.face_move(r, "U")
+    r.set_pad(0)
+    r.step(20)
+    rc.l19_until_control(r, 8000)
+    if r.rows[-1]["pos"][1] < 675:
+        raise RuntimeError("not on the top: " + rc.summary(r.rows[-1]))
+
+
+# The top's west strip (heightmap.py: floors 677..679 at x 348..360 from z 1260 to 1356; the block 712 at
+# x 324..342, z 1314..1344 left to the west); booster A g[2] at (327.6, 679.3, 1358.2), used at once.
+G40_TO_BOOSTER = [(395, 1250), (372, 1262), (354, 1272), (352, 1300), (351, 1340)]
+G40_TO_G4 = [(349.5, 1359.5), (351, 1340), (352, 1300), (354, 1272), (372, 1262), (395, 1250), (418, 1240), (452, 1212), (468, 1228), (473, 1292)]
+
+
+def g40_booster(r):
+    """The top: booster A g[2] taken and used at once (unlatched: infection -30), then recovery A g[4]
+    (479.4, 679.9, 1295.7) taken and kept (k01_beat_face's stand)."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, G40_TO_BOOSTER, tol=2.5, limit=400)
+    with r.calm():
+        rc.a19d_go_rock(r, 349.5, 1359.5, tol=1.0, limit=200)    # east of the booster's floor, then due west
+        rc.a19e_take(r, 327.6, 1358.2, (333.5, 1358.8))
+        settle_clips(r, 5, (0, 20))
+    if not c64(r, 0x21):
+        raise RuntimeError('booster A g[2] not held: ' + rc.summary(r.rows[-1]))
+    use_healing(r, 0x21, clips=(0, 20))
+    rc.sixteenth_run(r, G40_TO_G4, tol=2.5, limit=400)
+    with r.calm():
+        rc.a19e_take(r, 479.4, 1295.7, (474.5, 1295.7))
+        settle_clips(r, 5, (0, 20))
+    if not c64(r, 0x1E):
+        raise RuntimeError('recovery A g[4] not held: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g40_face': lambda r: g40_face(r), '_g40_booster': lambda r: g40_booster(r)})
+S27C = ('_g40_face', '_g40_booster')
 S27A = ('k01_03_item19',)
-S27B = ('_g39_tag2',)    # not solved: the Use never takes dog tag 2 (FULL_RUN_PLAN 24)
+S27B = ('_g39_tag2',)    # one Cross where the walk stops (FULL_RUN_PLAN 25)
 S23F = ('_g27_creature', '_g27_items')
 S25A = ('_g31_door14', '_g31_ladder', '_g31_reader9', '_g31_door10', '_g31_items', '_g31_back')
 S25B = ('_g32_conveyor', '_g33_seal', '_g33_door22', '_g34_bridge', '_g34_tunnel')
@@ -4132,6 +4223,12 @@ SEGMENTS = {
                                 '(FULL_RUN_PLAN 4); not solved (FULL_RUN_PLAN 24)',
                                 beats(S27B, guard={'rock', 'melee', 'shoot'}), done_item(0x2E, 'dog tag 2'),
                                 floor=(50.0, 100.0)),
+    's27c_area14_face': Segment('s27c_area14_face', 'S27 (3) AREA14: the 0x33 face climbed to the top, booster A g[2] '
+                                'used at once, recovery A g[4] taken',
+                                'route_capture k01_face_climb / k01_beat_face (port EIGHTEENTH 7d); heightmap.py (the '
+                                "top's west strip); scouted hidden (FULL_RUN_PLAN 25)",
+                                beats(S27C, guard={'rock', 'melee', 'shoot'}), done_item(0x1E, 'recovery A g[4]'),
+                                floor=(50.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -4152,5 +4249,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g31_area01_area22', 's25a_area01_area22'), ('g32_area04_area00', 's25b_area04_area00'),
         ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss'),
         ('g35_area00_item26', 's26c_area00_item26'), ('g36_area00_area14', 's26d_area00_area14'),
-        ('g37_area14_spikes', 's27a_area14_spikes')]
-# next: ('g38_area14_tag2', 's27b_area14_tag2'): the Use does not take dog tag 2 (FULL_RUN_PLAN 24)
+        ('g37_area14_spikes', 's27a_area14_spikes'), ('g38_area14_tag2', 's27b_area14_tag2'),
+        ('g39_area14_face', 's27c_area14_face')]

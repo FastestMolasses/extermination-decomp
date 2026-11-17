@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-16: S26 (4) and S27 (1) kept as g36 / g37: [23]'s bugs outrun, item 0x26 at the train panel [28], AREA14, the climbing spikes on the bench at 80 / 96, section 24; before it GUIDED-15: S26 (1)..(3) kept as g33..g35: the Section A boss is dead and item 0x26 held, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g37 (title to AREA14's bench with the climbing spikes; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 80 / 96 (one bite latches: take AREA14's boosters A g[2], g[8] first; item 0x19 held), charge 48, shells 20, napalm 4, recovery A 0 / B 0, boosters 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S27 (2): dog tag 2 at the face's base (the Use does not take it: section 24), then the face climb (k01_04) to booster A g[2] and recovery A g[4]. Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-17: S27 (2) and (3) kept as g38 / g39: dog tag 2 by one Cross where the walk stops (the old tries waited for clip 0, which never comes there), the 0x33 face to the top, booster A g[2] used at 100 / 66, recovery A g[4] held, section 25; before it GUIDED-16: S26 (4) and S27 (1) kept as g36 / g37, section 24; GUIDED-15: S26 (1)..(3) as g33..g35, the Section A boss dead, section 23; GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g39 (title to the top of AREA14's face; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 100 / 66, charge 48, shells 20, napalm 4, recovery A 1 / B 0, boosters 0; items 0x19, 0x0F (the summit script), battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9, 2; flag 0x2C = 1, CC3 0x15..0x17; next S28: the plateau (the box g[6], recovery A), round the two 00141D20 beasts to the block 2086 and the ridge, onto the panel 1531 above 00190F20's quad (XZ only) -> AREA18. Dog tags 7, 11, 10 are deferred; B1..B4 are crossed. Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -547,7 +547,7 @@ public count of 15 holds. Every one is 0015AFA0 with library model 0x57.
 | Tag (item) | Area / sub, record | Position | Condition | When in the run | Detour |
 |---|---|---|---|---|---|
 | 1 (0x2D) | AREA04 s0 g[11] (s1 g[10]); group 0x827230 at the death | (544.9, 55.0, 255.7) | cond 3: flag 0x12 = 0xFF and not taken; cond 4: counter 0x12 != 0 (the group 0x824A40 spawns) | S09, after killing [3]'s creature | the fight itself (several minutes) |
-| 2 (0x2E) | AREA14 g[10] | (349.5, 431.9, 1283.6) | not taken | S27, at the climb's base | small |
+| 2 (0x2E) | AREA14 g[10] | (349.5, 431.9, 1283.6) | **taken (g38)** | S27, at the climb's base | small |
 | 3 (0x2F) | AREA03 s1 g[7] | (641.5, 25.2, 676.7) | not taken | S15, by [22]'s Use point (649.8, 684) | very small |
 | 4 (0x30) | AREA06 s0 g[4] (s1 g[4]) | (-304.1, 60.2, -684.5) | not taken | S08 | unknown: 174 units west of door [19]'s arrival (-130.1, 60, -670.9), same height |
 | 5 (0x31) | AREA02 s0 g[17] (s2 g[4]) | (316.0, 15.9, 96.4) | not taken | S05 (or S25) | unknown in sub 0; in sub 2 on the y-15 platform, 123 units west of entry 4 (439, 15, 99) |
@@ -626,7 +626,7 @@ the same chain. A side take from the title (New Game on a fresh card) is not nee
 | D5 | First way into the filtration plant | the detonator's bridge and a hatch; the tool shed's hatch "for later" | hatch [63] behind door [20] (played) first; hatch [62] leads to entry 9 rooms whose door [22] needs C64 0x24 | agree; our ninth / tenth levels took [62] first as a detour |
 | B2 / D6 | The drawbridge on the way to AREA00 sub 2 | crossed | 0x826200 (C): tilted 60 degrees while flag 0x08 is set, flat when flag 0x2C is set; a01w_s0 fell; flag 0x2C = 1 set in S22 (g23, the infirmary script; 0x826200 reads it at AREA01's next load) | **crossed (g32): flat at the load after flag 0x2C = 1** |
 | B3 / D7 | AREA00 sub 2's arrival corridor | a boss arena | player-only walls 1584..1586 and a hive mound close it; the strip is reached by a ledge grab on its east face (0x3 face 1763) from (-17.5, -1565); [30]'s quad is the only way off its west edge, so the fight cannot be skipped (section 22) | **crossed in scouts; the fight is open (x5 records on bone 28, R2 aim)** |
-| B4 | AREA14 valley -> bench (C64 0x19) | a box by a sentry gun | lane CAP3 (port EIGHTEENTH 7d, k01_03): the crate 1791 (y 404) and a hang climb onto the block 1453 | **lead (played from a constructed start, not yet in the chain)** |
+| B4 | AREA14 valley -> bench (C64 0x19) | a box by a sentry gun | lane CAP3 (port EIGHTEENTH 7d, k01_03): the crate 1791 (y 404) and a hang climb onto the block 1453 | **crossed (g37)** |
 | D8 | Dog tag 1's place | a cheat list: "on the treadmill" | fixed (544.9, 55, 255.7), past the conveyor's top (CURIOSITIES 40) | code decides |
 | D9 | Roger's dog tags | Roger leaves his tags and knife | Roger's death drops only C64 0x2C; tags 14 / 15 are on the roof from the arrival | code decides; take all three |
 | D10 | The storage creature's tag | where it falls | cond 3 / 4 records at a fixed place, after flag 0x12 = 0xFF | agree in substance |
@@ -1947,3 +1947,31 @@ against the player's: read what sets +0xB bit 4 for this record (radius, facing,
 `g16_search`, `g16_event26`, `g16_menu`, `g16_boss_rules` / `g16_boss`); `g15_battle` takes optional `stand` /
 `heal` callables (defaults unchanged), `g16_area`, `g16_run`; segments.py S26D is `_g38_go` (`G38_GO`), S27A
 (`k01_03_item19`) and S27B (`_g39_tag2`, `G39_TAG2_USES`), PLAN through g37.
+
+## 25. Recording lane GUIDED-17 (2026-11-16): S27 (2) and (3) kept, dog tag 2, the face, booster A
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g38_area14_tag2 | S27 (2): the bench line, [0]'s script, the walk to (356, 1283.6) and one Cross at once | 3,232 | 3 (two failed on a settle) | AREA14 (355.3, 432, 1284.6) | 80 / 96 / 48 | dog tag 2 (C64 0x2E) |
+| g39_area14_face | S27 (3): k01_face_climb from the base, [2]'s summit script (item 0x0F), booster A g[2] used, recovery A g[4] | 14,274 | 1 | AREA14 top (471.3, 677, 1295.5) | 100 / 66 / 48 | booster A used; recovery A 1 |
+
+**Dog tag 2: the code accepts it; the old tries never pressed.** The record (slot 11, 0x7A7690) has +2 = 0xC7 (kind 7:
+the eye-ray test), +8 = 3, +3 = 0, tuning {10, 3.5, ...}. 00184BA0's gates were clear (3B8D, D_0028A9A0, D_008106EF
+all 0, the tag in the active list D_00275B5C). From the walk's end (356.8, 1284.6), 7.4 units east facing -1.78, all of
+00183EF0's archetype-3 terms pass (XZ 7.36 <= 10, dy 0.15 <= 3.5, the bearing within pi/2; the eye ray from y+16 meets
+only the floor 2079, class 0x40, not 0x2800) and one Cross set +0xB = 4 and action 0x41 (the take). The earlier failures
+were the tool's: outdoors the standing player plays the cold idle clip 20, never clip 0, so `rc.settle` (control and clip
+0) timed out after 600 ticks before or after the press (take_item's settle; the new `take_here` presses at once, and
+`use_healing(..., clips=(0, 20))` / `settle_clips` accept clip 20).
+
+**S27 (3).** `_g40_face` is k01_face_climb after [0]'s script (played in g38) from the base (383.5, 1272.5); [2]'s script
+at the climb-over gave item 0x0F and left control at (409, 680, 1209). `_g40_booster`: the top's west strip (heightmap.py:
+677..679 at x 348..360, z 1260..1356; the block 712 at x 324..342, z 1314..1344 is walked round on its east), a19d_go_rock
+to (349.5, 1359.5) then due west to (333.5, 1358.8), g[2] taken and used at once (80 / 96 -> 100 / 66); back east of the
+block (the straight line from the booster to (352, 1300) runs into it) and k01_beat_face's line to g[4] (479.4, 679.9,
+1295.7), kept. No hit on the whole stretch (the turrets did not fire).
+
+**Tool changes.** segments.py: `take_here`, `settle_clips`, `use_healing(clips=)`, `_g39_tag2` (one press), `_g40_face`,
+`_g40_booster` (`G40_TO_BOOSTER`, `G40_TO_G4`), S27C / `s27c_area14_face`, PLAN through g39. scouts.py: `g17_tagrec`,
+`g17_tag2`, `g17_gates`, `g17_press`, `g17_run` (g16_run with the traceback), `g17_items`.
+
