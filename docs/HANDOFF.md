@@ -32,25 +32,14 @@ the credits). Done in the port: the six areas' static exports, overlay state and
 code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run: chain at g78 (77 takes, ~3:05, every take verify-exact, canonical blocks), all 15
-dog tags and Roger's knife held; g78 ends after phase 2 of the AREA21 fight (24 / 100, latched). The knife alone
-cannot kill the double (FULL_RUN_PLAN 60), so the run forks back at g69 for the six-shot grenade launcher.
-Both new segments are registered and pass straight from g69's end with no checkpoints (FULL_RUN_PLAN 62):
-- `s37x_area04_area19` (GUIDED-61) runs from AREA04 sub 1 entry 1 to AREA19 entry 0, 7,932 ticks, 80 / 17. Its line:
-  the east balcony to the pillar top, a running jump west onto the alcove machine, a jump past the strip's box onto the
-  lift [36]'s pillar top, S20's crate / boxes / jump / door [44], AREA03 sub 1 to door [25], sub 0, and the lift. The
-  lift beat rocks a leaper's hold; `_g58_lift` waited one out to death in a scout.
-- `s37b2_area19_tag11_gl` (GUIDED-60) runs from there to AREA13 entry 7, 8,297 ticks, ending 80 / 29 with tags 14,
-  grenades 6 and napalm 5.
-
-PLAN rows now read g70 -> s37x, g71 -> s37b2; g72..g78 unchanged. Next (recording lanes): FULL_RUN_PLAN 62.4's
-commands, in order:
-1. `fork g69_area01_area04`;
-2. g70, then g71, each dry first;
-3. re-record g72..g78, with s39a adding the boxed grenades g[3] and the phase waits re-searched;
-4. then phase 3 with grenades.
-
-Nothing forked, no take recorded.
+Guided run (GUIDED-62): forked back at g69 (the old g70..g78 sit in `_tries/<take>/abandoned`, to be deleted once the new
+branch passes them). Chain at g71 (70 takes, 2:48:27, every take verify-exact, canonical blocks), tags 14, grenades 6,
+napalm 5, 80 / 29. Recorded: g70_area04_area19 (s37x, 7,932 ticks, AREA19 entry 0, 80 / 17) and g71_area19_tag11_gl
+(s37b2, 8,297 ticks, AREA13 entry 7, 80 / 29, the launcher, recovery A, napalm, tag 11). **Stopped at g72** (s37c): the
+dry run failed in `_g74_boom_up` (the slope up to the boom: waypoint 3 (660, 972) not reached, stood at (641.4, 177.5,
+971.0), 75 / 29); the old timeline's start differs (more infection). Next: re-search that waypoint on g71's end, then
+g72 (s37c), g73 (s38a), g74 (s38b: its 650 deck wait and 300 box wait were tuned on the old timeline), g75 (s38c), g76
+(s39a with the boxed grenades g[3], FULL_RUN_PLAN 61.4), g77/g78, then phase 3 with grenades (FULL_RUN_PLAN 62.4).
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 

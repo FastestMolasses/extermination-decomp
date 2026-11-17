@@ -5161,3 +5161,19 @@ The other `s61_*` scratch folders were deleted.
   - `g84_pillar`, `G84_MACHINE` / `g84_machine`, `G84_STRIP` / `g84_strip`, `g84_sub1`, `g84_face`, `g84_lift`;
   - `S37X`, the segment, OBJECTIVES and the two PLAN rows.
 - scouts.py: `g84_jsearch`.
+
+### 62.6 Recorded (GUIDED-62, 2026-11-17)
+
+Forked back at g69 (`fork g69_area01_area04`); the old g70..g78 are in `_tries/<take>/abandoned` (kept until the new
+branch passes them). Each take: dry run, take (try 1), `verify` exact with canonical blocks. No scene of 12 s or more in
+either take, so `timeline.SCENES` is unchanged.
+
+| Take | Segment | Ticks | End | Vitals (hp / inf, charge) | Items |
+|---|---|---|---|---|---|
+| g70_area04_area19 | s37x_area04_area19 | 7,932 | AREA19 entry 0 (1022, 265, 1103.19) | 80 / 17, 48 | tags 13, shells 4, grenades 0, napalm 4 |
+| g71_area19_tag11_gl | s37b2_area19_tag11_gl | 8,297 | AREA13 entry 7 (1070.14, 160, 844.9) | 80 / 29, 48 | tags 14, grenades 6, napalm 5, shells 4, the six-shot launcher, recovery A |
+
+Chain: 70 takes, 2:48:27. **g72 (`s37c_area13_area04`) failed its dry run at 5,251 ticks** in `_g74_boom_up`: "the slope up
+to the boom: waypoint 3 (660, 972) not reached", at (641.4, 177.5, 971.0), yaw 1.657, 75 / 29. The dry left no folder; g72
+is not recorded. The beats before it (door 20, the roof, the west jump, the ladders, the stair) passed. g73..g78 are not
+re-recorded.
