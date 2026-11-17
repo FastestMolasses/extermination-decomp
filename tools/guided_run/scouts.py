@@ -6346,3 +6346,111 @@ def g50_fan(r, res, args) -> None:
             r.stick_toward(329.5, 140.0)
             r.step(1)
             snap('go')
+
+
+def g52_recs(r, near=(88.4, -269.9), radius: float = 40.0) -> list:
+    """GUIDED-29: the active-list records (D_00275B5C / D_00275B64, 00184BA0's candidates) within `radius` of
+    `near`: +0 / +2 / +3 / +8 / +0xB, the behaviour +0x10, the tuning +0x30 (6 floats), +0xB0 position, +0xC0
+    orientation."""
+    import struct
+    lst = struct.unpack('<I', r.s.read(0x275B5C, 4))[0]
+    cnt = struct.unpack('<h', r.s.read(0x275B64, 4)[:2])[0]
+    ptrs = list(struct.unpack(f'<{cnt}I', r.s.read(lst, 4 * cnt))) if 0 < cnt < 512 else []
+    out = []
+    for a in ptrs:
+        b = r.s.read(a, 0xD0)
+        x, y, z = struct.unpack_from('<3f', b, 0xB0)
+        if math.hypot(x - near[0], z - near[1]) > radius:
+            continue
+        tp = struct.unpack_from('<I', b, 0x30)[0]
+        tun = [round(v, 3) for v in struct.unpack('<6f', r.s.read(tp, 24))] if 0x100000 <= tp < 0x2000000 else None
+        out.append(dict(a=hex(a), b0=b[0], b2=hex(b[2]), b3=hex(b[3]), b8=b[8], bB=b[0xB], b5=b[5], bD=b[0xD],
+                        beh=hex(struct.unpack_from('<I', b, 0x10)[0]), tun=tun,
+                        pos=[round(v, 2) for v in (x, y, z)],
+                        rot=[round(v, 3) for v in struct.unpack_from('<3f', b, 0xC0)]))
+    return out
+
+
+def g52_vacc(r, res, args) -> None:
+    """GUIDED-29: from g50's end: door [9] into the store, the records near the vaccine and 00184BA0's gates; then for
+    each arg 'x,z,yaw;...': approach, face (clip 20 accepted), one Cross, 40 ticks of the record's +0xB / the action."""
+    import segments as sg
+    rc.use_sixteenth_sampler(r)
+    sg.door_c(r, 109.0, -246.0, math.pi, '02')
+    res['at_store'] = where(r)
+    res['recs'] = g52_recs(r)
+    res['gates'] = g17_gates(r, 0)
+    out = res.setdefault('tries', [])
+    for spec in [s for s in (args.arg or '').split(';') if s]:
+        x, z, yaw = (float(v) for v in spec.split(','))
+        with r.calm():
+            try:
+                sg.walk_c(r, [(x, z)], tol=0.6)
+                sg.face_c(r, yaw, tol=0.06)
+            except Exception as exc:  # noqa: BLE001
+                out.append(dict(spec=spec, err=str(exc)[:200]))
+                continue
+            at = where(r)
+            yw = r.rows[-1]['yaw']
+            r.press('CROSS', 2)
+            ms = []
+            for _ in range(40):
+                row = r.step(1)
+                ms.append(row['m1F0'])
+            recs = g52_recs(r, radius=6.0)
+        out.append(dict(spec=spec, at=at, yaw=round(yw, 3), m=sorted(set(ms)), recs=[(q['a'], q['bB'], q['b5']) for q in recs],
+                        inv=r.s.read(0x810C60, 0x60)[0x24]))
+        if any(q['bB'] for q in recs):
+            break
+        sg.settle_clips(r, 10, (0, 20))
+
+
+def g52_a04(r, res, args) -> None:
+    """GUIDED-29: AREA04 sub 1 at entry 0: the B1 state (D_00810834 byte 0: the lift [36]; flag 0x65 at 0x8107BD:
+    the platform [68]) and the actors, then g50_walk's token plan (arg)."""
+    rc.use_sixteenth_sampler(r)
+    res['b1'] = dict(lift36=r.s.read(0x810834, 4)[0], flag65=r.s.read(0x8107BC, 4)[1],
+                     c83c=r.s.read(0x81083C, 4)[1])
+    res['actors0'] = sorted(actors(r), key=lambda a: a['d'])[:20]
+    g50_walk(r, res, args)
+    res['actors1'] = sorted(actors(r), key=lambda a: a['d'])[:20]
+
+
+def g53_watch(r, res, args) -> None:
+    """GUIDED-29: b1_walk along arg's 'x,z;...' points, then stand 400 ticks; every 5 ticks the creatures within 70
+    (slot, kind, position, hp) and the player's health / action are logged (who hits at the lift's foot)."""
+    import segments as sg
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    pts = [tuple(float(v) for v in p.split(',')) for p in (args.arg or '').split(';') if p]
+
+    def snap():
+        sn = r.monitor.read()
+        log.append(dict(f=r.rows[-1]['f'], at=[round(v, 1) for v in sn.pos], hp=sn.hp, inf=sn.inf, m=r.rows[-1]['m1F0'],
+                        cr=[(s_, POLICY[b][0], [round(v) for v in p], hp) for s_, b, hp, p in sn.actors
+                            if POLICY[b][0] in ('gunner', 'leaper', 'striker', 'bug', 'pod', 'hive mate')
+                            and math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < 70]))
+    with r.calm():
+        for x, z in pts:
+            for _ in range(400):
+                p = r.rows[-1]['pos']
+                if math.hypot(p[0] - x, p[2] - z) < 1.5:
+                    break
+                r.stick_toward(x, z, 1.0)
+                r.step(1)
+                if r.rows[-1]['f'] % 5 == 0:
+                    snap()
+        r.set_pad(0)
+        for i in range(400):
+            r.step(1)
+            if i % 5 == 0:
+                snap()
+
+
+def g53_pickups(r, res, args) -> None:
+    """GUIDED-29: every active-list record (00184BA0's candidates) of behaviour 0015AFA0 / 00219550 (pickups) where
+    the state stands: position, +2 / +3 / +0xD."""
+    rc.use_sixteenth_sampler(r)
+    res['at'] = where(r)
+    res['pickups'] = [dict(a=q['a'], beh=q['beh'], b2=q['b2'], b3=q['b3'], bD=q['bD'], pos=q['pos'])
+                      for q in g52_recs(r, near=(0.0, 0.0), radius=1e6) if q['beh'] in ('0x15afa0', '0x219550')]

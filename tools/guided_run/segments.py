@@ -1723,15 +1723,16 @@ def a19d_alcove(r):
 # by melee, south onto the raised platform, the running jump south from its edge (0015EC50 reads
 # the gap's floor, not the landing: 60 units, landed at z 334.5 in the scout), door [44].
 
-def heal_a(r, below: float = 70.0) -> None:
-    """Recovery A (C64 0x1E, +30) when health is at or under `below` (else B, if no A)."""
+def heal_a(r, below: float = 70.0, clips=(0,)) -> None:
+    """Recovery A (C64 0x1E, +30) when health is at or under `below` (else B, if no A). `clips`: the idle clips
+    the settle accepts (hurt: 10 / 20)."""
     hp = r.monitor.read().hp
     if hp > below:
         return
     counts = r.s.read(0x810C80, 8)[2:7]
     item = 0x1E if counts[0] else (0x1F if counts[1] else None)
     if item is not None:
-        use_healing(r, item)
+        use_healing(r, item, clips=clips)
 
 
 B1_LEAPERS = {0x13D2D0}
@@ -5409,7 +5410,7 @@ S31A = ('_g50_plateau', '_g50_tower', '_a11_fan_exit')
 # 0x1383C0; none came near this line in the scouts.
 A01_NORTH = [(0.0, -520.0), (0.0, -470.0), (0.0, -420.0), (0.0, -380.0), (0.0, -340.0), (0.0, -300.0),
              (10.0, -250.0), (20.0, -225.0)]
-A02_VACCINE = (93.0, -270.0, -math.pi / 2)  # east of the vaccine g[1] (88.4, 9.7, -269.9), facing -x
+A02_VACCINE = (93.8, -270.1, -math.pi / 2)  # east of the vaccine g[1] (88.4, 9.7, -269.9), facing -x (the box stops x 93.66)
 
 
 def g51_bridge(r):
@@ -5424,16 +5425,42 @@ def g51_bridge(r):
 
 def g51_bed(r):
     """Door [9] (001BC350 at (109, 0, -252.2), Use facing -z: a room move to sub 1 entry 3 (104, 0, -272.1), the
-    south store behind the wall), the vaccine g[1], door [9] back, then the bed [0] with it: health 100,
-    infection 0."""
+    south store behind the wall), the vaccine g[1], door [9] back (from the store side its kind-5 test centre is
+    (104, -252.2), radius 10, facing +z), then the bed [0] with it: health 100, infection 0.
+    The vaccine (C, GUIDED-29): record 0015AFA0, +8 = 3, so 00183EF0's archetype 3: XZ within 10 of (88.4, -269.9),
+    the player 9.7 below it passes (|dy| <= 17 + 3.5), within 7 the bearing is not tested; the eye ray from y+16
+    must not meet a 0x2800 face. One Cross from (93.8, -270.1) facing -x takes it (action 0x41); GUIDED-27's refusal
+    was the tool's (rc.face / rc.settle wait for clip 0, at 55 health the player stands in clip 20)."""
     rc.use_sixteenth_sampler(r)
     door_c(r, 109.0, -246.0, math.pi, '02')
-    take_item(r, *A02_VACCINE, 'the vaccine g[1]', require=True)
-    door_c(r, 105.0, -259.0, 0.0, '02')
     with r.calm():
-        walk_c(r, [(78.0, -205.0), (75.0, -197.0)])
-        rc.approach(r, 75.0, -195.0)
-        face_c(r, 0.0)
+        walk_c(r, [A02_VACCINE[:2]], tol=0.6)
+        face_c(r, A02_VACCINE[2], tol=0.06)
+    take_here(r, 'the vaccine g[1]')
+    if not c64(r, 0x20):
+        raise RuntimeError('the vaccine C64 0x20 not held: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        settle_clips(r, 10, (0, 20))
+        walk_c(r, [(104.0, -262.0), (105.0, -259.0)], tol=0.6)
+        face_c(r, 0.0, tol=0.06)
+        a0 = r.rows[-1]['area4']
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        f0 = r.rows[-1]['f']
+        r.set_pad(0)
+        while r.rows[-1]['area4'] == a0:
+            if r.rows[-1]['f'] - f0 > 4000:
+                raise RuntimeError('door [9] back did not move the room: ' + rc.summary(r.rows[-1]))
+            r.step(1)
+        a17_scene(r)
+        settle_clips(r, 10, (0, 20))
+        walk_c(r, [(78.0, -205.0), (75.5, -200.0)], tol=0.6)
+        for _ in range(60):         # half stick north to the bed's foot (it stops the walk at about z -198.9)
+            if r.stick_toward(75.0, -195.0, 0.5) <= 0.6:
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.step(2)
+        face_c(r, 0.0, tol=0.06)
         rc.use_press(r, lambda row: not rc.in_control(row))
         r.until(lambda row: row['ui'][2:4] == '03' and row['ui'][10:12] == '04', 1500)
         r.idle(30)
@@ -5445,7 +5472,116 @@ def g51_bed(r):
 
 
 EXTRA_BEATS.update({'_g51_bridge': lambda r: g51_bridge(r), '_g51_bed': lambda r: g51_bed(r)})
-S31B = ('_g51_bridge',)     # _g51_bed is a draft: the vaccine's Use was not taken from (93.8, -270.1) facing -x
+
+
+# S31 (4) AREA02 again (GUIDED-29): the supply room's duct (a02_00_duct: the 0x37 square east of the bed, the crawl
+# north and west; mid-crawl the load switches to the south tunnel), north through the junction (the car ran in g05:
+# D_008107E1 = 0xFF), along the rails to the stopped car, over it (a02_03_over_wreck), the east platform, door [25]
+# (unlocked in g05 by the panel [24]): AREA04 entry 0. Health 100 after the bed, so route_capture's clip-0 settles hold.
+A02_TUNNEL_NORTH = [(33.0, -120.0), (30.0, -75.0), (38.0, -40.0), (60.0, -10.0), (100.0, 5.0)]
+A02_TO_DOOR25 = [(330.0, 45.0), (380.0, 55.0), (425.0, 58.0), (425.0, 88.0), (440.2, 96.0)]
+
+
+def g52_duct(r):
+    """a02_00_duct from the bed: the duct square (93, -175.5) facing +z, the crawl; arrival in AREA02 entry 5."""
+    rc.use_a02_sampler(r)
+    with r.calm():
+        rc.walk_path(r, [(100, -215), (103, -190), (100, -178)], tol=1.0)
+        rc.approach(r, 93.0, -175.5)
+        rc.face(r, 0.0, tol=0.05)
+        rc.use_press(r, lambda row: row['m1F0'] in (0x2C, 0x2D) or row['p5'] in (0x18, 0x19, 0x1A))
+        r.until(lambda row: row['m1F0'] == 0x2D, 400)
+        r.idle(90)
+        rc.a01_crawl(r)
+        rc.a01_turn_crawl(r, -math.pi / 2)
+        for _ in range(6):
+            rc.a01_crawl(r)
+            if r.rows[-1]['m1F0'] != 0x2D:
+                break
+        rc.next_control_kept(r, 3000, 60)
+        rc.settle(r, 10)
+    a4 = r.rows[-1]['area4']
+    if a4[:2] != '02' or a4[4:6] != '05':
+        raise RuntimeError('not at AREA02 entry 5: ' + rc.summary(r.rows[-1]))
+
+
+def g52_wreck(r):
+    """North through the south tunnel and the junction, east along the rails, over the stopped car onto the east
+    platform (route_capture a02_03_over_wreck)."""
+    rc.use_a02_sampler(r)
+    rc.walk_path(r, A02_TUNNEL_NORTH, tol=1.5, limit=400)
+    r.set_pad(0)
+    rc.a02_beat_over_wreck(r)
+
+
+def g52_door25(r):
+    """The east platform to door [25] (001BB860, Use facing +z from (440.2, 103.5)), bugs cleared before each press
+    (a02_panel's rounds): AREA04 entry 0."""
+    rc.use_a02_sampler(r)
+    rc.walk_path(r, A02_TO_DOOR25, tol=1.0, limit=300)
+    r.set_pad(0)
+    for attempt in range(6):
+        clear_bugs(r)
+        with r.calm():
+            rc.approach(r, 440.2, 103.5, tol=0.5, magnitude=0.4)
+            try:
+                rc.face(r, 0.0, tol=0.05)
+            except TimeoutError:
+                if r.rows[-1]['m1F0'] not in rc.A04_GRABS:
+                    raise
+                rc.a04_shake(r)
+                r.until(rc.in_control, 1200)
+                continue
+            r.press('CROSS', 2)
+            try:
+                r.until(lambda row: row['spad'][2:4] != '00' or row['m1F0'] == 0x41, 40)
+                break
+            except TimeoutError:
+                r.until(rc.in_control, 1200)
+    else:
+        raise RuntimeError('door [25] not opened: ' + rc.summary(r.rows[-1]))
+    r.set_pad(0)
+    r.until(lambda row: row['area4'][:2] == '04', 2500)
+    a17_scene(r)
+    settle_clips(r, 30, (0, 20))
+
+
+EXTRA_BEATS.update({'_g52_duct': lambda r: g52_duct(r), '_g52_wreck': lambda r: g52_wreck(r),
+                    '_g52_door25': lambda r: g52_door25(r)})
+
+
+# S31 (5) AREA04 sub 1 from entry 0 (GUIDED-29): B1's state holds from g20 (the lift [36] up: D_00810834 = 1; the
+# platform [68] up: flag 0x65), so the consoles are skipped: west round the tower on the hall floor (a04_00's
+# A04_HALL_WEST) to the lift's east side, the lift, the pillar, then S20's _b1_crate39 / _b1_boxes / _b1_jump /
+# _b1_door44 unchanged: AREA03 sub 1 entry 0.
+A04_ENTRY0_TO_LIFT = [(420.0, 345.0), (395.0, 330.0), (388.0, 290.0), (390.0, 250.0), (390.0, 220.0), (380.0, 200.0),
+                      (377.5, 190.0)]
+
+
+def g53_hall(r):
+    """Entry 0 to the lift [36] (b1_walk: the monitor rocks and heals), the lift and the pillar (b1_lift_pillar's
+    climbs)."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    res = {}
+    if r.s.read(0x810834, 4)[0] != 1 or r.s.read(0x8107BC, 4)[1] != 1:
+        raise RuntimeError('B1 not as g20 left it (the lift [36] / flag 0x65): ' + rc.summary(r.rows[-1]))
+    b1_walk(r, A04_ENTRY0_TO_LIFT[:-1], tol=1.2)
+    b1_walk(r, A04_ENTRY0_TO_LIFT[-1:], tol=1.2)
+    if not sc.climb_until(r, res, 'clift', [((377.5, 190), (377.5, 182, math.pi))], 24):
+        raise RuntimeError('the lift [36] not climbed: ' + rc.summary(r.rows[-1]))
+    heal_a(r, 45.0, (0, 10, 20))
+    if not sc.climb_until(r, res, 'cpillar', [((383.5, 177), (390, 177, math.pi / 2))], 50, push=15):
+        raise RuntimeError('the pillar not climbed: ' + rc.summary(r.rows[-1]))
+    heal_a(r, 45.0, (0, 10, 20))
+
+
+EXTRA_BEATS.update({'_g53_hall': lambda r: g53_hall(r)})
+S31B = ('_g51_bridge',)
+# S31 (3) (GUIDED-29): the vaccine and the bed, the duct, the tunnel, over the car, door [25]: AREA04 entry 0. S31 (4):
+# entry 0 to the lift [36], B1's upper level as S20, door [44]: AREA03 sub 1 entry 0.
+S31C = ('_g51_bed', '_g52_duct', '_g52_wreck', '_g52_door25')
+S31D = ('_g53_hall', '_b1_crate39', '_b1_boxes', '_b1_jump', '_b1_door44')
 
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
@@ -5657,6 +5793,10 @@ OBJECTIVES = {
     '_a11_fan_exit': 'Slip under the exit fan while it slows: back into tunnel B',
     '_g51_bridge': 'North over the lowered drawbridge, then the east door into the supply room',
     '_g51_bed': 'Fetch a vaccine from the store behind the supply room, then rest on the bed',
+    '_g52_duct': 'Crawl through the supply room duct back into the tunnels',
+    '_g52_wreck': 'North through the tunnel, then climb over the wrecked rail car',
+    '_g52_door25': 'Along the platform to the door into storage',
+    '_g53_hall': 'Across the storage hall floor, up the lift and onto the pillar',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -5940,6 +6080,22 @@ SEGMENTS = {
                                   'reversed; scouts.g50_walk; FULL_RUN_PLAN 35',
                                   beats(S31B, guard={'rock'}), area_done('02', 'AREA02 sub 1 (the supply room)'),
                                   floor=(50.0, 60.0)),
+    's31c_area02_area04': Segment('s31c_area02_area04', 'S31 (3) AREA02: door [9] to the store, the vaccine g[1], door '
+                                  '[9] back, the bed [0] (100 / 0), the duct to the south tunnel, north and along the '
+                                  'rails, over the stopped car, the east platform, door [25]: AREA04 entry 0',
+                                  '00183EF0 / 00184BA0 / 0015AE20 (C: the use test; the vaccine is archetype 3, |dy| <= '
+                                  '17 + 3.5 from below); route_capture a02_00_duct / a02_03_over_wreck / '
+                                  'a02_05_progression_exit / a02_s0_mts_bed; scouts.g52_vacc / g50_walk / g17_run; '
+                                  'FULL_RUN_PLAN 36',
+                                  beats(S31C, guard={'rock', 'melee', 'heal'}), area_done('04', 'AREA04 entry 0'),
+                                  floor=(60.0, 20.0)),
+    's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
+                                  'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
+                                  'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
+                                  "S20's B1 line (FULL_RUN_PLAN 16); the live grid (scouts.g18_grid at AREA04 entry 0); "
+                                  'scouts.g52_a04 / g53_watch / g17_run; FULL_RUN_PLAN 36',
+                                  beats(S31D, guard={'rock', 'heal'}), area_done('03', 'AREA03 sub 1 entry 0'),
+                                  floor=(40.0, 40.0)),
     's28c_area14_area18': Segment('s28c_area14_area18', "S28 (3) AREA14 outside the plane (the fork-back from g42): "
                                   'G45_WAIT idle, the hull line, the cabin climb, the cargo ramp: AREA18 entry 0',
                                   'scouts.g22_search (13 waits from g42: 200..300 one beast hit of 25); 00190F20 (C); '
@@ -5978,4 +6134,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g43_area14_area18', 's28c_area14_area18'), ('g44_area18_area14', 's28d_area18_area14'),
         ('g45_area14_area17', 's29b_area14_area17'), ('g46_area17_ramp', 's30a_area17_ramp'),
         ('g47_area17_roger', 's30b_area17_roger'), ('g48_area17_cable', 's30c_area17_cable'),
-        ('g49_area11_area01', 's31a_area11_area01'), ('g50_area01_area02', 's31b_area01_area02')]
+        ('g49_area11_area01', 's31a_area11_area01'), ('g50_area01_area02', 's31b_area01_area02'),
+        ('g51_area02_area04', 's31c_area02_area04'), ('g52_area04_area03', 's31d_area04_area03')]

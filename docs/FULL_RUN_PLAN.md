@@ -2823,3 +2823,65 @@ the route passes it, AREA03 -> AREA19 s0: **tag 11** (1071.1, 190.2, 990.8, the 
 `S31A`, `S31B`, the segments and PLAN rows. scouts.py: `g50_walk` (a token plan: walk, climb, jump, goto, door,
 item, beat), `g50_fan` (the fan pair's phase log). timeline.py: one SCENES label.
 
+
+## 36. Lane GUIDED-29 (2026-11-17): S31 (3) and (4) scouted and registered (s31c, s31d); no take kept
+
+Marks as section 3 (**C** code, **M** measured). Scouts only, hidden, from g50's end and states made from it; the chain is
+unchanged (g50 last, 55 / 46). Each segment passed a straight scout from the previous one's straight-scout end (no
+checkpoints). A cheaper lane records them.
+
+**The vaccine (C, M).** The store's two records are 0015AFA0 pickups with +8 = 3, so 00183EF0 tests archetype 3: XZ
+within tuning[0] = 10 of the record; dy = player minus record; a record above the player passes while |dy| <= 17 +
+tuning[1] (3.5), so the vaccine on its box (y 9.7) is taken from the floor; within 7 units the bearing is not tested;
+kind 7 adds the eye ray from y+16, which must not meet a 0x2800 face. 0015AE20 then picks the reach animation by the
+record's height against the player's (here the middle one, 0x41). From (93.8, -270.1) facing -x one Cross took it at
+once (+0xB = 4, action 0x41). GUIDED-27's refusal was the tool's: `take_item` uses `rc.face` / `rc.settle`, which wait
+for idle clip 0, and at 55 health the player stands in clip 20. The beat now walks with `walk_c`, faces with `face_c`
+and presses with `take_here`. Notes:
+- The box stops the walk at x 93.66, so the stand point is x 93.8, not 93.0.
+- The store's second record (88.3, 9.5, -272.6; +3 = 2, lying flat) started a take (action 0x41) but changed nothing
+  in C64 0x00..0x5F in 300 ticks: not an inventory item (probably a document). Left alone.
+- Door [9] back works from the store side at (105, -259) facing +z. Its kind-5 test centre is the door minus 5 along
+  its yaw, (104, -252.2), radius 10; from the -z side the facing test is the player's yaw against the door's (0).
+- The bed's foot stops the walk at about (75.8, -198.9); a half-stick push toward (75, -195), then face +z, Use, the
+  HEALING prompt, Left, Cross: 100 / 0 (the vaccine spent).
+- The refill and the recharger are not needed: rifle magazine 30, reserve 120 (4 magazines, full); charge 48 (the
+  24-gauge maximum). No save was made (section 3.5 saves before S20, S26, S30 and S35 only).
+
+**AREA02 on the return (M).** The supply room's duct (a02_00_duct) still leads to the south tunnel (AREA02 entry 5).
+The car ran in g05, so the line goes north through the junction (no switch), east along the rails, over the stopped
+car (a02_03_over_wreck) and along the east platform to door [25]. Door [25] is still unlocked from g05's panel and
+leads to AREA04 entry 0 (sub 1). A gunner 0x147390 stands near the car: in scouts its shots cost -15 at (193, 0, 5)
+during the climb, once or twice (85 or 70 at the arrival). Bugs by the door were cleared by the monitor's melee
+(`clear_bugs`) before each press.
+
+**AREA04 sub 1 from entry 0 (M).** B1's state holds from g20: the lift [36] is up (D_00810834 = 1) and the platform
+[68] is up (flag 0x65), so the consoles are skipped. Live at entry 0: a gunner (250 HP) at (393, 358) by the entry,
+gunner [10] at (427, 12, 192) east of the lift, the hall's leaper (100 HP), two pods ((368, 284), (338, 317)), hive
+mounds on the east upper level. The line: west round the tower (A04_HALL_WEST's points) to the lift's south face,
+then S20's climbs and walks.
+- From the 70-health arrival, gunner [10] shot the player at the lift's foot every 120 to 165 ticks (-15) and the
+  leaper spat -15 from 18 units, each hit cancelling the climb. That run reached AREA03 at 55 / 20 with the
+  recovery A used.
+- Two variants made it worse and were dropped. Climbing the lift's west face ended in death (the leaper bit -25 at
+  6 units). Meeting the leaper at (390, 250) with the shotgun also ended in death: 4 shells, one hit of 42, and the
+  spits kept landing.
+- From the straight S31C end (85 / 0) the same line took **no hit** (2,897 ticks).
+- The shotgun is a poor answer to this leaper. It spits from about 18 units, and only the first shell of four hit.
+
+**Registered segments and their straight scouts (M).**
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s31c_area02_area04` (`g51_area02_area04`) | `_g51_bed`, `_g52_duct`, `_g52_wreck`, `_g52_door25` | 6,113 ticks from g50's end, one gunner hit (-15) at the car | AREA04 entry 0 (440, 14.9, 356.9) in control, 85 / 0, charge 48 |
+| `s31d_area04_area03` (`g52_area04_area03`) | `_g53_hall`, `_b1_crate39`, `_b1_boxes`, `_b1_jump`, `_b1_door44` | 2,897 ticks from s31c's straight-scout end, no hit | AREA03 sub 1 entry 0 (257, 55, 636.5) in control, 85 / 0 |
+
+Items after both: the vaccine taken and spent at the bed, recovery A 1 (not used), the knife, the disk 0x2B, the
+harness 0x18; shells 14, napalm 4, rifle 30 + 120; tags 11 (1..6, 9, 12..15).
+
+**Tool changes.** segments.py: `A02_VACCINE` (93.8, -270.1), `g51_bed` (rewritten: `walk_c` / `face_c` / `take_here`,
+door [9] back by its own press, the bed's half-stick push), `g52_duct`, `g52_wreck`, `g52_door25`,
+`A02_TUNNEL_NORTH`, `A02_TO_DOOR25`, `g53_hall`, `A04_ENTRY0_TO_LIFT`, `heal_a(..., clips)` (accepts the hurt idle
+clips 10 / 20; the default is unchanged), `S31C`, `S31D`, the segments, PLAN rows and OBJECTIVES. scouts.py:
+`g52_recs` (active-list records near a point: the use-test fields), `g52_vacc`, `g52_a04`, `g53_watch` (creatures
+within 70 every 5 ticks), `g53_pickups`.
