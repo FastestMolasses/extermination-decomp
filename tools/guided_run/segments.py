@@ -6479,6 +6479,92 @@ EXTRA_BEATS.update({'_g69_strip': lambda r: g69_strip(r), '_g69_slider2': lambda
                     '_g69_bedroom': lambda r: g69_bedroom(r), '_g69_bed': lambda r: g69_bed(r)})
 S35F = ('_g69_strip', '_g69_slider2', '_g69_bedroom', '_g69_bed')
 
+# -- S35 (7) (GUIDED-45, FULL_RUN_PLAN 47): out of AREA16. The bed room -> door [3], the stairs up, the slider [1], the
+# entry corridor east at z 320 (a leaper (0013D2D0) sits on the column top (205, 204.9, 349.1) since counter 0x31 =
+# 0xFF: at z 326 it came down, grabbed and blocked (scout g70_a); the shotgun stance wasted shells on it while it was
+# still on the column top (|dy| 4.9 passes leaper_fight's 5)), the slider [0] (253.5, 200, 325): sub 0 entry 1.
+def g70_up(r):
+    """The bed room (165, 158) -> door [3] out from (138.1, 155.5) facing -x, the stairs up to the south room, the
+    slider [1] from (120, 262) facing +z, the entry corridor east along z 320 (south of the column leaper), the slider
+    [0] from (247.5, 325) facing +x: AREA16 sub 0 entry 1 (278.6, 200, 325)."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        rc.a04_go(r, [(150, 160), (145, 160)], tol=1.0, limit=300)
+        rc.l18_door(r, 138.1, 155.5, -math.pi / 2, '1001')
+        how = rc.a04_go(r, [(100, 157), (35, 157), (35, 180), (35, 232), (60, 233), (98, 233), (110, 250), (120, 256),
+                            (120, 261)], tol=1.0, limit=300)
+        if how != 'ok':
+            raise RuntimeError('the slider [1] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+        rc.l18_door(r, 120.0, 262.0, 0.0, '1001')
+        how = rc.a04_go(r, [(121, 281), (121, 295), (130, 320), (170, 320), (215, 320), (240, 325)], tol=1.0,
+                        limit=300)
+        if how != 'ok':
+            raise RuntimeError('the slider [0] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+        rc.l18_door(r, 247.5, 325.0, math.pi / 2, '1000')
+    if r.rows[-1]['area4'][:4] != '1000':
+        raise RuntimeError('not in AREA16 sub 0: ' + rc.summary(r.rows[-1]))
+
+
+def g70_launcher(r):
+    """Sub 0 entry 1 (278.6, 325) out of the breather's box north to z 333, east along the y-200 corridor (its three
+    curtains are back after the load: cut again as g63_corridor), the N-S corridor south at x 440 between the pads'
+    boxes, the slider [3] (open since the panel) from (445, 209.5) facing -z: launcher C on the machine [9] tried once
+    from its north side (445, 181) facing -z; the slider back from (445, 197.5) facing +z."""
+    rc.use_sixteenth_sampler(r)
+    walk = dict(allow={'rock', 'melee'})
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(285, 333), (310, 330), (330, 322), (341, 322)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the first curtain not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    curtain_cut_xz(r, 350.0, 325.0, math.pi / 2)
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(381, 322)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the second curtain not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    curtain_cut_xz(r, 390.0, 325.0, math.pi / 2)
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(420, 322), (445, 320), (445, 299)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the corner not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    curtain_cut_xz(r, 445.0, 290.0, math.pi)
+    with r.guarded(**walk):
+        how = rc.a04_go(r, [(441, 260), (440, 222), (445, 213)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the slider [3] not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.l18_door(r, 445.0, 209.5, math.pi, '1000')
+    if r.rows[-1]['pos'][2] > 200:
+        raise RuntimeError('not in the launcher room: ' + rc.summary(r.rows[-1]))
+    try:
+        take_item(r, 445.0, 181.0, math.pi, 'missile launcher C')
+    except Exception as exc:  # noqa: BLE001
+        r.monitor.log('launcher_c', result=str(exc)[:120])
+    with r.guarded(**walk):
+        rc.l18_door(r, 445.0, 197.5, 0.0, '1000')
+    if r.rows[-1]['pos'][2] < 205:
+        raise RuntimeError('not back out of the launcher room: ' + rc.summary(r.rows[-1]))
+
+
+def g70_out(r):
+    """Out of the worm pad's box at once, north at x 440, west along the y-200 corridor (z 331, the pod), the ramp
+    down (x 306), the y-175 corridor north past the broken ice (counter 0x33 = 0xFF) to sub 0's [7] (305, 175, 541):
+    Use facing +z: AREA06 entry 3 (the pit)."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(440, 240), (441, 260), (445, 290), (445, 320), (420, 331), (380, 331), (340, 331),
+                            (316, 333), (306, 345), (306, 372), (306, 400), (310, 440), (305, 476),
+                            (305, 515), (305, 533)], tol=1.0, limit=300)
+        if how != 'ok':
+            raise RuntimeError("sub 0's [7] not reached (" + how + '): ' + rc.summary(r.rows[-1]))
+        rc.l18_door(r, 305.0, 535.0, 0.0, '06')
+    if r.rows[-1]['area4'][:2] != '06':
+        raise RuntimeError('not in AREA06: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g70_up': lambda r: g70_up(r), '_g70_launcher': lambda r: g70_launcher(r),
+                    '_g70_out': lambda r: g70_out(r)})
+S35G = ('_g70_up', '_g70_launcher', '_g70_out')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6734,6 +6820,9 @@ OBJECTIVES = {
     '_g69_slider2': 'Edge round the second big creature to the sliding door west',
     '_g69_bedroom': 'Back through the rooms and down the stairs to the bed room',
     '_g69_bed': 'Rest on the bed with the vaccine: health full, infection gone',
+    '_g70_up': 'Climb back to the entry corridor, keep clear of the column leaper, and slide back to the first wing',
+    '_g70_launcher': 'Cut back through the curtains to the launcher room: the machine has let go of missile launcher C',
+    '_g70_out': 'Head back past the pod and the broken ice to the exit for the AREA06 pit',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7130,6 +7219,14 @@ SEGMENTS = {
                                'live grid (scouts.g18_grid + heightmap.py); scouts.g69_steps (g69_a..i); FULL_RUN_PLAN 47',
                                beats(S35F, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 the bed room'),
                                floor=(20.0, 70.0)),   # starts at 25 / 64; ends 100 / 0
+    's35g_area16_out': Segment('s35g_area16_out', 'S35 (7) AREA16 sub 1 bed room: door [3], the stairs up, the slider '
+                               '[1], the entry corridor at z 320 past the column leaper, the slider [0] to sub 0, the '
+                               'curtains cut again, the slider [3]: missile launcher C, back west past the pod, the '
+                               "ramp, the broken ice, sub 0's [7]: AREA06 entry 3 (the pit)",
+                               '0x8273F0 (C: a column built after counter 0x31 = 0xFF has no child); the sub-0 beats '
+                               'g63_corridor / g64_west reversed; scouts.g69_steps (g70_a..c); FULL_RUN_PLAN 47',
+                               beats(S35G, guard={'rock', 'heal'}), area_done('06', 'AREA06 entry 3 (the pit)'),
+                               floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -7185,4 +7282,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g63_area16_recharge', 's35c_area16_recharge'),
         ('g64_area16_booth', 's35d_area16_booth'),
         ('g65_area16_vaccine', 's35e_area16_vaccine'),
-        ('g66_area16_bed', 's35f_area16_bed')]
+        ('g66_area16_bed', 's35f_area16_bed'),
+        ('g67_area16_out', 's35g_area16_out')]

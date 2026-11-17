@@ -7240,7 +7240,7 @@ def g69_steps(r, res, args) -> None:
         if not st:
             continue
         op, _, v = st.partition(':')
-        nums = [float(x) for x in v.split(',')] if v and op in ('cgo', 'cwatch', 'rf', 'sg') else []
+        nums = [float(x) for x in v.split(',')] if v and op in ('cgo', 'cwatch', 'rf', 'sg', 'lfl') else []
         out = None
         try:
             if op == 'heal':
@@ -7294,6 +7294,10 @@ def g69_steps(r, res, args) -> None:
                         r.step(1)
                     r.set_pad(0)
                     r.step(4)
+            elif op == 'lfl':            # lfl:x,z,fire_at,wait: leaper_fight at the live leaper nearest (x, z)
+                slot = segments.live_leaper(r, nums[0], nums[1], 40.0, 215.0)
+                segments.leaper_fight(r, slot, nums[2], int(nums[3]))
+                out = (slot, segments.shells(r), round(r.rows[-1]['hp']), r.rows[-1].get('inf'))
             elif op == 'sg':
                 big = sorted(g69_big(r), key=lambda t: t[3])
                 if not big:

@@ -3741,3 +3741,68 @@ door [3] from (125.5, 155.5) facing +x, the bed [7] (161, 123.5, 147): Use, LEFT
 **Tool changes.** segments.py `A16_BOOTH_WAIT` comment, `g66_booth` (no START), `s35d` text, `g67_exit` (the landing
 fight), `s35e` text and floor, OBJECTIVES `_g67_exit`; scouts.py `g68_booth` (the booth check), `g68_rifle`;
 timeline.py SCENES (g64, 0), FIGHTS `_g67_exit`.
+
+## 47. Lane GUIDED-45 (2026-11-17): S35 (6) the bed (g66) and S35 (7) out of AREA16 to AREA06 (g67) recorded; launcher C taken
+
+Marks as section 3 (**C** code, **M** measured). Scouts `scouts.g69_steps` (new: g64_steps plus `heal`, `cgo` a calm
+walk, `cwatch`, `rf` the rifle, `sg` / `lfl` the shotgun stance at the nearest large creature / leaper; the large
+creatures logged after every step) g69_a..i, g70_a..c, and two straight scouts.
+
+**Two large creatures (0012E3A0, 150 HP) in sub 1 (M).** With counter 0x31 = 0xFF the columns have dropped them: one on
+D's south strip by (257, 82) (awake: it walks at the player and stood in the line at x 285), one in the switch area by
+(160, 107) (it stayed 22..30 away and never attacked). A guarded walk (the monitor's `evade`) stepped back into the
+strip creature's bite: 25 -> 0 (g69_a). Calm walks pass both with no hit (g69_d, g69_f); the strip creature blocks the
+line at x 285 for about 200 ticks and is walked round by z 74.
+- Recovery B heals 25 -> 100 (g69_c, about 590 ticks with the status page); not needed, kept for bosses.
+- Escalator 2 is walked up against its belt in 78 ticks (no switch [46]); escalator 1 carries the player toward its top
+  (its belt runs -z here). The B shells g[8] and the shelf items were not tried (the shelf (y 160) and B are walled
+  apart, x 235 / 241; the y-195 platform beside it is a dead end).
+- The slider [2] from the east: Use from (143.5, 130) facing -x: the west room (124.5, 200, 130).
+
+**The bed [7] (C + M).** 00159620 sets +8 = 5: 00183EF0 archetype 5 is only XZ within 14 of the bed's +0xB0 point (161,
+147) and |dy| <= 4, no facing test. The bed faces -x (rot y -1.571) and is long in x: the walk stops at x 140 on its
+west (21 from the centre: no Use) and at z 158 on its north (11.4: Use works). `face_c` / `settle_clips` wait for clips 0
+or 20 and at 25 health the player stands in clip 10, so the beat faces with `a13_face`. The HEALING prompt as
+`g51_bed` (LEFT, Cross): 25 / 64 -> 100 / 0, the vaccine spent.
+
+**The column leaper over the entry corridor (M).** The leaper on the column top (205, 204.9, 349.1) comes down at a
+player walking z 326 (grab -25, spits; g70_a try 1: 75 / 40, blocked). The shotgun stance (`leaper_fight`) fired three
+shells while it was still on the column top (|dy| 4.9 passes its 5 test; column tops take no hits) and then ran out
+(58 HP left). Walking at z 320 (the corridor's south edge is about z 310: at z 313 a grab threw the player down onto B)
+passes it with no hit.
+
+**Launcher C (C + M): taken.** Sub 0 is rebuilt on the load after counter 0x31 = 0xFF, so the machine [9]'s column
+(0x8273F0 at (445, 200, 167)) starts with no child (`col`: +0x2E8 0, nothing else) and the item is reachable: one Use
+from (445, 181) facing -z, "Got missile launcher C". The curtains (001C1030) are back after the load and are cut again;
+the pod strikes three times (-5 each) and two tendril lashes add infection (+12 by (354, 322), +5 at the worm pad's box).
+
+**Door [48]'s bit (M).** D_00810845 was 0xAD at g66's end and 0xBD after the AREA06 load: bit 4 is set by AREA06's
+0x825E20 / script 0x8276C0, which plays as a 26 s scene on arrival (`timeline.SCENES` ('g67_area16_out', 0)).
+
+**Not used.** The rifle refill [4] (rifle full) and the save terminal [5] (section 3.5's save plan does not call for
+one here); the magazine g[1] on the switch-area column (by the creature).
+
+| Segment (take) | Beats | Result |
+|---|---|---|
+| `s35f_area16_bed` (`g66_area16_bed`) | `_g69_strip`, `_g69_slider2`, `_g69_bedroom`, `_g69_bed` | dry run and take try 1: 3,259 ticks (0:54), replay exact at vsync 3259 (canonical blocks), `verify` exact; end the bed room (165, 123.5, 158), 100 / 0, charge 48, recovery B 1, tags 13, shells 4, napalm 4; no hit |
+| `s35g_area16_out` (`g67_area16_out`) | `_g70_up`, `_g70_launcher`, `_g70_out` | dry run and take try 1: 6,931 ticks (1:55), replay exact at vsync 6931 (canonical blocks), `verify` exact; end AREA06 sub 1 entry 3 (-240, 19.09, -788.5), 85 / 17, charge 48, recovery B 1, missile launcher C, tags 13, shells 4, napalm 4, rifle full; D_00810845 bit 4 set |
+
+Chain 66 takes; g67 starts at 2:40:08.
+
+**What failed and why (M).**
+- g69_a: the guarded walk on the strip: the large creature's bite at 25 health (death).
+- The bed from the north with `face_c`: the clip-0/20 settle timed out at 25 health (clip 10); from the west: 21 from the
+  centre, out of archetype 5's 14.
+- g70_a: z 326 in the entry corridor: the leaper's grab; z 313: thrown onto B; the shotgun stance: shells spent on the
+  column top.
+- g70_b (first): the corridor's curtains are back after the load (blocked at x 342, then bugs to infection 100 while
+  the scout idled).
+
+**Next (S36, unscouted).** From g67's end, AREA06 sub 1 entry 3 (the pit): east out of the pit (section 40's beam line
+reversed or the pit's east side; read the sub-1 grid first), AREA06 -> AREA01 -> AREA22 -> AREA04 sub 1: the tag-11
+loop by the lift [57] and back, door [48] (bit 4 now set), AREA20: dog tag 8 before [32]. Infection 17: plan a booster
+or bed before AREA20.
+
+**Tool changes.** segments.py `g69_strip`, `g69_slider2`, `g69_bedroom`, `A16_BED`, `g69_bed`, `S35F`, `g70_up`,
+`g70_launcher`, `g70_out`, `S35G`, segments `s35f_area16_bed`, `s35g_area16_out`, PLAN rows g66 / g67, OBJECTIVES;
+scouts.py `g69_big`, `g69_steps`; timeline.py SCENES ('g67_area16_out', 0).
