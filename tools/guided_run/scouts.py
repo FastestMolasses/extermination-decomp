@@ -6120,3 +6120,131 @@ def g48_after(r, res, args) -> None:
         got.append((spec, ok, where(r), r.s.read(0x810C60, 0x60).hex()))
     res['vit'] = _g19_vit(r, 'end')
     g18_grid(r, res, args)
+
+
+# ---- GUIDED-25: S30 (3), the east ring, the Major, the harness, the cable (FULL_RUN_PLAN 34) -------------------
+def g49_flags(r) -> dict:
+    """The AREA17 post-fight bytes: D_00810784..88 ([33] / [34]), D_00810805..07, D_00810835 (the cable's end), the
+    items C64 0x18 (harness), 0x28 (bomb), 0x2B (disk), 0x2C (knife), 0x3A / 0x3B (tags 14 / 15), heal counts."""
+    c = r.s.read(0x810C60, 0x60)
+    return dict(f784=r.s.read(0x810784, 4).hex(), f805=r.s.read(0x810804, 4).hex(), f835=r.s.read(0x810834, 4)[1],
+                items={hex(k): c[k + 4] for k in (0x18, 0x28, 0x2B, 0x2C, 0x3A, 0x3B)},
+                heal=list(r.s.read(0x810C80, 8)[2:7]))
+
+
+def g49_east(r, res, args) -> None:
+    """GUIDED-25: from g47's end: the disc to the ramp, up its middle line, east along the north arc, the drop onto
+    the ring, the ring south-east to the east ring (segments.a17_line). Logs the flags at each stage; arg 'areas'
+    also copies [33]'s and [34]'s trigger areas (scratch)."""
+    import segments as sg
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+
+    def mark(what):
+        sn = r.monitor.read()
+        log.append(dict(what=what, at=where(r), hp=sn.hp, inf=sn.inf, **g49_flags(r)))
+    mark('start')
+    if 'areas' in (args.arg or ''):
+        import struct
+        res['area_827530'] = [round(v, 1) for v in struct.unpack('<20f', r.s.read(0x827530, 80))]
+        res['area_8283A0'] = [round(v, 1) for v in struct.unpack('<16f', r.s.read(0x8283A0, 64))]
+    with r.calm():
+        stages = [kv.split('=')[1] for kv in (args.arg or '').split(':') if kv.startswith('stages=')]
+        for name, pts in (('disc', sg.A17_DISC_TO_RAMP), ('ramp', sg.A17_RAMP_UP), ('arc', sg.A17_ARC_EAST),
+                          ('drop', [sg.A17_DROP]), ('ring', sg.A17_RING_EAST)):
+            if stages and name not in stages[0].split(','):
+                continue
+            sg.a17_line(r, pts)
+            mark(name)
+
+
+def g49_wait_free(r, limit: int = 6000) -> int:
+    """Wait (pad 0) until control has held 40 ticks; returns the ticks waited."""
+    f0 = r.rows[-1]['f']
+    r.set_pad(0)
+    r.until(lambda row: len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:]), limit)
+    return r.rows[-1]['f'] - f0
+
+
+def g49_major(r, res, args) -> None:
+    """GUIDED-25: from g47's end: into [33]'s area (the disc's east panel, 410..436 x 235..305), the scene, then
+    arg 'x,z;x,z;...' walked in turn (segments.a17_line), a scene waited out after each; the flags at each stage."""
+    import segments as sg
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+
+    def mark(what, **kw):
+        sn = r.monitor.read()
+        log.append(dict(what=what, at=where(r), hp=sn.hp, **g49_flags(r), **kw))
+    mark('start')
+    pts = [tuple(float(v) for v in p.split(',')) for p in (args.arg or '420,270').split(';') if p]
+    with r.calm():
+        for x, z in pts:
+            try:
+                sg.a17_line(r, [(x, z)], limit=600)
+            except RuntimeError as exc:
+                mark(f'walk {x},{z} failed', err=str(exc)[:200])
+                raise
+            r.step(30)
+            w = g49_wait_free(r)
+            mark(f'at {x},{z}', waited=w)
+
+
+def g49_press(r, res, args) -> None:
+    """GUIDED-25: a held scene: every N ticks (arg 'BUTTON:N:count') press the button; log spad / action / ui and
+    the [34] bytes after each press."""
+    rc.use_sixteenth_sampler(r)
+    b, n, k = (args.arg or 'CROSS:40:30').split(':')
+    log = res.setdefault('log', [])
+    with r.calm():
+        for i in range(int(k)):
+            r.set_pad(0)
+            r.step(int(n))
+            row = r.rows[-1]
+            log.append((row['f'], row['spad'], row['m1F0'], row['ui'], r.s.read(0x810804, 4).hex(), r.s.read(0x810784, 4).hex()))
+            if rc.in_control(row) and i > 0:
+                break
+            r.press(b, 2)
+    res['end'] = where(r)
+    res['flags'] = g49_flags(r)
+
+
+def g49_peek(r, res, args) -> None:
+    """GUIDED-25: read arg 'addr:len;...' (hex) as floats and bytes (scratch only)."""
+    import struct
+    for spec in (args.arg or '').split(';'):
+        a, n = (int(v, 16) for v in spec.split(':'))
+        b = r.s.read(a, n)
+        res[spec] = dict(hex=b.hex(), f=[round(v, 2) for v in struct.unpack(f'<{n // 4}f', b)])
+
+
+def g49_usetest(r, res, args) -> None:
+    """GUIDED-25: for each arg 'x,z,yaw;...': approach, face, Cross; log [36]'s +0/+4/+0xB, D_00810807, the player's
+    +0xA0..+0xC8 and the inhibit bytes 10 ticks after (stops at the first that takes)."""
+    import struct
+    rc.use_sixteenth_sampler(r)
+    slot = 0x7A5640 + 38 * 0x2F0
+    out = res.setdefault('tries', [])
+    for spec in (args.arg or '').split(';'):
+        x, z, yaw = (float(v) for v in spec.split(','))
+        with r.calm():
+            rc.approach(r, x, z)
+            rc.face(r, yaw)
+            pl = r.s.read(0x8102B0, 0x100)
+            r.press('CROSS', 2)
+            r.step(10)
+        b = r.s.read(slot, 0x10)
+        row = r.rows[-1]
+        out.append(dict(spec=spec, at=where(r), p_a0=[round(v, 2) for v in struct.unpack_from('<4f', pl, 0xA0)],
+                        p_b0=[round(v, 2) for v in struct.unpack_from('<4f', pl, 0xB0)],
+                        p_c4=round(struct.unpack_from('<f', pl, 0xC4)[0], 3), rec=b.hex(),
+                        f807=r.s.read(0x810804, 4).hex(), i6ec=r.s.read(0x8106EC, 4).hex(), spad=row['spad'], m=row['m1F0']))
+        if not rc.in_control(row) or b[0xB]:
+            break
+        rc.settle(r, 20)
+
+
+def g49_dbg(r, res, args) -> None:
+    """GUIDED-25: g22_beats with segments.a17_scene's change log (ui, selector, action) kept in res['scene']."""
+    r.scene_log = res.setdefault('scene', [])
+    g22_beats(r, res, args)

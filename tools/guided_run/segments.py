@@ -5023,6 +5023,187 @@ def s30b_done(seg, r, s):
                 f'not done (knife {c64(r, 0x2C)}, tag 14 {c64(r, 0x3A)}): ' + rc.summary(row))
 
 
+# ---- S30 (3): the east ring, tag 15, recovery A g[5], the Major [34], the harness, the cable (GUIDED-25) ----
+# The live grid (scouts.g18_grid at g47's end): the disc reaches the east ring only by the outer ring walkway. Up the
+# ramp's middle line (G48_LINE) to the north arc (y 258..260), east along it south of the 272 block (x 402..414,
+# z 436..460), off its east edge at z ~443 (a 40 drop) onto the ring (y 219.9, 10..15 wide along x), round it
+# south-east on its middle line onto the east ring (y 220, x 496..536, z 240..346). The cable: a floor of attribute
+# 0x20 (504.5..520.5, y 229.5, z 196.8..210.5) under a cable polygon of attribute 0x3C (y 254.2); 0015D4C0 case 0x20
+# starts state 0x16 (0016BC40) on the action press with the harness (C64 0x18) held; its end sets D_00810835, which
+# [38] turns into AREA11 entry 3 (the point of no return).
+A17_DISC_TO_RAMP = [(390.0, 300.0), (370.0, 335.0), (361.0, 357.0)]
+A17_RAMP_UP = [(364.5, 368.5), (366.5, 376.5), (369.0, 387.0), (372.0, 398.0), (375.0, 407.5), (377.5, 416.0),
+               (380.0, 430.0)]
+A17_ARC_EAST = [(388.0, 426.5), (400.0, 426.0), (410.0, 429.0), (418.0, 433.0), (426.0, 439.0), (434.0, 443.0)]   # south of crate slot 24 (395.7, 433.1)
+A17_DROP = (446.0, 444.0)
+A17_RING_EAST = [(456.0, 436.0), (467.0, 428.0), (477.0, 420.0), (484.5, 412.0), (492.0, 404.0), (499.0, 396.0),
+                 (505.5, 388.0), (510.5, 380.0), (515.0, 372.0), (519.5, 364.0), (524.0, 356.0), (525.0, 346.0),
+                 (518.0, 336.0)]
+
+
+def a17_line(r, pts, tol: float = 2.0, limit: int = 400, scene_stop: bool = False) -> None:
+    """Walk each point in turn on a narrow floor: full stick, half within 8 (a full stick overshoots and turns,
+    GUIDED-24); a knockback or a scene is waited out. Raises when a point is not reached or the player falls
+    below the roof (y < 200)."""
+    for x, z in pts:
+        walked = held = 0
+        while True:
+            row = r.rows[-1]
+            p = row['pos']
+            if p[1] < 200.0:
+                raise RuntimeError(f'fell off at ({x}, {z}): ' + rc.summary(row))
+            dd = math.hypot(p[0] - x, p[2] - z)
+            if dd < tol:
+                break
+            if walked >= limit or held >= 8000:
+                raise RuntimeError(f'({x}, {z}) not reached: ' + rc.summary(row))
+            if scene_stop and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
+                r.set_pad(0)     # a scene took the player: the caller handles it
+                return
+            if row['spad'][2:4] != '00' or row['ui'][2:4] != '00' or row['m1F0'] in (0x3E, 0x41):
+                r.set_pad(0)     # a knockback or a scene (the ticks do not count toward the walk's limit)
+                r.step(1)
+                held += 1
+                continue
+            r.stick_toward(x, z, 1.0 if dd > 8 else 0.5)
+            r.step(1)
+            walked += 1
+    r.set_pad(0)
+    r.step(2)
+
+
+# The post-fight line (GUIDED-25, scouted): the disc's east panel is [33]'s area (410..436 x 235..305): entering it
+# (with flag 0x2D) sets D_00810786, [34]'s scene 0x8275E0 (about 1,950 ticks) brings the bridge [37] (flag 0x2E) from
+# the disc's east edge to the east platform along z 270 (y 219.4). [34]'s area (496..532 x 239..310) starts script
+# 0x827A40 (its dialogue needs Cross; Gary's bomb C64 0x28 taken, D_00810807 = 1). Talking to [36] (the console at
+# (542.9, 245.6, 277.5)) sets D_00810807 = 2: [34]'s script 0x828050 gives C64 0x2B (the disk) and CC3 0x19 and
+# drops the harness C64 0x18 (group 0x826560) at (511.5, 220.3, 316.5).
+A17_TO_PANEL = [(420.0, 270.0)]
+A17_BRIDGE = [(440.0, 270.0), (460.0, 270.0), (480.0, 270.0), (500.0, 270.0)]
+# [36]'s use test (00183EF0, kind 4, params 0x828E30 = 10 / 20 / pi/2): within 10 of it, |dy| <= 20, the player facing
+# -x. It stands on a desk inside a booth (x 537..575, z 255.8..304, y 240, ceiling 269) whose only opening is the
+# east side (x 575, z 267.4..304); recovery A g[5] lies inside it too. The booth floor joins the slope (x 536..557,
+# z 238..252: 222 -> 240) by the y-240 strip east of it (x 557..606).
+A17_TO_BOOTH = [(520.0, 262.0), (530.0, 244.0), (545.0, 244.0), (560.0, 246.0), (585.0, 248.0), (586.0, 285.0),
+                (572.0, 285.0)]
+A17_RECA = (572.2, 265.0, math.pi)                 # north of recovery A g[5] (572.2, 240.4, 258), facing -z
+A17_CONSOLE = (551.2, 279.0, -math.pi / 2)         # (550.5 was not reached: blocked) east of [36] (542.9, 245.6, 277.5), facing -x
+A17_FROM_BOOTH = [(572.0, 285.0), (586.0, 285.0), (585.0, 248.0), (560.0, 246.0), (545.0, 244.0), (530.0, 244.0),
+                  (515.0, 280.0)]
+A17_HARNESS = (511.5, 310.0, 0.0)                  # south of the harness (511.5, 220.3, 316.5), facing +z
+A17_TO_TAG15 = [(515.0, 260.0), (520.0, 240.0), (515.0, 228.0), (508.0, 218.0)]
+A17_TAG15 = (501.5, 215.6, -math.pi / 2)           # east of dog tag 15 (495, 228.2, 215.6), facing -x
+A17_CABLE = (510.0, 204.5)                         # on the 0x20 pad, under the 0x3C cable (x 501..517, z 202.4..206.6)
+
+
+def a17_scene(r, limit: int = 12000) -> int:
+    """Wait until control has held 40 ticks; while a scene holds the player (action 0x41 with the selector set) a
+    Cross every 40 ticks advances its dialogue (GUIDED-25: [34]'s script waits on it). Returns the ticks."""
+    f0 = r.rows[-1]['f']
+    n = 0
+    r.set_pad(0)
+    while not (len(r.rows) > 40 and all(rc.in_control(x) for x in r.rows[-40:])):
+        if r.rows[-1]['f'] - f0 > limit:
+            raise RuntimeError('the scene did not end: ' + rc.summary(r.rows[-1]))
+        row = r.rows[-1]
+        n += 1
+        lg = getattr(r, 'scene_log', None)
+        if lg is not None and (not lg or lg[-1][1:] != (row['ui'], row['spad'], row['m1F0'])):
+            lg.append((row['f'], row['ui'], row['spad'], row['m1F0']))
+        if row['ui'][2:4] == '03':      # an item page (the disk given): closed with Triangle, as take_item; then
+            r.idle(90)                  # wait for it to close (a second Triangle opened the status screen)
+            r.press('TRIANGLE', 2)
+            r.until(lambda x: x['ui'][2:4] != '03', 240)
+        elif n % 40 == 0 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
+            r.press('CROSS', 2)
+        else:
+            r.set_pad(0)
+            r.step(1)
+    return r.rows[-1]['f'] - f0
+
+
+def a17_scene_to(r, area: str, limit: int = 12000) -> None:
+    """A scene that changes the area: its dialogue advanced as a17_scene, until area `area` and control."""
+    f0 = r.rows[-1]['f']
+    r.set_pad(0)
+    while r.rows[-1]['area'][:2] != area:
+        if r.rows[-1]['f'] - f0 > limit:
+            raise RuntimeError(f'area {area} not reached: ' + rc.summary(r.rows[-1]))
+        row = r.rows[-1]
+        if (row['f'] - f0) % 40 == 39 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
+            r.press('CROSS', 2)
+        else:
+            r.set_pad(0)
+            r.step(1)
+    a17_scene(r)
+
+
+def g49_major(r):
+    """Into [33]'s area: [34]'s first scene (the bridge); across the bridge into [34]'s area: his scene (the bomb)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        a17_line(r, A17_TO_PANEL, scene_stop=True)
+        a17_scene(r)
+        if r.s.read(0x810784, 4)[2] != 0xFF:
+            raise RuntimeError("[34]'s first scene did not run: " + rc.summary(r.rows[-1]))
+        a17_line(r, A17_BRIDGE, scene_stop=True)
+        a17_scene(r)
+    if c64(r, 0x28):
+        raise RuntimeError("Gary's bomb not taken: " + rc.summary(r.rows[-1]))
+
+
+def g49_booth(r):
+    """Into the booth: recovery A g[5], then the console [36] (D_00810807 = 2): [34]'s scene gives the disk and drops
+    the harness."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        a17_line(r, A17_TO_BOOTH)
+    take_item(r, *A17_RECA, 'recovery A g[5]', require=True)
+    with r.calm():
+        rc.a04_use(r, *A17_CONSOLE, lambda row: not rc.in_control(row))
+        a17_scene(r)
+    if r.s.read(0x810804, 4)[3] != 0xFF or not c64(r, 0x2B):
+        raise RuntimeError(f'the harness scene did not run (807 {r.s.read(0x810804, 4)[3]:#x}): ' + rc.summary(r.rows[-1]))
+
+
+def g49_items(r):
+    """Out of the booth, the harness (C64 0x18), dog tag 15 (C64 0x3B)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        a17_line(r, A17_FROM_BOOTH)
+    take_item(r, *A17_HARNESS, 'the harness', require=True)
+    with r.calm():
+        a17_line(r, A17_TO_TAG15)
+    take_item(r, *A17_TAG15, 'dog tag 15', require=True)
+
+
+def g49_cable(r):
+    """The point of no return: Roger's knife (0x2C) and dog tags 14 / 15 (0x3A / 0x3B) and the harness (0x18) must be
+    held. Then onto the 0x20 pad under the cable, the action press (0015D4C0 case 0x20: state 0x16, 0016BC40), the
+    ride; its end sets D_00810835 and [38] requests AREA11 entry 3."""
+    rc.use_sixteenth_sampler(r)
+    miss = [hex(k) for k in (0x2C, 0x3A, 0x3B, 0x18) if not c64(r, k)]
+    if miss:
+        raise RuntimeError(f'not held before the cable: {miss}')
+    with r.calm():
+        a17_line(r, [A17_CABLE], tol=1.0)
+        r.set_pad(0)
+        r.step(10)
+        for _ in range(4):
+            r.press('CROSS', 2)
+            r.step(20)
+            if r.s.read(0x810834, 4)[1] or r.rows[-1]['m1F0'] in (0x29, 0x41) or r.rows[-1]['area'][:2] != '11':
+                break       # in AREA17 0016BC40 sets D_00810835 at once (state 0x63); [38]'s script follows
+        else:
+            raise RuntimeError('the cable ride did not start: ' + rc.summary(r.rows[-1]))
+        a17_scene_to(r, '0b')
+
+
+EXTRA_BEATS.update({'_g49_major': lambda r: g49_major(r), '_g49_booth': lambda r: g49_booth(r),
+                    '_g49_items': lambda r: g49_items(r), '_g49_cable': lambda r: g49_cable(r)})
+S30C = ('_g49_major', '_g49_booth', '_g49_items', '_g49_cable')
+
+
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
         row = r.rows[-1]
@@ -5224,6 +5405,10 @@ OBJECTIVES = {
     '_g46_heal': 'Heal on the ramp before the fight',
     '_g48_fight': 'Fight Roger: a shotgun blast into his core each time he charges',
     '_g48_knife': "Take Roger's knife and dog tag 14",
+    '_g49_major': 'Step onto the east panel: the Major lowers a bridge; cross it and hand him Gary\'s bomb',
+    '_g49_booth': 'Recovery A in the control booth, then the console for the Major',
+    '_g49_items': 'Take the pulley harness and dog tag 15',
+    '_g49_cable': 'Check the knife and all roof tags, then ride the cable down off the roof',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -5484,6 +5669,14 @@ SEGMENTS = {
                                  'scouts.g48_fight (searched g24_f13, straight g24_p1); 00133E30 / 001368D0 (C: the '
                                  'fight, the hit intake); scouts.g48_after (the knife, tag 14); FULL_RUN_PLAN 33',
                                  beats(('_g48_fight', '_g48_knife'), guard={'rock'}), s30b_done, floor=(5.0, 100.0)),
+    's30c_area17_cable': Segment('s30c_area17_cable', "S30 (3) AREA17 after Roger: [33]'s panel (the bridge scene), "
+                                 "across to the east platform, [34]'s scene (Gary's bomb given), recovery A g[5] and the "
+                                 "console [36] in the booth (the disk, the harness dropped), the harness, dog tag 15, the "
+                                 "checks (knife, tags 14 / 15), the cable: AREA11 entry 3",
+                                 'the live grid (scouts.g18_grid at g47); overlay AREA17 [33] 0x8245A0 / [34] 0x824700 / '
+                                 '[36] 0x825EA0 / [38] 0x825470 (C); 0015D4C0 case 0x20, 0016BC40 (C: the cable); '
+                                 '00183EF0 (C: the use test); scouts.g49_major / g49_usetest / g22_beats; FULL_RUN_PLAN 34',
+                                 beats(S30C, guard={'rock'}), area_done('0b', 'AREA11 entry 3'), floor=(5.0, 100.0)),
     's28c_area14_area18': Segment('s28c_area14_area18', "S28 (3) AREA14 outside the plane (the fork-back from g42): "
                                   'G45_WAIT idle, the hull line, the cabin climb, the cargo ramp: AREA18 entry 0',
                                   'scouts.g22_search (13 waits from g42: 200..300 one beast hit of 25); 00190F20 (C); '
@@ -5521,4 +5714,4 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g41_area14_area18', 's28a_area14_area18'), ('g42_area18_area14', 's28b_area18_area14'),
         ('g43_area14_area18', 's28c_area14_area18'), ('g44_area18_area14', 's28d_area18_area14'),
         ('g45_area14_area17', 's29b_area14_area17'), ('g46_area17_ramp', 's30a_area17_ramp'),
-        ('g47_area17_roger', 's30b_area17_roger')]
+        ('g47_area17_roger', 's30b_area17_roger'), ('g48_area17_cable', 's30c_area17_cable')]

@@ -2674,3 +2674,59 @@ the south (the y 226..228 floor at z 205..230), recovery A g[5] on the y-240 pla
 from the arc is 38), tag 15, recovery A g[5], then [34] (Use; C64 0x28 taken, 0x2B given, the harness dropped),
 the harness, the cable ride (0016BC40: a floor of attribute 0x20 under a cable of attribute 0x3C: find it in the
 grid), [38] -> AREA11 entry 3. Before [38] verify C64 0x2C, 0x3A and 0x3B are held (point of no return).
+
+## 34. Recording lane GUIDED-25 (2026-11-17): S30 (3) scouted and written; no take kept
+
+Marks as section 3 (**C** code, **M** measured). Scouts only (from g47's end and states made from it); the chain is
+unchanged (g47 last, 55 / 46). The lane stopped at the context cap before the dry run and the take: segment
+`s30c_area17_cable` (beats `_g49_major`, `_g49_booth`, `_g49_items`, `_g49_cable`) is registered with its PLAN row
+(`g48_area17_cable`) and OBJECTIVES; every beat was scouted, and a straight scout of the whole segment was run
+(result below).
+
+**The outer ring is not a way east (M + the live grid).** The y-220 strip round the north-east (x 440..530, z
+340..460) lies **outside** the roof's boundary wall: a closed ring of attribute-0x51 walls (y 220..309, radius about
+200 round the centre) separates the arcs and the disc from it. Section 33's "drop from the arc onto the ring" is
+blocked by that wall, and the arc's east edge also has an 8-high parapet. The six 3-wide beams (top 213.5) are
+radial spokes; the two east ones end under 0x50 railings at the platform's edge. A scout walking the arc east also
+met crate slot 24 at (395.7, 433.1): the arc line now passes south of it (`A17_ARC_EAST`, kept for reference).
+
+**The way east is the Major's bridge (C, M).** [33] 0x8245A0 waits for flag 0x2D, then for the player inside its
+polygon 0x827530 (the disc's east panel, x 410..436, z 235..305, the y-221 floor). Entering it sets D_00810786 = 1,
+and [34] plays script 0x8275E0 (about 1,950 ticks, no input needed; D_00810786 and D_00810806 end at 0xFF). That
+scene brings the bridge [37] 0x826170 (flag 0x2E) from the disc's east edge to the east platform along z 270 (walked
+at y 219.4). [34]'s polygon 0x8283A0 is the platform (x 496..532, z 239..310). Entering it starts script 0x827A40,
+whose dialogue waits for Cross. Gary's bomb (C64 0x28) is taken and D_00810807 = 1, with the player left at
+(516, 220, 292).
+
+**The console [36] (C, M).** 00183EF0 tests kind 4 with the parameters at 0x828E30 (10, 20, pi/2): within 10 of
+[36] (542.9, 245.6, 277.5), |dy| <= 20, the player facing -x. [36] stands on a desk inside a booth (x 537..575,
+z 255.8..304, floor 240, ceiling 269). The booth opens only to the east (x 575, z 267.4..304), and the way in is the
+slope at x 536..557 (222 -> 240), then the y-240 strip to x 585. Recovery A g[5] (572.2, 240.4, 258) is inside the
+booth too. The Use works from (551.2, 279.0) facing -x. At (550.5, 278.9) the approach was blocked and five
+presses were refused. The scene (about 4,800 ticks, Cross every 40) gives the program disk C64 0x2B (an item page,
+closed with **one** Triangle: a second Triangle opened the status screen and stalled the next walk) and drops the
+harness C64 0x18 at (511.5, 220.3, 316.5).
+
+**The cable (C, M).** 0015D4C0 case 0x20: on the action press, standing on attribute 0x20 with the harness held,
+a ray 40 up must hit attribute 0x3C. The pad is (504.5..520.5, y 229.5, z 196.8..210.5), beside tag 15. The cable
+polygon (y 254.2) covers x 501..517, z 202.4..206.6, and the stand point is (510, 204.5). In AREA17, 0016BC40's
+state 0 sets D_00810835 at once (state 0x63). [38] then plays script 0x8284F0 (Cross advances it) and requests
+**AREA11 entry 3**, measured at about (466, 270, 371). **This press is the point of no return**: `_g49_cable`
+checks C64 0x2C, 0x3A, 0x3B and 0x18 before it.
+
+**Measured line (scouts, 55 / 46 throughout, no enemies on the roof after Roger):** `_g49_major` about 10,900
+ticks (both scenes), `_g49_booth` about 6,200, `_g49_items` about 1,800 (the harness, then dog tag 15 from
+(501.5, 215.6) facing -x: tags 11), the cable scene to AREA11 about 8,400.
+
+**The straight scout of the whole segment (M, `g25_straight`, from g47's end, no checkpoints):** all four beats passed: 10,935 + 6,256 + 1,469 + 8,170 = 26,830 ticks, **AREA11 entry 3 in control at (460, 269.6, 424) at 55 / 46**. Recovery A 1, the knife, tags 11 (1..6, 9, 12..15), the disk C64 0x2B and the harness C64 0x18 were held, Gary's bomb was given, shells 14, napalm 4, rifle 120. No hit was taken.
+
+**Next (this lane's plan, unchanged):** `record_guided_run.py take g48_area17_cable --segment s30c_area17_cable
+--hidden --dry --tries 1`, then the real take. Then add `timeline.SCENES` entries for its scenes: the bridge, the
+Major and the bomb, the disk and the harness, and the cable down. Then S31 from AREA11 entry 3 (tags 7, 10 and 11
+on the way back, tag 8 before AREA20 [32]).
+
+**Tool changes.** segments.py: `A17_TO_PANEL`, `A17_BRIDGE`, `A17_TO_BOOTH`, `A17_RECA`, `A17_CONSOLE`,
+`A17_FROM_BOOTH`, `A17_HARNESS`, `A17_TO_TAG15`, `A17_TAG15`, `A17_CABLE`, `a17_line` (half stick within 8, scene
+ticks not counted, `scene_stop`), `a17_scene` (Cross on a held scene, one Triangle per item page), `a17_scene_to`,
+`g49_major` / `g49_booth` / `g49_items` / `g49_cable`, `S30C`, the segment and the PLAN row. scouts.py:
+`g49_flags`, `g49_east`, `g49_wait_free`, `g49_major`, `g49_press`, `g49_peek`, `g49_usetest`, `g49_dbg`.
