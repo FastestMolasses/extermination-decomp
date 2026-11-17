@@ -6303,6 +6303,82 @@ EXTRA_BEATS.update({'_g66_middle': lambda r: g66_middle(r), '_g66_slider2': lamb
                     '_g66_down': lambda r: g66_down(r), '_g66_booth': lambda r: g66_booth(r)})
 S35D = ('_g66_middle', '_g66_slider2', '_g66_down', '_g66_booth')
 
+# -- S35 (5) (GUIDED-43, FULL_RUN_PLAN 45): the vaccine g[7] (435.6, 150, 95.3) on the y-150 platform. The 0x3B ladder
+# at x 376..382 (no top dismount: 0015D4C0 sets +D = 1) and the 0x3D hang strip beside its top (x 384.5..406.1, y 179)
+# are a pair: up the ladder, sidestep right (001662D0 sub-state 1 with +24C 2: +6 0x32..0x34), a fresh Cross reaches
+# the strip (001809B0: +6 0x46..0x48, then +5 = 9, the hang), shimmy right to the strip's end (+6 0x29 / 0x2A), let go of
+# the stick (+6 0x31, then 0x01 after about 80 ticks), stick down + Cross drops (+1F0 0x13, 0xD) onto the platform
+# (9.5 down: no damage). Measured in scouts g67_a..d.
+A16_PLAYER = 0x8102B0                      # the player record (+5 state, +6 sub-state, +D)
+
+
+def a16_st(r) -> tuple:
+    """No ticks: the player record's (+5, +6)."""
+    b = r.s.read(A16_PLAYER + 4, 4)
+    return b[1], b[2]
+
+
+def g67_ladder(r):
+    """g64's end (413.4, 254.3) south along x 405, west round the platform's walls, down x 380 to the ladder foot
+    (379, 66); the ladder (Cross facing -z) to its top (feet 163.0, +5 0x0C +6 0x01); the sidestep right (+6 0x34);
+    Cross with the stick right: the hang strip; shimmy right to its end (x 401.7); release, drop: the platform at
+    (401.7, 150, 68.5)."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(405, 240), (405, 135), (380, 125), (380, 75)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the ladder foot not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a13d_go(r, 379.0, 66.0, tol=0.4, limit=150)
+        rc.a13_settle(r, 3)
+        rc.a13_face(r, math.pi)
+        rc.a19_press_until(r, lambda row: row['m1F0'] in (0x15, 0x16, 0x17), tries=4)
+        r.until(lambda row: row['pos'][1] >= 162.95 and a16_st(r) == (0x0C, 0x01), 900, 0, 0x7F, 0x00)
+        r.until(lambda row: a16_st(r)[1] == 0x34, 120, 0, 0xFF, 0x7F)
+        r.set_pad(rc.PAD['CROSS'], 0xFF, 0x7F)
+        r.step(4)
+        r.until(lambda row: row['m1F0'] == 0x10, 120, 0, 0xFF, 0x7F)
+        r.until(lambda row: a16_st(r) == (0x09, 0x2A), 400, 0, 0xFF, 0x7F)
+        r.until(lambda row: a16_st(r) == (0x09, 0x01), 300)
+        r.until(lambda row: row['m1F0'] == 0x13, 30, rc.PAD['CROSS'], 0x7F, 0xFF)
+        r.until(rc.in_control, 300)
+        rc.a13_settle(r, 5)
+    p = r.rows[-1]['pos']
+    if not (149.0 < p[1] < 151.0 and p[0] > 400.0):
+        raise RuntimeError('not on the vaccine platform: ' + rc.summary(r.rows[-1]))
+
+
+def g67_vaccine(r):
+    """The vaccine g[7] from (434, 89) facing +z; off the platform onto D."""
+    rc.use_sixteenth_sampler(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(420, 70), (434, 88)], tol=1.0, limit=300)
+    if how != 'ok':
+        raise RuntimeError('the vaccine not reached (' + how + '): ' + rc.summary(r.rows[-1]))
+    take_item(r, 434.0, 89.0, 0.0, 'the vaccine', require=True)
+
+
+def g67_exit(r):
+    """Off the platform onto D by the diagonal block (x 410..420, z 80..90, top 146.8, 0x51 slopes): walking west
+    over it slides the player down onto D at about (386..397, 100, 94..102) (+1F0 0x0B then 0x0F; 50 down, no damage
+    measured); then (380, 100). Not north: a leaper waits on D by the columns at (382.6, 176.5 / 206.6) (scout g67_f:
+    its grab took 50 health while a calm take stood there)."""
+    rc.use_sixteenth_sampler(r)
+    hp0 = r.rows[-1]['hp']
+    with r.guarded(allow={'rock', 'melee'}):
+        how = rc.a04_go(r, [(415, 84), (395, 102), (380, 100)], tol=1.0, limit=300)
+    if how != 'ok' or r.rows[-1]['pos'][1] > 101:
+        raise RuntimeError('not down on D (' + how + '): ' + rc.summary(r.rows[-1]))
+    if r.rows[-1]['hp'] < hp0:
+        raise RuntimeError('hurt on the way down: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        rc.a13_settle(r, 10)
+
+
+EXTRA_BEATS.update({'_g67_ladder': lambda r: g67_ladder(r), '_g67_vaccine': lambda r: g67_vaccine(r),
+                    '_g67_exit': lambda r: g67_exit(r)})
+S35E = ('_g67_ladder', '_g67_vaccine', '_g67_exit')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6551,6 +6627,9 @@ OBJECTIVES = {
     '_g66_slider2': 'Round through the rooms to the next sliding door',
     '_g66_down': 'Ride the two escalators down and walk round to the observation booth',
     '_g66_booth': 'Ride the observation booth up to the giant tank, then step out',
+    '_g67_ladder': 'Up the ladder, along the hand rail at its top and drop onto the vaccine platform',
+    '_g67_vaccine': 'Take the vaccine on the platform',
+    '_g67_exit': 'Slide down off the platform to the bottom level',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -6930,6 +7009,14 @@ SEGMENTS = {
                                  '(g66_a..g66_k); FULL_RUN_PLAN 44',
                                  beats(S35D, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 east of the booth'),
                                  floor=(30.0, 70.0)),
+    's35e_area16_vaccine': Segment('s35e_area16_vaccine', 'S35 (5) AREA16 sub 1 from east of the booth: x 405 south, '
+                                   'the ladder (0x3B) up, the sidestep, the hang strip (0x3D) east, the drop onto the '
+                                   'y-150 platform, the vaccine g[7], the slide down the diagonal block to D (380, 100)',
+                                   'the ladder / hang states 0015D4C0, 00180460, 001662D0, 001809B0, 001647D0, '
+                                   '0017E7C0, 0017C580 (C, lane VACCINE-READ); the live grid; scouts.g64_steps '
+                                   '(g67_a..f); FULL_RUN_PLAN 45',
+                                   beats(S35E, guard={'rock', 'heal'}), sub_done('1001', 'AREA16 sub 1 D (380, 100)'),
+                                   floor=(30.0, 70.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -6983,4 +7070,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g59_area01_area06', 's34a_area01_area06'), ('g60_area06_area16', 's34b_area06_area16'),
         ('g61_area16_water', 's35a_area16_water'), ('g62_area16_sub1', 's35b_area16_sub1'),
         ('g63_area16_recharge', 's35c_area16_recharge'),
-        ('g64_area16_booth', 's35d_area16_booth')]
+        ('g64_area16_booth', 's35d_area16_booth'),
+        ('g65_area16_vaccine', 's35e_area16_vaccine')]

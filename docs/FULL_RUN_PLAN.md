@@ -3589,3 +3589,93 @@ g[8] shells, g[1] magazine once the columns have moved (`col` op). Then back up:
 a switch [44..46] (each reverses both), the west rooms, the corridor east to sub 1's [0] (sub 0 entry 1), launcher C
 at sub 0's slider [3] (columns built after the event start with no child, C), then sub 0's [7] (305, 175, 541) to AREA06
 entry 3 (door [48]'s bit 4). The vaccine is the other lane's.
+
+## 45. Lane GUIDED-43 (2026-11-17): S35 (5) the vaccine registered and recorded as g65 (provisional); S35 (6) the bed not started
+
+Marks as section 3 (**C** code, **M** measured). Six step-list scouts (`g64_steps`, g67_a..f) and the straight scout
+(`scout g67_s35e --save`, script `g61_run`, arg `_g67_ladder,_g67_vaccine,_g67_exit|rock,heal`) from g64's `end.p2s`.
+
+**Provisional.** While this lane worked, the user decided that the guided run lets story dialogue scenes play instead
+of skipping them with START. g64_area16_booth skipped the booth's dialogue, so it is re-recorded, and every take after
+it (g65 below) is re-recorded from the new end. The mechanism and the stand points below still hold.
+
+**The vaccine climb (C + M).** The vaccine g[7] (435.6, 150, 95.3) lies on a y-150 platform (x 400..440, z 60..100, west
+wall x 400, back wall z 60) with no stair. The 0x3B ladder (face x 376..382, z 61.53, y 100..180.5) and the 0x3D hang
+strip beside its top (x 384.48..406.08, y 178.98..179.99, z 64.13, the front of a beam) are a designed pair. The 0x3C
+grip line is not needed. Player record 0x8102B0: +5 state, +6 sub-state, +D the no-dismount flag.
+- The ladder (C: 0015D4C0, 00180460, 001662D0). Case 0x3B of 0015D4C0 sets +D = 1, so the top has no dismount (that
+  needs +D == 0). The climb runs in cycles of +3.0 (001662D0 sub-state 4) and stops with the feet at exactly 163.0;
+  the state then stays at +5 0x0C, +6 0x01 (M). Measured: Cross from (379, 66) facing -z gives action 0x15, then 0x17
+  about 55 ticks later. With the stick held up, the feet reach 163.0 about 600 ticks after the foot.
+- The sidestep (C: 00174FD0, 001662D0 sub-state 1). The stick needs gait D_00810E57 != 0, so it is pushed past 48 from
+  centre. Stick right (lx 0xFF) gives quadrant +24C 2. If the side probe 00180600 (9 / 10 / -2) is clear, +6 goes 0x32,
+  0x33, then holds at 0x34. Measured: +6 = 0x34 within 8 ticks. Stick right maps to +x here, as in AREA11. +1F0 stays
+  0x17 throughout, which is why GUIDED-41 "saw nothing". The row position stays (379, 163, 61.4). The record's
+  +0xB0..+0xBB vector moves to (381.9, 174.2, 65.5), so it is not the feet position: the plan's "+B4 = feet" was wrong.
+- The reach (C: 001809B0). In 0x34, a fresh Cross edge (D_00810E74) runs a sweep at x + 9, feet + 16, z + 6 -> z - 4
+  (mask 7) that must hit the 0x3D strip. It then runs +6 0x46 (+1F0 0x19), the interpolation 0x47, and 0x48 -> +5 = 9
+  (the hang, +1F0 0x10). Measured: a 4-tick Cross with the stick still right, with no neutral tick after the sidestep,
+  was taken at once. The player moves to (388, 159.5, 65.6) and shows +1F0 0x10 about 24 ticks later.
+- The shimmy (C: 001647D0, 0017E7C0, 0017F320). Holding the stick right moves the player about 0.12 per tick (M). It
+  stops where centre + 4.5 passes the strip's end, at x 401.68, after about 145 ticks. +6 goes 0x29, then 0x2A while
+  the stick is held. Stick up would not pull up, because +D == 1.
+- The release and drop (M). On a neutral stick, +6 goes 0x29/0x2A -> 0x31 -> 0x01. From 0x29 this takes about 80
+  ticks. A drop pressed during 0x31 is not taken: scout g67_c, with only 40 neutral ticks after a short shimmy, stayed
+  hanging. With +6 == 0x01, stick down + Cross gives +1F0 0x13, then 0x0D, then a landing at (401.68, 150, 68.52).
+  That is a 9.5 fall, below 0017C580's -14.5 band, so there is no damage (50 -> 50). The landing has about 1.7 to
+  spare before the x = 400 edge.
+- The take (M). Walk (420, 70), (434, 88). One Use from (434, 89) facing +z: "Got MTS vaccine" (inventory 0x810C60
+  changes; HEAL kind 0x20).
+- The exit, option A (M). Walk west over the diagonal block (x 410..420, z 80..90, top 146.8, 0x51 slopes), toward
+  (415, 84) then (395, 102). The player slides off (+1F0 0x0B, then 0x0F) and lands on D at about (386..397, 100,
+  94..102). The drop is about 50 with no damage in four scouts and the take. Option B (the north edge, exactly 50.0,
+  a hurt landing) was not needed.
+- No wall bugs or generator pads near the ladder foot (`near:80`, `pads`): the nearest pads are at (396, 100, 127.6)
+  (kind 2) and the pit (315, 55, 121). No creature met on the line. A leaper (0x13D2D0, slot 168) stays about 30..35
+  away on the walk down x 405.
+
+**The column items (M).** With counter 0x31 = 0xFF, the live items are: recovery A g[0] (382.6, 105, 206.6) and g[3]
+(386.5, 55, 234.2, in the pit); the magazine g[1] (type 0x10) at (149, 205, 90.8), south of the switch area; shells
+g[8] (type 0x11) at (195, 155, 299.2) on B; booster A g[9] (232.4, 55, 146); napalm and recovery B on the y-160 shelf
+(g[10] / g[11]). g[0] is not cheap. It stands between two columns (0x8273F0 at (382.7, 100, 176.5) and (382.6, 100,
+206.6), +0x2D4 = 0, +0x2E4 = 0), and a calm `take` there was blocked at (398, 193.7). In that time the leaper grabbed
+the player (action 0x3C) and took 25 + 12 + 12 + 1: dead (scout g67_f). The take line keeps south of z 110. g[1] and
+g[8] lie near S35 (6)'s way up (the switch area and B) but were not tried.
+
+**The switches (M).** These are the live 00826C50 nodes: [44] at (175, 200, 124) in the switch area, [45] at (203, 150,
+242) on B between the escalators, and [46] at (227, 100, 117) on D at escalator 2's foot (222, 100, 116.9). Escalator
+chain members 0x827030 are at (190.5, 200, 116.5) and (215.5, 150, 243.5). Each switch reverses both escalators
+(section 43, C). Using [46] was not scouted: the death in g67_f came first, then the decision above.
+
+**S35 (5), the vaccine (M).** Beats: `_g67_ladder` (x 405 south, (380, 125), (380, 75), the ladder foot (379, 66)
+facing -z, then the climb, sidestep, reach, shimmy, release and drop, each step waiting on +5 / +6 or +1F0, not on a
+tick count); `_g67_vaccine`; `_g67_exit` (the slide, then (380, 100), settled). The straight scout ran 1,962 ticks with
+no hit.
+
+| Segment (take) | Beats | Straight scout | End |
+|---|---|---|---|
+| `s35e_area16_vaccine` (`g65_area16_vaccine`) | `_g67_ladder`, `_g67_vaccine`, `_g67_exit` | 1,962 ticks, no hit | AREA16 sub 1 D (380.5, 100, 100.3), 50 / 44, charge 48, the vaccine held |
+
+**Recorded (provisional).** g65_area16_vaccine kept. The dry run (`--tries 1`) reached its end in 1,993 ticks (the
+first dry run failed only on the end check: the walk ended in action 1, and a settle was added). The take kept try 1:
+1,993 ticks (0:33), replay exact at vsync 1993 (canonical blocks, shift -1), `verify` exact. End: AREA16 sub 1 D
+(380.5, 100, 100.3), 50 / 44, charge 48, recovery B 1, the MTS vaccine, tags 13, shells 7, napalm 4; chain 64 takes.
+The timeline has three beats and the pickup "Got MTS vaccine". It will be re-recorded after the new booth take.
+
+**What failed and why (M).**
+- `stick:..,cross` in the scout op: the button names are upper case (`CROSS`).
+- The drop after a short shimmy (g67_c): +6 was still 0x31 after 40 neutral ticks. The beat now waits for +6 == 0x01.
+- Recovery A g[0] by the columns (g67_f): the approach was blocked, and the leaper's grab killed the calm player.
+- The first dry run: the end check needs the player in control (action 0), and the walk ended in action 1.
+
+**S35 (6), the bed: not started.** It stopped at the decision above. The plan for the next lane, from the re-recorded
+vaccine take's end (380, 100, 100): (380, 70), (300, 68), (225, 68), (222, 90), (222, 110), then switch [46]. Its Use
+point is unscouted: try (221, 117) facing +x, or (227, 111) facing +z. Then ride escalator 2 up (+z after the flip) to
+B, and escalator 1 up (-z) to the switch area; magazine g[1] (149, 205, 90.8) is near there. Then the slider [2] west,
+the west room, the middle room (no scene: counter 0x31 = 0xFF), the south room, the stairs down, and door [3] from
+(125.5, 155.5) facing +x. Then the bed [7] (161, 123.5, 147): Use, and answer the HEALING prompt as `g51_bed` does
+(LEFT, Cross): 100 / 0. Section 3.5's save plan ("before S35") does not call for the terminal [5] here. If the
+alternative of walking against the belts is wanted, compare it on ticks.
+
+**Tool changes.** segments.py `A16_PLAYER`, `a16_st`, `g67_ladder`, `g67_vaccine`, `g67_exit`, `S35E`,
+`s35e_area16_vaccine`; a PLAN row for g65; OBJECTIVES.
