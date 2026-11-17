@@ -3001,15 +3001,18 @@ it. Then the same way back and the slider [5] facing -x from (764.5, 672): sub 1
 After all three: tags 13 (1..7, 9, 10, 12..15); still to get 11 and 8. Recovery A 1 (not used), the knife, disk
 0x2B, harness 0x18; shells 7, napalm 4, rifle 30 + 120; charge 48.
 
+**Recorded (GUIDED-32, 2026-11-17).** All three kept on try 1, each verify `exact: true`, `blocks: canonical`:
+- `g53_area03_tag7`: 5,360 ticks; AREA03 sub 2 entry 0 at (770, 25, 672); 65 / 20, charge 48; hits: the passage's spit and bite (85 to 65); tags 12 (dog tag 7 taken); shells 7, napalm 4.
+- `g54_area03_tag10`: 3,322 ticks; AREA03 sub 0 entry 0 at (432, 25, 569.4); 60 / 20; one pod strike (65 to 60); tags 13 (dog tag 10); shells 7.
+- `g55_area03_area19`: 2,642 ticks; AREA19 entry 0 at (1022, 265, 1103.2); 55 / 20; one pod strike (60 to 55); tags 13; shells 7. The leapers at the lift doorway did not stop it.
+No take has a scene of 12 s or more, so no `SCENES` label was added; the provisional `('g55_area03_area19', 0)` label was dropped and g55's timeline backfilled with `--force`. Chain: 54 takes; chapters 139 over 2:24:47. Next: dog tag 11, AREA15, tag 8.
+
 **Mismatch noted.** A scout started from a state saved at the end of `_g58_sub0` (`t19d`) boarded the lift with no
 trouble. The straight run from s32b's end, with the same beats, met the leapers at the doorway. A state saved by a
 scout (`to_vsync`, then `state_save`) does not continue exactly like the straight run. Register only from straight
 scouts, as the rule already says.
 
-**Timeline.** `timeline.FIGHTS['_g55_leapers']`, OBJECTIVES for the eight new beats, and a provisional
-`SCENES[('g55_area03_area19', 0)]` label for the lift ride. The ride ran about 615 ticks with a load, so the
-recording lane checks with `timeline g55_area03_area19` and drops the label if no scene of 12 s or more is
-found. Doors are under 12 s, so g53 and g54 likely have no scene.
+**Timeline.** `timeline.FIGHTS['_g55_leapers']`, OBJECTIVES for the eight new beats, (the provisional lift-ride `SCENES` label was dropped at recording: no scene of 12 s or more).
 
 **Tool changes.**
 - segments.py:
