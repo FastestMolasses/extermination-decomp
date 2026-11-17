@@ -33,13 +33,13 @@ code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
 Guided run: chain at g77 (76 takes, ~3:01, every take verify-exact, canonical blocks), all 15
-dog tags and Roger's knife held; g77 (AREA21 phase 1: trigger, tower, zip line, Gatling, the first
-form shot down, the phase-change scene) ends on the deck in control at (84.5, 35, 221), 65 / 42,
-charge 48, counter 0x36 = 0x11, phase 2 spawned. Per-lane detail lives in FULL_RUN_PLAN (latest
-section 56); this paragraph keeps only the current position, so REPLACE it, never append. Next:
-phase 2 (read 00151590 / 00152CC0 first; FULL_RUN_PLAN 56.7), phase 3, the ending, the credits, the
-clear save (endgame plan build/endgame_plan/plan.md). Timeline: `record_guided_run.py timeline gNN` /
-`chapters`.
+dog tags and Roger's knife held; g77 ends in AREA21 phase 2 on the deck at (84.5, 35, 221), 65 / 42,
+charge 48, counter 0x36 = 0x11. GUIDED-56 scouted phase 2 and kept no take: the walk back to the
+Gatling always meets a burst (y >= 75 sets the far flag), its blobs arrive at the seat, and the
+remount fails under fire, so the x5 burst cancel is still untested (FULL_RUN_PLAN 57; next steps
+57.5; mounted state build/guided_scout/s56_mount). This paragraph keeps only the current position,
+so REPLACE it, never append. After phase 2: phase 3, the ending, the credits, the clear save
+(build/endgame_plan/). Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,

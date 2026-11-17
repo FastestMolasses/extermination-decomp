@@ -4637,3 +4637,80 @@ fight "Final battle: the creature, first form" 1:12, first form defeated 3:58, s
   (+100 health) remain for health.
 - Phase 2's knock-down rule (00152CC0, endgame plan 2) is a stun total, not phase 1's window: read it before
   scouting; its volley / burst also throws blobs.
+
+## 57. Lane GUIDED-56 (2026-11-17): phase 2 scouted, not solved (no take)
+
+Marks as section 3 (**C** code, **M** measured). Code: the port's `em_area21_creature_c.c` / `_moves.c` (00151590,
+oracle-checked). Scouts (all from g77's end): `scouts.g81_steps` (ops `tr` tracer, `heal`, `p2`, `h2`, `t2`),
+`g81_search` (a checkpoint search over deck waits: wait, the three `_g79_*` beats, then optionally `fight:N` of
+`g81_track`), `G81Trace` (a per-tick read-only tracer hooked into `raw_step`: phase 2's state changes, the lives of
+pieces / blobs / bugs, every player hit or infection rise with the nodes within 40). Endgame plan phase23.md items
+1, 2 (partly), 7 and 8 (partly) answered; 3..6 and 9..10 not started.
+
+### 57.1 Phase 2's moves (C, confirmed M)
+
+- **At g77's end the creature is already in a lunge** (state 1, move 3, step 1) at (104, 35, 136), volley pause
+  443, burst pause 0, ctl+0x57 0. The lunge's alert reached the player 61 away at (74, 35, 189): 25. The watch
+  move's contact (001A7B80) reached 52 away at (70, 35, 176): 20. The hull is far larger than its node suggests.
+- **The burst windup (M, three bursts):** move 5 step 1 (clip 5) 105 ticks, step 2 (clip 6) 80, step 3 (clip 7): the
+  six pieces at its frame 40, step 4 (clip 8) 90 after step 3, back to the watch 120 later. **Move-5 start to spawn
+  = 226 ticks.** Then the burst pause ctl+0x44 = 100..611 (C 00152930).
+- **The burst's blobs are behaviour 0x14C220** (phase 1's blob), born with the pieces (4), not 0014D1E0 as phase23.md
+  assumed. Blobs launched at a gunner on the tower arc very high (y up to 370) and were **still alive 700 ticks
+  later**, arriving at the Gatling after the mount (the 240-frame life does not bound them; unread).
+- **Pieces (0x153540)** fly along +-x at y 80..106 and end at the x clamps 20 / 180 (M, every piece). When the
+  creature is near z 200..230, a westward piece ends at about (19, 106, 210), 25 from the seat: **10 damage, thrown
+  off** (M, effect 0x1E4CE0 at the hit).
+- **Volley bugs (0x12A5D0):** 14 already live at g77's end, 19..20 a few hundred ticks later (the cap 20 then stops
+  volleys, C 00151940). They leap: bugs seen at y 48..75 under and on the walkway. Bites throw the player (0x3E).
+- **Infection rises without health loss:** +12 events (thrown, no hit points lost) standing at (84.5, 35, 221) at
+  ticks 133 and 273 and at the ladder foot (51, 38, 126). Source not identified (bugs within reach in every case).
+- **x5 records (M, `h2`):** mask 008000 on bones 2 (two records, node + (3, 23, -31)), 8..10 (one side, node + (-9..-8,
+  36..48, -14..-26)) and 11..13 (the other, + (11..13, 36..48, -12..-24)); the body group 000101 is 44 records on 8
+  bones, centroid node + (2, 27, -23); group 010000 6 records. The x5 centroid of all eight lies between the two
+  shoulder clusters, so `g81_track`'s cancel mode aims at the x5 bone nearest the gun.
+
+### 57.2 The walk back to the Gatling (M)
+
+g79's line (deck -> (60, 118) -> the x 51.5 ladder -> roof -> stairs -> tower -> zip -> seat) from g77's end, by deck
+wait (`g81_search`, guard rock/stab/melee/shoot/heal):
+
+| Wait | Walk | At the seat |
+|---|---|---|
+| 0 (state `s56_mount`) | one hit (10, walkway), 55 / 54, seated at 1,799 ticks | 4 blobs in the air: thrown at +58, never remounted, dead |
+| 20 / 60 | lunge 25 + contact 20 on the deck, blob 15 on the walkway | the mount failed |
+| 100 / 320 | blob or bite on the tower top | the zip failed (`condition not reached`) |
+| 140 | infection only (+24) | piece 10 at +94, then blobs; dead (fired 3 rounds) |
+| 200 / 260 | 20 / 25 and 15s; 4 blobs in the air at the mount | dead |
+| 380 | seven hits of 20 on the deck | dead |
+
+Recovery A first (the status page, 425 ticks at the start) also works (65 -> 95) but delays the walk into the lunge.
+
+### 57.3 The controller (not baked)
+
+`g81_track` (modes idle / body / cancel; heat 850 / 550; x5 only during move 5 from step `x5_from`) **never got a
+windup while seated**: in every line the gunner was thrown within 100 ticks of mounting (blobs from the bursts during
+the walk, or a piece) and **the remount (`rc.a04_use` from (40, 213) facing pi) failed every time** under phase 2
+(600 frames without action 0x38; 0 remounts in 8 fights). So the x5 cancel is still untested; nothing was baked,
+no segment s39c registered, no take.
+
+### 57.4 What failed and why
+
+- Walking at once: the lunge already running at g77's end reaches 61 and the contact 52 (57.1).
+- Any timing: once the player's y >= 75 (the roof, tower, zip, walkway) the far flag makes every watch frame with
+  burst pause 0 start a burst; the 1,300-tick climb always sees one or two bursts, whose blobs arrive at the seat.
+- Remounting under fire: `a04_use` never re-seated the player in phase 2 (in phase 1 it did).
+- Recovery A at the start: the 425 ticks let the lunge catch the walk.
+
+### 57.5 Next (for the orchestrator)
+
+1. Make the remount robust first (read why `a04_use` fails after a throw in phase 2: the landing spot, the
+   protection window, a blob arriving mid-approach); without it no phase-2 controller survives one throw.
+2. Arrive with nothing in the air: search deck waits AND a hold on the zip pad / tower top until the blobs of the
+   last burst are gone (`G81Trace` lives) and the burst pause is running; then mount and cancel the next windup.
+3. Then the x5 cancel scout proper (phase23.md 1): a windup from the seat, x5 hit before the spawn frame (226 ticks).
+4. Infection reaches 100 on most lines; the budget (phase23.md) assumed blobs only. Decide whether a fork-back to an
+   earlier take (a booster before AREA21) is worth it.
+
+State kept: `build/guided_scout/s56_mount/end.p2s` (+ `end.carry.pkl`, `--save-exact`): g77's end + the wait-0 walk,
+seated on the Gatling at 1,799 ticks, 55 / 54, recovery A unused, 4 blobs in the air (they hit at +58).

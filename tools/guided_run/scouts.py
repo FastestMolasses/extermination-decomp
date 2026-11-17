@@ -8,6 +8,7 @@ beats (route_capture), our code reads, and what these scouts measure ("new").
 """
 from __future__ import annotations
 
+import json
 import math
 
 import route_capture as rc
@@ -8659,3 +8660,442 @@ def g80_body(r, node: int, cache: dict, mask: str = '000101'):
             acc[i] += sc[0] * m[i] + sc[1] * m[4 + i] + sc[2] * m[8 + i] + cnt * m[12 + i]
         tot += cnt
     return tuple(a / tot for a in acc)
+
+
+# ---- GUIDED-56: phase 2 (00151590, 2000 HP; endgame plan phase23, FULL_RUN_PLAN 57) --------------------------------
+G81_P2 = 0x151590        # phase 2, the second form (state +4, move +5, step +6; ctl = +0x1F0)
+G81_PIECE = 0x153540     # a burst piece (six a burst)
+G81_BLOB = 0x14D1E0      # the burst's blobs (kind 1) and the double's (kind 2)
+G81_BUG = 0x12A5D0       # a volley bug
+
+
+def g81_ctl(r, node: int) -> dict:
+    """Phase 2's bytes: state / move / step (+4..+6), hit points +0x34, the pending hit +0x36, and the control block:
+    the clip event ctl+0, the stun total ctl+0x40, the volley pause ctl+0x42, the burst pause ctl+0x44, the hit
+    pause ctl+0x50 (signed), ctl+0x57, the far flag ctl+0x58."""
+    import struct
+    a = r.s.read(node, 0x38)
+    c = r.s.read(node + 0x1F0, 0x60)
+    return dict(st=a[4], mv=a[5], step=a[6], hp=struct.unpack_from('<h', a, 0x34)[0],
+                hit=struct.unpack_from('<H', a, 0x36)[0], ev=c[0], stun=struct.unpack_from('<h', c, 0x40)[0],
+                volley=struct.unpack_from('<h', c, 0x42)[0], burst=struct.unpack_from('<h', c, 0x44)[0],
+                pause=struct.unpack_from('<b', c, 0x50)[0], b57=c[0x57], far=c[0x58])
+
+
+def g81_group(r, node: int, cache: dict, pred):
+    """The world centroid of the hull records whose 3 mask bytes satisfy pred (records' local centroids read once,
+    the bone matrices each call), as g80_body."""
+    import struct
+    key = (node, pred.__name__ if hasattr(pred, '__name__') else id(pred))
+    if cache.get('key') != key:
+        cache.clear()
+        cache['key'] = key
+        h = r.s.u32(node + 0x58)
+        n = r.s.u32(h)
+        rec, per = h + 4, {}
+        for _ in range(min(n, 200)):
+            head = r.s.read(rec, 8)
+            stride, vc = struct.unpack_from('<Hh', head, 4)
+            if vc > 0 and pred(head[:3]):
+                body = r.s.read(rec + 8, 16 + 12 * vc)
+                vs = [struct.unpack_from('<3f', body, 16 + 12 * k) for k in range(vc)]
+                c = [sum(v[i] for v in vs) / vc for i in range(3)]
+                b = per.setdefault(head[3], [0, [0.0, 0.0, 0.0]])
+                b[0] += 1
+                for i in range(3):
+                    b[1][i] += c[i]
+            if not stride:
+                break
+            rec += stride
+        cache['per'] = per
+        cache['nb'] = max(per) + 1 if per else 0
+    per = cache['per']
+    if not per:
+        return None
+    tbl = r.s.read(node + 0x110, 4 * cache['nb'])
+    tot, acc = 0, [0.0, 0.0, 0.0]
+    for bone, (cnt, sc) in per.items():
+        bp = struct.unpack_from('<I', tbl, 4 * bone)[0]
+        m = struct.unpack('<16f', r.s.read(bp + 0x90, 64))
+        for i in range(3):
+            acc[i] += sc[0] * m[i] + sc[1] * m[4 + i] + sc[2] * m[8 + i] + cnt * m[12 + i]
+        tot += cnt
+    return tuple(a / tot for a in acc)
+
+
+def g81_bones(r, node: int, cache: dict, pred) -> dict:
+    """Per bone, the world centroid of the hull records whose mask bytes satisfy pred (g81_group by bone)."""
+    import struct
+    g81_group(r, node, cache, pred)
+    per = cache.get('per') or {}
+    tbl = r.s.read(node + 0x110, 4 * cache['nb']) if per else b''
+    out = {}
+    for bone, (cnt, sc) in per.items():
+        bp = struct.unpack_from('<I', tbl, 4 * bone)[0]
+        m = struct.unpack('<16f', r.s.read(bp + 0x90, 64))
+        out[bone] = tuple((sc[0] * m[i] + sc[1] * m[4 + i] + sc[2] * m[8 + i]) / cnt + m[12 + i] for i in range(3))
+    return out
+
+
+def g81_is_x5(head) -> bool:
+    return bool(head[1] & 0x80)
+
+
+def g81_track(r, n: int, mode: str = 'body', every: int = 30, maxheat: float = 850.0, tol: float = 0.02,
+              body_mask: str = '', remount: bool = True, stop_hp: int = 0, stop_c36: bool = True,
+              x5_from: int = 0, dbg=None) -> dict:
+    """The phase-2 loop from the Gatling seat, n ticks. mode 'idle': no fire, the gun on the body; 'body': fire at
+    the body (the records of body_mask, or every non-x5 record) whenever aimed and not cooling (850 / 550);
+    'cancel': as body, but during a burst windup (state 1, move 5) aim at the x5 records (mask byte 1 & 0x80) and
+    fire once the windup step is >= x5_from. Logs state changes, hits taken by the creature, pieces / blobs / bugs
+    (birth, end, nearest approach to the player), the player's hits and each round's end point."""
+    import struct
+    gn = g78_node(r, G78_GUN)
+    log, stats, ev = [], dict(fired=0, remounts=0, thrown=0, hits=[], player_hits=[], spawns=[], states=[],
+                              rounds_end=[]), []
+    prev, pvel, gprev, cool = {}, {}, None, False
+    seen, rounds = {}, {}
+    body_cache, x5_cache = {}, {}
+    php = r.rows[-1]['hp']
+    hp_last, sk_last, x5_bone = None, None, None
+    body_pred = (lambda h: h.hex() == body_mask) if body_mask else (lambda h: not (h[1] & 0x80))
+    body_pred.__name__ = 'body_' + (body_mask or 'nx5')
+    with r.calm():
+        for k in range(n):
+            row = r.rows[-1]
+            if row['hp'] < php - 0.5:
+                stats['player_hits'].append((k, round(php - row['hp'], 1), round(row['inf']), row['m1F0']))
+            php = row['hp']
+            if stop_c36 and r.s.read(0x81080C, 4)[2] in (2, 3):
+                stats['end'] = 'c36 %d' % r.s.read(0x81080C, 4)[2]
+                break
+            if row['m1F0'] != 0x38:
+                if not ev or ev[-1] != 'thrown':
+                    stats['thrown'] += 1
+                    ev.append('thrown')
+                    log.append((k, 'thrown', row['m1F0'], [round(t) for t in row['pos']]))
+                r.set_pad(0)
+                r.step(1)
+                if remount and rc.in_control(r.rows[-1]):
+                    try:
+                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        stats['remounts'] += 1
+                        ev.append('remount')
+                        log.append((k, 'remount', r.rows[-1]['m1F0']))
+                    except Exception as exc:  # noqa: BLE001
+                        stats.setdefault('remount_fail', []).append((k, str(exc)[:90]))
+                        if len(stats['remount_fail']) > 3:
+                            stats['end'] = 'remount failed'
+                            break
+                    r.idle(20)
+                    php = r.rows[-1]['hp']
+                continue
+            sc = g79_scan(r)
+            p2 = next((a for a in sc if a[1] == G81_P2), None)
+            if p2 is None:
+                r.set_pad(0)
+                r.step(1)
+                stats['end'] = 'no creature'
+                break
+            node = 0x7A5640 + p2[0] * 0x2F0
+            ct = g81_ctl(r, node)
+            sk = (ct['st'], ct['mv'], ct['step'])
+            if sk != sk_last:
+                stats['states'].append((k, sk, ct['hp'], [round(t) for t in p2[3]], ct['volley'], ct['burst'],
+                                        ct['pause'], ct['far']))
+                sk_last = sk
+            if hp_last is not None and ct['hp'] != hp_last:
+                stats['hits'].append((k, hp_last - ct['hp'], sk, ct['pause']))
+            hp_last = ct['hp']
+            if ct['hp'] <= stop_hp and ct['st'] != 1:
+                stats['end'] = f"hp {ct['hp']}"
+                break
+            # pieces, blobs, bugs: lives
+            cur = {a[0]: a for a in sc if a[1] in (G81_PIECE, G81_BLOB, G79_BLOB, G81_BUG)}
+            for s_, a in cur.items():
+                b = seen.setdefault(s_, dict(born=k, beh=hex(a[1]), first=[round(t) for t in a[3]], mind=1e9))
+                b['last'], b['seen'] = [round(t) for t in a[3]], k
+                b['mind'] = min(b['mind'], round(math.dist(a[3], row['pos'])))
+            for s_ in [s_ for s_ in seen if s_ not in cur]:
+                b = seen.pop(s_)
+                stats['spawns'].append((b['beh'], b['born'], b['seen'], b['first'], b['last'], b['mind']))
+            live = {a[0]: a for a in sc if a[1] == G80_ROUND}
+            for s_, a in live.items():
+                rounds[s_] = (rounds.get(s_, (k,))[0], [round(t) for t in a[3]], [round(t) for t in p2[3]])
+            for s_ in [s_ for s_ in rounds if s_ not in live]:
+                b = rounds.pop(s_)
+                if len(stats['rounds_end']) < 400:
+                    stats['rounds_end'].append((b[0], k - b[0], b[1], b[2]))
+            windup = ct['st'] == 1 and ct['mv'] == 5
+            tgt = None
+            if mode == 'cancel' and windup:
+                bones = g81_bones(r, node, x5_cache, g81_is_x5)
+                if bones:
+                    near = sorted((math.dist(c, G80_SRC), b_) for b_, c in bones.items())
+                    if x5_bone not in bones or math.dist(bones[x5_bone], G80_SRC) > near[0][0] + 8:
+                        x5_bone = near[0][1]
+                    tgt = bones[x5_bone]
+                    kind = 'x5'
+            if tgt is None:
+                tgt = g81_group(r, node, body_cache, body_pred)
+                kind = 'body'
+            if tgt is None:
+                tgt = p2[3]
+            vel = tuple(tgt[i] - prev[kind][i] for i in range(3)) if kind in prev else (0.0, 0.0, 0.0)
+            acc = tuple(vel[i] - pvel[kind][i] for i in range(3)) if kind in pvel else (0.0, 0.0, 0.0)
+            prev, pvel = {kind: tgt}, {kind: vel}
+            wy, wp, fl = g80_lead(tgt, vel, acc)
+            yaw, pitch, heat = g79_gunstate(r, gn)
+            ey = (wy - yaw + math.pi) % (2 * math.pi) - math.pi
+            ep = wp - pitch
+            vy = ((yaw - gprev[0] + math.pi) % (2 * math.pi) - math.pi) if gprev else 0.0
+            vp = (pitch - gprev[1]) if gprev else 0.0
+            gprev = (yaw, pitch)
+
+            def bang(err, v, dz=0.003):
+                if abs(err) <= dz or (err * v > 0 and abs(err) <= 2.6 * abs(v) + dz):
+                    return 0
+                return 1 if err > 0 else -1
+            sy, sp = bang(ey, vy), bang(ep, vp)
+            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            if heat >= maxheat:
+                cool = True
+            elif heat < maxheat - 300:
+                cool = False
+            aimed = abs(ey) < tol and abs(ep) < tol
+            fire = False
+            if mode != 'idle' and ct['st'] == 1 and not cool and aimed:
+                fire = kind != 'x5' or ct['step'] >= x5_from
+            if dbg and dbg[0] <= k < dbg[1]:
+                stats.setdefault('dbg', []).append((k, kind, sk, [round(t) for t in tgt], round(ey, 3), round(ep, 3),
+                                                    fire, round(heat)))
+            r.set_pad(rc.PAD['SQUARE'] if fire else 0, lx, ly)
+            r.step(1)
+            stats['fired'] += fire
+            if k % every == 0:
+                row = r.rows[-1]
+                log.append((k, kind, ct['hp'], sk, [round(t) for t in p2[3]], ct['volley'], ct['burst'],
+                            ct['pause'], ct['far'], round(ey, 2), round(ep, 2), round(heat), round(row['hp']),
+                            round(row['inf'])))
+        r.set_pad(0)
+        r.step(1)
+    stats['alive'] = [(b['beh'], b['born'], b['last'], b['mind']) for b in seen.values()]
+    p2 = next((a for a in g79_scan(r) if a[1] == G81_P2), None)
+    stats['hp_end'] = p2[2] if p2 else None
+    return dict(stats=stats, log=log)
+
+
+class G81Trace:
+    """A per-tick tracer of phase 2 hooked into r.raw_step (reads only): its state changes (tick, state / move /
+    step, hp, position, volley / burst pause, far flag, the player's position), the lives of pieces / blobs / bugs
+    (behaviour, born, ended, first / last position, nearest approach to the player) and the player's hits."""
+
+    def __init__(self, r):
+        self.r, self.k, self.sk, self.seen = r, 0, None, {}
+        self.states, self.spawns, self.hits, self.behs = [], [], [], {}
+        self.php = r.rows[-1]['hp'] if r.rows else None
+        self.pinf = r.rows[-1]['inf'] if r.rows else None
+        self.orig = r.raw_step
+        r.raw_step = self.step
+
+    def step(self):
+        row = self.orig()
+        self.k += 1
+        k, r = self.k, self.r
+        if self.php is not None and row['hp'] < self.php - 0.5:
+            self.hits.append((k, round(self.php - row['hp'], 1), round(row['inf']), [round(t) for t in row['pos']],
+                              row['m1F0']))
+        self.php = row['hp']
+        if self.pinf is not None and row['inf'] > self.pinf + 0.5 and not (self.hits and self.hits[-1][0] == k):
+            self.hits.append((k, 0.0, round(row['inf']), [round(t) for t in row['pos']], row['m1F0']))
+        self.pinf = row['inf']
+        sc = g79_scan(r)
+        if self.hits and self.hits[-1][0] == k:
+            self.hits[-1] += ([(hex(a[1]), a[2], [round(t) for t in a[3]]) for a in sc
+                               if a[1] not in (G80_ROUND,) and math.dist(a[3], row['pos']) < 40],)
+        for a in sc:
+            if a[1] not in self.behs:
+                self.behs[a[1]] = (k, [round(t) for t in a[3]])
+        p2 = next((a for a in sc if a[1] == G81_P2), None)
+        if p2:
+            ct = g81_ctl(r, 0x7A5640 + p2[0] * 0x2F0)
+            sk = (ct['st'], ct['mv'], ct['step'])
+            if sk != self.sk:
+                self.states.append((k, sk, ct['hp'], [round(t) for t in p2[3]], ct['volley'], ct['burst'], ct['far'],
+                                    ct['b57'], [round(t) for t in row['pos']]))
+                self.sk = sk
+        cur = {a[0]: a for a in sc if a[1] in (G81_PIECE, G81_BLOB, G79_BLOB, G81_BUG)}
+        for s_, a in cur.items():
+            b = self.seen.setdefault(s_, dict(born=k, beh=hex(a[1]), first=[round(t) for t in a[3]], mind=1e9))
+            b['last'], b['seen'] = [round(t) for t in a[3]], k
+            b['mind'] = min(b['mind'], round(math.dist(a[3], row['pos'])))
+        for s_ in [s_ for s_ in self.seen if s_ not in cur]:
+            b = self.seen.pop(s_)
+            self.spawns.append((b['beh'], b['born'], b['seen'], b['first'], b['last'], b['mind']))
+        return row
+
+    def dump(self) -> dict:
+        self.r.raw_step = self.orig
+        return dict(states=self.states, spawns=self.spawns, hits=self.hits,
+                    behs={hex(b): v for b, v in self.behs.items()},
+                    alive=[(b['beh'], b['born'], b['last'], b['mind']) for b in self.seen.values()])
+
+
+def g81_steps(r, res, args) -> None:
+    """GUIDED-56 phase 2. Ops (';'-separated): 'heal:item' (segments.use_healing, hex C64 id, e.g. 1e = recovery A),
+    'heal38:item' (the mounted variant), 'h2' (phase 2's hull groups by mask, relative to the node; the x5 records in
+    full), 'p2' (g81_ctl + position), 't2:n,mode,every,maxheat,tol,x5_from' (g81_track), 'idle:n'. Others go to
+    g79_steps."""
+    import struct
+    import segments
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    stop = (args.arg or '').startswith('!')
+    for st in (args.arg or '').lstrip('!').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            if op == 'heal':
+                out = segments.use_healing(r, int(v, 16))
+            elif op == 'heal38':
+                out = segments.use_healing38(r, int(v, 16))
+            elif op == 'tr':
+                res['_tr'] = G81Trace(r)
+                out = 'on'
+            elif op == 'trd':
+                out = res.pop('_tr').dump()
+                res.setdefault('traces', []).append(out)
+                out = len(out['states'])
+            elif op == 'idle':
+                with r.calm():
+                    r.set_pad(0)
+                    r.step(int(v))
+                out = where(r)
+            elif op == 'p2':
+                nd = g78_node(r, G81_P2)
+                out = dict(g81_ctl(r, nd), pos=[round(t, 1) for t in struct.unpack_from('<3f', r.s.read(nd + 0xB0, 12))],
+                           node=hex(nd)) if nd else None
+            elif op == 'h2':
+                nd = g78_node(r, G81_P2)
+                q = struct.unpack_from('<3f', r.s.read(nd + 0xB0, 12))
+                grp = {}
+                x5 = []
+                for x in g14_hullrecs(r, nd):
+                    if x[3]:
+                        grp.setdefault(x[0], []).append((x[1], x[3]))
+                        if int(x[0][2:4], 16) & 0x80:
+                            x5.append((x[0], x[1], x[2], [round(x[3][i] - q[i], 1) for i in range(3)]))
+                out = dict(pos=[round(t, 1) for t in q], x5=x5,
+                           groups={m: (len(cs), sorted({c[0] for c in cs}),
+                                       [round(sum(c[1][i] for c in cs) / len(cs) - q[i], 1) for i in range(3)])
+                                   for m, cs in grp.items()})
+            elif op == 't2':
+                a = v.split(',')
+                kw = dict(n=int(a[0]))
+                if len(a) > 1:
+                    kw['mode'] = a[1]
+                for key, conv, i in (('every', int, 2), ('maxheat', float, 3), ('tol', float, 4), ('x5_from', int, 5)):
+                    if len(a) > i and a[i]:
+                        kw[key] = conv(a[i])
+                out = g81_track(r, **kw)
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g79_steps(r, sub, sub_args)
+                out = (sub.get('errs'), sub.get('log', [[None, None]])[-1][1] if sub.get('log') else None)
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:300]))
+            log.append((st, 'ERR', where(r)))
+            if stop:
+                break
+            continue
+        log.append((st, out, where(r)))
+    if '_tr' in res:
+        res.setdefault('traces', []).append(res.pop('_tr').dump())
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
+
+
+def g81_search(r, res, args) -> None:
+    """GUIDED-56: the walk from g77's end to the Gatling seat. arg 'w:a,b,..[;pre:x,z/x,z..][;guard:a,b][;heal:1]':
+    a fork checkpoint, then per wait W: W calm ticks, the pre points (full stick, guarded), the beats _g79_tower,
+    _g79_zip, _g79_mount (guarded); per wait the hits / infections, ticks, the end and phase 2's state changes.
+    Stops at the first wait with no hit."""
+    import segments
+    parts = dict(p.partition(':')[::2] for p in (args.arg or '').split(';') if p)
+    waits = [int(v) for v in parts.get('w', '0').split(',')]
+    pts = [tuple(float(t) for t in p.split(',')) for p in parts.get('pre', '').split('/') if p]
+    allow = set(parts.get('guard', 'rock,stab,melee,shoot,heal').split(','))
+    rc.use_sixteenth_sampler(r)
+    cli, mon = r.s._client, r.monitor
+    if len(waits) > 1:
+        cli.call('checkpoint_save', name='g81', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events), dict(mon.stats))
+    n0 = len(r.rows)
+    out = res.setdefault('waits', [])
+    for wait in waits:
+        if len(waits) > 1:
+            cli.call('checkpoint_restore', name='g81', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+            mon.stats = dict(ms[5])
+        n_ev = len(mon.events)
+        tr = G81Trace(r)
+        rec = dict(wait=wait)
+        try:
+            with r.calm():
+                r.set_pad(0)
+                r.step(wait) if wait else None
+            with r.guarded(allow=allow):
+                if parts.get('heal'):
+                    rec['heal'] = segments.use_healing(r, 0x1E)
+                for x, z in pts:
+                    for _ in range(400):
+                        row = r.rows[-1]
+                        if math.hypot(row['pos'][0] - x, row['pos'][2] - z) <= 1.5:
+                            break
+                        r.stick_toward(x, z, 1.0)
+                        r.step(1)
+                    else:
+                        raise TimeoutError(f'not reached ({x}, {z}): ' + str(where(r)))
+                for b in ('_g79_tower', '_g79_zip', '_g79_mount'):
+                    segments.EXTRA_BEATS[b](r)
+                    rec[b] = len(r.rows) - n0
+            rec['air'] = [(hex(a[1]), [round(t) for t in a[3]]) for a in g79_scan(r)
+                          if a[1] in (G79_BLOB, G81_PIECE, G81_BLOB)]
+            if parts.get('fight'):
+                t = tr.dump()
+                rec['walk_hits'] = [x[:5] for x in t['hits']]
+                tr = G81Trace(r)
+                with r.calm():
+                    r.set_pad(0)
+                    r.step(61)
+                f = g81_track(r, int(parts['fight']), mode=parts.get('mode', 'cancel'))['stats']
+                rec['fight'] = dict(thrown=f['thrown'], remounts=f['remounts'], fired=f['fired'],
+                                    big=[h for h in f['hits'] if h[1] >= 40], dmg=sum(h[1] for h in f['hits']),
+                                    hp=f['hp_end'], down=[x[0] for x in f['states'] if x[1][0] == 2],
+                                    bursts=[x[0] for x in f['states'] if x[1][1] == 5 and x[1][2] == 0],
+                                    spawn=[x[0] for x in f['states'] if x[1][1] == 5 and x[1][2] == 4])
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:200]
+        r.set_pad(0)
+        t = tr.dump()
+        rec['states'] = [(x[0], x[1], x[3]) for x in t['states']]
+        rec['hits'] = [x[:5] for x in t['hits']]
+        rec['end'] = where(r)
+        rec['inf'] = round(r.rows[-1]['inf'])
+        rec['ticks'] = len(r.rows) - n0
+        rec['mon'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at')) for e in mon.events[n_ev:]
+                      if e['kind'] in ('rock', 'heal', 'healed', 'melee', 'shoot')]
+        out.append(rec)
+        print(json.dumps(dict(wait=wait, walk=rec.get('walk_hits'), hits=rec['hits'], err=rec.get('err'),
+                              ticks=rec['ticks'], m=rec['end'].get('m'), hp=round(r.rows[-1]['hp']), inf=rec['inf'],
+                              air=rec.get('air'), fight=rec.get('fight'))), flush=True)
+        if not rec['hits'] and 'err' not in rec:
+            break
