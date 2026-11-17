@@ -6947,7 +6947,7 @@ def g64_steps(r, res, args) -> None:
             continue
         op, _, v = st.partition(':')
         n0 = len(r.rows)
-        nums = [float(x) for x in v.split(',')] if v and op not in ('beats', 'tr') else []
+        nums = [float(x) for x in v.split(',')] if v and op not in ('beats', 'tr', 'stick') else []
         out = None
         try:
             if op == 'gogo':
@@ -7049,6 +7049,30 @@ def g64_steps(r, res, args) -> None:
                         b = r.s.read(n, 0x60)
                         out.append((hex(n), [round(v, 1) for v in q], b[0x54], b[0x56], b[4], b[5], b[0xA], b[0xB],
                                     int.from_bytes(b[0x20:0x24], 'little', signed=True), b[0xD]))
+            elif op == 'ladder':          # ladder:x,z,yaw,N: to (x, z), face, Cross until a ladder action, up N
+                with r.calm():
+                    rc.a13d_go(r, nums[0], nums[1], tol=0.4, limit=150)
+                    rc.a13_settle(r, 3)
+                    rc.a13_face(r, nums[2])
+                    rc.a19_press_until(r, lambda row: row['m1F0'] in (0x15, 0x16, 0x17), tries=4)
+                    out = [hex(r.rows[-1]['m1F0'])]
+                    for k in range(int(nums[3])):
+                        r.set_pad(0, 0x7F, 0x00)
+                        row = r.step(1)
+                        if k % 10 == 0:
+                            out.append((k, [round(x, 1) for x in row['pos']], hex(row['m1F0'])))
+                    r.set_pad(0)
+            elif op == 'stick':           # stick:lx,ly,N[,button]: hold the stick (and a button) N calm ticks
+                out = []
+                with r.calm():
+                    btn = rc.PAD[v.split(',')[3]] if v.count(',') >= 3 else 0
+                    for k in range(int(v.split(',')[2])):
+                        r.set_pad(btn, int(v.split(',')[0]), int(v.split(',')[1]))
+                        row = r.step(1)
+                        if k % 8 == 0:
+                            out.append((k, [round(x, 1) for x in row['pos']], hex(row['m1F0'])))
+                    r.set_pad(0)
+                nums = []
             elif op == 'vit':
                 row = r.rows[-1]
                 out = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'), area=row.get('area4'),

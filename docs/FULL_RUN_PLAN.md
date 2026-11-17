@@ -3436,3 +3436,73 @@ effect 0x80000077, and a column built after the event (counter 0x31 > 1) starts 
 after [11]'s event: from sub 1's [0] (sub 0 entry 1, the slider [1]'s side) east along the y-200 corridor (the pod) to the
 slider [3] (open since the panel) and back, before sub 0's [7]; the same may open the sub-1 column items (g[0], g[1],
 g[8]).
+
+## 43. Lane GUIDED-41 (2026-11-17): AREA16 sub 1 mapped and scouted; [11] is the hydraulic booth; nothing registered, no take kept
+
+Marks as section 3 (**C** code, **M** measured). About 40 scouts from g62's `end.p2s` (AREA16 sub 1 entry 0 (228.4, 200,
+325.5), 50 / 44, charge 0), the live grid (`scouts.g18_grid`) read with `heightmap.py`, the node attributes read from
+the grid's node records (+0x1A attribute, +0x1B class). No hit taken in any scout (50 / 44 throughout).
+
+**The way through sub 1 (M).** Levels: y 200 (entry corridor, the west rooms, the switch area), 150 (B, x 130..235,
+z 230..310), 123.5 (the bed room), 100 (D: a ring round the pit), 55 (the pit).
+- Entry corridor west to (121, 280); the slider [1] from (120, 276) facing -z: room move (area4 1001.02) into the south
+  room (120, 256.5).
+- The bed room: from the south room west down the stairs (x 98 -> 60 at z 233, the landing (35, 232), south along x 35,
+  east along z 157) to the west room at y 123.5; door [3] (hinged, 0x1BC350) from (125.5, 155.5) facing +x in, from
+  (138.1, 155.5) facing -x out. The recharger [6] from (155, 209.5) facing +z, `usep` then the prompt's Yes: charge
+  0 -> 48 (about 380 ticks). g62's end to the bed room 1,091 ticks; recharged at 1,471. The rifle refill [4] and the
+  save terminal [5] were not used (rifle full; no save: the charge is needed below).
+- To the lower levels: the middle room (x 130..145, z 180..225) south to z 176, the west room (x 105..132, z 122..175),
+  the slider [2] from (130, 130) facing +x: room move (1001.03) into the switch area (x 140..175, z 104..150). Then
+  (170, 114), (190, 113): escalator 1 (0x827030 [42], x 182..200, z 125..230, belt +z) down to B at (195, 246);
+  escalator 2 ([43], x 205..226, z 122..236, belt -z) down to D's west part (222, 100, 116.9). The south strip (z
+  62..74) runs east to D's east part (x 330..430); x 405 north to z 275, then west along z 275..279 (the north part).
+- The switches 00826C50 [44] / [45] / [46] (C): each reverses both escalators (+0x2A on the chain members 0x827030 [42]
+  and [43]); not needed going down.
+
+**Database terminals (M).** Items 0x68 (162.8, 207.1, 167.4), 0x69 (162.8, 207.1, 232.6) and 0x6A (305, 100, 230.8)
+(family 2) are DATA BASE entries: a Cross near one opens the page (ui 03 02 04, D_008106B1 = the entry), Triangle
+exits. 0x68, "Operation of the T705B Hydraulic Observation Booth" (three pages): the booth stands on the bottom level;
+when the researcher enters it, its sensors start the console and it moves in front of the "Origin" in the giant
+incubation tank. A guarded walk past (141.6, 216.6) opened 0x69 for about 630 ticks and left the player at (170, 200,
+202) (cause not identified: no press in a04_go; avoid the middle room's east side or exit the page with Triangle).
+
+**[11] is the booth (C + M).** The central dais (305, 100, 200) is inside the tank: eight 0x51 walls from y 100 to 164.8
+round x 278..332, z 173..227 (and 0x51 above to y 250); it is not reachable. 0x824690 [11] starts script 0x829970 when
+D_008104C4 (the object under the player) is itself: the booth is the box x 340..392, z 227..266 east of the tank (0x51
+walls, a floor of attribute 0x50 at y 99.59; [11] draws its marker at (345, 113.3, 258.5)). Walking onto it from the
+east (from (398, 235) toward (360, 250)) at (391.1, 100.1, 243.2) started the event: action 0x41, the screen black,
+then the booth rides up (the player at (366.1, 161.9, 124.4) about 3,000 ticks in); counter 0x31 1 -> 2, flag 0x31 1
+(counter 0x31 was already 1 at g62's end). Then a dialogue scene (the line "Crazy bastard!") and no change of state for
+more than 7,000 ticks: that branch had charge 0 (the console in the booth probably takes the battery; the end of
+0x829970 sets counter and flag 0x31 = 0xFF only with counter 1 or 2). **Not yet tried with charge 48.** Do not walk on
+the 0x50 floor by accident: the route east of the tank keeps to x >= 395 until the booth is wanted.
+
+**The vaccine g[7] (435.6, 150, 95.3): not reached (M, C).** It lies on a y-150 platform (x 400..440, z 60..98), 50 above
+D, with no stair. The only climbable beside it is the attribute-0x3B ladder at x 376..382, z 61.5 (Use from (379, 66)
+facing -z: action 0x15 then 0x17, about 0.14 up per tick, the `ladder` step); it tops out at feet y 163.0 (about 460 ticks
+from y 100). The hang strip of attribute 0x3D (x 384.5..406.1, y 179..180, z 64.1) lies beside its top
+and the overhead-grip ceilings 0x3C (y 174..214) run from above the platform north-west to (318..338, z 166..187), where
+an attribute-0x20 floor (315.8..329.9, y 191.1, z 174.9..189.1) is the grip's entry (port docs/PLAYER_LADDER_ENTRY.md:
+0x20 with a probe 40 up hitting 0x3C). On the ladder the stick left / right and Cross at y 160..163 did nothing (the
+ladder state's sidestep needs +24C 2 / 3 and a clear side probe, PLAYER_LADDER_CLIMB.md; not reached). The bars at
+x 402.5..420, y 118.5..148.5 are overhead class-0x20 strips the player walks under. The bed needs the vaccine, so the
+bed [7] was not used. Read the ladder's +24C side rule or the 0x3C grip line before trying again; or skip the vaccine.
+
+**Other ladders (attribute 0x32, C: the grid's nodes).** The pit to D at x 268.5, z 166.5..173.5 (from the pit at
+x 258..268 facing +x); D to the y-160 shelf at z 263.5, x 246.5..253.5 (from z 254.5..263.5 facing +z; napalm and recovery
+B 0x15AFA0 at (271, 161.1, 277) / (267.4, 160.4, 275.9) on it); the shelf to y 195 at x 273.5, z 289..296 (facing +x).
+The pit holds recovery A g[3] (386.5, 55, 234.2), under the booth's east end, and booster A g[9] (232.4, 55, 146), 30
+from the pit ladder; creatures there not met.
+
+**Tool changes.** scouts.py `g64_steps`: `ladder:x,z,yaw,N` (to the point, face, Cross until a ladder action, up N
+ticks) and `stick:lx,ly,N[,button]`.
+
+**Next (S35 (3), unregistered).** From g66's recharged state (rebuild it: g62's end, the slider [1], the stairs, door
+[3], the recharger, 1,471 ticks), door [3] out, the stairs up, the middle room (Triangle if a database page opens), the
+west room, the slider [2], the escalators down, the south strip east, x 405 north, then onto the booth from the east
+at (391, 243) with charge 48: let 0x829970 run; answer a battery prompt if one shows (next_prompt_yes); expect counter
+and flag 0x31 = 0xFF. Then booster A g[9] by the pit ladder if cheap, back up (escalators against their belts or a
+switch), the corridor, sub 1's [0] to sub 0 entry 1, launcher C at the slider [3] (columns built after the event have
+no child, C), sub 0's [7] to AREA06 entry 3 (D_00810845 bit 4). Split it into segments at the bed room, the booth, and
+sub 0.
