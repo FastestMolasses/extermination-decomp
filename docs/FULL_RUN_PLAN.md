@@ -4294,7 +4294,7 @@ done = AREA21 entry 3 in control (`sub_done('150003')`), floor 30 / 50.
 Scouts s52_a21 (the live grid section, 512 nodes, and the pool), s52_b1..b8 (`g78_steps`). Counter 0x35 was never
 touched: the scouts used only door [30] (entry 3 -> 4), never [27] or [33].
 - **The pool at the arrival: no creature is alive.** The endgame plan's "crawlers [10]..[14]" are breakable boxes
-  0x1551B0 (hp 1), and its "nests [15]..[26]" are crate stacks 0x156620, as in AREA20. The boxes stand beside
+  0x1551B0 (hp 1), and its "nests [15]..[26]" are drums 0x156620 (attribute 0x46, never a ledge), as in AREA20. The boxes stand beside
   missiles g[0] (151.9, 35.1, 74.4) and g[1] (123.5, 35, 260.7), grenades g[3] (47.8, 35.1, 74.4), document g[2]
   (24.1, 85, 103.7) and **recovery B g[8] (170.4, 75.5, 190.7)**. g[8] is on the east block's y-75 roof by the box
   (172.4, 75, 187.8), and the ladder at x 138.5, z 190..197 (y 35..75, facing -x) climbs to it. g[5] is type 0x30,
@@ -4812,12 +4812,16 @@ untested because the gun was never reached). 16 scouts, all scratch (deleted).
 - **The pen (M, new):** from (100, 224) the player cannot leave a pen round the double. Walking stops (action 1, no
   motion) at z = 161.5 for x 73..118 (the floor rises 35 -> 36.9 just before it), at x = 64.5 for z 190..237, at x = 59
   for z 244..261, at z = 260.7 (x 100), at (115, 232) and at (138.7, 175.4). The live grid section at g78's end is open
-  deck (y 35) at all of these, so the faces are other collision: L the wreck pieces of scenery keys 0x10, 0x13, 0x14,
-  0x16..0x1B ([58] 0x827CD0 / 0019C6F0), present at once since flag 0x36 = 0xFF. No ledge grab (Cross, the stick on the
-  face: `try_climb`) at 13 points on these faces, including the crate stacks 0x156620 (HP 1) at x 61.6..69.1,
-  z 235..261. The ladder (x 51.5, z 123..130), and so the roof, tower, zip line and the Gatling, lie outside it.
+  deck (y 35) at all of these, so the faces are other collision. (Corrected by the read in build/endgame_plan/double.md,
+  C: the faces are mostly static walls, not wreck pieces: the west building wall x 60 (z 190..237), a static wall x 53
+  plus drums (z 244..261), the hull of [53] 0x827040 plus a static player-only wall at z 266.5 (north), the west face
+  x 119.4 of a static block (115, 232), the wreck piece of key 0x1B by the east building (138.7, 175.4), and in the
+  south a key-0x10 wall of kind 0x51 that tests only the player's moves, not the beam. The doors stay locked.) No ledge
+  grab (Cross, the stick on the face: `try_climb`) at 13 points on these faces, including the drums 0x156620 (HP 1,
+  attribute 0x46, never a ledge, C) at x 61.6..69.1, z 235..261. The ladder (x 51.5, z 123..130), and so the roof, tower, zip line and the Gatling, lie outside it.
 - **Damage left to the player inside the pen (C/M, section 3 and endgame plan):** rifle 5 a round (x5 25) with
-  30 + 120 rounds = 750 at most; shotgun 4 shells; napalm 4. The double has 2000. Body hits never make it hurt (a
+  30 + 120 rounds = 750 at most; shotgun 4 shells; napalm 4. The double has 2000. (Missed here, section 60: the
+  knife's heavy stab does 60 a hit on the double, no ammunition; the beam is what stops it.) Body hits never make it hurt (a
   bullet sets no guard: 001381D0); an x5 hit makes it hurt (no beam) for 60..123 frames, x5 then stripped 240 frames.
 - **Bugs (M):** volley bugs 0x12A5D0 are still live on the deck; the guard's stab loop (`stab`, `melee`) holds the
   player in place under the beam (m 0x37 between throws); `rock` alone does not free the walk either (the faces do
@@ -4831,7 +4835,7 @@ untested because the gun was never reached). 16 scouts, all scratch (deleted).
 **Option 1 (straight on from g78) does not survive:** the Gatling is outside the pen and the deck is under the beam.
 **Option 3 (a phase-2 arrival with no blobs, infection < 100) was not run:** it changes only the health brought into
 phase 3 (100 instead of 60 after B: ~3 more beam hits of life); the pen and the beam do not depend on it, and the
-player weapons cannot do 2000 from inside. **Option 2 (fork back before AREA21) has the same limit.** No take kept;
+player weapons cannot do 2000 from inside (corrected in section 60: the knife can, but not before the beam kills). **Option 2 (fork back before AREA21) has the same limit.** No take kept;
 chain unchanged (g78, 77 takes).
 
 What failed, one line each: the g79 line from the deck (stops at z 161.5, x 73); west along z 222..206 (x 64.5);
@@ -4856,3 +4860,52 @@ restored to their pre-GUIDED-57 text, and the backfill re-ran (59.4).
 `backfill --force g77_area21_phase1` (after the fix above): re-run exact (15,840 records equal, bytes equal, end
 machine equal); timeline.json 6 beats, 5 events. Both SCENES labels now show: "Dennis: father and son" (0:10) and
 "The creature changes into its second form" (4:01).
+
+## 60. Lane GUIDED-59 (2026-11-17): S39 (4) phase 3, the knife at the double's feet: 60 a stab, but the beam still hits (no take)
+
+Marks: **C** code, **M** measured, **L** inference. Plan: build/endgame_plan/double.md plan 1 (the heavy stab, class
+0x1000 x 4 = 60, from inside the beam's origin). Five scouts from g78's end, each with recovery B first (`heal:1f`,
+24 -> 58), then `scouts.g84_knife` (new, through `g84_steps` op `knife`: walk to a spot, stop where the walk is
+blocked, face the double, heavy stab, wait for control, repeat; bugs or blobs within `blob_r` first; per-stab damage,
+player hits with the beam's (t, perp), side flips, 0x8102B0 bit 2). All scratch, deleted; no states kept.
+
+### 60.1 The mechanics (confirmed or corrected)
+
+- **The knife works (M, confirms C):** the heavy stab (Square two ticks, no R1) takes 60 from the double (+0x34) per
+  hit, landing 14..15 ticks after the press; the guard ctl+0x40 reads 29 just after (a 30-frame guard). From the west
+  stop 5 of 5 stabs hit (2000 -> 1700), from the east 3 of 3, from the north 3 of 5 (the 2nd and 4th did nothing).
+  No x5 (never 75). The hit word +0x36 is consumed inside the tick (never non-zero at a tick end).
+- **The stab cycle (M):** control returns 56 ticks after a press, or 116..152 (the two alternate). About 100 ticks a
+  stab: 34 stabs for 2000 is ~3,400 ticks.
+- **The double stops the player (M, corrects double.md's L "actors do not block player movement"):** the walk ends
+  ~14.8 from its centre (102.9, 162.0) on every side: (101.4, 36, 176.8) north, (88.2, 36.7, 163.2) west,
+  (117.4, 36.5, 164.9) east. The knife reaches the body from there; the "6..8 from its centre, behind the hand"
+  spot cannot be reached.
+- **The beam still hits at every stop (M):** 15 and a throw (action 0x3E, ~90 ticks) about every 180 ticks while
+  side +0xD = 1, during stabs too. All five runs died 730..890 ticks after the heal (four hits plus the drain). At the
+  hit ticks the player's centre (y + 5) lay 6..12 off the bone-4 line of `g83_beam`, at t -0.7..+4.8 (by the origin):
+  that line model does not predict misses (L: the hull test is wider, or the segment is not bone 4's x as modelled).
+- **Bugs and blobs (M):** 16 volley bugs (0x12A5D0, 30 HP) followed the player in to 3..5 units; none grabbed in these
+  runs. No double blob (0x14D1E0) spawned before the deaths (its countdown, 1000 at the start, 979 after the heal,
+  had not run out). 0x8102B0 bit 2 was set for 68 ticks once or twice a run (meaning not read).
+
+### 60.2 Result and decision
+
+**Plan 1 fails on the beam, not on damage.** ~3,400 ticks of stabbing at ~1 beam hit per 180 ticks is ~19 hits
+(~285 health) against 58 (cap 60 under the latch). **Plan 2** (a point-blank R2 rifle x5 round every 240+ frames: 25 and a hurt window of 60..123 frames
+without the beam) could at best take about half the beam time away
+(~10 hits): still far past 58, so it was not run. No take kept; chain unchanged (g78, 77 takes).
+
+What failed, one line each:
+- (103, 167): walk stopped at (101.4, 176.8) by the double; 3 stabs hit (1820), dead at tick 785.
+- (90, 163): stopped at (88.2, 163.2); 5 of 5 hit (1700), dead at tick 893.
+- (116, 163): stopped at (117.4, 164.9); 3 of 3 hit (1820), dead at tick 732.
+- Two controller bugs in the first tries (fixed before the runs above): the walk released the stick whenever the
+  action was not 0 (1 / 5 while moving), and nearby bugs pulled the target off the walk.
+
+### 60.3 Next (for the orchestrator)
+
+The knife is a free finisher (60 a stab, any side, from the 14.8 stop) but cannot carry the fight alone under the
+beam. The choice is double.md's "If the knife fails": a fork back for the six-shot grenade launcher (280 a grenade,
+class 0x2000, every hit a hurt = no beam), with the knife between grenades. Tooling for it: `scouts.g84_knife`
+(stop-point stabbing, the per-stab and per-hit log) and `g84_steps` op `rel` (the player on the beam line).

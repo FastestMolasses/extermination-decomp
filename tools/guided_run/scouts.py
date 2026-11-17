@@ -9834,3 +9834,214 @@ def g83_steps(r, res, args) -> None:
     res['end'] = where(r)
     row = r.rows[-1]
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
+
+
+# -- GUIDED-59 (FULL_RUN_PLAN 60): phase 3 with the knife at the double's feet (build/endgame_plan/double.md plan 1).
+# The heavy stab (Square, no R1) is knife class 0x1000: 15 x 4 = 60 a hit on the double (001381D0). The beam
+# (001B3C30) starts at bone 4's hand ~10 in front of the double; a player close in on its north side is behind it.
+def g84_beam_rel(r, node: int, pos) -> tuple:
+    """(t, perpendicular distance) of the player's centre (y + 5) on the beam line: t < 0 is behind the origin."""
+    o, d = g83_beam(r, node)
+    p = (pos[0] - o[0], pos[1] + 5.0 - o[1], pos[2] - o[2])
+    t = sum(p[i] * d[i] for i in range(3))
+    perp = math.sqrt(max(0.0, sum(v * v for v in p) - t * t))
+    return round(t, 1), round(perp, 1), [round(v, 1) for v in o]
+
+
+def g84_knife(r, n: int, spot=(103.0, 167.0), tol: float = 1.0, face_tol: float = 0.25, gap: int = 0,
+              blob_r: float = 6.0, aim=None, heal_at: float = 0.0, every: int = 120, stop_c37: bool = True,
+              max_stabs: int = 1000) -> dict:
+    """Phase 3 on foot, n ticks: walk to `spot` (full stick), face the double (or `aim` (x, z)) with a light stick,
+    heavy stab (Square 2 ticks), wait for control (action 0), `gap` idle ticks, repeat. A live double blob or volley
+    bug within blob_r is faced and stabbed first. Recovery from the status page at heal_at (free play only, never
+    while c37 can turn). Logs each stab (press tick, back-in-control tick, the double's HP drop and the tick it
+    landed, the hit word seen), every player hit (with the beam's (t, perp) and side), blob lives and side flips."""
+    import struct
+    import segments
+    st = dict(stabs=[], player_hits=[], hitwords=[], sides=[], blobs={}, flags=[], heals=[], beam_on=0, behind=0,
+              walk=0, turns=0)
+    log = []
+    php, hp_last, side, flag = r.rows[-1]['hp'], None, None, None
+    pend = None           # the stab in flight: dict(k, kind, hp0)
+    k = 0
+
+    def tick(buttons=0, lx=0x7F, ly=0x7F):
+        nonlocal k
+        r.set_pad(buttons, lx, ly)
+        r.step(1)
+        k += 1
+        return observe()
+
+    def observe():
+        nonlocal php, hp_last, side, flag
+        row = r.rows[-1]
+        sc = g79_scan(r)
+        p3 = next((a for a in sc if a[1] == G83_P3), None)
+        node = 0x7A5640 + p3[0] * 0x2F0 if p3 else None
+        ct = g83_ctl(r, node) if node else None
+        rel = g84_beam_rel(r, node, row['pos']) if node else None
+        if ct:
+            if ct['side'] != side:
+                st['sides'].append((k, ct['side']))
+                side = ct['side']
+            if ct['side'] == 1:
+                st['beam_on'] += 1
+                st['behind'] += rel[0] < 0
+            if ct['hit']:
+                st['hitwords'].append((k, hex(ct['hit']), ct['hp'], ct['guard']))
+            if hp_last is not None and ct['hp'] != hp_last and pend is not None:
+                pend.setdefault('dmg', []).append((k - pend['k'], hp_last - ct['hp'], ct['guard']))
+            hp_last = ct['hp']
+        fl = r.s.read(0x8102B0, 4)[0] & 4
+        if fl != flag:
+            st['flags'].append((k, fl))
+            flag = fl
+        if row['hp'] < php - 0.5:
+            st['player_hits'].append((k, round(php - row['hp'], 1), row['m1F0'], [round(v, 1) for v in row['pos']],
+                                      ct['side'] if ct else None, rel[:2] if rel else None))
+        php = row['hp']
+        for a in sc:
+            if a[1] in (G81_BLOB, G79_BLOB, G81_BUG):
+                b = st['blobs'].setdefault(a[0], dict(beh=hex(a[1]), born=k, first=[round(v) for v in a[3]],
+                                                       mind=999.0))
+                b['last'], b['seen'], b['hp'] = [round(v) for v in a[3]], k, a[2]
+                b['mind'] = min(b['mind'], round(math.dist(a[3], row['pos']), 1))
+        return dict(row=row, sc=sc, p3=p3, ct=ct, rel=rel)
+
+    def facing(row, x, z):
+        want = math.atan2(x - row['pos'][0], z - row['pos'][2])
+        return (want - row['yaw'] + math.pi) % (2 * math.pi) - math.pi
+
+    o = observe()
+    with r.calm():
+        while k < n:
+            row = o['row']
+            if row['m1F0'] == 0x3F or row['hp'] <= 0:
+                st['end'] = 'dead'
+                break
+            if stop_c37 and g83_c37(r) == 1:
+                st['end'] = 'c37'
+                break
+            if o['p3'] is None:
+                st['end'] = 'no double'
+                break
+            if len(st['stabs']) >= max_stabs:
+                st['end'] = 'max stabs'
+                break
+            if row['m1F0'] in (0x3B, 0x3C, 0x3D):       # a grab: rock the stick
+                o = tick(0, 0x00 if (k // 2) % 2 else 0xFF, 0x7F)
+                continue
+            if math.hypot(row['pos'][0] - spot[0], row['pos'][2] - spot[1]) > (tol if not st['stabs'] else 3 * tol) \
+                    and row['spad'][2:4] == '00' and row['ui'][2:4] == '00':
+                r.stick_toward(spot[0], spot[1], 1.0 if not st['stabs'] else 0.5)     # the walk ignores bugs
+                st['walk'] += 1
+                dd = math.hypot(row['pos'][0] - spot[0], row['pos'][2] - spot[1])
+                best = st.setdefault('best', [999.0, 0])
+                if dd < best[0] - 0.05:
+                    best[0], best[1] = dd, 0
+                elif row['m1F0'] in (0, 1, 5):
+                    best[1] += 1
+                    if best[1] > 40 and not st['stabs']:      # blocked: stab from here
+                        st['blocked'] = (k, [round(v, 1) for v in row['pos']])
+                        spot = (row['pos'][0], row['pos'][2])
+                o = tick(*r.pad_state)
+                continue
+            if not rc.in_control(row):
+                o = tick()
+                continue
+            if heal_at and row['hp'] <= heal_at:
+                cnt = r.s.read(0x810C80, 8)[2:7]
+                item = next((i for i in (0x1E, 0x1F) if cnt[segments.HEAL_KINDS[i]]), None)
+                if item is not None:
+                    try:
+                        hb = segments.use_healing(r, item, clips=range(4096))
+                        st['heals'].append((k, hex(item), hb))
+                    except Exception as exc:  # noqa: BLE001
+                        st['heals'].append((k, hex(item), str(exc)[:120]))
+                        heal_at = 0.0
+                    k = k + 1
+                    o = observe()
+                    continue
+            # the target: a live blob / bug within blob_r, else the double
+            near = [(math.dist(a[3], row['pos']), a) for a in o['sc']
+                    if a[1] in (G81_BLOB, G79_BLOB, G81_BUG) and a[2] > 0]
+            near = [x for x in near if x[0] <= blob_r]
+            if near:
+                tgt, kind = min(near, key=lambda x: x[0])[1][3], 'blob'
+            else:
+                tgt, kind = (aim or (o['p3'][3][0], o['p3'][3][2])), 'double'
+                tgt = (tgt[0], 0.0, tgt[-1]) if len(tgt) == 2 else tgt
+            err = facing(row, tgt[0], tgt[2])
+            if abs(err) > face_tol:
+                r.stick_toward(row['pos'][0] + 100 * math.sin(row['yaw'] + err),
+                               row['pos'][2] + 100 * math.cos(row['yaw'] + err), 0.6)
+                st['turns'] += 1
+                o = tick(*r.pad_state)
+                continue
+            pend = dict(k=k, kind=kind, hp0=o['ct']['hp'], pos=[round(v, 1) for v in row['pos']],
+                        rel=o['rel'][:2], side=o['ct']['side'])
+            o = tick(rc.PAD['SQUARE'])
+            o = tick(rc.PAD['SQUARE'])
+            j = 0
+            while j < 150 and not rc.in_control(o['row']) or j < 3:
+                if o['row']['m1F0'] in (0x3B, 0x3C, 0x3D):
+                    o = tick(0, 0x00 if (k // 2) % 2 else 0xFF, 0x7F)
+                else:
+                    o = tick()
+                j += 1
+            pend['back'] = k - pend['k']
+            pend['acts'] = None
+            st['stabs'].append(pend)
+            pend = None
+            for _ in range(gap):
+                o = tick()
+            if k % every < 40:
+                log.append((k, o['ct']['hp'] if o['ct'] else None, round(o['row']['hp']), round(o['row']['inf']),
+                            len(st['stabs']), o['rel'][:2] if o['rel'] else None))
+        r.set_pad(0)
+        r.step(1)
+    p3 = next((a for a in g79_scan(r) if a[1] == G83_P3), None)
+    st['hp_end'] = p3[2] if p3 else None
+    st['c37'] = g83_c37(r)
+    st['ticks'] = k
+    return dict(stats=st, log=log)
+
+
+def g84_steps(r, res, args) -> None:
+    """GUIDED-59 phase 3 on foot. Ops (';'-separated): 'knife:{json kwargs of g84_knife}' (n required); 'rel' (the
+    beam's (t, perp) for the player now); 'save:name' (fork checkpoint) / 'load:name'; others go to g83_steps."""
+    import struct
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in (args.arg or '').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            if op == 'knife':
+                o_ = g84_knife(r, **json.loads(v))
+                res.setdefault('knife', []).append(o_)
+                s_ = o_['stats']
+                dm = [sum(d[1] for d in x.get('dmg', [])) for x in s_['stabs'] if x['kind'] == 'double']
+                out = dict(end=s_.get('end'), hp_end=s_['hp_end'], c37=s_['c37'], ticks=s_['ticks'],
+                           stabs=len(s_['stabs']), dbl_stabs=len(dm), dmg=sum(dm), hits=sorted(set(dm)),
+                           player_hits=s_['player_hits'][:30], beam_on=s_['beam_on'], behind=s_['behind'],
+                           heals=s_['heals'])
+            elif op == 'rel':
+                nd = g78_node(r, G83_P3)
+                out = g84_beam_rel(r, nd, r.rows[-1]['pos'])
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g83_steps(r, sub, sub_args)
+                out = dict(errs=sub.get('errs'), log=sub.get('log'))
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:300]))
+            log.append((st, 'ERR', where(r)))
+            continue
+        log.append((st, out, where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
