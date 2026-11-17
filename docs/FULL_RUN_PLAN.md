@@ -3,7 +3,7 @@
 Lane PLAN, 2026-11-02. Target: SCUS-97112, boot ELF SHA-256
 `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`.
 
-**Status (2026-11-16, lane GUIDED-14: no take kept; B3 crossed in scouts and the Section A boss read and measured, section 22; before it GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g32 (title to CP30, AREA00 sub 2 entry 0, by AREA22 (the reader [9] with the Alpha card opened door [10]: booster B held), AREA04's conveyor, the slider [41], AREA02 sub 2's seal, AREA01 sub 1's drawbridge (flat: B2 crossed) and the tunnel; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 55 / 60, charge 48, shells 26, napalm 4, recovery A 0 / B 0, booster B 1; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (section 22's plan: the fight by R2 at bone 28's x5 records). Dog tags 7, 11, 10 are deferred; B1 and B2 are crossed, B3 is crossed in scouts (the Section A boss fight is open, section 22), B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
+**Status (2026-11-16, lane GUIDED-15: S26 (1) and (2) kept as g33 / g34: the Section A boss is dead, section 23; before it GUIDED-14: B3 and the boss read, section 22; GUIDED-13: S25 as g31 / g32, section 21): the chain holds g01..g26 and g28..g34 (title to the Section A boss killed in AREA00 sub 2; exact, all hidden from g02 on; g27 was kept and then abandoned by a fork back to g26) at 100 / 96, charge 48, shells 20, napalm 4, recovery A 0 / B 0, booster B 0; battery 24 (C64 0x1D) and missile launcher B (C64 0x0D) held; dog tags 5, 4, 1, 12, 3, 13, 6, 9; flag 0x2C = 1 and CC3 0x15; next S26 (3): the north-west corridor, the reader [19] (C64 0x24), the slider [20], item 0x26 g[3], the train panel [28] (section 22 "After the boss"); infection 96 needs a cure soon (booster A g[8] on the track bed, the vaccine / bed). Dog tags 7, 11, 10 are deferred; B1, B2 and B3 are crossed, B4 has lane CAP3's lead (port EIGHTEENTH 7d, k01_03). Lane GUIDED-1 (2026-11-04) built the driver (section 10).** Revised 2026-11-02 (same
 day): survivability (section 3), deletion of unused recordings, pauses and hidden takes (8.7). A later lane records it
 (the emulator was busy with a capture lane while this was written). This document is the route
 from New Game to the ending credits as ONE continuous play on the original, what each stretch
@@ -1829,3 +1829,37 @@ and tendril fields. Booster A g[8] (106.3, -73.7, -1598.5) lies on the track bed
 knife** first; (4) AREA20's [32] -> AREA21 (S34): **dog tag 8** first; (5) the ending (S35). Tags 7 and 10 (AREA03
 subs 1 / 2) and 11 (AREA19 sub 0) stay reachable on S31's way back through AREA03 and AREA19 (section 2 S31): no
 remaining tag is lost at S26..S29 by taking the train now.
+
+## 23. Recording lane GUIDED-15 (2026-11-16): S26 (1) and (2) kept, the Section A boss killed
+
+| Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
+|---|---|---:|---:|---|---|---|
+| g33_area00_boss | S26 (1): the east floor, the ledge grab onto the strip, recovery A g[5] (spent: 45 -> 75), [30]'s quad, the trigger script | 2,666 | 1 | AREA00 sub 2, the fight's control at (-94, -59, -1543) | 75 / 60 / 48 | recovery A (taken, spent) |
+| g34_area00_boss | S26 (2): the Section A boss killed: six R2 shotgun shells, all x5 (210 each) | 4,931 | 1 | AREA00 sub 2, control after the death event (-112, -60, -1589) | 100 / 96 / 48 | booster B spent at infection 92; shells 26 -> 20 |
+
+**The lever: stand inside the gas range, R2 shotgun at the x5 quad.** Bone 28's two x5 records are one two-sided
+quad (centroid about (-128, -53.3, -1578.1), normals (0.72, 0, -0.7) and (-0.69, 0.11, -0.71)). Measured from the
+fight's control (scouts.py `g15_*`):
+- **The creature's moves depend on the distance (0014D5F0, C):** when ctl+0x34 is 25 or less and the byte
+  0x8104E4 is not 1 it only gasses (move 3); the gas costs no health, +16 infection per cycle (about every 450
+  ticks: 60 -> 76 -> 92); the cycle that reaches 100 also hits -15 and sets 0x8104E4 = 1, and from then on it
+  lashes (20 / 25). Farther out (40, 77) every cycle lashes or sweeps for 15..25 (the tentacles reach the whole
+  arena). So the stand point is (-117, -1592), 17.8 from its centre, and booster B is spent at infection 88 or
+  more (92 -> 0): six more harmless gas cycles.
+- **R2 aim.** In R2 the left stick has a dead zone up to 0x30 off centre; lx above 0x80 turns the yaw down
+  (atan2 of the gun's direction), ly above 0x80 pitches up; full deflection is about 0.02 rad a tick in yaw and
+  0.011 in pitch, and the pad reaches the game 2 ticks late. `g15_aim` is a banded controller (0x7F / 0x60 / 0x44 by
+  the error) on the gun's muzzle +0xA0 and direction +0xC0 toward the quad. Square in R2 fires the shotgun (the
+  armed forwarding of 001607D0 is the same for R1 and R2: Square 0x80 the shotgun, Circle 0x20 the rifle).
+- **Shells.** A shell fired while the tilt flag (node +0x248) is set and ctl+0x52 is 0 either misses the quad
+  entirely (no pellet: the mailbox +0x36 stays 0) or counts x5: 175 from 40, 210 from 17.8 (mailbox 0x8023 /
+  0x802A). When the tilt is closed the quad does not take hits (rifle rounds at it: one of 15 took 5). After a x5
+  hit the next x5 window comes about 680 ticks later (255 of immunity, the tilt closed 240, then its timer).
+- **The search.** Which tick a shell leaves decides its pellets; `g15_search` takes a fork checkpoint
+  (`checkpoint_save` / `checkpoint_restore`) at each window and tries delays 0..16 aimed ticks until a shell
+  lands x5; the decisions (`G36_PLAN` = 0, 0, 5, 0, 0, 0) replay identically without checkpoints (`g15_plan`,
+  then the take: the first try was exact). Bugs within 7 are meleed by the monitor's melee from the battle loop
+  (none came). The fight took 3,400 ticks; the creature then runs state 2 move 1 and D_00810803 = 129.
+- **Booster B and the status screen:** the menu opened in the fight at control; it failed (a 600-tick timeout)
+  when tried during a knockdown / with infection latched, so heal before 100.
+

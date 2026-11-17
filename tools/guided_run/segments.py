@@ -3650,6 +3650,104 @@ def g34_tunnel(r):
         rc.settle(r, 30)
     if r.rows[-1]['area4'][:2] != '00':
         raise RuntimeError('not in AREA00: ' + rc.summary(r.rows[-1]))
+# ---- S26: AREA00 sub 2, B3 and the Section A boss (GUIDED-14 / GUIDED-15, FULL_RUN_PLAN 22, 23) ----
+
+def g35_strip(r):
+    """CP30 (AREA00 sub 2 entry 0) east off the arrival corridor (the drop by the pad and the pod), south
+    over the east floor (scouts.G14_EAST2), a ledge grab onto the strip's east face (the 0x3 lip 1763, x
+    -20, top -44) from (-17.5, -1565) facing -x, then recovery A g[5] (C64 0x1E) from (-39, -1602.5)
+    facing -z, spent at once (+30) when health is 70 or less."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    for p in sc.G14_EAST2:
+        how = rc.a04_go(r, [p], tol=1.5, limit=400)
+        if how != 'ok':
+            raise RuntimeError(f'the east floor: {p} {how}: ' + rc.summary(r.rows[-1]))
+    with r.calm():
+        sc.climb_at(r, -17.5, -1565.0, -math.pi / 2, push=30, presses=3)
+    if r.rows[-1]['pos'][1] < -46:
+        raise RuntimeError('not on the strip: ' + rc.summary(r.rows[-1]))
+    how = rc.a04_go(r, [(-35.0, -1575.0), (-38.0, -1598.0)], tol=1.5, limit=300)
+    take_item(r, -39.0, -1602.5, math.pi, 'recovery A g[5]', require=True)
+    if r.monitor.read().hp <= 70:
+        with r.calm():
+            use_healing(r, 0x1E)
+
+
+def g35_quad(r):
+    """From recovery A's spot west into [30]'s quad (x -60..-48, z -1622..-1581; RAM 0x82B740) by the gap
+    between the strip's curbs: the trigger script 0x82ABC0 (about 760 ticks) puts the player at (-94,
+    -59, -1543), D_00810803 = 3; control."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        for p in [(-43.0, -1598.0), (-54.0, -1600.0)]:
+            for _ in range(300):
+                if r.s.read(0x810800, 4)[3]:
+                    break
+                r.stick_toward(p[0], p[1], 1.0)
+                r.step(1)
+                q = r.rows[-1]['pos']
+                if math.hypot(q[0] - p[0], q[2] - p[1]) < 1.5:
+                    break
+        r.set_pad(0)
+        for _ in range(3000):
+            if rc.in_control(r.rows[-1]) and r.s.read(0x810800, 4)[3] == 3:
+                break
+            r.step(1)
+    if r.s.read(0x810800, 4)[3] != 3:
+        raise RuntimeError('the fight did not start: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g35_strip': lambda r: g35_strip(r), '_g35_quad': lambda r: g35_quad(r)})
+
+
+def s26a_done(seg, r, s):
+    row = r.rows[-1]
+    ok = row['area'][:2] == '00' and rc.in_control(row) and r.s.read(0x810800, 4)[3] == 3
+    return ok, 'AREA00 sub 2: the fight started, control at (-94, -59, -1543)' if ok else \
+        'the fight not started: ' + rc.summary(row)
+
+
+S26A = ('_g35_strip', '_g35_quad')
+
+
+# The fight (FULL_RUN_PLAN 23): R2 shotgun shells at bone 28's x5 quad from (-117, -1592), 17.8 from the
+# creature's centre: inside 25 it only gasses (+16 infection, no health) until infection reaches 100.
+# Decisions found by scouts.g15_search (checkpoints) and replayed without them by scouts.g15_plan:
+# six x5 shells (210 each under 20), booster B at infection 92.
+G36_PLAN = [0, 0, 5, 0, 0, 0]
+
+
+def g36_fight(r):
+    """The Section A boss (0014D260, 1200 HP): scouts.g15_battle with G36_PLAN; then the death event's
+    control."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    out = sc.g15_battle(r, plan=G36_PLAN, x=-117.0, z=-1592.0, tol=0.05, ticks=6000)
+    if out['boss_hp'] > 0:
+        raise RuntimeError(f"the creature lives: {out['boss_hp']} after {out['shots']}")
+    with r.calm():
+        r.set_pad(0)
+        for _ in range(6000):
+            row = r.step(1)
+            if rc.in_control(row) and row['m1F0'] == 0:
+                break
+        rc.settle(r, 30)
+
+
+EXTRA_BEATS.update({'_g36_fight': lambda r: g36_fight(r)})
+
+
+def s26b_done(seg, r, s):
+    row = r.rows[-1]
+    import scouts as sc
+    ok = row['area'][:2] == '00' and rc.in_control(row) and sc.g14_boss(r) is None
+    return ok, 'AREA00 sub 2: the Section A boss dead, control' if ok else \
+        'the boss not done: ' + rc.summary(row)
+
+
+S26B = ('_g36_fight',)
 S23F = ('_g27_creature', '_g27_items')
 S25A = ('_g31_door14', '_g31_ladder', '_g31_reader9', '_g31_door10', '_g31_items', '_g31_back')
 S25B = ('_g32_conveyor', '_g33_seal', '_g33_door22', '_g34_bridge', '_g34_tunnel')
@@ -3847,6 +3945,16 @@ SEGMENTS = {
                                   'threats.py monitor',
                                   beats(S25B, guard={'rock', 'heal'}), area_done('00', 'AREA00 sub 2 entry 0'),
                                   floor=(50.0, 70.0)),
+    's26a_area00_boss': Segment('s26a_area00_boss', 'S26 (1) AREA00 sub 2 entry 0 -> the east floor -> the strip (B3), '
+                                'recovery A -> [30]\'s quad: the Section A boss fight starts',
+                                'scouts.py g14_onstrip (G14_EAST2, the ledge grab at z -1565), g15_quad; 0x82B740 / '
+                                '0x82ABC0 read from RAM; scouted hidden (FULL_RUN_PLAN 22, 23); threats.py monitor',
+                                beats(S26A, guard={'rock', 'heal'}), s26a_done, floor=(50.0, 70.0)),
+    's26b_area00_boss': Segment('s26b_area00_boss', 'S26 (2) AREA00 sub 2: the Section A boss killed (R2 shotgun '
+                                'shells at its x5 quad from inside its gas range), booster B at infection 92',
+                                'the creature 0014D260 / 0014E670 / 0014E9C0 (C, port em_area00s2_creature*.c); '
+                                'scouts.py g15_search (checkpoint search) and g15_plan (replay); FULL_RUN_PLAN 22, 23',
+                                beats(S26B, guard={'rock'}), s26b_done, floor=(50.0, 100.0)),
 }
 
 # The chain's order (take name, segment); `resume` plays the first not yet kept.
@@ -3864,4 +3972,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g24_area19_door25', 's23a_area19'), ('g25_area03_area04', 's23b_area03_area04'),
         ('g26_area13_hatch62', 's23c_area13'), ('g28_area19_battery24', 's23d2_area19'),
         ('g29_area19_area04', 's24a_area19_area13'), ('g30_area04_area01', 's24b_area04_area22'),
-        ('g31_area01_area22', 's25a_area01_area22'), ('g32_area04_area00', 's25b_area04_area00')]
+        ('g31_area01_area22', 's25a_area01_area22'), ('g32_area04_area00', 's25b_area04_area00'),
+        ('g33_area00_boss', 's26a_area00_boss'), ('g34_area00_boss', 's26b_area00_boss')]

@@ -2925,3 +2925,596 @@ def g14_r2(r, res, args) -> None:
     res['pitch'] = pitch[::5] + pitch[-2:]
     res['shots'] = shots
     res['end'] = g14_bstate(r, node)
+
+
+# ---- GUIDED-15: S26 (the Section A boss) ----
+
+def g15_wait_control(r, node, limit=3000) -> int:
+    n = 0
+    for n in range(limit):
+        if rc.in_control(r.rows[-1]):
+            break
+        r.step(1)
+    return n
+
+
+def g15_quad(r, res, args) -> None:
+    """GUIDED-15: from g15_strip's end (the strip at (-44, -1566)): south along x -44 to z -1600, west into
+    [30]'s quad (x -60..-48, z -1622..-1581); the trigger script; control (save the state)."""
+    rc.use_sixteenth_sampler(r)
+    node = g14_boss(r)
+    res['start'] = g14_bstate(r, node)
+    with r.calm():
+        for p in [(-43.0, -1598.0), (-54.0, -1600.0)]:
+            for _ in range(300):
+                if r.s.read(0x810800, 4)[3]:
+                    break
+                r.stick_toward(p[0], p[1], 1.0)
+                r.step(1)
+                q = r.rows[-1]['pos']
+                if math.hypot(q[0] - p[0], q[2] - p[1]) < 1.5:
+                    break
+        r.set_pad(0)
+        res['trig'] = g14_bstate(r, node)
+        res['waited'] = g15_wait_control(r, node)
+    res['control'] = g14_bstate(r, node)
+    res['near'] = [a for a in actors(r) if a['d'] < 120]
+
+
+def g15_weak(r, node):
+    """The centroid of the creature's x5 hull records (bone 28, mask '008000') and their normals."""
+    recs = [x for x in g14_hullrecs(r, node) if x[0] == '008000' and x[3]]
+    if not recs:
+        return None, []
+    c = [sum(x[3][i] for x in recs) / len(recs) for i in range(3)]
+    return c, [x[4] for x in recs]
+
+
+def g15_gun(r):
+    import struct
+    gun = r.s.u32(rc.PLAYER + 0x20)
+    return (struct.unpack('<3f', r.s.read(gun + 0xA0, 12)), struct.unpack('<3f', r.s.read(gun + 0xC0, 12)))
+
+
+G15_PICK = {'mode': 'c'}
+
+
+def g15_target(r, node):
+    """The aim point: the x5 records' joint centroid (mode 'c') or the centroid of the one record whose
+    normal faces the player most (mode 'f')."""
+    recs = [x for x in g14_hullrecs(r, node) if x[0] == '008000' and x[3]]
+    if G15_PICK['mode'] == 'c' or not recs:
+        return [sum(x[3][i] for x in recs) / len(recs) for i in range(3)]
+    p = r.rows[-1]['pos']
+    def score(x):
+        v = [p[0] - x[3][0], p[2] - x[3][2]]
+        n = math.hypot(*v) or 1.0
+        return (x[4][0] * v[0] + x[4][2] * v[1]) / n
+    return list(max(recs, key=score)[3])
+
+
+def g15_aim_err(r, node, tgt=None):
+    """(yaw error, pitch error) from the gun's direction to the x5 records (or tgt)."""
+    if tgt is None:
+        tgt = g15_target(r, node)
+    m, d = g15_gun(r)
+    v = [tgt[i] - m[i] for i in range(3)]
+    n = math.sqrt(sum(a * a for a in v)) or 1.0
+    v = [a / n for a in v]
+    ye = math.atan2(v[0], v[2]) - math.atan2(d[0], d[2])
+    ye = (ye + math.pi) % (2 * math.pi) - math.pi
+    return ye, v[1] - d[1], n
+
+
+def g15_aim_step(r, node, buttons, ysign, gain=(600.0, 900.0), tgt=None):
+    ye, pe, dist = g15_aim_err(r, node, tgt)
+    lx = int(max(0, min(255, 0x80 + ysign * gain[0] * ye)))
+    ly = int(max(0, min(255, 0x80 + gain[1] * pe)))
+    if abs(lx - 0x80) < 6:
+        lx = 0x7F
+    if abs(ly - 0x80) < 6:
+        ly = 0x7F
+    r.set_pad(buttons, lx, ly)
+    r.step(1)
+    return ye, pe, dist
+
+
+def g15_r2(r, res, args) -> None:
+    """GUIDED-15: from g15_fight0 (control at (-94, -1543)): a calm walk to (x, z), R2, a closed-loop aim
+    (left stick: lx yaws, ly 0xFF pitches up) at the x5 records' centroid (bone 28); while the tilt flag is
+    set and ctl+0x52 is 0, the button (SQUARE shotgun / CIRCLE rifle); per shot the count change.
+    arg 'x,z,button,n' (default -94,-1543,SQUARE,6)."""
+    import struct
+    a = (args.arg or '-94,-1543,SQUARE,6').split(',')
+    x, z, btn, n = float(a[0]), float(a[1]), a[2], int(a[3])
+    rc.use_sixteenth_sampler(r)
+    node = g14_boss(r)
+    g15_wait_control(r, node)
+    c, nrm = g15_weak(r, node)
+    res['weak'] = ([round(v, 1) for v in c], nrm)
+    R2 = rc.PAD['R2']
+    shots, log = [], []
+    with r.calm():
+        for _ in range(400):
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+            p = r.rows[-1]['pos']
+            if math.hypot(p[0] - x, p[2] - z) < 1.5:
+                break
+        r.set_pad(0)
+        r.step(2)
+        p = r.rows[-1]['pos']
+        rc.a13_face(r, math.atan2(c[0] - p[0], c[2] - p[1 + 1]), tol=0.05, limit=40)
+        res['at'] = g14_bstate(r, node)
+        r.set_pad(R2)
+        r.step(25)
+        e0 = g15_aim_err(r, node)
+        r.set_pad(R2, 0xC0, 0x7F)
+        r.step(6)
+        e1 = g15_aim_err(r, node)
+        ysign = -1 if (e1[0] - e0[0]) > 0 else 1
+        res['yaw_probe'] = (round(e0[0], 3), round(e1[0], 3), ysign)
+        t = 0
+        last = -999
+        while len(shots) < n and t < 3000:
+            t += 1
+            ye, pe, dist = g15_aim_step(r, node, R2, ysign)
+            open_ = r.s.read(node + 0x248, 4)[0]
+            c52 = struct.unpack_from('<h', r.s.read(node + 0x240, 4), 2)[0]
+            if t % 20 == 0:
+                st = g14_bstate(r, node)
+                log.append((st['f'], f"{st['mv']}/{st['sp']}", open_, c52, round(ye, 3), round(pe, 3), st['hp'],
+                            st['php'], st['m']))
+                if st['php'] <= 0:
+                    break
+            if open_ and c52 == 0 and abs(ye) < 0.02 and abs(pe) < 0.02 and t - last > 40:
+                hp0 = struct.unpack_from('<h', r.s.read(node + 0x34, 4), 0)[0]
+                r.set_pad(R2 | rc.PAD[btn])
+                r.step(2)
+                for _ in range(10):
+                    g15_aim_step(r, node, R2, ysign)
+                hp1 = struct.unpack_from('<h', r.s.read(node + 0x34, 4), 0)[0]
+                c52b = struct.unpack_from('<h', r.s.read(node + 0x240, 4), 2)[0]
+                st = g14_bstate(r, node)
+                shots.append((t, hp0 - hp1, c52b, round(ye, 3), round(pe, 3), round(dist, 1), st['php'],
+                               st['m'], r.player_pools() if hasattr(r, 'player_pools') else None))
+                last = t
+        r.set_pad(0)
+    res['shots'] = shots
+    res['log'] = log
+    res['end'] = g14_bstate(r, node)
+
+
+def g15_pools(r) -> tuple:
+    import struct
+    return struct.unpack('<5H', r.s.read(0x810CA8, 12)[:10])
+
+
+def g15_stick(r, res, args) -> None:
+    """GUIDED-15: from g15_fight0: R2, then per deflection the gun's yaw / pitch change over 6 ticks of lx
+    (then ly) at 0x80 +/- d (the R2 stick's dead zone and rates)."""
+    rc.use_sixteenth_sampler(r)
+    node = g14_boss(r)
+    g15_wait_control(r, node)
+    R2 = rc.PAD['R2']
+    out = []
+    def ang():
+        _m, d = g15_gun(r)
+        return math.atan2(d[0], d[2]), d[1]
+    with r.calm():
+        r.set_pad(R2)
+        r.step(25)
+        for axis in ('lx', 'ly'):
+            for d in (0x10, 0x20, 0x28, 0x30, 0x40, 0x60, 0x7F, -0x30, -0x7F):
+                a0 = ang()
+                v = max(0, min(255, 0x80 + d))
+                r.set_pad(R2, v if axis == 'lx' else 0x7F, v if axis == 'ly' else 0x7F)
+                r.step(6)
+                a1 = ang()
+                r.set_pad(R2)
+                r.step(3)
+                a2 = ang()
+                out.append((axis, d, round((a1[0] - a0[0]) / 6, 4), round((a1[1] - a0[1]) / 6, 4),
+                            round(a2[0] - a1[0], 4), round(a2[1] - a1[1], 4)))
+        r.set_pad(0)
+    res['rates'] = out
+
+
+def g15_band(e: float, sign: int) -> int:
+    """A stick value for an aim error (the R2 dead zone is 0x30; the pad reaches the game 2 ticks late)."""
+    a = abs(e)
+    d = 0x7F if a > 0.12 else 0x60 if a > 0.045 else 0x44 if a > 0.008 else 0
+    if not d:
+        return 0x7F
+    return max(0, min(255, 0x80 + (d if (e * sign) > 0 else -d)))
+
+
+def g15_aim(r, node, buttons, tgt=None):
+    """One tick of the R2 aim at the x5 records (lx > 0x80 turns the yaw down, ly > 0x80 pitches up)."""
+    ye, pe, dist = g15_aim_err(r, node, tgt)
+    r.set_pad(buttons, g15_band(ye, -1), g15_band(pe, 1))
+    r.step(1)
+    return ye, pe, dist
+
+
+def g15_fight(r, res, args) -> None:
+    """GUIDED-15: from g15_fight0: hold a stand point (x, z) (walk back after knockback), R2 with the banded
+    aim at the x5 records; fire the button while the tilt flag is set, ctl+0x52 is 0 and the aim is within
+    tol; per shot the count change. arg 'x,z,button,n,tol,ticks' (default -100,-1607,SQUARE,8,0.012,4000)."""
+    import struct
+    a = (args.arg or '-100,-1607,SQUARE,8,0.012,4000').split(',')
+    x, z, btn, n, tol, ticks = float(a[0]), float(a[1]), a[2], int(a[3]), float(a[4]), int(a[5])
+    G15_PICK['mode'] = a[6] if len(a) > 6 else 'c'
+    rc.use_sixteenth_sampler(r)
+    node = g14_boss(r)
+    g15_wait_control(r, node)
+    res['recs'] = [x for x in g14_hullrecs(r, node) if x[0] == '008000']
+    res['pick'] = (G15_PICK['mode'], [round(v, 1) for v in g15_target(r, node)])
+    R2 = rc.PAD['R2']
+    shots, log, walks = [], [], 0
+    def hp():
+        return struct.unpack_from('<h', r.s.read(node + 0x34, 4), 0)[0]
+    def c52():
+        return struct.unpack_from('<h', r.s.read(node + 0x240, 4), 2)[0]
+    t, last, inr2 = 0, -999, 0
+    with r.calm():
+        while len(shots) < n and t < ticks:
+            p = r.rows[-1]['pos']
+            if r.monitor.read().hp <= 0:
+                break
+            if math.hypot(p[0] - x, p[2] - z) > 6.0 and r.rows[-1]['m1F0'] in (0, 1, 2, 3, 4, 5, 6, 7, 0x32):
+                walks += 1
+                for _ in range(200):
+                    q = r.rows[-1]['pos']
+                    r.stick_toward(x, z, 1.0 if math.hypot(q[0] - x, q[2] - z) > 5 else 0.5)
+                    r.step(1)
+                    t += 1
+                    q = r.rows[-1]['pos']
+                    if math.hypot(q[0] - x, q[2] - z) < 1.5:
+                        break
+                r.set_pad(0)
+                r.step(2)
+                c, _ = g15_weak(r, node)
+                q = r.rows[-1]['pos']
+                rc.a13_face(r, math.atan2(c[0] - q[0], c[2] - q[2]), tol=0.05, limit=40)
+                inr2 = 0
+            if r.rows[-1]['m1F0'] != 0x32:
+                inr2 = 0
+            if inr2 < 25:
+                r.set_pad(R2)
+                r.step(1)
+                t += 1
+                inr2 += 1
+                continue
+            ye, pe, dist = g15_aim(r, node, R2)
+            t += 1
+            open_, k = r.s.read(node + 0x248, 4)[0], c52()
+            if t % 25 == 0:
+                st = g14_bstate(r, node)
+                log.append((st['f'], f"{st['mv']}/{st['sp']}", open_, k, round(ye, 3), round(pe, 3), st['hp'],
+                            st['php'], st['m'], st['pos'][0], st['pos'][2]))
+                if st['php'] <= 0:
+                    break
+            if open_ and k == 0 and abs(ye) < tol and abs(pe) < tol and t - last > 30:
+                h0, p0 = hp(), g15_pools(r)[0]
+                tl = []
+                def snap():
+                    b = r.s.read(node + 0x34, 4)
+                    c = r.s.read(node + 0x248, 8)
+                    tl.append((c[0], c52(), struct.unpack_from('<h', b, 0)[0], struct.unpack_from('<h', b, 2)[0],
+                               hex(c[5]), g15_pools(r)[0]))
+                r.set_pad(R2 | rc.PAD[btn])
+                r.step(1)
+                snap()
+                r.step(1)
+                snap()
+                for _ in range(10):
+                    g15_aim(r, node, R2)
+                    snap()
+                res.setdefault('tl', []).append(tl)
+                t += 12
+                st = g14_bstate(r, node)
+                shots.append((st['f'], h0 - hp(), c52(), round(ye, 3), round(pe, 3), round(dist, 1), p0 - g15_pools(r)[0],
+                              st['mag'], st['php']))
+                last = t
+        r.set_pad(0)
+    res['walks'] = walks
+    res['shots'] = shots
+    res['log'] = log
+    res['end'] = g14_bstate(r, node)
+    res['pools'] = g15_pools(r)
+
+
+def g15_stand(r, res, args) -> None:
+    """GUIDED-15: from g15_fight0: a walk to (x, z), then stand there N ticks (arg 'x,z,ticks', default
+    -80,-1640,2000); every hit with the creature's move / step, its distance; the moves' timeline."""
+    a = (args.arg or '-80,-1640,2000').split(',')
+    x, z, n = float(a[0]), float(a[1]), int(a[2])
+    rc.use_sixteenth_sampler(r)
+    node = g14_boss(r)
+    g15_wait_control(r, node)
+    hits, moves = [], []
+    with r.calm():
+        for _ in range(300):
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+            p = r.rows[-1]['pos']
+            if math.hypot(p[0] - x, p[2] - z) < 1.5:
+                break
+        r.set_pad(0)
+        res['at'] = g14_bstate(r, node)
+        hp0, mv0 = r.monitor.read().hp, None
+        for t in range(n):
+            r.step(1)
+            b = r.s.read(node + 4, 4)
+            hp1 = r.monitor.read().hp
+            if (b[1], b[2]) != mv0:
+                mv0 = (b[1], b[2])
+                moves.append((r.rows[-1]['f'], b[1], b[2]))
+            if hp1 < hp0:
+                st = g14_bstate(r, node)
+                hits.append((st['f'], hp0 - hp1, f"{st['mv']}/{st['sp']}", st['dist'], st['pos'], st['m']))
+            hp0 = hp1
+            if hp1 <= 0:
+                break
+    res['hits'] = hits
+    res['moves'] = moves
+    res['end'] = g14_bstate(r, node)
+
+
+def g15_refresh(r) -> None:
+    """After a checkpoint restore: one fresh row (the controller reads rows[-1])."""
+    r.rows.append(dict(r.now(), f=r.frame_index))
+
+
+def g15_battle(r, plan=None, search: bool = False, x: float = -103.0, z: float = -1606.0, tol: float = 0.012,
+               dmax: int = 12, ticks: int = 7000, gap: int = 50, heal_at: float = 35.0, out: dict | None = None,
+               rifle: int = 0, inf_at: float = 88.0):
+    """The Section A boss by R2 shotgun shells at bone 28's x5 quad (FULL_RUN_PLAN 22, 23). Stand at (x, z)
+    (walk back after a knockback), R2, the banded aim (g15_aim) at the quad; an opportunity is a tick
+    where the tilt flag is set, ctl+0x52 is 0, the aim is within tol and `gap` ticks passed since the
+    last shell. At opportunity k the decision plan[k] is a delay d (fire after d more aimed ticks) or
+    'S' (no shell; 15 ticks of cooldown). search=True finds each decision by checkpoints: the first d
+    in 0..dmax whose shell lands a x5 hit (the count drops by 100 or more), else 'S'. Booster B at
+    `heal_at`. Returns the decisions and the shots."""
+    import struct
+    out = {} if out is None else out
+    node = g14_boss(r)
+    g15_wait_control(r, node)
+    R2, SQ = rc.PAD['R2'], rc.PAD['SQUARE']
+    cli = r.s._client
+    decisions, shots, log = [], [], []
+    out.update(decisions=decisions, shots=shots, log=log, heals=[], melee=[])
+    mon = r.monitor
+    def msave():
+        return (mon.tick, mon.last, dict(mon.near), dict(mon.cool))
+    def mload(v):
+        mon.tick, mon.last, mon.near, mon.cool = v[0], v[1], dict(v[2]), dict(v[3])
+    def hp():
+        return struct.unpack_from('<h', r.s.read(node + 0x34, 4), 0)[0]
+    def c52():
+        return struct.unpack_from('<h', r.s.read(node + 0x240, 4), 2)[0]
+    st = dict(t=0, last=-999, inr2=0)
+    tl = out.setdefault('tl', [])
+    def aim():
+        ye, pe, _d = g15_aim(r, node, R2)
+        st['t'] += 1
+        if st['t'] % 10 == 0 and out.get('want_tl'):
+            b4 = r.s.read(node + 4, 4)
+            tl.append((st['t'], f"{b4[1]}/{b4[2]}", r.s.read(node + 0x248, 4)[0], c52(), round(ye, 3), round(pe, 3)))
+    def fire():
+        r.set_pad(R2 | SQ)
+        r.step(1)
+        r.step(1)
+        st['t'] += 2
+        for _ in range(8):
+            aim()
+    def decide():
+        cli.call('checkpoint_save', name='g15opp', timeout=60)
+        ms = msave()
+        t0, h0 = st['t'], hp()
+        det = []
+        out.setdefault('det', []).append((t0, det))
+        found = 'S'
+        for d in range(dmax + 1):
+            if d:
+                cli.call('checkpoint_restore', name='g15opp', timeout=60)
+                g15_refresh(r)
+                mload(ms)
+                st['t'] = t0
+            for _ in range(d):
+                aim()
+            e0 = g15_aim_err(r, node)
+            fire()
+            det.append((d, h0 - hp(), struct.unpack_from('<h', r.s.read(node + 0x34, 4), 2)[0],
+                        round(e0[0], 3), round(e0[1], 3), r.s.read(node + 0x248, 4)[0], c52()))
+            if h0 - hp() >= 100:
+                found = d
+                break
+        cli.call('checkpoint_restore', name='g15opp', timeout=60)
+        g15_refresh(r)
+        mload(ms)
+        st['t'] = t0
+        return found
+    def to_free(limit=120):
+        for _ in range(limit):
+            if mon.free(mon.read()):
+                return True
+            r.set_pad(0)
+            r.step(1)
+            st['t'] += 1
+        return False
+    k = 0
+    with r.calm():
+        while st['t'] < ticks:
+            sn = r.monitor.read()
+            if sn.hp <= 0 or hp() <= 0:
+                break
+            m = r.rows[-1]['m1F0']
+            bugs = [t_ for t_ in mon.threats(sn) if t_[2] in (0x12A5D0, 0x128C10) and t_[0] < 7.0]
+            if bugs and m in (0, 0x32):
+                if to_free():
+                    f0 = r.rows[-1]['f']
+                    mon.melee(r, bugs[0][1], bugs[0][2], bugs[0][4])
+                    g15_refresh(r)
+                    st['t'] += r.rows[-1]['f'] - f0 + 1
+                    out['melee'].append((st['t'], bugs[0][1]))
+                st['inr2'] = 0
+                continue
+            if (sn.hp <= heal_at or sn.inf >= inf_at) and m in (0, 0x32) and r.s.read(0x810C80, 8)[6]:
+                if to_free():
+                    f0 = r.rows[-1]['f']
+                    try:
+                        hv = use_heal_b(r)
+                    except Exception as exc:  # noqa: BLE001
+                        hv = 'failed: ' + str(exc)[:120]
+                    st['t'] += r.rows[-1]['f'] - f0
+                    out['heals'].append((st['t'], hv))
+                st['inr2'] = 0
+                continue
+            p = r.rows[-1]['pos']
+            if math.hypot(p[0] - x, p[2] - z) > 6.0 and m in (0, 1, 2, 3, 4, 5, 6, 7, 0x32):
+                for _ in range(200):
+                    q = r.rows[-1]['pos']
+                    r.stick_toward(x, z, 1.0 if math.hypot(q[0] - x, q[2] - z) > 5 else 0.5)
+                    r.step(1)
+                    st['t'] += 1
+                    q = r.rows[-1]['pos']
+                    if math.hypot(q[0] - x, q[2] - z) < 1.5:
+                        break
+                r.set_pad(0)
+                r.step(2)
+                st['t'] += 2
+                c = g15_target(r, node)
+                q = r.rows[-1]['pos']
+                f0 = r.rows[-1]['f']
+                rc.a13_face(r, math.atan2(c[0] - q[0], c[2] - q[2]), tol=0.05, limit=40)
+                st['t'] += r.rows[-1]['f'] - f0
+                st['inr2'] = 0
+            if r.rows[-1]['m1F0'] != 0x32:
+                st['inr2'] = 0
+            if st['inr2'] < 25:
+                r.set_pad(R2)
+                r.step(1)
+                st['t'] += 1
+                st['inr2'] += 1
+                continue
+            ye, pe, _dist = g15_aim_err(r, node)
+            open_, k52 = r.s.read(node + 0x248, 4)[0], c52()
+            if open_ and k52 == 0 and abs(ye) < tol and abs(pe) < tol and st['t'] - st['last'] > gap:
+                if search:
+                    d = decide()
+                else:
+                    d = plan[k] if plan is not None and k < len(plan) else 0
+                decisions.append(d)
+                k += 1
+                if d == 'S':
+                    st['last'] = st['t'] - gap + 15
+                    aim()
+                    continue
+                for _ in range(d):
+                    aim()
+                h0, s0 = hp(), g15_pools(r)[0]
+                fire()
+                shots.append((st['t'], h0 - hp(), s0 - g15_pools(r)[0], r.monitor.read().hp))
+                st['last'] = st['t']
+                continue
+            if rifle and not open_ and k52 == 0 and abs(ye) < 0.03 and abs(pe) < 0.03 and \
+                    st['t'] - st.get('rl', -999) >= rifle:
+                st['rl'] = st['t']
+                h0 = hp()
+                r.set_pad(R2 | rc.PAD['CIRCLE'])
+                r.step(1)
+                st['t'] += 1
+                out.setdefault('rifle', []).append((st['t'], r.monitor.read().mag, h0))
+                continue
+            aim()
+            if st['t'] % 50 == 0:
+                b = g14_bstate(r, node)
+                log.append((st['t'], f"{b['mv']}/{b['sp']}", b['hp'], b['php'], b['m'], b['pos'][0], b['pos'][2]))
+        r.set_pad(0)
+    out.update(t=st['t'], boss_hp=hp(), end=g14_bstate(r, node))
+    return out
+
+
+def use_heal_b(r):
+    import segments
+    with r.calm():
+        return segments.use_healing(r, 0x22)
+
+
+def g15_search(r, res, args) -> None:
+    """GUIDED-15: from g33's end (the fight's control): g15_battle with the checkpoint search; arg
+    'x,z,dmax,ticks[,tol[,tl]]' (default -103,-1606,12,7000)."""
+    a = (args.arg or '-103,-1606,12,7000').split(',')
+    res['want_tl'] = len(a) > 5 and a[5] == 'tl'
+    rc.use_sixteenth_sampler(r)
+    g15_battle(r, search=True, x=float(a[0]), z=float(a[1]), dmax=int(a[2]), ticks=int(a[3]),
+               tol=float(a[4]) if len(a) > 4 else 0.012, out=res, rifle=int(a[6]) if len(a) > 6 else 0)
+    res['pools'] = g15_pools(r)
+
+
+def g15_plan(r, res, args) -> None:
+    """GUIDED-15: g15_battle replaying a decision list (arg 'x,z[,tol[,ticks]]|d0,d1,...', 'S' = no shell)."""
+    pos, plan = (args.arg or '-103,-1606|').split('|')
+    a = pos.split(',')
+    plan = [p if p == 'S' else int(p) for p in plan.split(',') if p]
+    rc.use_sixteenth_sampler(r)
+    g15_battle(r, plan=plan, x=float(a[0]), z=float(a[1]), tol=float(a[2]) if len(a) > 2 else 0.012,
+               ticks=int(a[3]) if len(a) > 3 else 7000, out=res)
+    res['pools'] = g15_pools(r)
+
+
+def g15_heal(r, res, args) -> None:
+    """GUIDED-15: from g33's end: control, booster B through the status screen (does the menu open in the
+    fight?)."""
+    rc.use_sixteenth_sampler(r)
+    node = g14_boss(r)
+    g15_wait_control(r, node)
+    res['at'] = where(r)
+    try:
+        res['heal'] = use_heal_b(r)
+    except Exception as exc:  # noqa: BLE001
+        res['heal_err'] = str(exc)[:300]
+    res['end'] = where(r)
+    res['rows'] = [(row['f'], row['m1F0'], row['ui'], row['spad']) for row in r.rows[-40::4]]
+
+
+def g15_hold(r, res, args) -> None:
+    """GUIDED-15: from g33's end: hold (x, z) for N ticks (walk back when 2.5 off; arg 'x,z,ticks', default
+    -117,-1592,2000); the hits with move / step / ctl+0x34 / byte 0x8104E4; infection; the moves."""
+    a = (args.arg or '-117,-1592,2000').split(',')
+    x, z, n = float(a[0]), float(a[1]), int(a[2])
+    rc.use_sixteenth_sampler(r)
+    node = g14_boss(r)
+    g15_wait_control(r, node)
+    hits, moves, infs = [], [], []
+    with r.calm():
+        sn0 = r.monitor.read()
+        hp0, inf0, mv0 = sn0.hp, sn0.inf, None
+        for t in range(n):
+            p = r.rows[-1]['pos']
+            off = math.hypot(p[0] - x, p[2] - z)
+            if off > 2.5 and r.rows[-1]['m1F0'] in (0, 1, 2, 3, 4, 5, 6, 7):
+                r.stick_toward(x, z, 1.0 if off > 5 else 0.5)
+            else:
+                r.set_pad(0)
+            r.step(1)
+            b = r.s.read(node + 4, 4)
+            sn = r.monitor.read()
+            if (b[1], b[2]) != mv0:
+                mv0 = (b[1], b[2])
+                st = g14_bstate(r, node)
+                moves.append((r.rows[-1]['f'], b[1], b[2], st['dist'], r.s.read(0x8104E4, 4)[0]))
+            if sn.hp < hp0:
+                st = g14_bstate(r, node)
+                hits.append((st['f'], round(hp0 - sn.hp, 1), f"{st['mv']}/{st['sp']}", st['dist'], st['pos'], st['m']))
+            if sn.inf > inf0 + 0.5:
+                infs.append((r.rows[-1]['f'], round(sn.inf, 1), b[1]))
+            hp0, inf0 = sn.hp, sn.inf
+            if sn.hp <= 0:
+                break
+    res['hits'] = hits
+    res['moves'] = moves
+    res['infs'] = infs[:30]
+    res['end'] = g14_bstate(r, node)
