@@ -7156,6 +7156,10 @@ def g75_door48(r):
 EXTRA_BEATS.update({'_g75_door48': lambda r: g75_door48(r)})
 
 
+G76_DECK_WAIT = 650   # ticks on the arrival deck before the ladders (GUIDED-51 s51_pre: 200 / 350 / 500 bitten)
+G76_BOX_WAIT = 300    # ticks at the broken box before the tag walk (GUIDED-51 s51_w2: 0 died, 150 -15, 450.. shot)
+
+
 def g76_ladders(r):
     """AREA20 entry 0 (94, 190, 104) down to the y-90 floor by two ladders (live grid, scouts.g18_grid; attribute
     0x32): the arrival deck's railing (x 109.5) is open at z 78..92, where the pillar x 110.6..112.5 carries a ladder
@@ -7164,6 +7168,12 @@ def g76_ladders(r):
     ladder (x 138.4, y 90..143) goes down facing -x from (143, 115) to the y-90 floor."""
     rc.use_sixteenth_sampler(r)
     rc.a13_settle(r, 3)
+    rc.a13_settle(r, 3)   # as the search scout ran it (GUIDED-51 s51_pre: its own settle, then the beat's)
+    # the flyer (001383C0, 80 HP) circles over the second ladder at y 125..170: started straight away, it bit -22 on
+    # that ladder, and waited for at its top it bit there (GUIDED-51 s51_pre); the wait on the deck (y 190, above its
+    # circle) puts the climb down in a gap of its loop
+    with r.calm():
+        r.idle(G76_DECK_WAIT)
     rc.a13d_walk(r, [(100, 90), (104, 85)], "to the deck's ladder")
     rc.a13d_go(r, 107.0, 85.0, tol=0.6, limit=150)
     with r.calm():
@@ -7176,6 +7186,31 @@ def g76_ladders(r):
         rc.a13d_ladder_down(r, -math.pi / 2)
     if r.rows[-1]['pos'][1] > 100:
         raise RuntimeError('not on the y-90 floor: ' + rc.summary(r.rows[-1]))
+
+
+FLYER = 0x1383C0
+
+
+def flyer_clear(r, x: float, z: float, d: float = 45.0, hold: int = 10, limit: int = 900) -> int:
+    """Stand (guarded: rock, shoot) until no live flyer is within `d` of (x, z) and none is closing in, `hold` ticks
+    running; returns the ticks waited."""
+    def nearest():
+        sn = r.monitor.read()
+        ds = [math.hypot(p[0] - x, p[2] - z) for _s, b, h, p in sn.actors if b == FLYER and h > 0]
+        return min(ds) if ds else 999.0
+    ok, last, n = 0, nearest(), 0
+    with r.guarded(allow={'rock', 'shoot'}):
+        while n < limit:
+            r.set_pad(0)
+            r.step(1)
+            n += 1
+            cur = nearest()
+            ok = ok + 1 if cur > d and cur >= last - 0.01 else 0
+            last = cur
+            if ok >= hold:
+                break
+    r.monitor.log('flyer-clear', waited=n, d=round(last, 1))
+    return n
 
 
 def shoot_node(r, beh: int, x: float, z: float, rounds: int = 9, gap: int = 14) -> int:
@@ -7230,21 +7265,44 @@ def g76_boxes(r):
     0x1551B0 (79.4, 172.7) and the crate stack 0x156620 (x 90..106, z 159..176); the box (71, 187) broken there."""
     import scouts as sc
     rc.use_sixteenth_sampler(r)
-    rc.a13d_walk(r, [(136, 128), (126, 132), (116, 143), (106, 151), (95, 152)], 'to the main floor', slack=5.0)
-    rc.a13d_walk(r, [(80, 160), (69, 166), (68, 176)], 'past the pod (75, 155)', slack=5.0)
+    rc.a13d_walk(r, [(126, 132), (116, 143), (106, 151), (95, 152)], 'to the main floor', slack=5.0)
+    # straight past the pod (75, 155) at full tilt (closest about 11): its strikes come about every 97..112 ticks,
+    # and the eased walk (80, 160) -> (69, 166) took two (-5, -5; GUIDED-51 s51_pre)
+    rc.sixteenth_run(r, [(68, 175)], tol=1.5, limit=200)
     res: dict = {}
     sc.break_box(r, res, 'b', 71.0, 187.0, 68.0, 176.0)
     r.monitor.log('box', res=str(res['b'][-1])[:80])
 
 
-def g76_tag8(r):
+G76_TAG_USE = (31.7, 231.2, -math.pi / 2)   # about 4 east of the tag, facing -x (from (33, 237) facing -2.31 refused)
+
+
+def g76_tag8_walk(r, log=None) -> None:
     """From the broken box north along the west wall (x 60) to the alcove x 20..60, z 220..280 (walls z 220 / z 280 and
     the rock faces; open on the east), past the crate stack 0x156620 at its south side (x 42..60, z 220..237): west
-    along z 246, dog tag 8 g[6] (0015AFA0 at (27.7, 90.8, 231.2)) from (33, 237)."""
+    along z 246, then south to the tag's Use point."""
     rc.use_sixteenth_sampler(r)
     rc.a13d_walk(r, [(64, 186), (64, 200), (66, 212), (63, 232), (62, 247)], 'north to the alcove', slack=5.0)
-    rc.a13d_walk(r, [(45, 247), (34, 240)], 'into the alcove', slack=5.0)
-    take_item(r, 33.0, 237.0, math.atan2(27.7 - 33.0, 231.2 - 237.0), 'dog tag 8 g[6]', require=True)
+    rc.a13d_walk(r, [(45, 247), (35, 242)], 'into the alcove', slack=5.0)
+
+
+def g76_tag8_take(r) -> None:
+    """Dog tag 8 g[6] (0015AFA0 at (27.7, 90.8, 231.2), C64 0x34) from G76_TAG_USE."""
+    take_item(r, *G76_TAG_USE, 'dog tag 8 g[6]', require=True)
+    if not c64(r, 0x34):
+        raise RuntimeError('dog tag 8 (C64 0x34) not held: ' + rc.summary(r.rows[-1]))
+
+
+def g76_tag8(r):
+    """At the broken box, G76_BOX_WAIT calm ticks against the gunner (00147390; it stands on the crates by the box,
+    then patrols north and shoots about -15 every ~110 ticks at up to ~50 units); then the tag walk
+    (g76_tag8_walk) and its Use (g76_tag8_take), C64 0x34 checked."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    with r.calm():
+        r.idle(G76_BOX_WAIT)
+    g76_tag8_walk(r)
+    g76_tag8_take(r)
 
 
 def g76_burst(r):
@@ -7261,6 +7319,9 @@ EXTRA_BEATS.update({'_g76_ladders': lambda r: g76_ladders(r), '_g76_pod': lambda
 # S38 (1): AREA04 sub 1 entry 7 (the lift [57]'s landing): the radio dialogue, the balcony, the pillar ledge, the drop
 # west, door [46] into the room under the balcony, door [48]: AREA20 entry 0, the secret dock.
 S38A = ('_g75_door48',)
+# S38 (2): AREA20 entry 0: the deck wait (the flyer), the two ladders down, past the pod (75, 155), the box (71, 187),
+# the wait (the gunner), north along x 64 into the alcove, dog tag 8 (C64 0x34). Missiles g[0] skipped (no launcher A).
+S38B = ('_g76_ladders', '_g76_boxes', '_g76_tag8')
 S37C = ('_g74_door20','_g74_roof_up', '_g74_jump_west', '_g74_roof_down', '_g74_stair_down', '_g74_boom_up',
         '_g74_ladder_down', '_g74_button15', 'a13b_03_door8', '_g28_lift10')
 
@@ -7271,6 +7332,15 @@ def sub_done(area4: str, what: str):
         ok = row['area4'][:len(area4)] == area4 and rc.in_control(row)
         return ok, what if ok else f'not at {what}: {rc.summary(row)}'
     return done
+
+def tag_done(item: int, what: str):
+    """Success when the inventory byte C64 + `item` is set and the player is in control."""
+    def done(seg, r, s):
+        row = r.rows[-1]
+        ok = bool(c64(r, item)) and rc.in_control(row)
+        return ok, what if ok else f'not {what}: {rc.summary(row)}'
+    return done
+
 
 def area_done(area_hex: str, what: str):
     def done(seg, r, s):
@@ -7543,6 +7613,9 @@ OBJECTIVES = {
     '_g74_ladder_down': 'Down the roof ladder',
     '_g74_button15': 'Round the building to door 14',
     # S38 (1) to the secret dock
+    '_g76_ladders': 'Wait on the deck for the flyer to circle away, then climb down two ladders to the dock floor',
+    '_g76_boxes': 'Run past the pod and break the box that blocks the way north',
+    '_g76_tag8': 'Wait for the gunner to move off, then sneak into the alcove for the last dog tag',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
@@ -7994,6 +8067,14 @@ SEGMENTS = {
                                   's49_b0..b2; FULL_RUN_PLAN 51',
                                   beats(S38A, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}),
                                   area_done('14', 'AREA20 entry 0'), floor=(50.0, 50.0)),
+    's38b_area20_tag8': Segment('s38b_area20_tag8', 'S38 (2) AREA20 entry 0: a wait on the deck (the flyer), the '
+                                'deck ladder and the y-143 level\'s ladder down to the y-90 floor, past the pod (75, '
+                                '155), the box (71, 187) broken, a wait (the gunner), north along x 64 into the alcove, '
+                                'dog tag 8 g[6] (C64 0x34)',
+                                'the live grid (scouts.g18_grid at g73\'s end, FULL_RUN_PLAN 52); scouts.g76_search '
+                                '(s51_pre: the deck wait; s51_w2: the box wait, fork checkpoints); FULL_RUN_PLAN 53',
+                                beats(S38B, guard={'rock', 'stab', 'melee', 'shoot'}),
+                                tag_done(0x34, 'dog tag 8 held in AREA20'), floor=(40.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',

@@ -7626,3 +7626,113 @@ def g74_steps(r, res, args) -> None:
     res['end'] = where(r)
     row = r.rows[-1]
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'))
+
+
+def g76_gunners(r) -> list:
+    """The live gunners (00147390): (slot, hp, (x, y, z), distance)."""
+    import segments
+    sn = r.monitor.read()
+    return [(s_, h, [round(v, 1) for v in p], round(math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])), 1))
+            for s_, b, h, p in sn.actors if b == segments.GUNNER and h > 0]
+
+
+def g76_search(r, res, args) -> None:
+    """GUIDED-51: AREA20 S38 (2). arg 'pre[:N]': the beats _g76_ladders, _g76_missiles, _g76_boxes (guarded, no heal),
+    then N calm ticks watching the gunner every 10 (default 0). arg 'w:a,b,..[;use:x,z,yaw]': from a --save-exact
+    state after the box, a fork checkpoint, then for each wait W: W calm ticks (the gunner logged every 20), the tag
+    walk (segments.g76_tag8_walk) and the Use; the hits, C64 0x34, the place and the gunner per wait."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    a = args.arg or 'pre'
+    mode, _, rest = a.partition(':')
+    res['gun0'] = g76_gunners(r)
+    res['at0'] = where(r)
+    if mode == 'pre':
+        flog = res.setdefault('flyers', [])
+        orig = r.raw_step
+
+        def logged(orig=orig):
+            row = orig()
+            if r.frame_index % 10 == 0:
+                sn = r.monitor.read()
+                fl = [(s_, h, [round(v) for v in q]) for s_, b, h, q in sn.actors if b in (0x1383C0, 0x147390)
+                      and h > 0 and math.dist((q[0], q[2]), (sn.pos[0], sn.pos[2])) < 100]
+                if fl:
+                    flog.append((r.frame_index, [round(v) for v in row['pos']], row['m1F0'], fl))
+            return row
+        r.raw_step = logged
+        cli, mon = r.s._client, r.monitor
+        ws = [int(v) for v in (rest or '0').split(',')]
+        if len(ws) > 1:
+            cli.call('checkpoint_save', name='g76p', timeout=60)
+        ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+        n0 = len(r.rows)
+        for w in ws:
+            if len(ws) > 1:
+                cli.call('checkpoint_restore', name='g76p', timeout=60)
+                del r.rows[n0:]
+                g15_refresh(r)
+                mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+            n_ev = len(mon.events)
+            segments.G76_DECK_WAIT = w
+            rec = dict(w=w, beats=[])
+            try:
+                with r.guarded(allow={'rock', 'stab', 'melee', 'shoot'}):
+                    for b in ('_g76_ladders', '_g76_boxes'):
+                        segments.EXTRA_BEATS[b](r)
+                        rec['beats'].append((b, where(r), g76_gunners(r)))
+            except Exception as exc:  # noqa: BLE001
+                rec['err'] = str(exc)[:160]
+            rec['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at'), e.get('near')) for e in mon.events[n_ev:]
+                          if e['kind'] in ('hit', 'infected', 'rock', 'shoot')]
+            res.setdefault('tries', []).append(rec)
+            lost = sum(b[2] or 0 for b in rec['bad'] if b[0] == 'hit')
+            if 'err' not in rec and lost <= 5:
+                break
+        res['c64_34'] = segments.c64(r, 0x34)
+        return
+    parts = rest.split(';')
+    waits = [int(v) for v in parts[0].split(',')]
+    use = None
+    for p in parts[1:]:
+        k, _, v = p.partition('=')
+        if k == 'use':
+            use = tuple(float(t) for t in v.split('/'))
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g76', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    out = res.setdefault('waits', [])
+    for wait in waits:
+        cli.call('checkpoint_restore', name='g76', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        rec = dict(wait=wait, gun=[])
+        try:
+            with r.calm():
+                for k in range(wait):
+                    r.set_pad(0)
+                    r.step(1)
+                    if k % 40 == 0:
+                        rec['gun'].append((k, g76_gunners(r)))
+            with r.guarded(allow={'rock', 'stab', 'melee', 'shoot'}):
+                segments.g76_tag8_walk(r, log=rec['gun'])
+                rec['at_use'] = where(r)
+                if use:
+                    segments.take_item(r, use[0], use[1], use[2], 'dog tag 8 g[6]')
+                else:
+                    segments.g76_tag8_take(r)
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:160]
+        rec['end'] = where(r)
+        rec['c64_34'] = segments.c64(r, 0x34)
+        rec['gun_end'] = g76_gunners(r)
+        rec['ticks'] = len(r.rows) - n0
+        rec['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at')) for e in mon.events[n_ev:]
+                      if e['kind'] in ('hit', 'infected', 'rock')]
+        out.append(rec)
+        if not rec['bad'] and 'err' not in rec and rec['c64_34']:
+            break

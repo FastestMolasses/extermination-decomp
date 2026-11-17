@@ -4167,3 +4167,63 @@ re-ran exact (records, bytes and end machine equal; 48.9 s):
 
 **Tool changes.** segments.py: `g76_ladders`, `g76_missiles`, `g76_boxes`, `g76_tag8` (unfinished), `g76_burst`, `g76_pod`,
 `shoot_node` (R1 lock and Circle at a node by behaviour and position). timeline.py: two SCENES labels for g73.
+
+## 53. Lane GUIDED-51 (2026-11-17): S38 (2) dog tag 8 recorded (g74); tag 8 held, all 15 tags
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g76_search` (`pre:w,..`: the deck wait searched by fork
+checkpoints over the ladders and the box; `w:w,..`: the box wait searched by fork checkpoints over the tag walk and its
+Use) and `g74_steps` (`items`, `near`, `take`, `watch`) from `scout --save-exact` states. All scratch, deleted.
+Orchestrator update mid-lane (ENDGAME-PLAN): missiles g[0] are worthless (no launcher A, C64 0x0C = 0; 001C40B0 adds
+missiles only with all three parts), so the line skips them.
+
+**What worked (M).**
+- **The flyer (001383C0, 80 HP)** circles the second ladder at y 125..170. A 650-tick wait on the arrival deck
+  (`G76_DECK_WAIT`, y 190, above its circle) puts the 380-tick climb down in a gap of its loop: the y-90 floor at 70 HP.
+  Searched with fork checkpoints at 200 / 350 / 500 / 650; only 650 was clean.
+- **Past the pod (75, 155)** at full stick (`sixteenth_run` to (68, 175)): two strikes (-5, -5). The eased `a13d_walk` slows
+  to a crawl within 12 units of each waypoint (stick 0.4) and took three. The gap x 64..86 between the west wall and the
+  crates keeps every line within about 11 of the pod, so at least one strike comes; the second lands about 97 ticks later,
+  at the circle's edge, after the first strike's 36-tick knockback.
+- **The gunner** stands on the crates by the box (y 104) when the line arrives. After a 300-tick calm wait at the broken box
+  (`G76_BOX_WAIT`), the walk north along x 64 and west along z 246 reaches the alcove, and
+  the Use from (31.7, 231.2) facing -x (`G76_TAG_USE`, about 4 east of the tag) takes dog tag 8 at once. Two bug grabs
+  (action 0x3B) were rocked off, and one -5 came on the way in.
+- Box waits searched (fork checkpoints, from the box state): 0 died (shot and grabbed in the corridor), 150 took the tag at
+  -15, **300 took it at -5**. From 450 on, the player is shot at the box: the gunner on the crates (86.7, 104, 171.5),
+  19 away, hits -18 three times.
+
+**What failed and why (M).**
+- **Straight down without a deck wait:** the flyer bit -22 on the second ladder. Waiting for it at the ladder's top,
+  guarded (`flyer_clear`), it bit -22 there too, and the guard's one shot was dry.
+- **Missiles g[0]:** the Use from (157.8, 125.1) was refused again. The line skips them now.
+- **The gunner's "unseen" -15 hits are its shots.** Projectiles (0x1F5040) fly from it, -15 about every 110 ticks, at
+  up to about 50 units, over the alcove's open east side. This explains the -15 hits with no creature near on the
+  ladder, at the box and at the tag.
+- **Recovery B g[4] (56.7, 90.1, 277.7) in the alcove's NE corner is not taken.** From the tag, the walk there was shot four
+  times (-15 x3, -10) and died: the gunner at (85.5, 221.9) fired into the alcove.
+- **Waiting in the alcove's south-west corner (31, 224) is not safe either.** After about 1,100 ticks a flyer came down and
+  bit -22, then gunner shots and a bug: 55 -> 3 in 1,500 ticks. The segment therefore ends at the tag.
+- The y-130 magazines and recovery B (pods) were not tried (the brief leaves them).
+
+**Registered and recorded.** `s38b_area20_tag8` = (`_g76_ladders`, `_g76_boxes`, `_g76_tag8`), guard rock / stab / melee /
+shoot (no heal, so recovery B is kept), done = C64 0x34 held (`tag_done`), floor 40 / 50. The dry run reached the end on
+try 1 (3,862 ticks).
+- **g74_area20_tag8:** 3,862 ticks, kept on try 1, verify exact at vsync 3862 (`blocks: canonical`). End AREA20 (30.69,
+  90.45, 227.91) at 55 / 17, charge 48. Dog tag 8 held (C64 0x34), tags 15 (all). MTS vaccine 1, recovery B 1,
+  launcher C, the knife. Shells 4, napalm 4, missiles 0, rifle unchanged. Timeline: three beats, and the events
+  "Secret Naval Port" and "Got dog tag 8" at 1:01.
+
+**Next (S38 (3), from g74's end: towards [32], not taken by this lane).**
+1. The end is exposed. The gunner patrols back to the alcove mouth (63.5, 253) and shoots over the open east side; a
+   flyer comes down into the alcove after about 1,100 ticks. Leave at once.
+2. Pick a way out that the gunner's patrol does not cover, timed by a checkpoint search on g74's own timeline. Use
+   g76_search's `w` mode as the model.
+3. Recovery B g[4] (56.7, 277.7) lies on the way north, but only with the gunner away (it fired from (85.5, 221.9)).
+4. A pod at (76.4, 91.8, 291.3) sits north of the alcove mouth.
+5. Live bugs (0012A5D0) on the floor: (100.5, 256.3), (106, 225.6), (78.9, 285.1), (84.4, 242.2) and (121.2, 301.2).
+6. An item (0015AFA0, type 0x2F) at (60.1, 107.8, 292).
+
+**Tool changes.** segments.py: `G76_DECK_WAIT` (650) and `G76_BOX_WAIT` (300); `g76_ladders` (the deck wait);
+`g76_boxes` (no missiles stop, the full-stick pod pass); `g76_tag8` (now the box wait, `g76_tag8_walk` and
+`g76_tag8_take` with `G76_TAG_USE`); `flyer_clear` (kept, but not used: it was bitten); `tag_done`; `S38B`; segment
+`s38b_area20_tag8`; three OBJECTIVES. scouts.py: `g76_gunners`, `g76_search`.
