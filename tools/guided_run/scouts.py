@@ -5484,3 +5484,157 @@ def g21_cyc(r, res, args) -> None:
                   tol=float(bits[4]) if len(bits) > 4 else 0.03)
     else:
         g21_cycle(r, plan=[v if v == 'S' else int(v) for v in a.split(',')], out=res)
+
+
+# ---- GUIDED-22: back into the plane for ammunition (FULL_RUN_PLAN 31) ----------------------------------------
+G22_TO_HULL = [(702.0, 930.0), (696.0, 900.0), (705.0, 880.0), (716.0, 868.0)]
+
+
+def g22_replane(r, res, args) -> None:
+    """GUIDED-22: from g42's end (AREA14 outside the plane after [4]'s script): idle arg ticks (default 0), the hull
+    line from (702, 930), the cabin climb, the ramp into AREA18; then every pickup record and live creature there."""
+    import segments
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    res['at0'] = _g19_vit(r, 'start')
+    try:
+        segments.g41_go(r, int(args.arg or 0), G22_TO_HULL)
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:200]
+    res['arrive'] = _g19_vit(r, 'arrive')
+    res['area'] = r.rows[-1]['area4']
+    res['bad'] = [dict(k=e['kind'], t=e.get('tick'), hp=e.get('hp')) for e in r.monitor.events if e['kind'] in ('hit', 'infected')]
+    if r.rows[-1]['area4'][:2] == '12':
+        g17_items(r, res, args)
+        res['other'] = [o for o in res['other'] if o.get('hp', 0) > 0 and o['beh'] in (hex(segments.BUG), hex(segments.GUNNER))]
+
+
+def g22_search(r, res, args) -> None:
+    """GUIDED-22: from g42's end, a fork checkpoint, then for each wait (arg 'w,w,...'; default 0..600 by 50):
+    the wait and g41_go along G22_TO_HULL into AREA18; the hits, the vitals and the beasts' places at the start."""
+    import segments
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    sn = r.monitor.read()
+    res['beasts'] = [(s, hex(b), h, [round(v) for v in p]) for s, b, h, p in sn.actors
+                     if h > 0 and math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < 200]
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g22', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    waits = [int(v) for v in (args.arg or ','.join(str(v) for v in range(0, 601, 50))).split(',')]
+    out = res.setdefault('waits', [])
+    for wait in waits:
+        cli.call('checkpoint_restore', name='g22', timeout=60)
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        n_ev = len(mon.events)
+        rec = dict(wait=wait)
+        try:
+            segments.g41_go(r, wait, G22_TO_HULL)
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:120]
+        rec['end'] = _g19_vit(r, 'end')
+        rec['area'] = r.rows[-1]['area4']
+        rec['ticks'] = len(r.rows) - n0
+        rec['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at')) for e in mon.events[n_ev:] if e['kind'] in ('hit', 'infected')]
+        out.append(rec)
+        if not rec['bad'] and 'err' not in rec and rec['area'][:2] == '12':
+            break
+
+
+def g22_beats(r, res, args) -> None:
+    """GUIDED-22: run segment beats in turn (arg 'beat,beat,...'; EXTRA_BEATS names or segments functions), the
+    vitals, shells, rifle reserve and live creatures within 60 after each; stops at the first error."""
+    import struct
+    import segments
+    rc.use_sixteenth_sampler(r)
+    out = res.setdefault('beats', [])
+    for b in [b for b in (args.arg or '').split(',') if b]:
+        n_ev = len(r.monitor.events)
+        rec = dict(beat=b, t0=len(r.rows))
+        try:
+            (segments.EXTRA_BEATS.get(b) or getattr(segments, b))(r)
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:200]
+        rec['vit'] = _g19_vit(r, b)
+        rec['ticks'] = len(r.rows) - rec['t0']
+        rec['shells'] = segments.shells(r)
+        rec['reserve'] = struct.unpack_from('<h', r.s.read(0x810CB4, 4))[0]
+        rec['area'] = r.rows[-1]['area4']
+        rec['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at'), e.get('near')) for e in r.monitor.events[n_ev:]
+                      if e['kind'] in ('hit', 'infected')]
+        sn = r.monitor.read()
+        rec['near'] = [(s, hex(bh), h, [round(v) for v in p]) for s, bh, h, p in sn.actors
+                       if h > 0 and math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < 60]
+        out.append(rec)
+        if 'err' in rec:
+            break
+
+
+def g22_menu(r, res, args) -> None:
+    """GUIDED-22: the refill's menu: (optional beats 'b,b|') a04_use at the refill, then a pad plan (arg after '|':
+    'K:N' = press key K (or 0 for none) and step N ticks, ',' separated), logging every tick's ui, spad, action,
+    the reserve, the magazine, hp and the 0x810E74 edge mask."""
+    import struct
+    import segments
+    rc.use_sixteenth_sampler(r)
+    beats, _, plan = (args.arg or '').partition('|')
+    for b in [b for b in beats.split(',') if b]:
+        (segments.EXTRA_BEATS.get(b) or getattr(segments, b))(r)
+    res['before'] = _g19_vit(r, 'before')
+    log = res.setdefault('log', [])
+
+    def rec(tag):
+        row = r.rows[-1]
+        cb = struct.unpack_from('<h', r.s.read(0x810CB4, 4))[0]
+        mag = r.s.read(0x810C60, 4)[2]
+        e74 = struct.unpack_from('<H', r.s.read(0x810E74, 4))[0]
+        log.append((len(r.rows), tag, row['ui'], row['spad'][:8], row['m1F0'], cb, mag, hex(e74), row.get('hp')))
+    with r.calm():
+        x, z = segments.G45_REFILL
+        rc.a04_use(r, x, z, math.pi / 2, lambda row: not rc.in_control(row))
+        rec('use')
+        for st in [s for s in plan.split(',') if s]:
+            k, n = st.split(':')
+            if k != '0':
+                r.press(k, 2)
+                rec('press ' + k)
+            for _ in range(int(n)):
+                r.step(1)
+                rec('')
+    res['after'] = _g19_vit(r, 'after')
+
+
+def g22_g2jump(r, res, args) -> None:
+    """GUIDED-22: from AREA18's arrival: the slide, the hold wait (arg 'wait;sx:sz'; default 0;452:222), the climb,
+    recovery A g[2] (box slot 25), then the jump north from (sx, sz) facing -z, Cross at z <= 213.5, steered to
+    (sx, 175); the vitals and the bugs after each step."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    wait, _, pt = (args.arg or '0;452:222').partition(';')
+    sx, sz = (float(v) for v in pt.split(':'))
+    steps = res.setdefault('steps', [])
+
+    def note(tag):
+        sn = r.monitor.read()
+        steps.append(dict(vit=_g19_vit(r, tag), t=len(r.rows), bugs=[[round(v) for v in p] for s, b, h, p in sn.actors
+                                                                     if h > 0 and b == segments.BUG]))
+    try:
+        segments.g42_slide(r)
+        r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+        r.set_pad(0)
+        r.idle(int(wait))
+        segments.g42_climb(r)
+        note('climb')
+        rc.a04_go(r, segments.G45_G2_WAY, tol=1.2, limit=300)
+        segments.box_take(r, segments.A18_BOX_G2, 444.2, 228.0, 445.3, 227.2, segments.G45_G2)
+        note('g2')
+        rc.a04_go(r, [(sx, sz)], tol=1.0, limit=200)
+        jump_dir(r, {}, 'jump', sx, sz, math.pi, lambda row: row['pos'][2] <= 213.5, sx, 175.0)
+        note('jump')
+    except Exception as exc:  # noqa: BLE001
+        res['err'] = str(exc)[:200]
+        note('err')
+    res['bad'] = [(e['kind'], e.get('t'), e.get('lost'), e.get('at')) for e in r.monitor.events if e['kind'] in ('hit', 'infected')]

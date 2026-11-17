@@ -2484,3 +2484,66 @@ is missing is aiming at a high core **before** the windup ends.
 `g21_arrive` (the skip variants, pools, hull, grid, pickups), `g21_missiles`, `G21Log` (transitions), `g21_lab`
 (idle / walk / climb / l19 / hold / stalk / fire_at / rifle / shot / r2shot steps), `g21_battle` (stand-and-shoot,
 superseded), `g21_faces` (the cores against the player), `g21_cycle` / `g21_cyc` (the ramp cycle with searches).
+
+## 31. Recording lane GUIDED-22 (2026-11-16): the ammunition fork-back scouted from g42; no take kept
+
+Scouts only (all from g42's end or states made from it; `scouts.g22_*`); the chain is unchanged (g43 last, 70 / 46).
+The lane stopped at the context cap before recording: the whole ammunition line is designed and scouted end to end
+except S29 from the new AREA14 arrival (that scout was interrupted). Marks as section 3 (**C** code, **M** measured).
+
+**The refill, read (C).** 00159970's Use goes through 00157CE0: for any type but 0x38 it refuses when D_00810CB4 ==
+D_00810C63 x 30 (full: D_00810C63 is the magazine count, 4), else it posts event 0x8000000C, which opens the status
+machine 00211970 with D_008106B0 = 5: state 10 asks (p[6] = 1; the swapped edge mask's 0x8000, d-pad Left, moves it to
+0 = yes; 0x40, Cross, confirms), state 11 counts up (Triangle / Circle / Cross skip) and sets the magazine D_00810C62 =
+30 and the reserve D_00810CB4 = D_00810C63 x 30. A magazine pickup (C64 0x10, 001C40B0 case 0x10) adds a magazine and
+30 rounds. **M:** from 80 the refill gives 120 rounds (magazine 30); the flow is Cross until its program takes the press
+(the first one or two Crosses play action 0x3A and take nothing), the prompt (ui state 0x0A) about 160 ticks later,
+Left, Cross, the count fills at state 0x0C 14 ticks later, Cross closes; about 300 ticks from the take, no hit taken
+while the status screen showed (gunner [5] 10 units away).
+
+**AREA18 on re-entry (M).** Gunner [6] stays dead, item 0x28 stays taken; gunner [5] (180 HP) and five bugs (slots 5..9,
+15 HP) are live. Shells 0x11 g[4] (+6) lies inside the 001551B0 box slot 22 (433.5, 99.9, 199.8) in the trench, and
+recovery A g[2] inside box slot 25 (444.2, 153, 228) on the south deck: `box_take` (the light melee breaks them).
+
+**AREA14 back into the plane (M, `g22_search`, 13 waits).** From g42's end (709.5, 946.5) the two beasts (00141D20, 300
+HP; at (722, 991) and (633, 983)) reach the hull's climb point (721.5, 868) in every try: waits 0..150 and 350..600 took
+two or more hits (two deaths), **waits 200, 250 and 300 one hit of 25 each (3 of 3)**: AREA18 entry 0 at 45 / 46,
+1,593 ticks (G45_WAIT = 200). No hit-free wait was found; luring the beasts was not tried.
+
+**The AREA18 line that works (M, `g22_beats` from the arrival state, one run end to end):**
+`_g45_deck` (the slide; no gunner at the foot; G45_HOLD_WAIT 0; g42_climb; at once g42_jump; east to (513, 170); the
+refill: reserve 80 -> 120, 1,779 ticks, no hit), `_g45_trench` (g42_drop's line into the trench, the box over g[4]
+broken from its east (443.5, 200.5), shells 14 -> 20, west, g42_climb, the bridging crate; 2,030 ticks; one -10 at the
+bridging crate), `_g42_exit` (1,860 ticks): **AREA14 entry 1 on the cabin floor (757.7, 705.1, 860.5) at 35 / 46, shells
+20, rifle 120, recovery A 2.** [4]'s script does not play again (control at once on the cabin floor), so S29's
+`_g44_out` takes its cabin path (G44_CABIN_OUT), which passes the beasts' hull corner again: unscouted.
+
+**Failed orders (M).** Shells first from the hold (the box from its west at (423.5, 200), then recovery A g[2] on the
+south deck, `_g45_hold` + `_g45_south`): the 1,241 ticks on the south deck let the bugs gather, and bug [7] at (407, 212)
+blocked the run-up of the jump north (the player stopped at z 211.9 and fell into the trench). The first refill helper
+(Left / Cross spammed before the prompt) left the player standing at the refill for 1,800 ticks: gunner [5] and the bugs
+killed him (45 -> 0).
+
+**Plan for the next lane (in order).**
+1. **S29 from the new arrival** (`g22_beats` with `_g44_arrive,_g44_out,_g44_ride` from a state at the end of
+   `_g42_exit`): check the cabin path past the beasts; heal with recovery A at the cabin if it hits (the S28 / S29
+   floors are 50: at 35 the take needs `heal_a(r, 50)` before the end, or a lower floor for these segments).
+2. Optional: recovery A g[2] (box slot 25) by `scouts.g22_g2jump` (written, not run): the climb, g[2] at once, then a
+   straight jump north from (452, 222) facing -z (the north deck at x 435..469 is open to the trench) before the bugs
+   reach the climb (~220 ticks after it).
+3. Record: `g43_area14_area18` (`_g45_plane`), `g44_area18_area14` (`_g45_deck`, `_g45_trench`, `_g42_exit`),
+   `g45_area14_area17` (S29). Register the segments (floors), PLAN rows and OBJECTIVES first; then
+   `record_guided_run.py fork g42_area18_area14`, record, verify, and delete the old g43 from `_tries/` (checked remover).
+4. S30 from the new end: `_g46_skip` (wait for area4 11000011, START, control) and `_g46_ring` (the ring, the two
+   ledge climbs, the arc, the ramp to (366.5, 376.5)) are written, not yet run. Then the x5 cycle (section 30 lead 1):
+   walk in during his rest to about 26 from him (where section 30's x5 shells landed; the high-core pre-aim at 18
+   never converged, probably the pitch), R2 for 25 ticks, aim at a high core record (1, 5 or 4 in g14_hullrecs order),
+   fire once the aim settles (during the rest, with ctl+0x52 = 0), flee beyond 94 before he rises (~71 ticks).
+   Budget now: shells 20 (x5 175..210 each; six suffice alone) + rifle 120 rounds (at most 600) against 1,000; health
+   35..65 + recovery A 2 (+ AREA17's g[5] / g[0] and AREA18's g[2] if taken).
+
+**Tool changes.** segments.py: `g41_go(r, wait, path=None)`; `G45_*`, `A18_BOX_G4` / `A18_BOX_G2`, `rifle_refill`,
+`g45_plane`, `g45_hold`, `g45_south`, `g45_north_go`, `g45_north`, `g45_deck`, `g45_trench` (beats `_g45_*`); S30's
+`A17_RING` / `A17_CLIMB1` / `A17_CLIMB2` / `A17_ARC` / `A17_RAMP`, `a17_walk`, `g46_skip`, `g46_ring` (beats `_g46_*`,
+untested). No segment, PLAN row or OBJECTIVES entry is registered yet. scouts.py: `G22_TO_HULL`, `g22_replane`,
+`g22_search`, `g22_beats`, `g22_menu`, `g22_g2jump`.

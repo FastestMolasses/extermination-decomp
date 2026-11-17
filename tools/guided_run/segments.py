@@ -4046,12 +4046,12 @@ G41_WAIT = 200    # scouts.g17_s28 from g40_area14_booster (GUIDED-19): 0 two hi
 G41_SEARCH = None    # scouts set (step, count) to search the wait with fork checkpoints (the take never does)
 
 
-def g41_go(r, wait: int) -> None:
-    """`wait` idle ticks, G41_TO_HULL to the plane's west side, a ledge climb onto the cabin floor (y 705) facing
-    G41_HULL_YAW, then south-east through the cabin onto the ramp and into the quad (AREA18)."""
+def g41_go(r, wait: int, path=None) -> None:
+    """`wait` idle ticks, G41_TO_HULL (or `path`) to the plane's west side, a ledge climb onto the cabin floor (y 705)
+    facing G41_HULL_YAW, then south-east through the cabin onto the ramp and into the quad (AREA18)."""
     r.set_pad(0)
     r.idle(wait)
-    rc.sixteenth_run(r, G41_TO_HULL, tol=2.5, limit=400)
+    rc.sixteenth_run(r, path or G41_TO_HULL, tol=2.5, limit=400)
     r.monitor.log('hull', pos=[round(v, 1) for v in r.rows[-1]['pos']])
     rc.l19_climb(r, 721.5, 868.0, G41_HULL_YAW)
     r.monitor.log('cabin', pos=[round(v, 1) for v in r.rows[-1]['pos']])
@@ -4626,6 +4626,162 @@ EXTRA_BEATS.update({'_g42_slide': lambda r: g42_slide(r), '_g42_climb': lambda r
                     '_g42_back': lambda r: g42_back(r), '_g42_drop': lambda r: g42_drop(r)})
 
 
+# ---- S29 (0): back into the plane for ammunition (GUIDED-22, FULL_RUN_PLAN 31) ----
+# Roger needs more than g42 carried (FULL_RUN_PLAN 29.2 / 30): AREA18 holds shells 0x11 g[4] (+6, a plain pickup
+# 0015AFA0 in the trench at (433.8, 100.6, 199.9)), recovery A g[2] (445.3, 153.5, 227.2) on the south deck and the
+# rifle refill 00159970 at (521.5, 153, 170) at the north deck's east end. The refill (C): its Use (00157CE0, any type
+# but 0x38) refuses when D_00810CB4 == D_00810C63 x 30 (full), else event 0x8000000C opens the status machine 00211970
+# with D_008106B0 = 5: state 10 asks (p[6] = 1, the d-pad Left 0x8000 of the swapped edge mask moves it to 0, Cross
+# 0x40 confirms), state 11 counts up (Triangle / Circle / Cross skip) and sets the magazine D_00810C62 = 30 and the
+# reserve D_00810CB4 = magazines x 30 (4 x 30 = 120).
+G45_TO_HULL = [(702.0, 930.0), (696.0, 900.0), (705.0, 880.0), (716.0, 868.0)]   # from where [4]'s script left g42
+G45_WAIT = 200       # GUIDED-22 scouts.g22_search from g42: every wait 0..600 took a beast hit at the hull; 200..300 one 25 (3 of 3)
+G45_SHELLS = (423.5, 200.0)          # the trench, west of the box over g[4] (x 426.5..440.5)
+G45_REFILL = (513.0, 170.0)          # the north deck's east end, facing +x to 00159970
+
+
+def g45_plane(r):
+    """From g42's end (outside the plane): G45_WAIT ticks, the hull line, the cabin climb, the cargo ramp: AREA18."""
+    rc.use_sixteenth_sampler(r, owners=rc.A14_OWNERS)
+    rc.a13_settle(r, 3)
+    g41_go(r, G45_WAIT, G45_TO_HULL)
+
+
+def rifle_refill(r, x: float, z: float, yaw: float) -> bool:
+    """The 00159970 refill (GUIDED-22, measured): Use from (x, z) facing `yaw` until its program takes the press (a
+    Cross can play action 0x3A and take nothing: press again, 50 ticks apart); the status screen asks about 160 ticks
+    later (ui state 0x0A): d-pad Left, Cross; the count (0x0B) fills at 0x0C (magazine 30, reserve magazines x 30);
+    Cross closes; control for 40 ticks. True when the reserve D_00810CB4 rose."""
+    import struct
+    res0 = struct.unpack_from('<h', r.s.read(0x810CB4, 4))[0]
+    with r.calm():
+        rc.approach(r, x, z)
+        rc.face(r, yaw)
+        for _ in range(8):
+            r.press('CROSS', 2)
+            try:
+                r.until(lambda row: row['spad'][2:4] != '00', 50)
+                break
+            except TimeoutError:
+                r.until(lambda row: rc.in_control(row), 200)
+        else:
+            raise RuntimeError('the refill took no Use: ' + rc.summary(r.rows[-1]))
+        r.until(lambda row: row['ui'][8:10] == '0a', 600)
+        r.step(4)
+        r.press('LEFT', 2)
+        r.step(10)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['ui'][8:10] == '0c', 300)
+        r.step(10)
+        r.press('CROSS', 2)
+        held = 0
+        for _ in range(900):
+            held = held + 1 if rc.in_control(r.step(1)) else 0
+            if held >= 40:
+                break
+    res1 = struct.unpack_from('<h', r.s.read(0x810CB4, 4))[0]
+    r.monitor.log('refill', reserve0=res0, reserve=res1)
+    return res1 > res0
+
+
+A18_BOX_G4, A18_BOX_G2 = 0x7A96C0, 0x7A9FB0      # 001551B0 slots 22 (433.5, 99.9, 199.8) and 25 (444.2, 153, 228)
+
+
+def g45_hold(r):
+    """AREA18 entry 0: the slide into the west hold (g42_slide: a18_burst only if a gunner stands within 60), east
+    into the trench to the box (slot 22) over shells g[4], broken by the light melee from its west, the shells, back
+    west to the crate."""
+    g42_slide(r)
+    rc.use_sixteenth_sampler(r)
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    rc.a04_go(r, [(395.0, 203.0), (412.0, 201.0), G45_SHELLS], tol=1.2, limit=300)
+    box_take(r, A18_BOX_G4, 433.5, 199.8, 433.8, 199.9, G45_SHELLS)
+    if shells(r) < 20:
+        raise RuntimeError('shells g[4] not taken: ' + rc.summary(r.rows[-1]))
+    rc.a04_go(r, [(412.0, 202.0), (395.0, 205.0)], tol=1.5, limit=300)
+
+
+G45_G2 = (444.5, 219.0)        # recovery A g[2] (445.3, 153.5, 227.2) in the box slot 25, from the north
+G45_G2_WAY = [(425.0, 213.0), (445.0, 214.0), G45_G2]
+G45_G2_BACK = [(445.0, 214.0), (425.0, 213.0), (406.0, 216.0)]
+
+
+def g45_south(r):
+    """The crate and the south deck (g42_climb), recovery A g[2] east along z 213 (the boxes at z 228 block x < 456
+    further south), back to the jump start."""
+    g42_climb(r)
+    rc.use_sixteenth_sampler(r)
+    rc.a04_go(r, G45_G2_WAY, tol=1.2, limit=300)
+    box_take(r, A18_BOX_G2, 444.2, 228.0, 445.3, 227.2, G45_G2)
+    rc.a04_go(r, G45_G2_BACK, tol=1.5, limit=300)
+
+
+def g45_north_go(r):
+    """The jump north (g42_jump), east along the north deck to the refill 00159970 (521.5, 170)."""
+    g42_jump(r)
+    rc.use_sixteenth_sampler(r)
+    rc.a04_go(r, [(485.0, 168.0), G45_REFILL], tol=1.2, limit=400)
+
+
+def g45_north(r):
+    """g45_north_go, the refill used facing +x."""
+    g45_north_go(r)
+    if not rifle_refill(r, *G45_REFILL, math.pi / 2):
+        raise RuntimeError('the refill did not fill: ' + rc.summary(r.rows[-1]))
+
+
+G45_HOLD_WAIT = 0     # ticks in the hold before the climb (searched by scouts.g22_wait)
+G45_TRENCH_BOX = (443.5, 200.5)    # the box over g[4] from its east, facing -x
+
+
+def g45_deck(r):
+    """GUIDED-22 order (the bugs gather on the south deck within ~220 ticks of the climb and block the jump): the
+    slide, G45_HOLD_WAIT ticks in the hold, the crate and the south deck, at once the jump north, east to the refill."""
+    g42_slide(r)
+    rc.use_sixteenth_sampler(r)
+    r.until(lambda row: row['m1F0'] not in (0x31, 0x33), 300)
+    r.set_pad(0)
+    r.idle(G45_HOLD_WAIT)
+    g42_climb(r)
+    g45_north(r)
+
+
+def g45_trench(r):
+    """From the refill west along the north deck, off its edge into the trench (g42_drop's line), the box over
+    shells g[4] broken from its east, the shells, west into the hold, the crate and the south deck (g42_climb),
+    the bridging crate from the south, its south-east corner."""
+    rc.use_sixteenth_sampler(r)
+    how = rc.a04_go(r, G42_DROP_PATH, tol=1.5, limit=400)
+    with r.calm():
+        for _ in range(200):
+            r.stick_toward(452.0, 205.0, 1.0)
+            row = r.step(1)
+            if row['pos'][1] < 101 and rc.in_control(row):
+                break
+        r.set_pad(0)
+        r.step(4)
+    if r.rows[-1]['pos'][1] > 101:
+        raise RuntimeError('not in the trench (' + how + '): ' + rc.summary(r.rows[-1]))
+    rc.a04_go(r, [(448.0, 202.0), G45_TRENCH_BOX], tol=1.2, limit=300)
+    box_take(r, A18_BOX_G4, 433.5, 199.8, 433.8, 199.9, G45_TRENCH_BOX)
+    if shells(r) < 20:
+        raise RuntimeError('shells g[4] not taken: ' + rc.summary(r.rows[-1]))
+    rc.a04_go(r, G42_TRENCH, tol=1.5, limit=400)
+    g42_climb(r)
+    rc.a04_go(r, [(400.0, 214.0), (400.0, 211.0)], tol=1.0, limit=300)
+    with r.calm():
+        rc.l19_climb(r, 400.0, 210.0, math.pi)
+        rc.a13_settle(r, 3)
+        rc.approach(r, 405.0, 204.5, tol=0.8, magnitude=0.4)
+    if r.rows[-1]['pos'][1] < 165:
+        raise RuntimeError('not on the bridging crate: ' + rc.summary(r.rows[-1]))
+
+
+EXTRA_BEATS.update({'_g45_plane': lambda r: g45_plane(r), '_g45_hold': lambda r: g45_hold(r),
+                    '_g45_deck': lambda r: g45_deck(r), '_g45_trench': lambda r: g45_trench(r),
+                    '_g45_south': lambda r: g45_south(r), '_g45_north': lambda r: g45_north(r)})
+
+
 # ---- S29: AREA14 entry 1 -> [6] -> AREA17 (GUIDED-20) ----
 # AREA14 entry 1 (757.7, 705.1, 860.5) is the plane's cabin floor; [4] (0x823E30: flag 0x3F, CC3 0x18) plays there
 # with item 0x28 held. [6] (0x825FD0 at (229.5, 680, 1202.8)) is usable only while C64 0x28 is held: the Use point
@@ -4687,6 +4843,71 @@ def g44_ride(r):
 EXTRA_BEATS.update({'_g44_arrive': lambda r: g44_arrive(r), '_g44_out': lambda r: g44_out(r),
                     '_g44_ride': lambda r: g44_ride(r)})
 S29 = ('_g44_arrive', '_g44_out', '_g44_ride')
+
+
+# ---- S30: AREA17, Roger (GUIDED-22, FULL_RUN_PLAN 29 / 30 / 31) ----
+# The roof (FULL_RUN_PLAN 30, the live grid): Roger's disc (y 220, r ~94 round (340, 270)) inside a moat 40 below (death),
+# a ring walkway (r ~150..190) with raised arcs north (z 410..460) and south (z 80..150). The one way found onto the
+# disc: north along the ring, two ledge climbs onto the north arc, east along it, down the narrow ramp (372, 400) ->
+# (362, 360). START during the intro skips it (control 62 ticks later at (156.5, 220, 300)).
+A17_RING = [(160.0, 330.0), (175.0, 360.0), (195.0, 385.0), (205.0, 392.0)]
+A17_CLIMB1 = (207.5, 392.0, math.pi / 2)
+A17_CLIMB2 = (219.5, 396.5, 0.785)
+A17_ARC = [(240.0, 410.0), (260.0, 440.0), (300.0, 440.0), (360.0, 434.0), (380.0, 430.0)]
+A17_RAMP = [(372.0, 400.0), (366.5, 376.5)]
+
+
+def a17_walk(r, pts, limit: int = 400) -> None:
+    """Walk each point in turn (full stick, within 2); a missile's knockback is waited out, then the walk goes on."""
+    for x, z in pts:
+        for _ in range(limit):
+            row = r.rows[-1]
+            if math.hypot(row['pos'][0] - x, row['pos'][2] - z) < 2.0:
+                break
+            if not rc.in_control(row):
+                r.set_pad(0)
+                r.step(1)
+                continue
+            r.stick_toward(x, z, 1.0)
+            r.step(1)
+        else:
+            raise RuntimeError(f'({x}, {z}) not reached: ' + rc.summary(r.rows[-1]))
+    r.set_pad(0)
+    r.step(2)
+
+
+def g46_skip(r):
+    """AREA17 entry 0: the load (area4 11000011), START during [30]'s intro (the skip, FULL_RUN_PLAN 30), control
+    at (156.5, 220, 300) with Roger's actor live and the fight on (D_00810805 >= 3)."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    r.set_pad(0)
+    r.until(lambda row: row['area4'] == '11000011', 4000)
+    r.idle(120)
+    r.press('START', 2)
+    r.until(lambda row: rc.in_control(row) and sc.g21_roger(r) and r.s.read(0x810804, 4)[1] >= 3, 6000)
+    rc.a13_settle(r, 3)
+
+
+def g46_ring(r):
+    """North along the ring, the two ledge climbs onto the north arc, east along it, down the ramp to its foot's
+    waiting point (366.5, 376.5) (108 from the centre: far, out of the beams)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        a17_walk(r, A17_RING)
+        rc.l19_climb(r, *A17_CLIMB1)
+        rc.a13_settle(r, 3)
+        if r.rows[-1]['pos'][1] < 230:
+            raise RuntimeError('the block not climbed: ' + rc.summary(r.rows[-1]))
+        rc.l19_climb(r, *A17_CLIMB2)
+        rc.a13_settle(r, 3)
+        if r.rows[-1]['pos'][1] < 250:
+            raise RuntimeError('the north arc not climbed: ' + rc.summary(r.rows[-1]))
+        a17_walk(r, A17_ARC)
+        a17_walk(r, A17_RAMP)
+
+
+EXTRA_BEATS.update({'_g46_skip': lambda r: g46_skip(r), '_g46_ring': lambda r: g46_ring(r)})
 
 
 S27A = ('k01_03_item19',)
