@@ -3116,6 +3116,7 @@ program disk' (check with `record_guided_run.py timeline g56_area15_cindy`; drop
 beam's collapse (a06_04, played) and the fall, door [3] / [1] with D_00810847 bit 2 (now set by the disk scene) ->
 AREA16 entry 0 (S32 in section 2; a06_05 was locked before the disk). AREA16: the panel [2] needs the 24-gauge pack
 (held since g28), missile launcher C s0 g[0], shells s0 g[3] / s1 g[8], the vaccine s1 g[7] and a bed if there is one.
+One probe from s33c's straight-scout end (M): S07's `a01u_00_gap_jump` passed on this AREA01 sub-1 load, then `a01u_02_progression_exit` stopped at once ('door [19] not reached', blocked at (124.2, 60, -634.1)); S07 played sub 0, so read sub 1's layout and door table before re-steering it.
 Then AREA06 -> AREA01 -> AREA22 -> AREA04 sub 1: the tag-11 loop by the lift [57], back, door [48] (D_00810845 bit 4, set by
 AREA06's script 0x8276C0 after AREA16's event), AREA20: tag 8 before [32].
 
