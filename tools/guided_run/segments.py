@@ -6699,6 +6699,379 @@ def g72_door6(r):
 EXTRA_BEATS.update({'_g72_door6': lambda r: g72_door6(r)})
 S36B = ('a01v_00_catwalk_east', 'a01v_01_gap_jump', 'a01v_02_door18', 'a22b_00_to_door7', '_g72_door6')
 
+
+# -- S37 (GUIDED-47, FULL_RUN_PLAN 49): the tag-11 loop ------------------------------------------------------------------
+
+def g73_lift57(r):
+    """AREA04 sub 1 entry 1 (545.5, 54.9, 384.9) north along the east balcony (g29_door43's line reversed) to the lift
+    [57]: the call button from (555, 281.2) facing +x, into the car, the inner button from (566, 244) facing -x (g25_lift57's
+    uses): AREA13 entry 0."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    lw_walk(r, [(545, 380), (545, 300), (552, 285), (555, 281)], answer=False)
+
+    def use_at(x, z, yaw, done, what):
+        for _ in range(5):
+            with r.calm():
+                rc.a19d_go_rock(r, x, z, tol=0.6, limit=150)
+                r.set_pad(0)
+                r.step(3)
+                rc.a13_face(r, yaw, tol=0.08)
+                r.idle(3)
+                r.press('CROSS', 2)
+                for _ in range(60):
+                    r.step(1)
+                    if r.rows[-1]['spad'][2:4] != '00' or done():
+                        break
+            if r.rows[-1]['spad'][2:4] != '00' or done():
+                return
+        raise TimeoutError(what + ' not taken: ' + rc.summary(r.rows[-1]))
+
+    use_at(555.0, 281.2, math.pi / 2, lambda: False, 'the call button')
+    with r.calm():
+        rc.a19c_until_control(r, 1500)
+    lw_walk(r, [(556, 262), (566, 252), (566, 244)], answer=False)
+    use_at(566.0, 244.0, -math.pi / 2, lambda: r.rows[-1]['area4'][:2] == '0d', 'the inner button')
+    with r.calm():
+        r.until(lambda row: row['area4'][:2] == '0d', 3000)
+        rc.a19c_until_control(r, 3000)
+    if r.rows[-1]['area4'][:2] != '0d':
+        raise RuntimeError('not in AREA13: ' + rc.summary(r.rows[-1]))
+
+
+def g73_out(r):
+    """AREA13 entry 0 (the lift [10]'s car): g26_doors' first two doors, door [8] from its north side (entry 2) and the
+    button [16] facing -z (door [14]: entry 8, outdoors south of the building). The owners [44] / the hatch [63] are found
+    live first (g13_owners)."""
+    g13_owners(r)
+    rc.use_a13_sampler(r)
+    rc.a13_settle(r, 3)
+    for pts, (x, z, yaw), area in ((rc.A13_CAR_TO_DOOR8, (669.7, 1215.0, math.pi), '0d0002'),
+                                  ([(675, 1180), (666, 1172)], (665.7, 1170.0, math.pi), '0d0008')):
+        how = rc.a04_go(r, pts, limit=400)
+        if how != 'ok':
+            raise RuntimeError(f'{area}: walk not done ({how}): ' + rc.summary(r.rows[-1]))
+        _g26_use(r, x, z, yaw, lambda row, a=area: row['area4'][:6] == a, 'the door to ' + area)
+        with r.calm():
+            r.until(lambda row, a=area: row['area4'][:6] == a, 1500)
+            rc.a13_control(r, 12000, 60)
+            rc.a13_settle(r, 10)
+
+
+def g73_boom(r):
+    """Outdoors from entry 8 to the roof ladder at the building's south-east corner (a13c_roof_ladder, Cross facing +z at
+    (723.7, 1199)), the roof east and the walkway down to [44]'s platform (a13c_01's line), its south end, down the fallen
+    boom (a13c_05's line; [7]'s scene is over: flag 0x42 = 0xFF) and the slope south (a13c_06's line) into the region
+    south of the pipe fence."""
+    rc.use_a13c_sampler(r)
+    rc.next_long_frames(r)
+    with r.guarded(allow={'rock', 'melee'}):
+        # a04_go can stop short of the ladder (a straight scout pressed at (719.9, 1193.5): not taken), so the last
+        # point is an eased walk; then a13c_roof_ladder's climb
+        rc.a04_go(r, [(740, 1150), (770, 1180), (770, 1190), (740, 1180), (728, 1195)], limit=300)
+        rc.a13d_go(r, 723.7, 1199.0, tol=0.6, limit=200)
+        # the ladder grabbed with Cross while the stick still pushes into its face: after a settle the idle player
+        # plays the cold clip 20 outdoors and three straight scouts' presses at z 1197.6..1197.9 were not taken
+        for k in range(120):
+            if r.rows[-1]['m1F0'] in (0x15, 0x17):
+                break
+            r.stick_toward(723.7, 1215.0, 0.5)
+            if k % 10 == 9:
+                r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+            r.step(1)
+        else:
+            raise TimeoutError('the roof ladder not taken: ' + rc.summary(r.rows[-1]))
+        r.set_pad(0, 0x7F, 0x00)
+        r.until(lambda row: row['pos'][1] > 214 and row['m1F0'] in (0, 1), 1500, 0, 0x7F, 0x00)
+        r.set_pad(0)
+        rc.a13_settle(r, 10)
+        rc.a13c_walk(r, rc.A13C_ROOF_TO_MACHINE, 'the walkway')
+        rc.a04_go(r, [(802.4, 1157), (806, 1150), (812, 1135)], limit=150, tol=1.0)
+        rc.a13c_walk(r, rc.A13C_BOOM, 'the boom', tol=1.2)
+        rc.a13c_walk(r, rc.A13C_TO_SOUTH, "the boom's south-west end and the slope")
+    r.set_pad(0)
+    rc.a13_settle(r, 10)
+    row = r.rows[-1]
+    if row['pos'][2] > 910 or row['pos'][1] > 160:
+        raise RuntimeError('not in the south region: ' + rc.summary(row))
+
+
+def g73_hatch63(r):
+    """From door [20]'s entry 5 to the open hatch [63] (counter 0x61 bit 1, opened in g10; the hatch at (1081, 160,
+    845)): a13d_07's Use point (1071.5, 844.9) facing +x (yaw 1.536), Cross until the ladder (action 0x16); 00193EB0 then
+    requests AREA19 sub 0 entry 10 (a19b_00): the load, and control (the player taken down the ladder or left on it)."""
+    rc.use_a13d_sampler(r)
+    rc.next_long_frames(r)
+    with r.calm():
+        rc.a04_go(r, [(1068, 860), (1071.5, 850)], limit=200, tol=1.2)
+        rc.a13_use(r, 1071.5, 844.9, 1.536, lambda row: row['m1F0'] in (0x15, 0x16, 0x17))
+        r.until(lambda row: row['area4'][:2] == '13', 1500)
+        r.until(lambda row: row['area4'][:6] == '13000a', 1500)
+    rc.use_a19b_sampler(r)
+    g73_ladder_foot(r)
+
+
+def g73_ladder_foot(r):
+    """Entry 10 starts on the ladder (1077.2, 250.1, 845). [7]'s arrival scripts ran on the first visit only (counter 0x1E
+    is set), so the player is left on the ladder (action 0x17, scout s37_b1): the stick down until control at the foot
+    (y 185)."""
+    with r.calm():
+        r.until(lambda row: row['m1F0'] in (0x15, 0x16, 0x17) or (rc.in_control(row) and row['pos'][1] < 190), 2000)
+        if r.rows[-1]['pos'][1] >= 190:
+            r.set_pad(0, 0x7F, 0xFF)
+            r.until(lambda row: row['m1F0'] in (0, 1) and row['pos'][1] < 190, 1500, 0, 0x7F, 0xFF)
+            r.set_pad(0)
+        rc.a13_settle(r, 10)
+
+
+BUGS = (0x12A5D0, 0x128C10)
+
+
+def rifle_bugs(r, radius: float, limit: int, n: int, dy: float = 25.0, button: str = 'CIRCLE',
+               period: int = 6, wait: int = 0) -> list:
+    """GUIDED-47: the rifle at the bugs (AREA19's are variant B, 30 HP; a rifle round is 5 and the light melee 3,
+    FULL_RUN_PLAN 29.2): up to `n` times, the nearest live bug within `radius` (and `dy` in height) is faced, R1 held
+    15 ticks (the lock), then R1 + Circle held (full auto, a round per 6 ticks) until it dies or `limit` ticks; a grab
+    is rocked off. Calm (the monitor only logs). Returns (slot, hp before, hp after, ticks, distance) per bug."""
+    import struct
+    from threats import POOL, STRIDE
+    out = []
+    with r.calm():
+        for _ in range(n):
+            for _w in range(wait + 1):
+                sn = r.monitor.read()
+                near = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, p, hp) for s_, b, hp, p in sn.actors
+                              if b in BUGS and hp > 0 and abs(p[1] - sn.pos[1]) < dy)
+                if near and near[0][0] <= radius:
+                    break
+                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                    rc.a19d_rock(r, 100)
+                r.set_pad(0)
+                r.step(1)
+            if not near or near[0][0] > radius:
+                break
+            d, slot, p, hp0 = near[0]
+            if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+            try:
+                rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.3, limit=20)
+            except Exception:  # noqa: BLE001
+                pass
+            r.set_pad(rc.PAD['R1'])
+            r.step(15)
+            t = 0
+            for t in range(limit):
+                b = r.s.read(POOL + slot * STRIDE, 0x40)
+                if not b[0] or struct.unpack_from('<h', b, 0x34)[0] <= 0:
+                    break
+                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                    rc.a19d_rock(r, 100)
+                if t % period == 0:
+                    r.set_pad(rc.PAD['R1'] | rc.PAD[button])
+                elif t % period == 2:
+                    r.set_pad(rc.PAD['R1'])
+                r.step(1)
+            b = r.s.read(POOL + slot * STRIDE, 0x40)
+            sn2 = r.monitor.read()
+            out.append((slot, hp0, struct.unpack_from('<h', b, 0x34)[0] if b[0] else 0, t, round(d, 1),
+                        sn.mag, sn2.mag, sn2.reserve))
+            r.set_pad(0)
+            r.step(8)
+    return out
+
+
+def g73_tag11(r):
+    """Dog tag 11 (AREA19 s0 g[10], (1071.1, 190.2, 990.8)) from a19b_01's landing on the y-190 platform, calm: the
+    platform's bugs (variant B, 30 HP) answered with the light melee (3 a hit) bit 7 times (17 -> 100, scout s37_b3) and
+    the rifle's rounds pass over them (26 rounds, no damage, s37_b6); left alone, two bugs stayed on the south wall for
+    570 ticks with no bite (s37_b5). So a19_tag11's line (round the ladder post) with no stop, the take facing -x."""
+    rc.use_a19b_sampler(r)
+    with r.calm():
+        for x, z in [(1083, 968), (1083, 986)]:
+            rc.a13d_go(r, x, z, tol=1.2, limit=200)
+        # a walk at half stick toward the tag with Cross every 8 ticks from x 1077.5 (a full-stick press is a running
+        # jump off the west edge, s37_b7; a settle, a turn and a press took 40 ticks and a press was not taken, while
+        # the bug idle at (1080.5, 971.6) closed from 19.7 to 5 and bit, s37_b10)
+        pressed = False
+        for k in range(200):
+            row = r.rows[-1]
+            if pressed and (not rc.in_control(row) or row['ui'][2:4] == '03'):
+                break
+            if row['m1F0'] in rc.A04_GRABS:
+                rc.a04_shake(r)
+                continue
+            r.stick_toward(1073.5, 990.8, 0.5)
+            if row['pos'][0] < 1077.5 and k % 8 == 0:
+                r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+                pressed = True
+            r.step(1)
+        r.set_pad(0)
+        # the page closed and on at the first tick of control: a stand of 40 ticks there let the bug that had
+        # followed to 11 during the take close in and bite (s37_b11)
+        for _ in range(3000):
+            row = r.rows[-1]
+            if row['ui'][2:4] == '03':
+                r.idle(90)
+                r.press('TRIANGLE', 2)
+                r.until(lambda x: x['ui'][2:4] != '03', 900)
+                continue
+            if rc.in_control(row):
+                break
+            r.step(1)
+    if not c64(r, 0x37):
+        raise RuntimeError('dog tag 11 not taken: ' + rc.summary(r.rows[-1]))
+
+
+def g73_back(r):
+    """From the tag back to entry 10's ladder, calm: away from the bug that follows the take (north-west), east along the
+    platform's north edge, south along its east edge, a drop onto the step (y 170, z 950..958, flat at x >= 1084), the
+    ledge's flat strip south along x 1098 (the x-1088..1092 cells slope down to the y-150 floor: a line through them slid
+    the player off, s37_b12), the y-170 strip (z 856..876) west, a ledge climb facing -z onto the entry-10 platform
+    (y 185, z <= 852), the ladder's foot (1086.5, 185, 845) and up it facing -x: 00196970's circle gives AREA13 entry 7."""
+    rc.use_a19b_sampler(r)
+    with r.calm():
+        for x, z in [(1066, 997), (1080, 1001), (1094, 1000), (1095, 985), (1094, 964), (1094, 954)]:
+            rc.a13d_go(r, x, z, tol=1.2, limit=200)
+        r.until(lambda row: rc.in_control(row) and row['pos'][1] < 172, 200)
+        rc.a13d_walk(r, [(1098, 953), (1098, 946), (1098, 930), (1098, 900), (1098, 880), (1094, 872), (1088, 864), (1086.5, 857)],
+                     'the ledge back')
+        rc.a13_settle(r, 3)
+        climb_c(r, math.pi, push=10)
+        rc.a13d_go(r, 1086.5, 846.0, tol=0.6, limit=100)
+        rc.a13d_ladder_up(r, -math.pi / 2)
+        r.until(lambda row: row['area4'][:2] == '0d', 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+
+
+BUGS = (0x12A5D0, 0x128C10)
+
+
+def rifle_bugs(r, radius: float, limit: int, n: int, dy: float = 25.0, button: str = 'CIRCLE',
+               period: int = 6, wait: int = 0) -> list:
+    """GUIDED-47: the rifle at the bugs (AREA19's are variant B, 30 HP; a rifle round is 5 and the light melee 3,
+    FULL_RUN_PLAN 29.2): up to `n` times, the nearest live bug within `radius` (and `dy` in height) is faced, R1 held
+    15 ticks (the lock), then R1 + Circle held (full auto, a round per 6 ticks) until it dies or `limit` ticks; a grab
+    is rocked off. Calm (the monitor only logs). Returns (slot, hp before, hp after, ticks, distance) per bug."""
+    import struct
+    from threats import POOL, STRIDE
+    out = []
+    with r.calm():
+        for _ in range(n):
+            for _w in range(wait + 1):
+                sn = r.monitor.read()
+                near = sorted((math.hypot(p[0] - sn.pos[0], p[2] - sn.pos[2]), s_, p, hp) for s_, b, hp, p in sn.actors
+                              if b in BUGS and hp > 0 and abs(p[1] - sn.pos[1]) < dy)
+                if near and near[0][0] <= radius:
+                    break
+                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                    rc.a19d_rock(r, 100)
+                r.set_pad(0)
+                r.step(1)
+            if not near or near[0][0] > radius:
+                break
+            d, slot, p, hp0 = near[0]
+            if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                rc.a19d_rock(r, 200)
+            try:
+                rc.a13_face(r, math.atan2(p[0] - sn.pos[0], p[2] - sn.pos[2]), tol=0.3, limit=20)
+            except Exception:  # noqa: BLE001
+                pass
+            r.set_pad(rc.PAD['R1'])
+            r.step(15)
+            t = 0
+            for t in range(limit):
+                b = r.s.read(POOL + slot * STRIDE, 0x40)
+                if not b[0] or struct.unpack_from('<h', b, 0x34)[0] <= 0:
+                    break
+                if r.rows[-1]['m1F0'] in rc.A19D_GRABS:
+                    rc.a19d_rock(r, 100)
+                if t % period == 0:
+                    r.set_pad(rc.PAD['R1'] | rc.PAD[button])
+                elif t % period == 2:
+                    r.set_pad(rc.PAD['R1'])
+                r.step(1)
+            b = r.s.read(POOL + slot * STRIDE, 0x40)
+            sn2 = r.monitor.read()
+            out.append((slot, hp0, struct.unpack_from('<h', b, 0x34)[0] if b[0] else 0, t, round(d, 1),
+                        sn.mag, sn2.mag, sn2.reserve))
+            r.set_pad(0)
+            r.step(8)
+    return out
+
+
+def g73_tag11(r):
+    """Dog tag 11 (AREA19 s0 g[10], (1071.1, 190.2, 990.8)) from a19b_01's landing on the y-190 platform, calm: the
+    platform's bugs (variant B, 30 HP) answered with the light melee (3 a hit) bit 7 times (17 -> 100, scout s37_b3) and
+    the rifle's rounds pass over them (26 rounds, no damage, s37_b6); left alone, two bugs stayed on the south wall for
+    570 ticks with no bite (s37_b5). So a19_tag11's line (round the ladder post) with no stop, the take facing -x."""
+    rc.use_a19b_sampler(r)
+    with r.calm():
+        for x, z in [(1083, 968), (1083, 986)]:
+            rc.a13d_go(r, x, z, tol=1.2, limit=200)
+        # a walk at half stick toward the tag with Cross every 8 ticks from x 1077.5 (a full-stick press is a running
+        # jump off the west edge, s37_b7; a settle, a turn and a press took 40 ticks and a press was not taken, while
+        # the bug idle at (1080.5, 971.6) closed from 19.7 to 5 and bit, s37_b10)
+        pressed = False
+        for k in range(200):
+            row = r.rows[-1]
+            if pressed and (not rc.in_control(row) or row['ui'][2:4] == '03'):
+                break
+            if row['m1F0'] in rc.A04_GRABS:
+                rc.a04_shake(r)
+                continue
+            r.stick_toward(1073.5, 990.8, 0.5)
+            if row['pos'][0] < 1077.5 and k % 8 == 0:
+                r.set_pad(rc.PAD['CROSS'], r.pad_state[1], r.pad_state[2])
+                pressed = True
+            r.step(1)
+        r.set_pad(0)
+        # the page closed and on at the first tick of control: a stand of 40 ticks there let the bug that had
+        # followed to 11 during the take close in and bite (s37_b11)
+        for _ in range(3000):
+            row = r.rows[-1]
+            if row['ui'][2:4] == '03':
+                r.idle(90)
+                r.press('TRIANGLE', 2)
+                r.until(lambda x: x['ui'][2:4] != '03', 900)
+                continue
+            if rc.in_control(row):
+                break
+            r.step(1)
+    if not c64(r, 0x37):
+        raise RuntimeError('dog tag 11 not taken: ' + rc.summary(r.rows[-1]))
+
+
+def g73_back(r):
+    """From the tag back to entry 10's ladder, calm: round the ladder post to the platform's south edge, a drop onto the
+    step (y 170, z 950..960), a19b_01's ledge reversed (the x-1097.5 shuffle south), north of the generator pads to the
+    ladder's foot (1086.5, 185, 845) and up it facing -x: 00196970's circle at entry 10 gives AREA13 entry 7."""
+    rc.use_a19b_sampler(r)
+    with r.calm():
+        for x, z in [(1083, 986), (1083, 968), (1093, 962), (1093, 952)]:
+            rc.a13d_go(r, x, z, tol=1.2, limit=200)
+        r.until(lambda row: rc.in_control(row) and row['pos'][1] < 172, 200)
+        rc.a13d_walk(r, [(1097.5, 948), (1097.5, 930), (1097.5, 890), (1096, 874), (1090, 862), (1086.5, 850),
+                         (1086.5, 846)], 'the ledge back')
+        rc.a13d_ladder_up(r, -math.pi / 2)
+        r.until(lambda row: row['area4'][:2] == '0d', 1500)
+        rc.a13_control(r, 3000, 40)
+        rc.a13_settle(r, 10)
+
+
+EXTRA_BEATS.update({'_g73_lift57': lambda r: g73_lift57(r), '_g73_out': lambda r: g73_out(r),
+                    '_g73_hatch63': lambda r: g73_hatch63(r), '_g73_foot': lambda r: g73_ladder_foot(r),
+                    '_g73_tag11': lambda r: g73_tag11(r), '_g73_back': lambda r: g73_back(r),
+                    '_g73_boom': lambda r: g73_boom(r)})
+# S37 (1): AREA04 sub 1 entry 1 north along the east balcony, the lift [57] to AREA13 entry 0, door [8], the button [16]
+# (outdoors), the roof ladder, the walkway, the fallen boom and the slope south, TWELFTH's south roof (a13d_00..06): the
+# stair, the ladders, the running jump, door [20]: entry 5 (the hatch [63]'s room).
+S37A = ('_g73_lift57', '_g73_out', '_g73_boom', 'a13d_00_stair', 'a13d_01_ladder405', 'a13d_02_block890', 'a13d_03_jump',
+        'a13d_04_ladder426', 'a13d_05_ladder432', 'a13d_06_door20')
+# S37 (2): the hatch [63] (open since g10) to AREA19 sub 0 entry 10, down its ladder, a19b_01's east ledge and ledge
+# climb onto the y-190 platform, dog tag 11 (calm), the way back along the ledge and up entry 10's ladder: AREA13 entry 7.
+S37B = ('_g73_hatch63', 'a19b_01_ledge', '_g73_tag11', '_g73_back')
+
 def sub_done(area4: str, what: str):
     """Success when the area bytes start with `area4` (area and sub, e.g. '0302') and the player is in control."""
     def done(seg, r, s):
@@ -6961,6 +7334,13 @@ OBJECTIVES = {
     '_g71_catwalk': 'Take the vaccine, jump from the catwalk to the east floor',
     '_g71_door4': 'Through the door back to Section B',
     '_g72_door6': 'North through the corridor to door 6 and the storage',
+    # S37 the tag-11 loop
+    '_g73_lift57': 'North along the east balcony and up the lift to the Front of Compound',
+    '_g73_out': 'Through door 8 and out by door 14',
+    '_g73_boom': 'Over the roof and down the fallen boom to the south yard',
+    '_g73_hatch63': 'Down the open hatch to the filtration plant',
+    '_g73_tag11': 'Take dog tag 11 without stopping near the bugs',
+    '_g73_back': 'Back along the ledge and up the ladder to the compound',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
     '_g42_deck': "Onto the deck, over the trench to Gary's bomb, then down the trench and back up the crates", '_g42_item': "Shoot the second Gunner, take Gary's bomb",
@@ -7379,6 +7759,21 @@ SEGMENTS = {
                                   's36_probe2 from g68; FULL_RUN_PLAN 48',
                                   beats(S36B, guard={'rock', 'heal'}), sub_done('0401', 'AREA04 sub 1 entry 1'),
                                   floor=(50.0, 50.0)),
+    's37a_area04_area13': Segment('s37a_area04_area13', 'S37 (1) AREA04 sub 1 entry 1: the east balcony north, the lift '
+                                  '[57], AREA13: doors [8] and [14] out, the roof ladder, the walkway, down the fallen '
+                                  'boom and the slope, the south roof (stair, ladders, the running jump), door [20]: '
+                                  'entry 5',
+                                  "g25_lift57's buttons; NINTH a13_00..01, ELEVENTH a13c_01 / 05 / 06 and TWELFTH "
+                                  "a13d_00..06's lines (route_capture); scouts s37_a1..a4; FULL_RUN_PLAN 49",
+                                  beats(S37A, guard={'rock', 'melee', 'heal'}), sub_done('0d0005', 'AREA13 entry 5'),
+                                  floor=(50.0, 50.0)),
+    's37b_area19_tag11': Segment('s37b_area19_tag11', 'S37 (2) AREA13 entry 5: the hatch [63] to AREA19 sub 0 entry 10, '
+                                 'down its ladder, the east ledge and the ledge climb onto the y-190 platform, dog tag '
+                                 '11, back along the ledge and up entry 10\'s ladder: AREA13 entry 7',
+                                 "TWELFTH a13d_07 / a19b_00..01 (route_capture), a19_tag11's line; the live pool and "
+                                 'heightmap.py (AREA19 sub 0); scouts s37_b1..b13; FULL_RUN_PLAN 49',
+                                 beats(S37B, guard={'rock', 'heal'}), area_done('0d', 'AREA13 entry 7'),
+                                 floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -7437,4 +7832,6 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g66_area16_bed', 's35f_area16_bed'),
         ('g67_area16_out', 's35g_area16_out'),
         ('g68_area06_area01', 's36a_area06_area01'),
-        ('g69_area01_area04', 's36b_area01_area04')]
+        ('g69_area01_area04', 's36b_area01_area04'),
+        ('g70_area04_area13', 's37a_area04_area13'),
+        ('g71_area19_tag11', 's37b_area19_tag11')]

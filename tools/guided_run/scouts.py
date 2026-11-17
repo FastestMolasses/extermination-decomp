@@ -7344,6 +7344,45 @@ def g71_steps(r, res, args) -> None:
                 p = v.split(',')
                 with r.calm():
                     segments.run_jump(r, float(p[0]), float(p[1]), p[2], p[3] == '1', float(p[4]))
+            elif op == 'blog':           # blog:R[,every]: from now on log the bugs within R every `every` ticks
+                import struct
+                rad = float(v.split(',')[0]) if v else 40.0
+                every = int(v.split(',')[1]) if v and ',' in v else 5
+                blog = res.setdefault('blog', [])
+                orig = r.raw_step
+
+                def logged(orig=orig, rad=rad, every=every, blog=blog):
+                    row = orig()
+                    if r.frame_index % every == 0:
+                        p = row['pos']
+                        bugs = []
+                        for i in range(0x100):
+                            b = r.s.read(0x7A5640 + i * 0x2F0, 0xC0)
+                            if not b[0] or struct.unpack_from('<I', b, 0x10)[0] not in (0x12A5D0, 0x128C10):
+                                continue
+                            q = struct.unpack_from('<3f', b, 0xB0)
+                            d = math.hypot(q[0] - p[0], q[2] - p[2])
+                            if d <= rad:
+                                bugs.append((i, [round(t, 1) for t in q], round(d, 1),
+                                             struct.unpack_from('<h', b, 0x34)[0], b[4:8].hex()))
+                        blog.append((r.frame_index, [round(t, 1) for t in p], row['m1F0'], row['clip'], round(row.get('hp', -1)),
+                                     round(row.get('inf', -1)), bugs))
+                    return row
+                r.raw_step = logged
+            elif op in ('rk', 'sk'):     # rk:R,limit,n[,dy]: segments.rifle_bugs; sk: the same with Square every 34
+                p = [float(t) for t in v.split(',')]
+                kw = dict(button='SQUARE', period=34) if op == 'sk' else {}
+                out = segments.rifle_bugs(r, p[0], int(p[1]), int(p[2]), p[3] if len(p) > 3 else 25.0,
+                                          wait=int(p[4]) if len(p) > 4 else 0, **kw)
+            elif op == 'rb':             # rb:a,b: route_capture or EXTRA beats by name, guarded as a segment's beats
+                table = dict(segments.EXTRA_BEATS)
+                for nm in dir(rc):
+                    grp = getattr(rc, nm)
+                    if nm.endswith('BEATS') and isinstance(grp, list):
+                        table.update({b[0]: b[2] for b in grp if isinstance(b, tuple) and len(b) == 3})
+                for b in v.split(','):
+                    with r.guarded(heal_below=50.0, allow={'rock', 'melee', 'heal'}):
+                        table[b](r)
             elif op == 'arcs':
                 out = segments.arc_phase(r)
             elif op == 'calm':
