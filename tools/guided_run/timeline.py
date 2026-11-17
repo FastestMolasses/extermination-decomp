@@ -114,6 +114,7 @@ FIGHTS = {
     '_g48_fight': ('Roger fight', 'Roger defeated'),
     '_g55_leapers': ('Leapers by the corridor', 'Both leapers down'),
     '_g67_exit': ('The leaper at the platform\'s foot', 'The leaper down'),
+    '_g80_phase1': ('Final battle: the creature, first form', 'The first form defeated'),
 }
 # Named movies and scenes: (take, n-th movie or scene of that take) -> label.
 MOVIES = {('g01_title_newgame', 0): 'Opening movie', ('g75_area20_area21', 0): 'The hovercraft movie'}
@@ -134,7 +135,9 @@ SCENES = {('g47_area17_roger', 0): "Roger's death",
           ('g73_area04_area20', 0): 'The radio: the way to the dock through the security room',
           ('g73_area04_area20', 1): 'Arrival at the Secret Naval Port',
           ('g75_area20_area21', 0): 'Boarding the hovercraft',
-          ('g75_area20_area21', 1): 'Arrival on the hovercraft'}   # (take, n-th scene of that take) -> label
+          ('g75_area20_area21', 1): 'Arrival on the hovercraft',
+          ('g77_area21_phase1', 0): 'Dennis: father and son',
+          ('g77_area21_phase1', 1): 'The creature changes into its second form'}   # (take, n-th scene of that take) -> label
 SCENE_MIN_S = 12.0           # a scripted stretch (selector set) at least this long is a scene event
                              # (a door's own stretch runs about 8.7 s)
 LOCATION_HOLD = 30           # ticks a new area / sub must hold to count (loads flicker)

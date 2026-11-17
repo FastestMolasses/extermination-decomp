@@ -33,16 +33,17 @@ code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
 Guided run: chain at g76 (75 takes, ~2:56, every take verify-exact, canonical blocks), all 15
-dog tags and Roger's knife held. g76 ended in AREA21's west room (entry 5) at 100 / 0, counter
-0x35 = 3, the fight NOT started (the next arrival at entry 2 or 6 starts it). Per-lane detail
-lives in FULL_RUN_PLAN (latest section 55); this line keeps only the current position, so
-REPLACE it, never append. Next: phase 1 (Origin) from the Gatling. The trigger, the line to the
-gun and an aim loop work (scouts; save-exact states build/guided_scout/s53_trig/ and s53_mount/,
-kept), but the blobs (-15 / +15, they throw the gunner off) killed the player in a 4,000-tick
-scout: the blob answer is the open problem (FULL_RUN_PLAN 55.6). Then phases 2 and 3, the
-ending, the credits, the clear save; the code-read endgame plan is build/endgame_plan/plan.md
-(ignored; folded into FULL_RUN_PLAN as confirmed). Timeline: every take writes timeline.json;
-`record_guided_run.py timeline gNN` / `chapters` (FULL_RUN_PLAN 8.8).
+dog tags and Roger's knife held; g76 ends in AREA21's west room at 100 / 0, the fight not started.
+Per-lane detail lives in FULL_RUN_PLAN (latest section 56); this line keeps only the current
+position, so REPLACE it, never append. Phase 1 is SOLVED but not yet recorded: segment
+s39b_area21_phase1 (trigger, tower, zip line, Gatling, scouts.g80_track: paced body hits under the
+25-in-25-frames knock-under, a knock-under before every leap's top so it cannot spray, full fire
+through the knock-back) rehearsed dry from g76's end: 15,840 ticks, phase 1 down, the phase-change
+scene played, end 65 / 42 on the deck in control, counter 0x36 = 0x11. Next: `take
+g77_area21_phase1 --segment s39b_area21_phase1 --hidden --tries 2`, verify, timeline; then phase 2
+(read 00151590 / 00152CC0 first; FULL_RUN_PLAN 56.7), phase 3, the ending, the credits, the clear
+save (endgame plan build/endgame_plan/plan.md). Kept scout states: build/guided_scout/s53_trig/,
+s53_mount/ (delete once g77 is kept). Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,

@@ -8046,6 +8046,41 @@ def g79_steps(r, res, args) -> None:
                 kw = dict(zip(('n', 'every', 'maxheat', 'tol', 'blob_r', 'lead', 'aim_dy'), a))
                 kw['n'], kw['every'] = int(kw['n']), int(kw.get('every', 30))
                 out = g79_track(r, **kw)
+            elif op == 'p80':            # p80:n,every,maxheat,blob_r,aim_dy,gap,burst,hold,tol,stop_hp: g80_track
+                a = [float(t) for t in v.split(',')]
+                kw = dict(zip(('n', 'every', 'maxheat', 'blob_r', 'aim_dy', 'gap', 'burst', 'hold', 'tol', 'stop_hp',
+                               'kill_lead', 'acc_lead', 'aim_body', 'ff', 'd0', 'd1'), a))
+                if 'd0' in kw:
+                    kw['dbg'] = (int(kw.pop('d0')), int(kw.pop('d1')))
+                for key in ('n', 'every', 'burst', 'hold', 'stop_hp', 'aim_body'):
+                    if key in kw:
+                        kw[key] = int(kw[key])
+                if 'dbg' in kw:
+                    pass
+                out = g80_track(r, **kw)
+            elif op == 'bw':             # bw:n[,btn,lx,ly]: g80_blobwatch
+                a_ = v.split(',')
+                out = g80_blobwatch(r, int(a_[0]), *(a_[1:] or []))
+            elif op == 'hc':             # hc:n,every: the creature's hull centroids by mask while the pad rests
+                n_, e_ = (int(t) for t in v.split(','))
+                out = []
+                with r.calm():
+                    for k_ in range(n_):
+                        r.set_pad(0)
+                        r.step(1)
+                        if k_ % e_ == 0:
+                            nd = g78_node(r, G79_P1)
+                            q = struct.unpack_from('<3f', r.s.read(nd + 0xB0, 12))
+                            st_ = r.s.read(nd + 4, 4)[:2]
+                            grp = {}
+                            for x in g14_hullrecs(r, nd):
+                                if x[3]:
+                                    grp.setdefault(x[0], []).append(x[3])
+                            out.append((k_, st_.hex(), [round(t) for t in q], {m: [round(sum(c[i] for c in cs) / len(cs) - q[i])
+                                        for i in range(3)] + [len(cs)] for m, cs in grp.items()}))
+            elif op == 'fb':             # fb:hold,n: g80_burst
+                h_, n_ = (int(t) for t in v.split(','))
+                out = g80_burst(r, h_, n_)
             elif op == 'resp':           # resp:lx,ly,n,m: the stick n ticks then neutral m ticks; (yaw, pitch) every 5
                 lx, ly, n, m = (int(t, 0) for t in v.split(','))
                 gn = g78_node(r, G78_GUN)
@@ -8303,3 +8338,324 @@ def g79_track(r, n: int, every: int = 30, maxheat: float = 850.0, tol: float = 0
     p1 = next((a for a in g79_scan(r) if a[1] == G79_P1), None)
     stats['hp'] = (hp0, p1[2] if p1 else None)
     return dict(stats=stats, log=log)
+
+
+# ---- GUIDED-54: phase 1 paced fire (the hit tally 001513B0) and the blob guard -----------------------------------
+G80_ROUND = 0x825C70     # a Gatling round (effect behaviour)
+G80_SRC = (40.0, 89.0, 205.0)   # the rounds' line passes (40, 88.8, 205) (a round at birth, pitch 0.28)
+
+
+def g80_tally(r, node: int) -> dict:
+    """Phase 1's state +4/+5/+6 and its hit tally (ctl = +0x1F0): the window sum ctl+0x50, the leap total ctl+0x52,
+    the grace ctl+0x60, the window ctl+0x61 (25 at a hit, counts down; a hit at 0 starts a new sum), the pattern
+    ctl+0x65. 001513B0: in state 1 a window sum of 25 or more (or a 0xA000 hit) knocks it under (state 2)."""
+    import struct
+    a = r.s.read(node + 4, 4)
+    b = r.s.read(node + 0x228, 0x30)
+    climb, fall = struct.unpack_from('<2f', b, 0)
+    b = b[0x18:]
+    return dict(st=a[0], mv=a[1], step=a[2], sum=struct.unpack_from('<h', b, 0)[0],
+                total=struct.unpack_from('<h', b, 2)[0], grace=b[0x10], win=b[0x11], pat=b[0x15],
+                climb=climb, fall=fall)
+
+
+def g80_lead(p, v, acc=(0.0, 0.0, 0.0), src=G80_SRC, speed: float = 7.0, delay: float = 2.0) -> tuple:
+    """Yaw (bearing - pi), pitch and flight ticks from the gun to `p` moving at `v` with `acc` (per tick), the round
+    leaving `delay` ticks from now."""
+    q = p
+    t = 0.0
+    for _ in range(4):
+        t = math.dist(q, src) / speed + delay
+        q = tuple(p[i] + v[i] * t + 0.5 * acc[i] * t * t for i in range(3))
+    dx, dy, dz = q[0] - src[0], q[1] - src[1], q[2] - src[2]
+    yaw = (math.atan2(dx, dz) - math.pi + math.pi) % (2 * math.pi) - math.pi
+    g80_lead.last = q
+    return yaw, math.atan2(dy, math.hypot(dx, dz)), t - delay
+
+
+def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float = 330.0, aim_dy: float = -35.0,
+              gap: float = 30.0, burst: int = 2, hold: int = 8, tol: float = 0.02, stop_hp: int = -1,
+              remount: bool = True, blob_first: bool = False, kill_lead: float = 45.0, acc_lead: float = 1.0, aim_body: int = 1, dbg=None, ff: float = 3.0) -> dict:
+    """The phase-1 loop from the Gatling seat, n ticks. Blobs (0014C220, 5 HP: one round kills) within blob_r of the
+    gun are shot first, led with their velocity and fall. The creature is shot in bursts of `burst` rounds (Square
+    held `hold` ticks) so that hits closer than `gap` ticks never sum to 25 (the knock-under): a burst starts only
+    when the chain of the tally's last hit, the rounds in flight (eta = distance / 7) and the new ones stays under
+    25. Logs the blobs' lives, the player's hits and the creature's damage."""
+    import struct
+    gn = g78_node(r, G78_GUN)
+    log, prev, pvel, gprev = [], {}, {}, None
+    rounds, blobs_seen, ev = {}, {}, []
+    stats = dict(fired=0, remounts=0, thrown=0, bursts=0, p1_hits=[], player_hits=[], blobs=[])
+    cool, hp0, hp_last, burst_left, kind_last, eta_last = False, None, None, 0, 'idle', 0.0
+    body_cache = {}
+    wprev = None
+    php = r.rows[-1]['hp']
+    with r.calm():
+        for k in range(n):
+            row = r.rows[-1]
+            if row['hp'] < php - 0.5:
+                stats['player_hits'].append((k, round(php - row['hp'], 1), round(row['inf']), row['m1F0']))
+            php = row['hp']
+            if row['m1F0'] != 0x38:
+                if not stats['thrown'] or ev[-1:] != [('thrown',)]:
+                    stats['thrown'] += 1
+                    ev.append(('thrown',))
+                    log.append((k, 'thrown', row['m1F0']))
+                r.set_pad(0)
+                r.step(1)
+                if remount and rc.in_control(r.rows[-1]):
+                    try:
+                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        stats['remounts'] += 1
+                        ev.append(('remount', k))
+                        log.append((k, 'remount', r.rows[-1]['m1F0']))
+                    except Exception as exc:  # noqa: BLE001
+                        stats.setdefault('remount_fail', []).append((k, str(exc)[:90]))
+                        if len(stats['remount_fail']) > 3:
+                            stats['end'] = 'remount failed'
+                            break
+                    r.idle(20)
+                    php = r.rows[-1]['hp']
+                continue
+            sc = g79_scan(r)
+            p1 = next((a for a in sc if a[1] == G79_P1), None)
+            if p1 is None:
+                r.set_pad(0)
+                r.step(1)
+                stats['end'] = 'no creature'
+                break
+            node = 0x7A5640 + p1[0] * 0x2F0
+            ta = g80_tally(r, node)
+            if hp0 is None:
+                hp0 = p1[2]
+            sk = (ta['st'], ta['mv'], ta['climb'] > 0)
+            if stats.get('_sk') != sk:
+                stats.setdefault('phases', []).append((k, ta['st'], ta['mv'], ta['step'], 'up' if sk[2] else 'down',
+                                                       p1[2], round(p1[3][1])))
+                stats['_sk'] = sk
+            if hp_last is not None and p1[2] != hp_last:
+                stats['p1_hits'].append((k, hp_last - p1[2], ta['st'], ta['sum'], round(p1[3][1]),
+                                         round(math.dist(p1[3], G80_SRC))))
+            hp_last = p1[2]
+            if p1[2] <= stop_hp:
+                stats['end'] = f'hp {p1[2]}'
+                break
+            # rounds: births (kind and eta at birth) and ends
+            live = {a[0] for a in sc if a[1] == G80_ROUND}
+            for s in live - set(rounds):
+                rounds[s] = dict(born=k, kind=kind_last, eta=k + eta_last)
+            for a in sc:                 # each p1 round's closest approach to the creature's node (offset kept)
+                if a[1] == G80_ROUND and a[0] in rounds and rounds[a[0]]['kind'] == 'p1':
+                    d_ = math.dist(a[3], p1[3])
+                    if d_ < rounds[a[0]].get('md', (1e9,))[0]:
+                        rounds[a[0]]['md'] = (round(d_), [round(a[3][i] - p1[3][i]) for i in range(3)],
+                                              round(math.dist(p1[3], G80_SRC)), ta['st'])
+            for s in set(rounds) - live:
+                v_ = rounds.pop(s)
+                if v_['kind'] == 'p1':
+                    stats.setdefault('miss', []).append((v_['born'], k - v_['born'], v_.get('md')))
+            # blobs: lives
+            cur = {a[0]: a for a in sc if a[1] == G79_BLOB}
+            for s, a in cur.items():
+                b = blobs_seen.setdefault(s, dict(born=k, first=[round(t) for t in a[3]], mind=1e9))
+                b['last'], b['hp'], b['seen'] = [round(t) for t in a[3]], a[2], k
+                b['mind'] = min(b['mind'], math.dist(a[3], row['pos']))
+            for s in [s for s in blobs_seen if s not in cur]:
+                b = blobs_seen.pop(s)
+                stats['blobs'].append((b['born'], b['seen'], b['first'], b['last'], b['hp'], round(b['mind'])))
+            off = (0.0, aim_dy, 0.0)
+            if aim_body == 2:            # the x5 records (mask 008000, bone 16): the point and its own motion
+                bc = g80_body(r, node, body_cache, '008000')
+                if bc:
+                    p1 = (p1[0], p1[1], p1[2], bc)
+            elif aim_body:
+                bc = g80_body(r, node, body_cache)
+                if bc:
+                    off = tuple(bc[i] - p1[3][i] for i in range(3))
+                    off = (off[0], off[1] + aim_dy, off[2])
+            vel, acc = {}, {}
+            for a in [x for x in sc if x[1] == G79_BLOB] + [p1]:
+                if a[0] in prev:
+                    vel[a[0]] = tuple(a[3][i] - prev[a[0]][i] for i in range(3))
+                    if a[0] in pvel:
+                        acc[a[0]] = tuple(vel[a[0]][i] - pvel[a[0]][i] for i in range(3))
+            prev = {a[0]: a[3] for a in sc if a[1] == G79_BLOB}
+            prev[p1[0]] = p1[3]
+            pvel = vel
+            yaw, pitch, heat = g79_gunstate(r, gn)
+            kind = 'idle'
+            near = sorted((math.dist(a[3], G80_SRC), a) for a in cur.values() if a[2] > 0)
+            if blob_first and near and near[0][0] < blob_r:
+                a = near[0][1]
+                wy, wp, fl = g80_lead(a[3], vel.get(a[0], (0.0, 0.0, 0.0)), acc.get(a[0], (0.0, 0.0, 0.0)))
+                kind = 'blob'
+                ktol = max(0.008, min(0.04, 4.0 / max(1.0, near[0][0])))
+            elif ta['st'] in (1, 2) and p1[3][1] > -110:
+                wy, wp, fl = g80_lead(tuple(p1[3][i] + off[i] for i in range(3)), vel.get(p1[0], (0.0, 0.0, 0.0)),
+                                      tuple(acc_lead * t for t in acc.get(p1[0], (0.0, 0.0, 0.0))))
+                kind = 'p1' if g80_lead.last[1] - off[1] > 15 else 'aim'
+                ktol = tol
+            else:
+                wy, wp, fl = g80_lead(p1[3], (0.0, 0.0, 0.0))
+                wp = 0.0
+                ktol = tol
+            ey = (wy - yaw + math.pi) % (2 * math.pi) - math.pi
+            ep = wp - pitch
+            vy = ((yaw - gprev[0] + math.pi) % (2 * math.pi) - math.pi) if gprev else 0.0
+            vp = (pitch - gprev[1]) if gprev else 0.0
+            gprev = (yaw, pitch)
+
+            def bang(err, v, dz=0.003):
+                if abs(err) <= dz or (err * v > 0 and abs(err) <= 2.6 * abs(v) + dz):
+                    return 0
+                return 1 if err > 0 else -1
+            # feed-forward: the aim point's own angular rate (the gun stops ~2 ticks after a release)
+            wyv = ((wy - wprev[0] + math.pi) % (2 * math.pi) - math.pi) if wprev and kind == kind_last else 0.0
+            wpv = (wp - wprev[1]) if wprev and kind == kind_last else 0.0
+            wprev = (wy, wp)
+            wyv, wpv = max(-0.03, min(0.03, wyv)), max(-0.03, min(0.03, wpv))
+            sy, sp = bang(ey + ff * wyv, vy), bang(ep + ff * wpv, vp)
+            lx = 0x7F if sy == 0 else (0x00 if sy > 0 else 0xFF)
+            ly = 0x7F if sp == 0 else (0xFF if sp > 0 else 0x00)
+            if heat >= maxheat:
+                cool = True
+            elif heat < maxheat - 300:
+                cool = False
+            aimed = abs(ey) < ktol and abs(ep) < ktol
+            fire = False
+            if kind == 'blob':
+                burst_left = 0
+                fire = aimed and not cool
+            elif kind == 'p1' and ta['st'] == 1 and ta['mv'] == 0 and ta['step'] == 2 and ta['climb'] > 0 \
+                    and ta['fall'] < 0 and ta['climb'] / -ta['fall'] - fl - 2 < kill_lead:
+                # rising to the top of a leap (the spray at the top, half the time): knock it under first
+                burst_left = 0
+                fire = not cool and abs(ey) < 2 * ktol and abs(ep) < 2 * ktol
+                if fire and (not ev or ev[-1][0] != 'kill'):
+                    ev.append(('kill', k))
+                    stats['kills'] = stats.get('kills', 0) + 1
+            elif kind == 'p1' and ta['st'] == 2:
+                # knocked under (00150260): the tally adds every hit and cannot knock it again; fire at will
+                burst_left = 0
+                fire = not cool and abs(ey) < 2 * ktol and abs(ep) < 2 * ktol
+            elif kind == 'p1':
+                if burst_left > 0:
+                    fire = not cool and abs(ey) < 2 * ktol and abs(ep) < 2 * ktol
+                    burst_left -= 1
+                elif aimed and not cool:
+                    # the chain: the tally's last hit, the rounds in flight at the creature, the new burst
+                    t_new = k + 2 + fl
+                    evs = [(v['eta'], 10) for v in rounds.values() if v['kind'] == 'p1' and v['eta'] > k - 3]
+                    if ta['win'] > 0 and ta['st'] == 1:
+                        evs.append((k - (25 - ta['win']), ta['sum']))
+                    total, last = 10 * burst, t_new
+                    for t, w in sorted(evs, reverse=True):
+                        if last - t < gap:
+                            total += w
+                            last = t
+                        else:
+                            break
+                    if total < 25 and ta['st'] == 1:
+                        burst_left = hold - 1
+                        stats['bursts'] += 1
+                        fire = True
+                    else:
+                        stats.setdefault('why', {}).setdefault('chain', []).append(k)
+                else:
+                    stats.setdefault('why', {}).setdefault('aim' if not aimed else 'cool', []).append(
+                        (k, round(ey, 3), round(ep, 3)) if not aimed and k % 5 == 0 else k)
+            if dbg and dbg[0] <= k < dbg[1]:
+                stats.setdefault('dbg', []).append((k, kind, ta['st'], round(p1[3][1]), round(g80_lead.last[1]),
+                                                    round(ey, 3), round(ep, 3), fire, round(fl)))
+            kind_last, eta_last = kind, (fl if kind == 'p1' else 0.0)
+            r.set_pad(rc.PAD['SQUARE'] if fire else 0, lx, ly)
+            r.step(1)
+            stats['fired'] += fire
+            if k % every == 0:
+                row = r.rows[-1]
+                log.append((k, kind, p1[2], ta['st'], ta['mv'], ta['pat'], [round(t) for t in p1[3]], round(ey, 2),
+                            round(ep, 2), round(heat), round(row['hp']), round(row['inf']), len(near)))
+        r.set_pad(0)
+        r.step(1)
+    p1 = next((a for a in g79_scan(r) if a[1] == G79_P1), None)
+    stats['hp'] = (hp0, p1[2] if p1 else None)
+    return dict(stats=stats, log=log)
+
+
+def g80_burst(r, hold: int, n: int = 40) -> list:
+    """Square held `hold` ticks from rest, then released; the ticks (from the press) at which new rounds appear."""
+    seen = {a[0] for a in g79_scan(r) if a[1] == G80_ROUND}
+    out = []
+    with r.calm():
+        for k in range(n):
+            r.set_pad(rc.PAD['SQUARE'] if k < hold else 0)
+            r.step(1)
+            live = {a[0] for a in g79_scan(r) if a[1] == G80_ROUND}
+            out += [(k, s) for s in live - seen]
+            seen = live
+    return out
+
+
+def g80_blobwatch(r, n: int, btn: str = '0', lx: str = '0x7F', ly: str = '0x7F') -> dict:
+    """n ticks with the pad held (btn, lx, ly): the player's hits, the blobs' lives (born, last seen, first/last
+    position, nearest approach to the player) and where the player ended."""
+    hits, seen, done = [], {}, []
+    php = r.rows[-1]['hp']
+    with r.calm():
+        for k in range(n):
+            r.set_pad(rc.PAD[btn] if btn != '0' else 0, int(lx, 0), int(ly, 0))
+            r.step(1)
+            row = r.rows[-1]
+            if row['hp'] < php - 0.5:
+                hits.append((k, round(php - row['hp'], 1), round(row['inf']), [round(t) for t in row['pos']]))
+            php = row['hp']
+            cur = {a[0]: a for a in g79_scan(r) if a[1] == G79_BLOB}
+            for s_, a in cur.items():
+                b = seen.setdefault(s_, dict(born=k, first=[round(t) for t in a[3]], mind=1e9))
+                b['last'], b['seen'] = [round(t) for t in a[3]], k
+                b['mind'] = min(b['mind'], round(math.dist(a[3], row['pos'])))
+            for s_ in [s_ for s_ in seen if s_ not in cur]:
+                b = seen.pop(s_)
+                done.append((s_, b['born'], b['seen'], b['first'], b['last'], b['mind']))
+    return dict(hits=hits, dead=done, alive=[(s_, b['born'], b['last'], b['mind']) for s_, b in seen.items()],
+                end=[round(t, 1) for t in r.rows[-1]['pos']], m=r.rows[-1]['m1F0'])
+
+
+def g80_body(r, node: int, cache: dict, mask: str = '000101'):
+    """The world centroid of the creature's main hull group (38 records of mask 000101 on phase 1): the records'
+    local vertex centroids are read once (cache), then each tick only the bone matrices (+0x110 table, +0x90)."""
+    import struct
+    if cache.get('node') != node:
+        cache.clear()
+        cache['node'] = node
+        h = r.s.u32(node + 0x58)
+        n = r.s.u32(h)
+        rec, per = h + 4, {}
+        for _ in range(min(n, 200)):
+            head = r.s.read(rec, 8)
+            stride, vc = struct.unpack_from('<Hh', head, 4)
+            if vc > 0 and head[:3].hex() == mask:
+                body = r.s.read(rec + 8, 16 + 12 * vc)
+                vs = [struct.unpack_from('<3f', body, 16 + 12 * k) for k in range(vc)]
+                c = [sum(v[i] for v in vs) / vc for i in range(3)]
+                b = per.setdefault(head[3], [0, [0.0, 0.0, 0.0]])
+                b[0] += 1
+                for i in range(3):
+                    b[1][i] += c[i]
+            if not stride:
+                break
+            rec += stride
+        cache['per'] = per
+        cache['nb'] = max(per) + 1 if per else 0
+    per = cache['per']
+    if not per:
+        return None
+    tbl = r.s.read(node + 0x110, 4 * cache['nb'])
+    tot, acc = 0, [0.0, 0.0, 0.0]
+    for bone, (cnt, sc) in per.items():
+        bp = struct.unpack_from('<I', tbl, 4 * bone)[0]
+        m = struct.unpack('<16f', r.s.read(bp + 0x90, 64))
+        for i in range(3):
+            acc[i] += sc[0] * m[i] + sc[1] * m[4 + i] + sc[2] * m[8 + i] + cnt * m[12 + i]
+        tot += cnt
+    return tuple(a / tot for a in acc)

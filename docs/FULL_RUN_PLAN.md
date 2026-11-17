@@ -4521,3 +4521,113 @@ fight states in 55.7.
 `_g79_mount` beats (EXTRA_BEATS only). scouts.py: `G79_P1`, `g79_pool`, `g79_p1`, `g79_rounds`, `g79_scan`,
 `g79_gunstate`, `g79_aim`, `g79_track`, `g79_steps` (pool, p1, rounds, gun, hull, aim, resp, pad, mem, watch,
 fire, track, rb).
+
+## 56. Lane GUIDED-54 (2026-11-17): S39 (2) phase 1 solved from the Gatling (g77)
+
+Marks as section 3 (**C** code, **M** measured). Code: the port's `em_area21_creature_b.c` / `_moves.c` / `_parts.c`
+(0014EC00 and its states, oracle-checked) and the decomp C of the blobs (0014C220, 0014C680, 0014CDD0), the round
+(AREA21 overlay 0x825C70) and the HEALING page (002160B0). Scouts: `scouts.g80_track` (the loop), `g80_tally`,
+`g80_lead`, `g80_body`, `g80_burst`, `g80_blobwatch` and the `g79_steps` ops `p80`, `fb`, `bw`, `hc`.
+
+### 56.1 Phase 1's hit rule (C, confirmed M)
+
+- **The hit tally 001513B0** (run by state 1, 0014EDD0, and by the knock-back's move 0 in state 2): a hit adds its
+  damage (x5 with bit 0x8000) to the window sum ctl+0x50 while the window byte ctl+0x61 is not 0, else starts a new
+  sum; every hit sets the window to 25 and 0014EC00 counts it down once a frame. **In state 1 a sum of 25 or more, a
+  hit with a kind bit in 0xA000 (x5 or the cannon's 0x2000), or 0 hit points knocks it under**: state 2 move 0 (the
+  knock-back 00150260), the sum cleared, a 30-frame grace (ctl+0x60; hits in it are dropped). So "three rounds, then it
+  dives" is 30 inside 25 frames. **Two rounds 6 frames apart (20), then 25 or more frames with no hit, never knock it
+  under** (M: chains of two landed again and again in state 1). A x5 round (50) or a cannon shell (80; x5 400) always
+  knocks it under: no gain per surfacing over paced body hits.
+- **The knock-back takes every hit:** in state 2 the tally adds each hit to the hit points (no second knock-under;
+  grace 0 for rounds after the first 30 frames). It climbs 2.5 (fall -0.04) and recedes along -z; measured up to 7
+  hits a knock-back (M).
+- **The spray comes only at a leap's top** (0014EEF0 step 2: the first frame the climb ctl+0x38 turns negative, half
+  the time by an RNG bit: 00150F40, four blobs). A leap starts at a random spawn point at y -120 with the climb 3.0 and
+  a fall of -0.018..-0.020 a tick^2: the top comes about 150..165 ticks later at y 105..127. **A creature knocked under
+  before its top never sprays.** The knock-back returns to state 1 move 0 step 0, which clears the leap total ctl+0x52
+  and the count ctl+4 (the swing, move 1, needs 200 or 1200 frames without such a reset).
+- **Far leaps:** rounds aimed at leaps about 380..410 from the gun end about 20 ticks out (about 140 along the line;
+  something on the way takes them, not identified). Those leaps cannot be hit or knocked under, so they spray half
+  the time.
+
+### 56.2 The blobs (C, M)
+
+- 0014C220 / 0014C680 / 0014CDD0: 5 HP (D_0081070A clear), 1.88 a tick, a 240-frame life, the heading turned 4.5 deg
+  toward the player every 0..15 frames, an arc aimed at the player's y + 10; they end on the floor or a wall. Contact
+  is a hull test with the player (001A7B80) unless the player is protected (0021BE40: event byte, +0x20E, the 0021BB00
+  action set; the mounted 0x38 is not protected): pending -15 health and 20 infection (measured +15, then +12), the
+  player thrown off the seat (0x3E), 60 frames of protection.
+- **The Gatling never killed a blob** (M: about 500 rounds in the old loop's blob mode, 0 kills; the round's hit test
+  0019A570 mask 0x20; why the blob is not hit is unread). Blob mode is off in g80_track.
+- **Dodging on the walkway failed** (M, from a state just after a spray): Cross on the seat dismounts (0x38 -> 0 in
+  about 50 ticks, at the seat); walking 25 units south or north-east was still hit, and east of x 60 the walkway ends
+  (the player fell to the deck among the bugs).
+- **The MTS vaccine does nothing away from a bed** (C, 002160B0): kind 2 needs the record from 00185420 (the bed's
+  use point); the bed [40] is behind the locked doors. Infection only goes up in the fight.
+
+### 56.3 Aiming (M)
+
+- **The rounds' line passes (40, 88.8, 205)** (a round at birth, pitch 0.28: (40, 92.7, 191.7), direction (0, 0.278,
+  -0.961)), not (40, 77, 205): GUIDED-53's "node - 35" was 12 low and only hit by luck.
+- **The body:** the main hull group (38 records, mask 000101) sits at about node + (0, -7, 3) in a leap and swings by
+  up to 20 in the knock-back clip; `g80_body` reads it each tick (record centroids once, the bone matrices per tick).
+  The x5 pair (mask 008000, bone 16) swings up to 95 round the node; aimed at directly: one x5 hit (50) in 1,500 ticks.
+- **Lead:** the node's per-tick velocity and acceleration (finite differences) over the flight (distance / 7 + 2);
+  without the acceleration the knock-back's arc is missed.
+- Fire timing (M, `fb`): a press from rest fires at once (the round appears 2 ticks later), then one every 6 ticks
+  held; Square held 7..12 ticks = two rounds.
+
+### 56.4 The plan (`g80_track`, segment `s39b_area21_phase1`)
+
+From the seat, 61 ticks for the gun, then each tick one pool scan, the tally and the body centroid: aim at the body
+(lead with velocity and acceleration, bang-bang sticks); in state 1 fire chains of two (Square 8 ticks) only when the
+chain of the last hit, the rounds in flight (eta = distance / 7) and the new pair stays under 25 with gaps under 30;
+once the top is less than 40 ticks plus the flight away, fire continuously (the knock-under before the top); in state 2
+fire continuously; heat rule 850 / 550 (never reached). Thrown off: wait for control, `a04_use` remount. Stop at 0
+hit points. Then `_g80_phase_end`: the knock-back, the end leap (counter 0x36 = 1), [45]'s scene 0x82BEC0, phase 2
+spawned (0x10), the scene's end (0x11), 40 ticks in control.
+
+| Scout | Result |
+|---|---|
+| s54_a (paced, blob mode on, node - 35) | 270 in 3,000 ticks; 0 blobs killed; three sprays, three contacts |
+| s54_b (acceleration lead, node - 35) | 10 in 2,500: rounds pass 20..25 under the node (the src y error) |
+| s54_e / f (node - 4, knock-under before the top) | 250 in 3,500, no contact: only the kill chain (30) a leap |
+| s54_j (+ state-2 fire, body aim, src y 89) | 210 in 1,500: up to 6 knock-back hits |
+| s54_m (aim at the x5 pair) | 50 in 1,500 |
+| s54_n3 / n5 (stick feed-forward) | 110 / 60 in 1,500: no gain (the fight is chaotic; dropped, ff 0) |
+| **s54_p** (s54_j's loop to the end) | **phase 1 down in 9,439 ticks: 100 hits, 2 sprays reached the gunner (65 / 42)** |
+| s54_straight (g76's end, the six beats) | the same fight tick for tick (trigger 2,840, mount 4,325, phase 1 at 0 at 14,295) |
+| s54_end (the phase change) | 1,544 ticks: the scene puts the player on the deck at (84.5, 35, 221), in control, counter 0x36 = 0x11 |
+
+### 56.5 What failed and why
+
+- Shooting blobs: the rounds never kill them (56.2).
+- Dismount and step aside: the blobs home and the walkway is small; east of x 60 is a drop to the deck.
+- GUIDED-53's aim point (node - 35) and the src (40, 77, 205): the line is 12 higher (56.3).
+- Pairs early in a leap rarely land: the gun slews up to 0.5 rad to each new spawn point and settles about 60 ticks
+  later; most damage comes from the kill chain (30) and the knock-back (0..70).
+- Far leaps (56.1) are lost and may spray; both contacts in s54_p came from those.
+
+### 56.6 The take
+
+No take kept (the lane stopped at its context cap after the rehearsal; orchestrator 2026-11-17). Segment
+`s39b_area21_phase1` (S39B: `_g79_trigger`, `_g79_tower`, `_g79_zip`, `_g79_mount`, `_g80_phase1`, `_g80_phase_end`,
+done `s39b_done`, floor 30 / 70) is registered, PLAN row `g77_area21_phase1`; `timeline.FIGHTS['_g80_phase1']` and
+`SCENES` for g77 (0: "Dennis: father and son", 1: the second-form scene) are in. **Dry run (`take --hidden --dry
+--tries 1`): reached on try 1, 15,840 ticks (4:24 at 60 Hz): the trigger 0:00, the tower 0:47, the zip 1:02, the
+mount 1:07, phase 1 from 1:12, the phase change from 3:58; end phase 2, counter 0x36 = 0x11, 65 / 42, charge 48,
+tags 15, the player in control on the deck (84.5, 35, 221).** It is the straight scout tick for tick, so the next
+lane runs `take g77_area21_phase1 --segment s39b_area21_phase1 --hidden --tries 2`, then `verify` (exact, canonical)
+and `timeline` (check that scene 0 is the 0x82B5E0 stretch and scene 1 the 0x82BEC0 one).
+
+### 56.7 Phase 2 notes
+
+- After the scene the player stands on the deck at (84.5, 35, 221), not on the gun. Phase 2 (00151590, 2000) enters
+  at (100, 35, 95) and stays on the deck; its swipe and lunge reach a player within 100 / 90 (endgame plan 2). The
+  cannon [61] removed itself 255 frames after 0x10 (during the scene). Back to the Gatling = door-free line: the tower
+  ladder at x 51.5, the stairs, the zip line (about 1,500 ticks, `_g79_tower` / `_g79_zip` / `_g79_mount`).
+- Vitals entering phase 2: 65 / 42 (56.6), items unchanged; infection cannot be lowered in the fight (56.2); recovery A x1 (+30), B x3
+  (+100 health) remain for health.
+- Phase 2's knock-down rule (00152CC0, endgame plan 2) is a stun total, not phase 1's window: read it before
+  scouting; its volley / burst also throws blobs.

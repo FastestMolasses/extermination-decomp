@@ -7578,6 +7578,66 @@ def g79_mount(r):
 
 EXTRA_BEATS.update({'_g79_trigger': lambda r: g79_trigger(r), '_g79_tower': lambda r: g79_tower(r),
                     '_g79_zip': lambda r: g79_zip(r), '_g79_mount': lambda r: g79_mount(r)})
+# -- S39 (2) phase 1 (GUIDED-54, FULL_RUN_PLAN 56): the hit tally 001513B0 knocks phase 1 under once 25 or more land
+# within its 25-frame window; the spray of blobs comes only at the top of a leap (0014EEF0, half the time). So the loop
+# (scouts.g80_track) paces the body hits in chains under 25, knocks the creature under shortly before each top (no
+# spray), and keeps firing through the knock-back (state 2 takes every hit and cannot be knocked again).
+G80_C36 = 0x81080E                       # counter 0x36: 1 = phase 1's end leap, 0x10 = phase 2 spawned, 0x11 = scene end
+G80_LOOP = dict(every=500, maxheat=850.0, blob_r=330.0, aim_dy=0.0, gap=30.0, burst=2, hold=8, tol=0.02, stop_hp=0,
+                kill_lead=40.0, acc_lead=1.0, aim_body=1, ff=0.0)
+
+
+def g80_phase1(r):
+    """From the Gatling seat: 61 ticks for the gun to come ready, then scouts.g80_track until phase 1's hit points
+    reach 0 (s54_p: 9,439 ticks, 100 hits, two blob contacts)."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        r.set_pad(0)
+        r.step(61)
+    out = sc.g80_track(r, 16000, **G80_LOOP)
+    st = out['stats']
+    r.monitor.log('phase1', hp=st.get('hp'), hits=len(st['p1_hits']), player_hits=st['player_hits'],
+                  thrown=st['thrown'], remounts=st['remounts'], fired=st['fired'])
+    if st.get('end') != 'hp 0':
+        raise RuntimeError(f"phase 1 not down: {st.get('end')} {st.get('hp')} {rc.summary(r.rows[-1])}")
+
+
+def g80_phase_end(r):
+    """Phase 1 at 0 hit points: its knock-back, the end leap (00150600, counter 0x36 = 1), [45]'s scene 0x82BEC0
+    (phase 2 spawned at 0x10, the scene's end 0x11), the player left on the Gatling (or in control) 40 ticks."""
+    rc.use_sixteenth_sampler(r)
+    held, n = 0, 0
+    with r.calm():
+        while True:
+            row = r.rows[-1]
+            if n > 8000:
+                raise RuntimeError(f'the phase change did not end: c36 {r.s.read(G80_C36 - 2, 4)[2]:#x} '
+                                   + rc.summary(row))
+            c36 = r.s.read(G80_C36 - 2, 4)[2]
+            ok = c36 == 0x11 and row['spad'][2:4] == '00' and row['m1F0'] in (0, 0x38)
+            held = held + 1 if ok else 0
+            if held >= 40:
+                break
+            n += 1
+            if n % 120 == 0 and row['m1F0'] == 0x41 and row['spad'][2:4] != '00':
+                r.press('CROSS', 2)
+            else:
+                r.set_pad(0)
+                r.step(1)
+    r.monitor.log('phase2', c36=r.s.read(G80_C36 - 2, 4)[2], action=r.rows[-1]['m1F0'])
+
+
+def s39b_done(seg, r, s):
+    """Phase 2 spawned and its scene over (counter 0x36 = 0x11), the player on the Gatling or in control."""
+    row = r.rows[-1]
+    c36 = r.s.read(G80_C36 - 2, 4)[2]
+    ok = c36 == 0x11 and row['m1F0'] in (0, 0x38)
+    return ok, 'phase 2, counter 0x36 = 0x11' if ok else f'counter 0x36 {c36:#x}: {rc.summary(row)}'
+
+
+S39B = ('_g79_trigger', '_g79_tower', '_g79_zip', '_g79_mount', '_g80_phase1', '_g80_phase_end')
+EXTRA_BEATS.update({'_g80_phase1': lambda r: g80_phase1(r), '_g80_phase_end': lambda r: g80_phase_end(r)})
 # S39 (1): g75's end (AREA21 entry 3): the vaccine g[6], door [30], recovery B g[8] on the east roof (the box broken),
 # door [27] into the east room (entry 1), the bed [40], out by [27] (entry 2), door [33] into the west room (entry 5),
 # recovery A g[4]. The refills [36] / [39] are skipped: the rifle is full (magazine 30, reserve 120 = 4 x 30), and
@@ -7897,6 +7957,8 @@ OBJECTIVES = {
     '_g78_reca': 'Take the recovery kit and get ready for the fight',
     '_g79_trigger': 'Step out onto the deck: the final battle begins', '_g79_tower': 'Climb to the top of the west tower',
     '_g79_zip': 'Ride the zip line down to the gun walkway', '_g79_mount': 'Take the Gatling gun',
+    '_g80_phase1': 'Shoot the creature as it rises, knocking it under before each leap tops out (no blob spray)',
+    '_g80_phase_end': 'The creature falls: watch it change into its second form',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
@@ -8373,6 +8435,15 @@ SEGMENTS = {
                                 'FULL_RUN_PLAN 55',
                                 beats(S39A, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39a_done,
                                 floor=(50.0, 50.0)),
+    's39b_area21_phase1': Segment('s39b_area21_phase1', 'S39 (2) AREA21 the fight, phase 1: out by door [33] (entry 6: '
+                                  "script 0x82B5E0, Dennis's line; phase 1 spawns, every door locks), the west tower, "
+                                  'the zip line, the Gatling [62]; phase 1 (0014EC00, 1000) shot down from the seat; '
+                                  "its end leap and [45]'s scene 0x82BEC0 (phase 2 spawned)",
+                                  '0014EC00 / 001513B0 / 0014EEF0 / 00150260 (port em_area21_creature_b*.c, decomp C), '
+                                  '0014C220 / 0014CDD0 (the blobs); scouts s53_trig / s53_mount (GUIDED-53), s54_a..p '
+                                  '(g80_track); FULL_RUN_PLAN 55 / 56',
+                                  beats(S39B, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39b_done,
+                                  floor=(30.0, 70.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -8438,4 +8509,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g73_area04_area20', 's38a_area04_area20'),
         ('g74_area20_tag8', 's38b_area20_tag8'),
         ('g75_area20_area21', 's38c_area20_area21'),
-        ('g76_area21_prep', 's39a_area21_prep')]
+        ('g76_area21_prep', 's39a_area21_prep'),
+        ('g77_area21_phase1', 's39b_area21_phase1')]
