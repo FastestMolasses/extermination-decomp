@@ -126,6 +126,9 @@ measure or change something. Rules of thumb already learned:
   15 dog tags, complete the game and END once the credits finish, keeping the clear save
   (the final take's card) for the user to test New Game+ themself; no NG+ recording (user
   2026-11-16). Survive smartly (items, threat handling, fork back); headless is fine.
+- Guided run story scenes (user 2026-11-17, "Let them play"): let dialogue/story scenes play out;
+  never skip them with START (they matter for the video). Earlier skips stay (AREA17's intro in g46);
+  the AREA16 booth (g64) is re-recorded with its ~158 s Falken dialogue, and the takes after it redone.
 - Tests: headless, short by default; long runs only at milestones.
 - Pause on request: when the user says the CPU is busy, finish running lanes at a clean
   boundary and launch nothing new until they say resume.
