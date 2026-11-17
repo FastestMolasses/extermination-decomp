@@ -227,7 +227,10 @@ class GuidedSession(session.ForkSession):
         software renderer did not replay exact (GUIDED-2, 2026-11-16: the first moving
         tick differs in the low bits of the position, the pads equal), under Metal it does."""
         if self.mode == 'replay':
-            return int(os.environ.get('GUIDED_REPLAY_RENDERER', '13'))
+            # Default Metal too (2026-11-17): from the AREA21 transition (g75) a software-renderer
+            # replay differs in EE RAM (a buffer list's order) and IOP timestamps, nothing shown;
+            # the replay under the take's own renderer is exact. 13 stays selectable for captures.
+            return int(os.environ.get('GUIDED_REPLAY_RENDERER', '17'))
         env = 'GUIDED_VISIBLE_RENDERER' if self.mode == 'visible' else 'GUIDED_HIDDEN_RENDERER'
         return int(os.environ.get(env, '17'))
 
