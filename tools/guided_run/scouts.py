@@ -7095,3 +7095,62 @@ def g64_steps(r, res, args) -> None:
     res['end'] = where(r)
     row = r.rows[-1]
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'), charge=row.get('charge'))
+
+
+def g68_booth(r, res, args) -> None:
+    """GUIDED-44: the booth check (FULL_RUN_PLAN 46). From g63's end: the beats _g66_middle, _g66_slider2, _g66_down,
+    onto the booth until action 0x41, the script 0x829970's PC (node +0x1F8) to record 24; then the player record's
+    clip (+0x2C), +0x2F3, +4/+5, the clip time +0x3C, the rate +0x1F4, the anim flags +0x200 and clip 5's header end
+    field (bank D_0028A490[0x96], clip = bank + (u32 at bank + 4 * 6) & ~3, s16 at +4); then a calm wait (no START)
+    up to arg ticks (default 11000), logged every 50 ticks and at every PC or vitals change, until control is back
+    with counter and flag 0x31 = 0xFF."""
+    import segments
+    import struct
+    for b in ('_g66_middle', '_g66_slider2', '_g66_down'):
+        segments.EXTRA_BEATS[b](r)
+    rc.use_sixteenth_sampler(r)
+    node = segments.live_nodes(r, 0x824690)[0][0]
+    pl = segments.A16_PLAYER
+
+    def snap():
+        b = r.s.read(pl, 0x300)
+        row = r.rows[-1]
+        return dict(t=len(r.rows), pc=(r.s.u32(node + 0x1F8) - 0x829970) / 0x40, b4=b[4], b5=b[5], c2C=b[0x2C],
+                    s2C=struct.unpack_from('<h', b, 0x2C)[0], b2F3=b[0x2F3],
+                    t3C=round(struct.unpack_from('<f', b, 0x3C)[0], 3), r1F4=struct.unpack_from('<f', b, 0x1F4)[0],
+                    r1F8=struct.unpack_from('<f', b, 0x1F8)[0], f200=hex(struct.unpack_from('<I', b, 0x200)[0]),
+                    m=row['m1F0'], hp=row.get('hp'), inf=row.get('inf'), pos=[round(v, 1) for v in row['pos']])
+    with r.calm():
+        how = rc.a04_go(r, [(360, 250)], tol=1.0, limit=200, until=lambda row: row['m1F0'] == 0x41)
+        if how != 'until':
+            raise RuntimeError('the booth event did not start: ' + rc.summary(r.rows[-1]))
+        t0 = len(r.rows)
+        r.until(lambda row: r.s.u32(node + 0x1F8) == segments.A16_BOOTH_WAIT, 6000)
+        res['to_rec24'] = len(r.rows) - t0
+        res['at24'] = [snap()]
+        for _ in range(4):
+            r.step(1)
+            res['at24'].append(snap())
+        bank = r.s.u32(0x28A490 + 4 * 0x96)
+        for clip in (5, res['at24'][0]['c2C']):
+            off = r.s.u32(bank + 4 * (1 + clip))
+            hdr = bank + (off & ~3)
+            res.setdefault('clips', []).append(dict(clip=clip, bank=hex(bank), off=hex(off), hdr=hex(hdr),
+                                                    s4=struct.unpack_from('<h', r.s.read(hdr, 16), 4)[0],
+                                                    head=r.s.read(hdr, 16).hex()))
+        log = res.setdefault('log', [])
+        last = None
+        budget = int(args.arg or 11000)
+        for k in range(budget):
+            r.set_pad(0)
+            r.step(1)
+            s = snap()
+            key = (s['pc'], s['hp'], s['inf'], s['m'])
+            if k % 50 == 0 or key != last:
+                log.append(s)
+            last = key
+            if rc.in_control(r.rows[-1]) and segments.a16_c31(r) == (0xFF, 0xFF):
+                break
+        res['wait_ticks'] = len(r.rows) - t0
+        res['c31'] = segments.a16_c31(r)
+        res['end'] = snap()

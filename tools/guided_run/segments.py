@@ -6207,11 +6207,16 @@ S35C = ('_g65_bedroom', '_g65_recharge')
 # -- S35 (4) (GUIDED-42, FULL_RUN_PLAN 44): AREA16 sub 1 from door [3] (116.8, 123.5, 160.5) -> the stairs up, the
 # middle room's scene (0x824540: the player above y 195 inside the six-point area 0x829600 starts script 0x829340;
 # at its end counter 0x31 = 1, needed by the booth), the east room, the west room, the slider [2], the escalators
-# down, the south strip east, x 405 north, the booth [11] (0x824690: script 0x829970). The booth's script stops at
-# its player-anim wait (op 0x0A sub 3, record 24) with the player's anim rate 0 after the "Crazy bastard!" line;
-# record 17 has set the script-pause gate (op 0x13, spad 0x70003B91), so START skips to the end marker: the script
-# ends with counter 0x31 = 2 and 0x824690 sets counter and flag 0x31 = 0xFF (scouts g66_i / g66_k, measured).
-A16_BOOTH_WAIT = 0x829970 + 24 * 0x40      # script 0x829970's player-anim wait record
+# down, the south strip east, x 405 north, the booth [11] (0x824690: script 0x829970). The booth's script waits at
+# record 24 (op 0x0A sub 3: the player's anim-done bit +0x200 & 0x1000) while Falken's dialogue (MUSIC.DAT cue 56,
+# started by record 16) plays. It is not a stall (GUIDED-44, FULL_RUN_PLAN 46): record 22 (op 0x0A sub 1, clip 5,
+# rec +0xC = 0.5) has func_001B9A00 write the player's +0x1F4 = 0.5; func_0015BA50 (state 4, +5 = 0) advances the
+# clip with anim_advance_time(p, +0x1F4) (+0x1F8 is zeroed by func_00182D70 and not used here); clip 5's end field
+# is -2 (hold), so anim_advance_time sets 0x1000 once +0x3C reaches 1: +0x3C = 4618 at record 24, falling 0.5 a tick,
+# so the wait ends 9,236 ticks later and control comes back with counter and flag 0x31 = 0xFF (scout g68_check:
+# 10,557 ticks from action 0x41, no hit). The guided run lets it play (user 2026-11-17); START (record 17's
+# script-pause gate, spad 0x70003B91) would skip it.
+A16_BOOTH_WAIT = 0x829970 + 24 * 0x40      # script 0x829970's player-anim wait record (the dialogue)
 
 
 def a16_c31(r) -> tuple:
@@ -6267,10 +6272,11 @@ def g66_down(r):
 
 
 def g66_booth(r):
-    """Onto the booth [11] from the east toward (360, 250): script 0x829970 (the ride up, the "Origin", the line);
-    at its player-anim wait (record 24) START skips to the end: counter and flag 0x31 = 0xFF, control back in the
-    booth (360.4, 100.1, 242.1). Out at once by its north-east side (375, 252), (390, 250) to (404, 250) (the straight
-    line east is blocked; idling in the booth drew two lashes, +24)."""
+    """Onto the booth [11] from the east toward (360, 250): script 0x829970 (the ride up, the "Origin", Falken's
+    dialogue, about 154 s), played out with no press: record 24's anim wait ends by itself (clip 5 holds, +0x3C falls
+    0.5 a tick from 4618), control comes back in the booth (360.4, 98.3, 242.1) with counter and flag 0x31 = 0xFF.
+    Out at once by its north-east side (375, 252), (390, 250) to (404, 250) (the straight line east is blocked;
+    idling in the booth drew two lashes, +24)."""
     rc.use_sixteenth_sampler(r)
     node = live_nodes(r, 0x824690)[0][0]
     with r.calm():
@@ -6278,12 +6284,9 @@ def g66_booth(r):
         if how != 'until':
             raise RuntimeError('the booth event did not start: ' + rc.summary(r.rows[-1]))
         r.until(lambda row: r.s.u32(node + 0x1F8) == A16_BOOTH_WAIT, 6000)
-        r.idle(60)
-        if r.s.u32(node + 0x1F8) != A16_BOOTH_WAIT:
-            raise RuntimeError('the booth script moved past its anim wait: ' + rc.summary(r.rows[-1]))
-        r.press('START', 2)
-        r.until(rc.in_control, 600)
-        rc.a13_settle(r, 30)                   # the stick is not taken at once after the skip (measured)
+        r.set_pad(0)
+        r.until(lambda row: rc.in_control(row) and a16_c31(r) == (0xFF, 0xFF), 11000)
+        rc.a13_settle(r, 30)
     if a16_c31(r) != (0xFF, 0xFF):
         raise RuntimeError('counter / flag 0x31 not 0xFF after the booth: ' + rc.summary(r.rows[-1]))
     for _ in range(3):
@@ -7002,7 +7005,7 @@ SEGMENTS = {
                                     floor=(30.0, 70.0)),
     's35d_area16_booth': Segment('s35d_area16_booth', 'S35 (4) AREA16 sub 1 from door [3]: the stairs up, the middle '
                                  "room's scene (counter 0x31 = 1), the slider [2], the escalators down, the south strip, "
-                                 'x 405 north, the booth [11] (START past its stalled anim wait): counter and flag 0x31 '
+                                 'x 405 north, the booth [11] (Falken\'s dialogue played out): counter and flag 0x31 '
                                  '= 0xFF, out east to (404, 250)',
                                  'AREA16 overlay C 0x824540 / 0x824690 (docs/AREA16_OVERLAY.md), script ops (FINDINGS '
                                  '"DOOR SCRIPTS DECODED"), the live grid (scouts.g18_grid + heightmap.py); scouts.g64_steps '
