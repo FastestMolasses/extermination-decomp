@@ -7368,6 +7368,159 @@ EXTRA_BEATS.update({'_g77_exit': lambda r: g77_exit(r), '_g77_check': lambda r: 
 # S38 (3): g74's end (the alcove): recovery B g[4], east over the y-90 floor, the knife and tags checked, the
 # gangway into [32]'s quad: script 0x8270B0, AREA21 entry 3 and its arrival script 0x82B240.
 S38C = ('_g77_exit', '_g77_check', '_g77_area21')
+
+# -- S39 (1) AREA21 the prep (GUIDED-53, FULL_RUN_PLAN 55). The door-visit check [43] 0x826310 (C): entry 1 (through
+# [27] going east) ORs bit 1 into counter 0x35 (D_0081080D), entry 5 (through [33] going west) bit 2; once it is 3 the
+# next arrival at entry 2 or 6 plays script 0x82B5E0 and starts the fight (every door locked). So the order is: the
+# east room (entry 1), out by [27] (entry 2, counter 1: nothing), the west room (entry 5, counter 3), end there.
+G78_C35 = 0x81080C          # word: counters 0x34 (byte 0), 0x35 (byte 1), 0x36, 0x37
+G78_F35 = 0x81078C          # word: flags 0x34 (byte 0), 0x35 (byte 1), 0x36, 0x37
+
+
+def g78_c35(r) -> tuple:
+    """No ticks: (counter 0x35, flag 0x35)."""
+    return r.s.read(G78_C35, 4)[1], r.s.read(G78_F35, 4)[1]
+
+
+def g78_vaccine(r):
+    """Entry 3 (35.7, 48, 210.3): the arrival room's y-48 floor; the stairs' south rail (z 192, x 32..62) is passed at
+    x 28; the MTS vaccine g[6] (33.6, 48.4, 186.2) from its north side."""
+    rc.use_sixteenth_sampler(r)
+    rc.a13_settle(r, 3)
+    rc.sixteenth_run(r, [(28, 202), (28, 189)], tol=1.5, limit=400)
+    take_item(r, 33.6, 189.5, math.pi, 'the MTS vaccine g[6]', require=True)
+
+
+def g78_door30(r):
+    """Back north round the rail, down the stairs to door [30] (59, 35.2, 198), Use facing +x: entry 4 (71, 35, 203)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(28, 197), (44, 200)], tol=1.5, limit=400)
+    rc.l18_door(r, 55.0, 198.0, math.pi / 2, '150004')
+
+
+def g78_recb(r):
+    """The deck east to the ladder at x 138.5 (wall attribute 0x32, z 190..197; foot floor x 128.5..138.5): up facing
+    +x to the east block's y-75 roof; recovery B g[8] (170.4, 75.5, 190.7) from its west side; back down the ladder
+    facing -x."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(100, 196), (130, 193.5)], tol=1.5, limit=400)
+    rc.a13d_go(r, 134.5, 193.5, tol=0.6, limit=150)
+    with r.calm():
+        rc.a13d_ladder_up(r, math.pi / 2)
+    if r.rows[-1]['pos'][1] < 74:
+        raise RuntimeError('not on the y-75 roof: ' + rc.summary(r.rows[-1]))
+
+
+def g78_recb_take(r):
+    """Recovery B g[8] stands inside the footprint of the box 0x1551B0 (172.4, 75, 187.8; its hull stops the walk at
+    x 161 and z 199): the box broken with the light melee from (159, 190), then g[8] from its west side."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(155, 191)], tol=1.5, limit=400)
+    res: dict = {}
+    sc.break_box(r, res, 'b', 172.4, 187.8, 159.0, 190.0)
+    r.monitor.log('box', res=str(res['b'][-1])[:80])
+    take_item(r, 167.0, 190.7, math.pi / 2, 'recovery B g[8]', require=True)
+    rc.sixteenth_run(r, [(150, 193.5), (144, 193.5)], tol=1.5, limit=400)
+    rc.a13d_go(r, 141.5, 193.5, tol=0.6, limit=150)
+    with r.calm():
+        rc.a13d_ladder_down(r, -math.pi / 2)
+    if r.rows[-1]['pos'][1] > 36:
+        raise RuntimeError('not down on the deck: ' + rc.summary(r.rows[-1]))
+
+
+def g78_east_in(r):
+    """Door [27] (141, 35.2, 214) from the deck, Use facing +x: entry 1 (bit 1 of counter 0x35)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(132, 205), (134, 214)], tol=1.5, limit=400)
+    rc.l18_door(r, 137.0, 214.0, math.pi / 2, '150001')
+    c, f = g78_c35(r)
+    r.monitor.log('c35', counter=c, flag=f)
+    if c != 1:
+        raise RuntimeError(f'counter 0x35 is {c} after entry 1')
+
+
+G78_BED = (161.9, 200.0, math.pi)     # north of the bed [40] (00159620 at (161.9, 35.2, 189.3)), facing -z
+
+
+def g78_bed(r):
+    """The bed [40] with one MTS vaccine (g69_bed's way): from its north side, half stick south until the bed stops
+    the walk, face -z, Use, the HEALING prompt (LEFT, Cross): 100 / 0, one vaccine spent, one kept."""
+    rc.use_sixteenth_sampler(r)
+    x, z, yaw = G78_BED
+    with r.calm():
+        walk_c(r, [(x, z)], tol=1.0)
+        for _ in range(90):
+            if r.stick_toward(x + 14.0 * math.sin(yaw), z + 14.0 * math.cos(yaw), 0.5) <= 0.6:
+                break
+            r.step(1)
+        r.set_pad(0)
+        r.step(2)
+        rc.a13_face(r, yaw)
+        rc.use_press(r, lambda row: not rc.in_control(row))
+        r.until(lambda row: row['ui'][2:4] == '03' and row['ui'][10:12] == '04', 1500)
+        r.idle(30)
+        r.press('LEFT', 2, after=20)
+        r.press('CROSS', 2)
+        r.until(lambda row: row['hp'] >= 99.9 and row['inf'] == 0.0, 1500)
+        r.until(rc.in_control, 1500)
+        settle_clips(r, 10, (0, 20))
+    if r.rows[-1]['hp'] < 99.9 or r.rows[-1]['inf'] != 0.0:
+        raise RuntimeError('the bed did not heal: ' + rc.summary(r.rows[-1]))
+
+
+def g78_east_out(r):
+    """Door [27] from the east room, Use facing -x: entry 2 (129, 209). Counter 0x35 is 1, so [43] starts nothing
+    (checked: counter 1, flag 0x35 0, in control)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(150, 212), (147, 214)], tol=1.5, limit=400)
+    rc.l18_door(r, 145.0, 214.0, -math.pi / 2, '150002')
+    with r.calm():
+        r.idle(30)
+    c, f = g78_c35(r)
+    r.monitor.log('c35', counter=c, flag=f)
+    if c != 1 or f != 0 or not rc.in_control(r.rows[-1]):
+        raise RuntimeError(f'counter 0x35 {c}, flag {f} at entry 2: ' + rc.summary(r.rows[-1]))
+
+
+def g78_west_in(r):
+    """The deck south-west to door [33] (49, 35.2, 101), Use facing -x: entry 5 (34, 106), bit 2: counter 0x35 = 3."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(100, 160), (62, 110), (56, 101)], tol=1.5, limit=400)
+    rc.l18_door(r, 53.0, 101.0, -math.pi / 2, '150005')
+    c, f = g78_c35(r)
+    r.monitor.log('c35', counter=c, flag=f)
+    if c != 3 or f != 0:
+        raise RuntimeError(f'counter 0x35 {c}, flag {f} after entry 5')
+
+
+def g78_reca(r):
+    """The west room: recovery A g[4] (35.3, 35.1, 125.6) from its south side; then stand in control (the fight
+    starts at the next arrival at entry 2 or 6)."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(36, 115)], tol=1.5, limit=400)
+    take_item(r, 35.3, 122.0, 0.0, 'recovery A g[4]', require=True)
+
+
+def s39a_done(seg, r, s):
+    """AREA21 sub 0 entry 5 (the west room), in control, counter 0x35 == 3, flag 0x35 0 (the fight not started)."""
+    row = r.rows[-1]
+    c, f = g78_c35(r)
+    ok = row['area4'][:6] == '150005' and rc.in_control(row) and c == 3 and f == 0
+    return ok, 'the west room, counter 0x35 = 3' if ok else f'counter {c} flag {f}: {rc.summary(row)}'
+
+
+EXTRA_BEATS.update({'_g78_bed': lambda r: g78_bed(r), '_g78_east_out': lambda r: g78_east_out(r),
+                    '_g78_west_in': lambda r: g78_west_in(r), '_g78_reca': lambda r: g78_reca(r)})
+# S39 (1): g75's end (AREA21 entry 3): the vaccine g[6], door [30], recovery B g[8] on the east roof (the box broken),
+# door [27] into the east room (entry 1), the bed [40], out by [27] (entry 2), door [33] into the west room (entry 5),
+# recovery A g[4]. The refills [36] / [39] are skipped: the rifle is full (magazine 30, reserve 120 = 4 x 30), and
+# 00157CE0 refuses a full rifle.
+S39A = ('_g78_vaccine', '_g78_door30', '_g78_recb', '_g78_recb_take', '_g78_east_in', '_g78_bed', '_g78_east_out',
+        '_g78_west_in', '_g78_reca')
+EXTRA_BEATS.update({'_g78_vaccine': lambda r: g78_vaccine(r), '_g78_door30': lambda r: g78_door30(r),
+                    '_g78_recb': lambda r: g78_recb(r), '_g78_recb_take': lambda r: g78_recb_take(r),
+                    '_g78_east_in': lambda r: g78_east_in(r)})
 # S38 (1): AREA04 sub 1 entry 7 (the lift [57]'s landing): the radio dialogue, the balcony, the pillar ledge, the drop
 # west, door [46] into the room under the balcony, door [48]: AREA20 entry 0, the secret dock.
 S38A = ('_g75_door48',)
@@ -7671,6 +7824,11 @@ OBJECTIVES = {
     '_g77_exit': 'Leave the alcove at once, grab the recovery kit and cross the dock floor to the gangway',
     '_g77_check': "Check the knife and all 15 dog tags before the point of no return",
     '_g77_area21': 'Walk the gangway to the hovercraft and ride out to the final battle',
+    '_g78_vaccine': 'Take the vaccine in the arrival room', '_g78_door30': 'Go down the stairs and out onto the deck',
+    '_g78_recb': 'Climb the ladder onto the east roof', '_g78_recb_take': 'Break the box and take the recovery kit',
+    '_g78_east_in': 'Enter the east room', '_g78_bed': 'Rest in the bed with a vaccine: full health, no infection',
+    '_g78_east_out': 'Back out onto the deck', '_g78_west_in': 'Enter the west room',
+    '_g78_reca': 'Take the recovery kit and get ready for the fight',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
@@ -8137,6 +8295,16 @@ SEGMENTS = {
                                   "(scouts.g18_grid at g74's end); scouts s52_a1 / a2 (g77_search); FULL_RUN_PLAN 54",
                                   beats(S38C, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}),
                                   sub_done('150003', 'AREA21 entry 3'), floor=(30.0, 50.0)),
+    's39a_area21_prep': Segment('s39a_area21_prep', 'S39 (1) AREA21 from entry 3 (g75\'s end): the vaccine g[6], door '
+                                '[30], recovery B g[8] on the east roof (box broken), door [27] into the east room '
+                                '(entry 1: counter 0x35 bit 1), the bed [40], out by [27] (entry 2: no trigger), door '
+                                '[33] into the west room (entry 5: counter 0x35 = 3), recovery A g[4]; the fight not '
+                                'started',
+                                "[43] 0x826310's door-visit check (C, endgame plan section 1); the live grid "
+                                "(scouts.g18_grid at g75's end); scouts s53_a1..a7 (g17_run / g78_steps); "
+                                'FULL_RUN_PLAN 55',
+                                beats(S39A, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39a_done,
+                                floor=(50.0, 50.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -8201,4 +8369,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g72_area13_area04', 's37c_area13_area04'),
         ('g73_area04_area20', 's38a_area04_area20'),
         ('g74_area20_tag8', 's38b_area20_tag8'),
-        ('g75_area20_area21', 's38c_area20_area21')]
+        ('g75_area20_area21', 's38c_area20_area21'),
+        ('g76_area21_prep', 's39a_area21_prep')]
