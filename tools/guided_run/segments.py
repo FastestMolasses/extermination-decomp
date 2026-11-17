@@ -4638,7 +4638,11 @@ EXTRA_BEATS.update({'_g42_slide': lambda r: g42_slide(r), '_g42_climb': lambda r
 G44_CABIN_OUT = [(745.0, 862.0), (728.0, 868.0), (712.0, 868.0)]
 G44_TO_TOP = [(705.0, 880.0), (696.0, 900.0), (702.0, 930.0), (700.0, 975.0), (650.0, 985.0), (600.0, 990.0),
               (538.0, 990.0), (526.0, 1040.0), (517.0, 1080.0), (492.0, 1122.0), (468.0, 1150.0), (470.0, 1205.0)]
-G44_WEST = [(452.0, 1212.0), (400.0, 1214.0), (330.0, 1214.0), (270.0, 1205.0), (235.0, 1192.0)]
+# west of x 285 a curved wall (681..695, heightmap.py --walls) runs from (281, 1198) south-west to (200, 1165), and [6]'s
+# base rings (221..236, 1195..1210): the Use point lies between them, reached north of the wall
+# something the EMCL does not hold stops the walk at x 260 below z 1205 (scouts.g20_paths): pass it at z 1210
+G44_WEST = [(452.0, 1212.0), (400.0, 1214.0), (330.0, 1214.0), (275.0, 1210.0), (260.0, 1210.0), (245.0, 1210.0),
+            (235.0, 1195.0), (224.0, 1187.0)]
 G44_USE = (222.5, 1185.1, -1.85)
 
 

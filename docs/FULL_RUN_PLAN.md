@@ -307,7 +307,7 @@ the jump north and the crates up the ramp work; the north deck (gunner [5] and t
 
 **S29 AREA14 [6] -> AREA17.** [6] (0x825FD0 at (229.5, 680, 1202.8)) is usable only while C64
 0x28 is held; Use point (222.5, 680.1, 1185.1), r 7, h 20, yaw about -1.85; script 0x828120, its
-callback 0x825C40 requests AREA17 entry 0. Unplayed: code.
+callback 0x825C40 requests AREA17 entry 0. Played: g43_area14_area17 (section 28).
 
 **S30 AREA17, the reactor roof: Roger.** [30] (0x823BA0, C) runs the fight's scripts and spawns
 the boss group 0x8263C0 (00133E30 at (340.45, 220, 269)); the guide: grenade launcher, keep
@@ -2187,11 +2187,12 @@ dead end costs a bite about every 100..370 ticks with three bugs at 5 units, and
 step north to z 213 first), and consider skipping gunner [5] (its burst costs about 9 shells and +30 while the bugs bite).
 Then the bridging crate from the south and `g42_exit`. Search the hold wait again from g41 (G42_SEARCH) before the take.
 
-## 28. Recording lane GUIDED-20 (2026-11-16): S28 (2) kept, Gary's bomb, back to AREA14
+## 28. Recording lane GUIDED-20 (2026-11-16): S28 (2) and S29 kept, Gary's bomb, to AREA17
 
 | Take | Stretch | Ticks | Tries | End | Health / infection / charge | Tags, items |
 |---|---|---:|---:|---|---|---|
 | g42_area18_area14 | S28 (2): the slide and gunner [6] (`a18_burst`), 240 ticks in the hold, the crate and the south deck, the jump north, the dash and item 0x28, gunner [5] passed, a walk off the north deck into the trench, west through it into the hold, the crate, the south deck and the bridging crate again, the crates up the ramp; [4]'s script at AREA14 entry 1 walks the player out of the cabin | 9,165 | 1 (replay exact) | AREA14 (709.5, 687.2, 946.5) | 70 / 46 / 48 | Gary's bomb (C64 0x28) |
+| g43_area14_area17 | S29: [4]'s script left the player outside the plane at (709.5, 946.5); the G41_TO_HULL line and AREA14_PLATEAU back to the top, west along it (z 1210 past x 260), [6]'s Use point (222.5, 1185.1) facing -1.85, one Cross: script 0x828120, AREA17 entry 0 | 1,450 | 1 (replay exact) | AREA17 entry 0 | 70 / 46 / 48 | none |
 
 **The bugs, read first.** The bug brain 0012A5D0's idle sense 00128640 measures the 3D distance to the player
 (D_00810350): past 70 it stays idle; under 30.1 it picks (00128600's roll) the approach 0012B410, the pounce 0012B970 or
@@ -2215,7 +2216,18 @@ the landing's z): both plans reached AREA14 at 60..70 / 46. The take replays wai
 after a fix: control shows for one tick at the arrival before [4]'s script takes it, so the exit waits for 40 ticks of
 control). Host load 15..22 throughout; no replay mismatch.
 
+**S29 (`s29_area14_area17`).** Code first: [6] 0x825FD0 accepts the Use only with C64 0x28 held, at (222.5, 1185.1)
+within r 7 / h 20 facing about -1.85 (section 2 S29). heightmap.py on area14.emcl: the top floor (679..680) runs west
+to x 200 at z 1190..1240; a curved wall (y 681..695) runs from (281, 1198) south-west to (200, 1165) and [6]'s base
+rings (221..236, 1195..1210); the Use point lies between them. Three dry runs: (1) the walk to (235, 1192) stopped at
+(261.2, 1200.8); (2) via (250, 1199) stopped at (260.7, 1201.8): something the EMCL does not hold stands at x 260
+below z 1205; (3) `scouts.g20_paths` (a fork checkpoint at (275, 1210), three variants): along z 1210 to (245, 1210),
+then (235, 1195) and (224, 1187) reaches the point (the west loop round [6] works too). No creature came near on the
+whole stretch. `g44_out` starts from where [4]'s script leaves the player (outside the cabin; the cabin exit points
+are kept for a start inside it).
+
 **Tool changes.** segments.py: `g42_dash` (a second Use), `g42_back` (`G42_BACK_BURST` off, the step north to z 213),
 `g42_drop` (`G42_DROP_PATH`, `G42_TRENCH`), `G42_RETURN` = 'drop', `G42_WAIT` = 240, `g42_exit` (no walks on the
 crates; waits for [4]'s script), OBJECTIVES for `_g42_drop` and the new `_g42_deck` line. scouts.py: `g20_deck`,
-`g20_exit`.
+`g20_exit`, `g20_paths` (beats, a walk, a fork checkpoint, variants of points). S29: `_g44_arrive`, `_g44_out`,
+`_g44_ride` (`G44_CABIN_OUT`, `G44_TO_TOP`, `G44_WEST`, `G44_USE`), S29 / `s29_area14_area17`, PLAN g43.

@@ -4784,3 +4784,54 @@ def g20_exit(r, res, args) -> None:
                         enumerate(r.rows[n0:]) if i % 3 == 0][:400]
         rec['bad'] = [dict(k=e['kind'], t=e.get('tick')) for e in mon.events[n_ev:] if e['kind'] in ('hit', 'infected')]
         out.append(rec)
+
+
+def g20_paths(r, res, args) -> None:
+    """GUIDED-20: run segment beats (arg 'beat,beat|...'), then the walk 'x:z,...' (before the first ';'), a fork
+    checkpoint, then each variant (';'): points 'x:z' walked in turn (a04_go, tol 1.5, 300 ticks each; 'U' = one
+    Cross where the player stands, 'Fyaw' = face yaw), with where each point ended and the live actors within 60."""
+    import segments
+    rc.use_sixteenth_sampler(r, owners=getattr(rc, 'A14_OWNERS', None))
+    beats, _, rest = (args.arg or '').partition('|')
+    for b in [b for b in beats.split(',') if b]:
+        segments.EXTRA_BEATS[b](r)
+        res.setdefault('beats', []).append(_g19_vit(r, b))
+    walk, *variants = rest.split(';')
+    for pt in [p for p in walk.split(',') if p]:
+        x, z = (float(v) for v in pt.split(':'))
+        how = rc.a04_go(r, [(x, z)], tol=1.5, limit=300)
+        res.setdefault('walk', []).append(dict(to=pt, how=how, at=_g19_vit(r, pt)))
+    sn = r.monitor.read()
+    res['actors'] = [dict(slot=s, beh=hex(b), hp=h, pos=[round(v, 1) for v in p],
+                          d=round(math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])), 1))
+                     for s, b, h, p in sn.actors if math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < 60]
+    cli, mon = r.s._client, r.monitor
+    cli.call('checkpoint_save', name='g20p', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), len(mon.events))
+    n0 = len(r.rows)
+    out = res.setdefault('variants', [])
+    for k, var in enumerate(variants):
+        if k:
+            cli.call('checkpoint_restore', name='g20p', timeout=60)
+            del r.rows[n0:]
+            g15_refresh(r)
+            mon.tick, mon.last, mon.near, mon.cool = ms[0], ms[1], dict(ms[2]), dict(ms[3])
+        rec = dict(var=var, steps=[])
+        try:
+            for pt in var.split(','):
+                if pt == 'U':
+                    r.press('CROSS', 2)
+                    r.step(60)
+                elif pt.startswith('F'):
+                    with r.calm():
+                        r.set_pad(0)
+                        r.step(3)
+                        rc.a13_face(r, float(pt[1:]), tol=0.1)
+                else:
+                    x, z = (float(v) for v in pt.split(':'))
+                    how = rc.a04_go(r, [(x, z)], tol=1.5, limit=300)
+                    rec['steps'].append(dict(to=pt, how=how))
+                rec['steps'].append(where(r))
+        except Exception as exc:  # noqa: BLE001
+            rec['err'] = str(exc)[:200]
+        out.append(rec)
