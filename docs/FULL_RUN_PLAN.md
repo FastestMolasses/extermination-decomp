@@ -4288,3 +4288,105 @@ done = AREA21 entry 3 in control (`sub_done('150003')`), floor 30 / 50.
 - **Decision for the orchestrator:** keep verifying with the take's renderer (17) from g75 on. That means either
   making 17 the replay default or always setting the variable. Note that a software-renderer capture of g75 (video)
   differs in RAM, but not in anything shown.
+
+### 54.4 AREA21 before the trigger (M from g75's end; C where marked)
+
+Scouts s52_a21 (the live grid section, 512 nodes, and the pool), s52_b1..b8 (`g78_steps`). Counter 0x35 was never
+touched: the scouts used only door [30] (entry 3 -> 4), never [27] or [33].
+- **The pool at the arrival: no creature is alive.** The endgame plan's "crawlers [10]..[14]" are breakable boxes
+  0x1551B0 (hp 1), and its "nests [15]..[26]" are crate stacks 0x156620, as in AREA20. The boxes stand beside
+  missiles g[0] (151.9, 35.1, 74.4) and g[1] (123.5, 35, 260.7), grenades g[3] (47.8, 35.1, 74.4), document g[2]
+  (24.1, 85, 103.7) and **recovery B g[8] (170.4, 75.5, 190.7)**. g[8] is on the east block's y-75 roof by the box
+  (172.4, 75, 187.8), and the ladder at x 138.5, z 190..197 (y 35..75, facing -x) climbs to it. g[5] is type 0x30,
+  family 2 (a document). Recovery A g[4] (35.3, 35.1, 125.6) and the vaccine g[6] (33.6, 48.4, 186.2) are as
+  planned. **g[6] is in the arrival room itself** (y 48).
+- **Rooms.** The arrival room is x 24..57, z 183..238, floor y 48, under the Gatling roof. Stairs (attribute 0x35)
+  at x 36..54, z 192..207.5 go down to y 35.2. Door [30] (Use from (55, 198) facing +x at the stairs' foot) leads to
+  entry 4, measured at (71, 35, 203) on the deck (626 ticks with the load). The deck is y 35, x 24..175, z 16..268,
+  with water (y 10) round it.
+- **The Gatling walkway (x 21..61.7, z 180.8..229.2, y 75) is fenced on every side by player-only walls (0x51)**:
+  z 180.8 and z 229.2 (y 74.5..114), x 21 (the whole west edge) and x 61.7 (y 62.6..102.5). No walk or climb
+  reaches it. **The way up is the harness zip line**, an attribute-0x3C cable underside along x 55: y 142 over
+  z 29..45, sloping to y 99 at z 205, level to z 218.6. Its pad (attribute 0x20) is x 49.6..60.3, y 119.5,
+  z 29.1..42.9, on the west tower's top (y 118, x 24..54, z 22..52). The pulley harness C64 0x18 is held.
+- **The line to the gun (measured, 2,450 ticks from the arrival, no input needed beyond these):**
+  1. Door [30] to entry 4.
+  2. The deck south to (56.5, 126.5). The ladder (attribute 0x32, x 51.5, z 123..130, y 35..85): Cross facing -x
+     (action 0x15, then 0x17), stick up to the y-85 roof (x 24..52, z 82..136).
+  3. Along that roof, then up its stairs (attribute 0x35, x 31..49, from z 87 / y 85 to z 54 / y 118) onto the
+     tower.
+  4. Stand at (55, 119.5, 36) and press Cross: action 0x29, then 0x2A, hanging. The player stays put until **the
+     stick is held down (ly 0xFF)**; stick up or neutral does nothing (s52_b4). Then the ride goes down the cable,
+     z 36 -> 214.6 in about 130 ticks, ending in action 0x2B. Cross drops the player onto the walkway at
+     (55, 75, 214.6).
+  5. `rc.a04_use(40, 213, pi)` mounts the gun. A plain walk and turn drifted 8 units, and its Use was refused.
+- **The Gatling [62] (node 0x7B0680 here; C: 0x8297C0, 001741D0).**
+  - Mount: Use within reach of (40, 213) facing pi puts the player in action 0x38 with context +0x230 = 0x28, at the
+    gun's local (0, 1, 8). The player turns with the gun (player yaw = gun yaw + pi). The gun is ready
+    (player +0x1F1 = 1, gun +6 = 1) within 90 ticks of the Use.
+  - **Yaw stick:** lx 0xFF *decreases* gun yaw +0xC4, and lx 0x00 increases it. It has inertia: the turn rate
+    builds about 0.001 x n a frame (0x829310) and coasts after release. Measured: 0 -> -1.25 in 30 ticks of full
+    right. A target at bearing B (atan2(dx, dz) from the gun) needs gun yaw B - pi.
+  - Pitch stick (ly) sign: **not measured** (the model's +0x70 was not located).
+  - **Fire:** Square or Circle held (0x70003B74 | 0x70003B78). The heat (+0x22C, a float) rose exactly +1 a tick
+    while held (119 after 120 ticks) and fell 0.5 a tick when released, whether mounted or not. One round per 6
+    ticks (C).
+  - **Dismount: Cross** (press edge, 0x70003B76: 001741D0 state 4). The player was in plain control (action 0)
+    about 45 ticks after the press. Getting off the fenced walkway again was not tried.
+  - Overheat (> 900: player +0x302 = 1, forced off, 1800 ticks locked) was not provoked.
+- **Not measured:**
+  - A round's damage on a creature: none is alive before the trigger. Code: 10, x5 50.
+  - The three creatures' x5 hull records: their nodes (groups 0x82A540 / 0x82A5A0 / 0x82A600) are spawned only by
+    the trigger script's end and the phase callbacks. No node exists before that, so the +0x58 chains cannot be
+    read early. Read them in the fight's first scout.
+  - The cannon [61] seats.
+
+### 54.5 The endgame plan, confirmed and corrected
+
+- Confirmed (C + M):
+  - [32] is an XZ quad, not a door.
+  - Tag 8 and the knife were held before it.
+  - Script 0x82B240 plays at the arrival with no input from us. Its lines advance by themselves or with Cross every
+    120 ticks (a17_scene; 1,963 ticks).
+  - Gatling heat: +1 / -0.5 a tick.
+  - The fire buttons.
+- Corrected:
+  - Entry 3 is at (35.7, 48, 210.3).
+  - The "crawlers / nests" are boxes and crates (above).
+  - Recovery B g[8] is on the east block's roof.
+  - The walkway is reached only by the zip line, from the west tower's pad.
+  - Dismount is Cross.
+  - The replay renderer (54.3).
+
+### 54.6 What failed and why (M)
+
+- Tries 1 and 2 of g75 were not kept: they were exact under Metal but differ under the software replay renderer (54.3).
+- The first walk to [30] stopped at the stairs' foot (51, 37, 196): [30] is a door, used with Cross.
+- At the cable, stick up and neutral (about 700 ticks) do nothing. Only stick down starts the ride.
+- The first mount attempt failed: `a13_face` after a 1.5-unit-tolerance walk turned the player 8 units away from the
+  mount point, and the Use was refused. `a04_use` mounts at once.
+- The scouts' a13_settle while hanging on the cable timed out after 1,500 ticks (only a scout cost). `g78_steps` now
+  skips it.
+
+### 54.7 Next (S39 (1) the prep, from g75's end; not started)
+
+1. In the arrival room: vaccine g[6] (33.6, 48.4, 186.2).
+2. Door [30] to the deck, then **door [27] into the east room (entry 1: bit 1 of counter 0x35)**. The bed [40]
+   (spend the held vaccine, keep the new one), refill [36], and recovery B g[8] (ladder 138.5 to the y-75 roof, break
+   the box). Recharger and save are optional.
+3. Out by [27] to entry 2 (the counter is 1: no trigger).
+4. **Door [33] into the west room (entry 5: bit 2, counter 3)**. Recovery A g[4] and refill [39]. End the segment
+   there, in control (`g76_area21_prep`): the next arrival at entry 2 or 6 starts script 0x82B5E0 and the fight.
+5. The fight segment then leaves by [33] to entry 6 (61, 106), lets 0x82B5E0 play (Cross every 120), and runs the
+   54.4 line: the ladder 22 units away, the y-85 roof, the stairs, the pad, the ride, the mount. That is about 1,500
+   ticks with phase 1 already up. Read the creatures' hull records on that first scout.
+6. Phase 1 from the Gatling (the endgame plan, section 2): read the creature every tick, aim yaw = bearing - pi,
+   keep bursts of about 90 ticks and the heat under 850, and shoot the blobs first. Pattern 2 (rear) may be out of
+   the walkway's line; the cannon [61] (100, 63, 69) is the plan's answer and is not scouted.
+
+**Tool changes.**
+- segments.py: `g77_exit`, `g77_check`, `g77_area21`, `G77_RECB_USE`, `G77_QUAD`; `S38C`; segment
+  `s38c_area20_area21`; PLAN rows g74 / g75; three OBJECTIVES; `a17_scene_to(every=)`.
+- timeline.py: SCENES for g75 (0, 1) and MOVIES ('g75_area20_area21', 0).
+- scouts.py: `g77_search` (`w`, `pts`, `guard`, `take`), `g78_node`, `g78_gun`, `g78_steps` (grid, go, face, press,
+  gun, hold, idle, near, node, hp, mount; the rest goes to g74_steps; no settle while not in control).

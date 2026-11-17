@@ -7842,12 +7842,15 @@ def g78_steps(r, res, args) -> None:
     'go:x,z/x,z..' (full-stick run, soft), 'face:yaw', 'press:BTN,n' (press BTN, then n ticks logged),
     'gun' (the Gatling and player state), 'hold:btns,lx,ly,n,every' (hold the pad n ticks, the gun state logged every
     `every`; btns '+'-joined names or 0), 'idle:n', 'near:d' (the live pool within d: slot, behaviour, +0x34,
-    position), 'node:beh' (the node address), 'hp:slot' (+0x34 and mailbox +0x36 of a slot). Each op's output, the
-    place and the vitals are logged."""
+    position), 'node:beh' (the node address), 'hp:slot' (+0x34 and mailbox +0x36 of a slot); any other op goes to
+    g74_steps (ladder, stick, take, climb, ...). Each op's output, the place and the vitals are logged."""
     import struct
     from threats import POOL, STRIDE
     rc.use_sixteenth_sampler(r)
-    rc.a13_settle(r, 3)
+    try:                         # not in plain control (a cable hang, a mounted gun): no settle
+        rc.a13_settle(r, 3)
+    except TimeoutError:
+        pass
     log = res.setdefault('log', [])
     stop = (args.arg or '').startswith('!')
     for st in (args.arg or '').lstrip('!').split(';'):
@@ -7882,6 +7885,13 @@ def g78_steps(r, res, args) -> None:
                 gn = g78_node(r, G78_GUN)
                 if gn:
                     out.append(g78_gun(r, gn))
+            elif op == 'mount':          # mount:x,z,yaw: rc.a04_use until the player's action is 0x38 (a gun seat)
+                x, z, yaw = (float(t) for t in v.split(','))
+                with r.calm():
+                    rc.a04_use(r, x, z, yaw, lambda row: row['m1F0'] == 0x38)
+                    r.idle(30)
+                gn = g78_node(r, G78_GUN)
+                out = g78_gun(r, gn) if gn else None
             elif op == 'gun':
                 gn = g78_node(r, G78_GUN)
                 out = dict(node=hex(gn) if gn else None, **(g78_gun(r, gn) if gn else {}))
@@ -7917,6 +7927,12 @@ def g78_steps(r, res, args) -> None:
             elif op == 'hp':
                 b = r.s.read(POOL + int(v) * STRIDE, 0x40)
                 out = (b[0:8].hex(), struct.unpack_from('<h', b, 0x34)[0], hex(struct.unpack_from('<H', b, 0x36)[0]))
+            else:                        # every other op: g74_steps (ladder, stick, take, climb, ...)
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g74_steps(r, sub, sub_args)
+                out = (sub.get('errs'), sub.get('log', [[None, None]])[-1][1] if sub.get('log') else None)
         except Exception as exc:  # noqa: BLE001
             res.setdefault('errs', []).append((st, str(exc)[:240]))
             log.append((st, 'ERR', where(r)))
