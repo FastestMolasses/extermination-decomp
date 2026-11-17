@@ -3251,7 +3251,9 @@ recovery B 0x1F (s0 g[2]) at (460.9, 200.4, 184.6). The panel [2] (00158EC0 mode
 Three bugs 0x12A5D0 (30 HP) at y 214..228 and the objects 0x1BE6C0 / 0x1BECC0 / 0x1BF6B0 / 0x1BFFD0 (the water
 barrier the guide describes: not read).
 
-**Next.** Record g59 then g60 (dry run first, `--tries 1`; g60's `--dry` from g59's kept end). Then AREA16 (S33 in
+**GUIDED-37 results.** g59_area01_area06 kept on try 1: 1,754 ticks (matches the scout), verify exact (canonical blocks, shift -1), end AREA06 sub 1 entry 0 (area 060100) at (-130.11, 60.0, -670.9), hp 50 / inf 44 / charge 48, no new hits, 36 item flags set, 13 tags, shells 7 (grenades 0, napalm 4, missiles 0); chain now 58 takes. No scene of 12 s or more. g60_area06_area16 NOT kept: the dry run reached AREA16 sub 0 entry 0 (1,763 ticks, hp 65 / inf 44 / charge 48, tags 13), but both real tries replayed differently (try 1: 1,763 ticks, first difference at vsync 10 / tick 11, field pad, row 10; try 2: 1,746 ticks, first difference at vsync 26, field pad, row 26; the take had pad byte 0x20 where the replay had 0x1b / 0x0b). The failed tries were deleted; no beats were changed.
+
+**Next.** g59 is kept; investigate g60's pad-row replay mismatch (the take's pad bytes drift from the replay in the first 30 ticks of the beam beat), then record g60. Then AREA16 (S33 in
 section 2): read 0x1BE6C0 / 0x1BECC0 / 0x1BF6B0 / 0x1BFFD0 (the barrier) and the panel [2]'s charge cost (model 0x23,
 +0x34) before scouting; health is 65 with no recovery item, so take s0 g[2] (recovery B) and s1's recovery A g[0] /
 g[3], the vaccine g[7] and the shells g[3] / g[8] on the way; sub 1's [11] (0x824690) runs flag 0x31's event, then [7]
