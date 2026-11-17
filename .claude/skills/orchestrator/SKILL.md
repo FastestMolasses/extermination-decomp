@@ -122,8 +122,9 @@ measure or change something. Rules of thumb already learned:
 - Recordings: keep them all (except the guided run's failed tries); continuous runs only
   (no per-beat save restarts in what the user watches).
 - Guided run: 100% Claude gameplay (nothing from the user's takes), Roger's knife and all
-  15 dog tags, complete + save + continue into New Game+, survive smartly (items, threat
-  handling, fork back), headless is fine (user 2026-11-16).
+  15 dog tags, complete the game and END once the credits finish, keeping the clear save
+  (the final take's card) for the user to test New Game+ themself; no NG+ recording (user
+  2026-11-16). Survive smartly (items, threat handling, fork back); headless is fine.
 - Tests: headless, short by default; long runs only at milestones.
 - Pause on request: when the user says the CPU is busy, finish running lanes at a clean
   boundary and launch nothing new until they say resume.
@@ -160,5 +161,8 @@ measure or change something. Rules of thumb already learned:
 - Guided run infection budget: plan boosters ahead of hard areas. GUIDED-18 entered AREA18 at
   infection 66 and every line past the north deck's gunner ended at 96-100 (the latch). Use a
   booster while unlatched before such an area, or fork back for one.
+- Guided run: a wait found by a checkpoint search holds only for that timeline; after a fork-back re-run the search
+  (GUIDED-19: the plane wait 40 died from the new g40, 200 was clean). A replay can differ under heavy host load;
+  `take --tries 2` retried and kept (try 4).
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.
