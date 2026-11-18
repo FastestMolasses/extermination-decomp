@@ -7958,15 +7958,39 @@ def g79_mount(r):
         r.idle(30)
 
 
+G86_PRE_WAIT = 60         # GUIDED-64: ticks held in the west room before _g79_trigger (60: clean to the seat straight; the search s64_ps also gave 150 and 180, but 150 straight was hit on the pad)
+G86_ZIP_WAIT = 0          # GUIDED-64: ticks held on the zip pad before the grab (a checkpoint search, scouts.g86_search)
+
+
+def g86_wait(r):
+    """GUIDED-64: hold still (calm) G86_ZIP_WAIT ticks on the zip line's pad before _g79_zip: from the new g76's end a
+    spray of four blobs (0x14C220) from a leap in the west reached the pad 79 ticks into _g79_zip's grab (-15, +20,
+    the throw ended the grab)."""
+    with r.calm():
+        r.set_pad(0)
+        for _ in range(G86_ZIP_WAIT):
+            r.step(1)
+
+
+def g86_prewait(r):
+    """GUIDED-64: hold still (calm) G86_PRE_WAIT ticks in the west room before _g79_trigger, so phase 1 spawns
+    later; the waits on the zip pad (G86_ZIP_WAIT 0..360) were all reached by a spray (scout s64_zs)."""
+    with r.calm():
+        r.set_pad(0)
+        for _ in range(G86_PRE_WAIT):
+            r.step(1)
+
+
 EXTRA_BEATS.update({'_g79_trigger': lambda r: g79_trigger(r), '_g79_tower': lambda r: g79_tower(r),
-                    '_g79_zip': lambda r: g79_zip(r), '_g79_mount': lambda r: g79_mount(r)})
+                    '_g79_zip': lambda r: g79_zip(r), '_g79_mount': lambda r: g79_mount(r),
+                    '_g86_wait': lambda r: g86_wait(r), '_g86_prewait': lambda r: g86_prewait(r)})
 # -- S39 (2) phase 1 (GUIDED-54, FULL_RUN_PLAN 56): the hit tally 001513B0 knocks phase 1 under once 25 or more land
 # within its 25-frame window; the spray of blobs comes only at the top of a leap (0014EEF0, half the time). So the loop
 # (scouts.g80_track) paces the body hits in chains under 25, knocks the creature under shortly before each top (no
 # spray), and keeps firing through the knock-back (state 2 takes every hit and cannot be knocked again).
 G80_C36 = 0x81080E                       # counter 0x36: 1 = phase 1's end leap, 0x10 = phase 2 spawned, 0x11 = scene end
 G80_LOOP = dict(every=500, maxheat=850.0, blob_r=330.0, aim_dy=0.0, gap=30.0, burst=2, hold=8, tol=0.02, stop_hp=0,
-                kill_lead=40.0, acc_lead=1.0, aim_body=1, ff=0.0)
+                kill_lead=40.0, acc_lead=1.0, aim_body=1, ff=0.0, live_mount=True, heal_at=30.0, heal_items=(0x1E, 0x1F))
 
 
 def g80_phase1(r):
@@ -8018,7 +8042,7 @@ def s39b_done(seg, r, s):
     return ok, 'phase 2, counter 0x36 = 0x11' if ok else f'counter 0x36 {c36:#x}: {rc.summary(row)}'
 
 
-S39B = ('_g79_trigger', '_g79_tower', '_g79_zip', '_g79_mount', '_g80_phase1', '_g80_phase_end')
+S39B = ('_g86_prewait', '_g79_trigger', '_g79_tower', '_g79_zip', '_g79_mount', '_g80_phase1', '_g80_phase_end')
 # -- S39 (3) phase 2 (GUIDED-57, FULL_RUN_PLAN 58): from g77's end the walk back (_g79_tower / _g79_zip / _g79_mount,
 # no deck wait: GUIDED-56's line), then scouts.g81_track from the seat: every burst windup (state 1, move 5) is cancelled
 # by an x5 round (state 2, no pieces, no blobs) aimed at the x5 hull record facing the true barrel; body fire otherwise
@@ -8396,6 +8420,7 @@ OBJECTIVES = {
     '_g78_reca': 'Take the recovery kit and get ready for the fight',
     '_g86_grenades': 'Break the box on the deck and take the grenades',
     '_g86_west_in': 'Enter the west room',
+    '_g86_prewait': 'Wait a moment in the west room',
     '_g79_trigger': 'Step out onto the deck: the final battle begins', '_g79_tower': 'Climb to the top of the west tower',
     '_g79_zip': 'Ride the zip line down to the gun walkway', '_g79_mount': 'Take the Gatling gun',
     '_g83_roof': 'Climb onto the roof to the zip line', '_g83_zip': 'Ride the zip line south',

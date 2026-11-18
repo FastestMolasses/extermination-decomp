@@ -8376,11 +8376,15 @@ def g80_lead(p, v, acc=(0.0, 0.0, 0.0), src=G80_SRC, speed: float = 7.0, delay: 
 
 def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float = 330.0, aim_dy: float = -35.0,
               gap: float = 30.0, burst: int = 2, hold: int = 8, tol: float = 0.02, stop_hp: int = -1,
-              remount: bool = True, blob_first: bool = False, kill_lead: float = 45.0, acc_lead: float = 1.0, aim_body: int = 1, dbg=None, ff: float = 3.0) -> dict:
+              remount: bool = True, blob_first: bool = False, kill_lead: float = 45.0, acc_lead: float = 1.0, aim_body: int = 1, dbg=None, ff: float = 3.0,
+              live_mount: bool = False, heal_at: float = 0.0, heal_items=(0x1E, 0x1F), heal_gap: int = 70) -> dict:
     """The phase-1 loop from the Gatling seat, n ticks. Blobs (0014C220, 5 HP: one round kills) within blob_r of the
     gun are shot first, led with their velocity and fall. The creature is shot in bursts of `burst` rounds (Square
     held `hold` ticks) so that hits closer than `gap` ticks never sum to 25 (the knock-under): a burst starts only
     when the chain of the tally's last hit, the rounds in flight (eta = distance / 7) and the new ones stays under
+    25. GUIDED-64 options (off by default, as g81_track): live_mount remounts at the live point (g82_mount) after
+    a throw (a04_use's approach let walkway bugs grab, scout s64_p1f); heal_at uses heal_items from the status page
+    while seated (heal_gap ticks after a mount).
     25. Logs the blobs' lives, the player's hits and the creature's damage."""
     import struct
     gn = g78_node(r, G78_GUN)
@@ -8391,6 +8395,7 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
     body_cache = {}
     wprev = None
     php = r.rows[-1]['hp']
+    seated = heal_gap
     with r.calm():
         for k in range(n):
             row = r.rows[-1]
@@ -8402,11 +8407,17 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
                     stats['thrown'] += 1
                     ev.append(('thrown',))
                     log.append((k, 'thrown', row['m1F0']))
+                seated = 0
                 r.set_pad(0)
                 r.step(1)
                 if remount and rc.in_control(r.rows[-1]):
                     try:
-                        rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
+                        if live_mount:
+                            mres = g82_mount(r, tries=3)
+                            if not mres['ok']:
+                                raise TimeoutError('live mount: ' + json.dumps(mres['tries'][-1])[:200])
+                        else:
+                            rc.a04_use(r, 40.0, 213.0, math.pi, lambda x: x['m1F0'] == 0x38)
                         stats['remounts'] += 1
                         ev.append(('remount', k))
                         log.append((k, 'remount', r.rows[-1]['m1F0']))
@@ -8418,6 +8429,20 @@ def g80_track(r, n: int, every: int = 30, maxheat: float = 850.0, blob_r: float 
                     r.idle(20)
                     php = r.rows[-1]['hp']
                 continue
+            seated = seated + 1 if row['m1F0'] == 0x38 else 0
+            if heal_at and row['hp'] <= heal_at and seated >= heal_gap:
+                import segments
+                cnt = r.s.read(0x810C80, 8)[2:7]
+                item = next((i for i in heal_items if cnt[segments.HEAL_KINDS[i]]), None)
+                if item is not None:
+                    try:
+                        hb_ = segments.use_healing38(r, item)
+                        stats.setdefault('heals', []).append((k, hex(item), hb_))
+                    except Exception as exc:  # noqa: BLE001
+                        stats.setdefault('heals', []).append((k, hex(item), str(exc)[:120]))
+                        seated = 0
+                    php = r.rows[-1]['hp']
+                    continue
             sc = g79_scan(r)
             p1 = next((a for a in sc if a[1] == G79_P1), None)
             if p1 is None:
@@ -10158,3 +10183,52 @@ def g85_trace(r, res, args) -> None:
     res['end'] = where(r)
     sn = r.monitor.read()
     res['hp_inf'] = (sn.hp, sn.inf)
+
+
+def g86_search(r, res, args) -> None:
+    """GUIDED-64: a checkpoint search of a segments wait constant (arg 'VAR,step,count,first,beat1,beat2..|guards'):
+    for wait = first, first + step, ... set segments.VAR = wait - 2 (two pad-released ticks come before the
+    checkpoint, so `wait` counts from the state's start; first >= 2), run the beats from one fork checkpoint; a try fails on any
+    health loss or an error; every try is logged and the first clean wait is res['found'] (the search goes on to
+    `count` tries only with a trailing '+' on the guards part)."""
+    import segments
+    spec, _, guard = (args.arg or '').partition('|')
+    allt = guard.endswith('+')
+    guard = guard.rstrip('+')
+    parts = spec.split(',')
+    var, step, count, first = parts[0], int(parts[1]), int(parts[2]), int(parts[3])
+    names = tuple(parts[4:])
+    cli = r.s._client
+    mon = r.monitor
+    rc.use_sixteenth_sampler(r)
+    r.set_pad(0)                 # a restore puts the checkpoint's controller back: hold nothing across it
+    r.step(2)                    # so a try's wait w is w - 2 ticks of the wait beat after these two
+    cli.call('checkpoint_save', name='g86s', timeout=60)
+    ms = (mon.tick, mon.last, dict(mon.near), dict(mon.cool), list(mon.events))
+    n0 = len(r.rows)
+    tries = res.setdefault('tries', [])
+    for k in range(count):
+        wait = first + k * step
+        cli.call('checkpoint_restore', name='g86s', timeout=60)
+        r.s.pad(0)               # the restore's controller is the state's carried hold: resend the released pad
+        del r.rows[n0:]
+        g15_refresh(r)
+        mon.tick, mon.last, mon.near, mon.cool, mon.events = ms[0], ms[1], dict(ms[2]), dict(ms[3]), list(ms[4])
+        hp0 = mon.read().hp
+        err = None
+
+        class _Seg:
+            attempt = 0
+        setattr(segments, var, max(0, wait - 2))
+        try:
+            segments.beats(names, guard=set(guard.split(',')) if guard else {'rock'})(_Seg, r, {'target': ''})
+        except Exception as exc:  # noqa: BLE001
+            err = str(exc)[:160]
+        sn = mon.read()
+        hits = [e for e in mon.events[len(ms[4]):] if e['kind'] == 'hit']
+        tries.append(dict(wait=wait, err=err, hp=sn.hp, inf=sn.inf, hits=len(hits), end=where(r),
+                          ticks=len(r.rows) - n0))
+        if err is None and not hits and sn.hp >= hp0 and 'found' not in res:
+            res['found'] = wait
+            if not allt:
+                break

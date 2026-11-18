@@ -5242,3 +5242,68 @@ g75 was 55 / 17): infection is 24 higher, so plan the vaccine or a booster befor
 **Tool changes.** segments.py: `g74_boom_up` slope tol 2.5; `G77_RECB_GUARDED`, `G77_RECB_USE2`, `g77_take_guarded`,
 `g77_exit` (the guarded take and the (47, 258) leg). scouts.py: `g85_trace`. timeline.py / record_guided_run.py: the
 take name for live labels.
+
+## 64. Lane GUIDED-64 (2026-11-17): g76 re-recorded with the boxed grenades (18 held); phase 1 dry-run passes (no take yet)
+
+Marks as section 3 (**C** code, **M** measured). Scouts from g75's / g76's `end.p2s`: `g17_run`, `g17_items`,
+`g78_steps`, `g85_trace` and the new `scouts.g86_search` (a checkpoint search of a segments wait constant). All scratch
+(`build/guided_scout/s64_*`), deleted.
+
+### 64.1 g76: the boxed grenades (M)
+
+- **The box over g[3]** is a 0x1551B0 box (hp 1) at (52.1, 35, 72.9), on the deck south of the west building; grenades
+  g[3] (00219550, type 0x14) lie at (47.8, 35.1, 74.4). The box's hull stops a walk about 11.5 from its centre (as g[8]'s
+  box on the east roof): a walk toward (52, 84) stopped at (54.4, 84.3).
+- **New beats** (segments.py): `_g86_grenades` (from entry 2 by (100, 160), (62, 110), (56, 95); `break_box` with the
+  light melee from (54.5, 85); `take_item` from (47.8, 77.9) facing -z) and `_g86_west_in` (north along x 56 to door
+  [33], entry 5, counter 0x35 = 3). S39A = the old nine beats with these two in place of `_g78_west_in`.
+- Refills [36] / [39] skipped as before: the rifle was never fired since (00157CE0 refuses a full rifle, 55.1).
+
+| Take | Segment | Ticks | Verify | End | hp / inf, charge | Items | Grenades, napalm, shells |
+|---|---|---|---|---|---|---|---|
+| g76_area21_prep | s39a | 6,500 (1:48) | EXACT at vsync 6500 (canonical, Metal) | AREA21 entry 5, the west room (35.29, 35.2, 125.26), counter 0x35 = 3, flag 0 | 100 / 0, 48 | recovery A 2, B 3, vaccine 1, the knife, tags 15 | **18**, 5, 4 |
+
+Straight scout, dry run and take all reached on try 1. Timeline: 10 beats; vaccine 0:06, recovery B 0:33, the bed 1:02
+(60 -> 100), grenades +12 at 1:29, recovery A 1:45. Chain: 75 takes.
+
+### 64.2 Phase 1 on this timeline (M)
+
+1. **The spray on the zip pad.** Straight from g76's end, a leap in the west sprayed four blobs (0x14C220) that reached
+   the pad 79 ticks into `_g79_zip`'s grab: -15, +20, a throw, and the grab never reached 0x2A (dry run 1 failed there).
+   Holding on the pad does not help: waits 0..360 there (`G86_ZIP_WAIT`, beat `_g86_wait`, in no segment) were all hit.
+2. **A wait in the west room before the trigger** (`G86_PRE_WAIT`, beat `_g86_prewait`, first in S39B) re-rolls the
+   fight. `g86_search` (search waits 2, 32, .., 212) gave clean mounts at 62, 152, 182. **The search is not exact:**
+   it pre-steps two pad-released ticks and resends the pad after each restore (a restore puts the state's carried stick
+   hold back on the controller, which `pad_strict` rejects). 60 straight was clean to the seat, but 150 straight was hit
+   on the pad. Treat its hits as leads and confirm each one with a straight dry run.
+3. **Wait 60, the old `g80_track` (dry run 2): dead.** The fight ran about 12,900 ticks. Throws by blobs (50 / 45 at
+   fight tick ~9,800, 35 / 60 at ~12,250) were each followed by `a04_use`'s slow walk back to the seat. On that walkway
+   volley bugs (0x12A5D0) came within 7 and grabbed (0x3B, -18, -17): the player died, and the game went back to the
+   title ("frame step skipped").
+4. **The fix (`g80_track`, options off by default; on in `G80_LOOP`):** `live_mount` remounts at the live point
+   (`g82_mount`, as phase 2), and `heal_at` 30 with `heal_items` (0x1E, 0x1F) heals from the status page while seated
+   (`heal_gap` 70). `seated` is reset on a throw. **Dry run 3 (wait 60, the fixed loop): reached, 12,864 ticks (3:34).**
+   Phase 1 went down at 3:08, and the phase change ended in control. End 95 / 0, charge 48, tags 15, counter
+   0x36 = 0x11.
+   - Grenades are not spent: the seat fires the Gatling, and the guard's `shoot` uses the rifle.
+
+### 64.3 Next
+
+1. **g77:** `take g77_area21_phase1 --segment s39b_area21_phase1 --hidden --tries 2`, then `verify` and `timeline`. The
+   dry run above is the plan.
+   - If the take differs from the dry run, re-run the dry run first.
+   - If phase 1 then fails, try `G86_PRE_WAIT` 180 with a straight dry run.
+   - Check that `SCENES` (g77, 0 / 1) still label the 0x82B5E0 and 0x82BEC0 stretches.
+2. **g78** (s39c, `G82_LOOP`).
+   - Arrival option 3 (58.5): phase 1 now ends at 95 / 0, so an arrival with no blobs in the air keeps the infection
+     latch off.
+   - `g81_search` (deck waits) and a pad hold are the tools.
+   - Prefer straight dry runs over `g86_search`, given its pad caveat.
+3. **Phase 3:** double.md with 18 grenades (280 each, a hurt each, about 8 hits), then knife stabs in the hurt
+   windows.
+
+**States.** None kept (all `s64_*` deleted). `s61_mach` and `s61_door44b` (62.5) are untouched.
+
+**Tool changes.** segments.py: `G86_BOX`, `G86_GREN`, `g86_grenades`, `g86_west_in`, `G86_PRE_WAIT` (60),
+`G86_ZIP_WAIT`, `g86_wait`, `g86_prewait`, S39A / S39B updated, `G80_LOOP` + live_mount / heal_at, three OBJECTIVES.
+scouts.py: `g80_track` options `live_mount`, `heal_at`, `heal_items`, `heal_gap`; `g86_search`.

@@ -34,14 +34,16 @@ code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of ARE
 loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-63): the grenade branch (forked at g69) is recorded through g75: chain 74 takes (about 2:55:05),
-every take verify-exact with canonical blocks. g72 (s37c, 9,733 ticks: `_g74_boom_up`'s slope walk at tol 2.5, a beast
-had pushed the player off (660, 972)), g73 (s38a, 4,539), g74 (s38b, 3,764: tag 8, all 15 tags; its 650 / 300 waits
-held) and g75 (s38c, 4,247: `g77_take_guarded`, as a bug's grab and a spit (+12 infection, projectile 0x1E2E80) hit the old
-recovery B take) all kept on try 1. End: AREA21 entry 3 (35.7, 48.0, 210.33), 60 / 41, charge 48, grenades 6, napalm 5,
-shells 4, recovery A 1 / B 2 / vaccine 1, the knife. The old g72..g78 still sit in `_tries/<take>/abandoned` (the tool
-did not remove them). Next: g76 (s39a, add the boxed grenades g[3] first, FULL_RUN_PLAN 61.4), g77 / g78 (re-search the
-phase aims on this timeline), then phase 3 with grenades (FULL_RUN_PLAN 62.4, 63.3).
+Guided run (GUIDED-64): the grenade branch is recorded through g76. The chain has 75 takes, every one verify-exact
+with canonical blocks.
+- **g76** (s39a, 6,500 ticks) is the prep plus the boxed grenades g[3]. It ends in the west room at 100 / 0, charge 48,
+  with grenades 18, napalm 5, shells 4, recovery A 2 / B 3 / vaccine 1, the knife and 15 tags; counter 0x35 = 3.
+- **g77** (s39b) is not recorded yet, but its dry run passes: 12,864 ticks, ending in phase 2 at 95 / 0. Two changes
+  made it pass: `G86_PRE_WAIT` 60 in the west room (a spray hit the zip pad without it), and `g80_track` with
+  `live_mount` plus seated heals (walkway bugs had killed the player after a throw).
+- **Next:** take, verify and timeline g77; then g78 (s39c, with an arrival that has no blobs in the air if cheap); then
+  phase 3 with the grenades (FULL_RUN_PLAN 64.3).
+- The old g76..g78 still sit in `_tries/<take>/abandoned`.
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 
