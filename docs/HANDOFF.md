@@ -34,17 +34,18 @@ code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of ARE
 loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-66): recorded through g78, phase 2. The chain has 77 takes, every one verify-exact with
+Guided run (GUIDED-67): recorded through g78, phase 2. The chain has 77 takes, every one verify-exact with
 canonical blocks.
-- **g78** (s39c, 15,530 ticks, kept on try 1, EXACT) ends on the deck (100, 35, 224) with phase 2 down (counter
-  0x36 = 0xFF). Vitals 80 / 44, charge 48. It holds grenades 18, napalm 5, shells 4, recovery A 2 / B 3 / vaccine 1,
-  the knife and 15 tags.
-- **Phase 3 is not won; there is no s39d and no g79.** Eight scouts measured the fight (FULL_RUN_PLAN 66.2):
-  - The six-shot launcher fits in 429 ticks and fires one grenade per hold, at best one every 60 ticks.
-  - A hit takes 80 or 30, never hurt.
-  - The beam hits every 150..270 ticks, and bug spits latch infection.
-  - The best run took the double to 960 and died: the knife walk failed and every heal was used.
-- **Next:** the options in FULL_RUN_PLAN 66.5. Start by fixing `g87_gl`'s knife walk (reuse `g84_knife`'s walk).
+- **g78** (s39c, 15,530 ticks, EXACT) ends on the deck (100, 35, 224) with phase 2 down (counter 0x36 = 0xFF). Vitals
+  80 / 44, charge 48; grenades 18, napalm 5, shells 4, recovery A 2 / B 3 / vaccine 1, the knife, 15 tags.
+- **Phase 3 is not won; there is no s39d and no g79.** Five scouts (FULL_RUN_PLAN 67):
+  - The 30s are grenades landing at the edge of the double's 60-frame guard; `hit_gap` 34 makes all 18 hit 80 (1,440).
+  - From the west stop (88.2, 163) on the 14.8 ring some grenades strike an x5 record: 400 and 216 ticks of hurt with
+    no beam (2 seen, 1 in 6 hits).
+  - The knife walk is fixed (`g84_knife` `reach`); best run s67_c left the double at 315.
+  - Recovery B fills to 100 only while infection is under 100 (60 under the latch).
+- **Next:** FULL_RUN_PLAN 67.5: grenades with `hit_gap` from the west stop, then the knife; fix the presses that fire
+  nothing at the ring; then decide on a fork back.
 - **Saved state:** `build/guided_scout/s66_fit/end.p2s` (save-exact, the launcher fitted).
 - **Old take:** the old g78 stays in `_tries/g78_area21_phase2/abandoned` until g79 is kept.
 This paragraph keeps only the current position, so REPLACE it, never append.

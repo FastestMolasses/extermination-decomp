@@ -5444,3 +5444,83 @@ Options, cheapest first:
 **States:** `build/guided_scout/s66_fit/end.p2s` (+ `end.carry.pkl`), save-exact at g78's end + 429 ticks (fitted, 80 / 44,
 18 grenades). Every other s66 scratch is deleted. The old g78 in `_tries/g78_area21_phase2/abandoned` stays until g79
 is kept.
+
+## 67. Lane GUIDED-67 (2026-11-17): S39 (4) phase 3 with the six-shot launcher: the 30s explained, the knife walk fixed, x5 grenades found at the west stop (no win, no take)
+
+Marks: **C** code, **M** measured, **L** inference. Five scouts, all from `build/guided_scout/s66_fit/end.p2s` (g78's end
++ 429 ticks, the launcher fitted; kept). **Phase 3 is not won; s39d is not registered; no g79.** The lane stopped at the
+context cap; the s67 scratch is deleted.
+
+### 67.1 The mechanics (read and measured)
+
+- **The six-shot projectile (C, 0018AF50):** flies at 4 a tick, homing (blend 0.2) on the lock target's point
+  (00183C40: for model 3, the translation of the matrix at +0x118) for 50 ticks, then falls. A direct hit on a class-2
+  entity in state 1 calls 001B41F0 with class 0x2000 and 80, passing the struck hull record's +0x1C as the x5 flag:
+  an x5 record gives 0xA050 (400, hurt). Then the blast (effect 0x80000069, kind 6) runs the area pass 001A97B0 ->
+  001A9360 -> 001A91C0: kind 6 writes **80 if the blast centre is within 10 of the target's point, else 30**, class
+  0x2000.
+- **Why 30 (C + M):** a hit that arrives inside the double's 60-frame guard (ctl+0x40, set by any class-0x2000 hit) is
+  dropped by 001381D0. A grenade landing at the guard's edge (61 ticks after the last hit) loses its direct hit and
+  only the blast lands a tick later, at the body surface (more than 10 from the point): 30. Landing well inside the
+  guard: nothing at all (s67_a k804). Every 30 in s67_a/b landed 61 ticks after the previous hit.
+- **The fix (M):** `hit_gap` (press only `hit_gap` ticks after the double's last hp drop). With 34, 18 of 18 grenades hit
+  80: **1,440 in ~2,150 ticks** (s67_c). With 30 the d-72 shots still gave 30s (flight 31 ticks after a 2-tick re-arm).
+- **x5 grenades exist (M):** from the **west stop (88.2, 36.7, 162..164)** on the double's 14.8 ring, a grenade struck an
+  x5 record twice: **400 and the hurt state (2, 0..1, 0) for 216 ticks with the side at 0 (no beam)** (s67_d k962,
+  s67_e k2970). Shots that land in the hurt state do nothing. It is not every shot: in s67_e 1 of 6 landed hits from
+  the stop was x5 (the others 80, one 30). The other hull records in the way move with the double's animation (L).
+- **Own blasts (M):** at 15..22 from the double the player takes 5 from each of his own grenade blasts (~61 ticks after
+  the press). Harmless enough.
+- **Firing at the ring (M):** from the stop many presses fire nothing (`spent` 0: 5 of 11 in s67_e, R1 20 + hold 6); the
+  cause was not read (L: R1 lock or stance broken by the beam's throws).
+- **Healing (M):** recovery B fills to **100 while infection is below 100**, but only to 60 once infection latches at 100;
+  A gives +30. So: B early (at <= 45) while infection is under 100; under the latch heal at <= 25 (`heal_lat`).
+- **The knife (M):** `g84_knife` with `reach` reached the 14.8 ring (s67_b (98.3, 176.0) 14.8; s67_c (104.1, 176.9) 14.9;
+  approach via (86, 168) to (91.9, 172.0) 14.9 in 213 ticks). From the north stop 4 of 6 stabs hit 60 (s67_c). After the
+  beam's throws push the player out to 20..25, the re-approach from the north stalls at ~20.6 (s67_d: four detours, never
+  back on the ring; cause not read, L: bugs or wreck pieces).
+- **The beam (M):** still one hit (15 + throw) every ~100..180 ticks on the ring outside the hurt state.
+
+### 67.2 The runs
+
+| Scout | Plan | Damage done | Double left | Died at (ticks) | Notes |
+|---|---|---|---|---|---|
+| s67_a | gl pre2 2, then knife (old blocked rule) | grenades 1,210 (3 x 30, 1 lost), knife 0 | 790 | 4,330 | knife "blocked" at 21.3 by a stall; 25 stabs in the air |
+| s67_b | + `hit_gap` 30, `reach` 16.5 | 1,210 (3 x 30), knife 0 | 790 | 2,509 | ring reached at k 490 of the knife, but no heal during the walk (fixed) |
+| s67_c | `hit_gap` 34, heal 45 | **1,440 (18 x 80)** + knife 245 | 315 | 3,292 | the latch made three heals +15 each (fixed: `heal_lat`) |
+| s67_d | `approach` via (86, 168), then grenades from the ring | 1,450 (one **x5 400**) | 550 | 4,244 | throws pushed the player out to 22..43; the knife never got back |
+| s67_e | `g88_x5`: west stop only, fire outside hurt / guard / strip | 750 (one **x5 400**) | 1,250 | 3,381 | 1,000 ticks before the first shot fired; 5 of 11 presses fired nothing |
+
+Health spent per run: ~230..330 (80 + B 3 + A 2); the beam and bugs take ~15 per 100..180 ticks.
+
+### 67.3 What failed and why
+
+- s67_a: the knife walk's stall rule (40 non-improving ticks) fired 21 from the double; every stab missed.
+- s67_b: g84_knife checked heals only after the walk; it died walking (fixed: the heal check runs before the walk).
+- s67_c: B and A used under the latch at 45 healed +15 each; 315 left at death.
+- s67_d: grenades from the ring sent the player out (throws), the re-approach from the north stalled at ~20.6.
+- s67_e: the walk to the exact west point took 1,000 ticks of settling under the beam; half the presses did not fire.
+
+### 67.4 Tools (GUIDED-67, scouts.py)
+
+- `g87_gl`: the knife phase is now `g84_knife` (reach, heals); `hit_gap`; `heal_order`, `heal_lat`; `approach` + `via`
+  (walk onto the ring first with g84_knife's walk).
+- `g84_knife`: `reach` (walk to the double's live point, accept a stop only within `reach`, detour otherwise, walk in
+  again when thrown out), `via`, `walk_only`, `heal_order`, `heal_lat`, heals checked before the walk in reach mode.
+- `g88_x5` (new, `g87_steps` op `x5`): the west stop, fire only outside hurt / guard / x5 strip, then the knife.
+
+### 67.5 Next (for the orchestrator)
+
+The best line measured is s67_c's (1,440 + 245, 315 short) with s67_d/e's x5 on top. Cheapest first:
+1. **Combine:** s67_c's grenades with `hit_gap` 34 and `heal_lat` 25, fired from the west stop (x5 chance, each x5 = 400
+   and 216 ticks without the beam), then the knife from the same stop. Needs: why presses at the ring fire nothing
+   (read the R1 lock / lower-unit fire path, or keep the R1 stance with `pre2`), and a re-approach to the west stop
+   via (86, 168) after every throw.
+2. **Read which x5 record the west grenades strike** (the hull records' +0x1C on bone 2 vs the double's animation
+   frame at the hit) to time presses for x5 every time: five x5 hits are 2,000.
+3. **If neither closes,** fork back for more healing or grenades: the grenade pickup 0x14 (+12) in AREA21 south at
+   (47.8, 35.1, 74.4) on the g76/g77 walk (double.md), or an earlier booster so infection stays under 100 (B then fills
+   to 100, not 60).
+
+**States:** `build/guided_scout/s66_fit/end.p2s` (+ `end.carry.pkl`) stays (save-exact, fitted, 80 / 44, 18 grenades).
+The s67 scratch is deleted. The old g78 in `_tries/g78_area21_phase2/abandoned` stays until g79 is kept.
