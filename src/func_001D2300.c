@@ -1,24 +1,7 @@
-// NEARMISS func_001D2300  (vram 0x001D2300, 0x280 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 93.62% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and
-// STRUCTURE are faithful (body rewritten in matching wave 2026-10-27, was 80.44%: D_00810E88
-// and D_008106C4 are reached absolute, so they are unsized externs; D_00810E88 is the
-// volatile field counter; the later D_00275670 reads are fresh global reads, not a cached
-// pointer; both texture blocks use the same slot * 0x60800 stride; the old "mode" doubling
-// was not in the original). Remaining differences: only the two matrix-setup calls'
-// argument setup — the original computes D_00275674 + slot*0x190 into a0 before reading
-// the field counter (first call) and colours the 1 - counter temporaries v0/v1 directly
-// into a0 for arg0 (both calls); declaration/statement order, inline vs local flip, pointer
-// locals, volatile/SPAD-extern spellings and callee parameter types did not move it.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_001D2300: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
 
-//
 // Per-frame render/VIF display-list setup for the current buffer slot
 // (D_00275670->field_9C, sub-object base D_00275674 + slot*0x190). Appends a
 // tag block at the channel cursor D_00275670->buf14 (byte+3=0x30,
@@ -68,6 +51,7 @@ void func_001D2300(void) {
     int slot;
     int off;
     short flip;
+    char *p;
 
     st = D_00275670;
     slot = st->field_9C;
@@ -82,10 +66,14 @@ void func_001D2300(void) {
     func_001D1F80(1, 0, 7);
 
     off = slot * 0x190;
+    p = D_00275674;
+    p += off;
     flip = 1 - D_00810E88[0];
-    func_001015A8(D_00275674 + off + 0x40, *(volatile short *)0x70003B70, *(volatile short *)0x70003B72, flip);
+    func_001015A8(p + 0x40, *(volatile short *)0x70003B70, *(volatile short *)0x70003B72, flip);
+    p = D_00275674;
+    p += off;
     flip = 1 - D_00810E88[0];
-    func_00101810(D_00275674 + off + 0xC0, *(volatile short *)0x70003B70, *(volatile short *)0x70003B72, flip);
+    func_00101810(p + 0xC0, *(volatile short *)0x70003B70, *(volatile short *)0x70003B72, flip);
     func_001D2110();
     func_001D2180(D_00275674 + off + 0x20, 0x19);
 

@@ -1,13 +1,4 @@
-// NEARMISS func_0021AAC0  (vram 0x0021AAC0, 0x3C4 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.89% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0) (was 93.44%; matching wave 2026-10-27: case 0 is an explicit `case 0:` with case 1 ending in `break`, the emitter block at arg0+0x1F0 is a struct (6 vec4 slots, two float[6] tables, fade value, count, timer), `> 0x1E` / `> 0x78` compares, compound `+= 0.02f`, locals declared counter/index first, loop-2 increments ordered n, field, p, r). The LOGIC and STRUCTURE are faithful; the residual
-// diff is register colouring only:
-// Remaining differences: in the per-slot draw loop the slot counter and the vec4 slot pointer swap saved registers s3/s5 (6 instructions, register-only); declaration-order sweeps, for/while spellings, typed pointers, merging the two counters and a 540 s 2.3.3 permuter run did not fix it.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_0021AAC0: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
 
@@ -46,7 +37,7 @@ void func_0021AAC0(char *arg0) {
     char *s1;
     Emit *e;
     char *p;
-    int n;
+    char *p2;
     char *r;
     unsigned char st;
     int cnt;
@@ -93,20 +84,20 @@ void func_0021AAC0(char *arg0) {
                     e->n = e->n + 1;
                 }
             }
-            n = 0;
-            p = (char *)e;
+            i = 0;
+            p2 = (char *)e;
             r = (char *)e;
-            while (n < e->n) {
+            while (i < e->n) {
                 func_001029C0(&D_700036A0);
                 func_00102B08(&D_700036A0, &D_700036A0, 1.5707964f);
-                func_00102918(&D_700036A0, &D_700036A0, p);
+                func_00102918(&D_700036A0, &D_700036A0, p2);
                 idx = func_001CCF70(&D_700036D0);
                 func_001CFA60(sp80, &D_700036A0, *(float *)(r + 0x60), *(float *)(r + 0x78));
                 func_001CFBE0(idx, 2, &D_002669C0, sp80, 0);
                 func_001CFBE0(idx, 1, &D_00266A50, sp80, 0);
-                n += 1;
+                p2 += 0x10;
                 *(float *)(r + 0x60) += 0.02f;
-                p += 0x10;
+                i += 1;
                 r += 4;
             }
         }

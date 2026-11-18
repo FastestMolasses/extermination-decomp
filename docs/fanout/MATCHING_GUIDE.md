@@ -1235,3 +1235,23 @@ bone_root_pulse.
 - A (0.0, 0.0) float argument pair: `f(1, 0.0f, 0.0f)` sets up the first
   and copies it to the second; `int n = 1; float z = 0.0f / (float)n;
   f(1, 0.0f, z);` sets up the second and copies it to the first.
+
+## Lane MATCH-3 levers (2026-11-17)
+- **First-web rule, boot ELF (func_0021AAC0).** The residual was a counter
+  and a walking pointer swapped between two saved registers in the second
+  loop. The C had one pointer `p` used by both loops and a counter per loop.
+  The original is the other way round: one counter used by both loops (its
+  second range takes the highest saved register) and a separate pointer for
+  the second loop (its only range takes the lowest free one). Read the
+  target per loop: the variable that sits in a *different* register in each
+  loop is the reused one; the one that keeps a low register is new. A
+  declaration-order sweep cannot find this, because the variable set is wrong.
+  After the registers were right, two increments were in the wrong order;
+  writing the pointer step before the counter step fixed it.
+- **A pointer built in two statements is a real variable.** `p = G; p +=
+  off; flip = 1 - cnt; f(p + 0x40, ..., flip);` keeps the whole chain in the
+  argument register (load, add, add) and leaves the first two scratch
+  registers to the statement in between. `f(G + off + 0x40, ...)`,
+  `p = G + off;` and `p = G + off; p += 0x40;` are all folded into the call
+  and coloured before the other statement (func_001D2300, 93.62 -> 100; the
+  old note listed "pointer locals" as tried, but only one-statement forms).
