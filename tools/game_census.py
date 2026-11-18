@@ -607,7 +607,8 @@ def cmd_port(a) -> None:
                 mod, status = ("AREA11" if v >= ARENA else "boot"), cells[3]
             else:
                 mod, status = ("boot" if cells[1] == "boot" else cells[1]), cells[4]
-            if status in ("live", "verified-unbound", "unverified", "missing", "boundary", "stand-in"):
+            if status in ("live", "verified-unbound", "unverified", "missing", "boundary", "stand-in",
+                          "unreachable"):
                 ledger[f"{mod}:{v:08X}"] = f"{status} ({name})"
     out = {k: {kk: sorted(vv) for kk, vv in r.items()} for k, r in rec.items()}
     (OUT / "port.json").write_text(json.dumps(dict(port=str(port), head=_git_head(port), rows=out,
@@ -713,7 +714,9 @@ def cmd_doc(a) -> None:
       "`tools/level_readiness.py`, overlay area from the symbol or file name, plus its aliases); *bound* = "
       "the address as a constant in code (dispatch cases, entry tables, binding tables); *ledger* = the "
       "latest status in FIRST/SECOND/THIRD_LEVEL_CENSUS and WHOLE_GAME_LEDGER (live, verified-unbound, unverified count as "
-      "ported; stand-in and boundary as (C)). An address only cited in comments or strings does not count. "
+      "ported; stand-in and boundary as (C); a WHOLE_GAME_LEDGER `missing` row overrides a mechanical *bound* "
+      "(a hook's callee address the live host does not serve), and its `unreachable` row (a data word that "
+      "is not a pointer) makes the row (D)). An address only cited in comments or strings does not count. "
       "Limits: *translated* does not prove the translation is bound in every area (the port's dispatch is "
       "code, not a table, so it cannot print its bound set); a translation named without its address and "
       "absent from the ledgers is missed (the row then shows here as unported).\n")
@@ -903,7 +906,12 @@ def cmd_report(a) -> None:
         led = port.get("ledger", {}).get(k, "")
         if lvl in ("referenced", "cited", "none") and led.split(" ")[0] in ("live", "verified-unbound", "unverified"):
             lvl = "ledger: " + led
-        ported = lvl in ("translated+bound", "translated", "bound") or lvl.startswith("ledger: ")
+        # a reviewed WHOLE_GAME_LEDGER row overrides a mechanical "bound": an address constant can be a
+        # hook's callee address that the live host never serves (em_camera_aim's sight drawers)
+        overrule = lvl == "bound" and led.startswith("missing (WHOLE_GAME_LEDGER")
+        if overrule:
+            lvl = "ledger: " + led
+        ported = not overrule and (lvl in ("translated+bound", "translated", "bound") or lvl.startswith("ledger: "))
         if not ported and led.startswith(("stand-in", "boundary")) and not boundary(n):
             lvl = "ledger: " + led
         run = dyn.get(k)
@@ -911,11 +919,13 @@ def cmd_report(a) -> None:
             cls, why = "X", "not code (a FUNCTIONS.csv word/data row)"
         elif n["reach"] == "unreachable" and not run:
             cls, why = "D", "no call, branch, code constant or data word reaches it"
+        elif led.startswith("unreachable") and not run and not ported:
+            cls, why = "D", "ledger: " + led   # the only static reach was a data word that is not a pointer
         elif ported:
             cls, why = "P", lvl
         elif boundary(n):
             cls, why = "C", boundary(n)
-        elif lvl.startswith("ledger: "):
+        elif lvl.startswith("ledger: ") and not overrule:
             cls, why = "C", lvl
         elif run:
             cls, why = "A", f"{run[0][0]} vsync {run[0][1]}"
