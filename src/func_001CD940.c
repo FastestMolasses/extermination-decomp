@@ -1,32 +1,12 @@
-// NEARMISS func_001CD940  (vram 0x001CD940, 0x480 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.08% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4), was 94.03%.
-// Inline VU0 asm (user-approved 2026-10-28 for the VU0 class, incl. the float-to-GPR
-// move before a VU0 transfer), one instruction per statement; mwcc inserts the hazard
-// nop after the move itself (no explicit nop is written).
-// Matching wave 2026-10-28 rebuilt it from the original: it is func_001E2800's
-// line drawer (same projection, fade and packet code, its own display list
-// constants) preceded by a VU0 clip test of both endpoints against camera 0's
-// cull matrix and the loading of the fog ramp and camera matrix, all as VU0
-// macro code inline (one instruction per asm statement). -sdatathreshold 4
-// (gp-relative render context); the display list and the line GIF state block
-// are unsized arrays (not gp-relative); per-quad scratchpad externs, the fade
-// words their own externs (// SPAD:); 128-bit colour copies; the fade's mode
-// test is a switch. The w bias 1.0f is a float local of the projection moved
-// to t0 before each VU0 transfer (no stack union; frame back to 0x80).
-//  - FIDELITY: func_001CB6B0 gets a plain 32-bit address (the old C zero-extended it).
-// Remaining differences: mwcc pads the label after each fade clamp's 0xFF store
-// with a nop the original lacks (shifting the later branch targets), and the
-// two colour copies and the final packet copies colour their address registers
-// differently (as func_001E2800).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_001CD940: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // SPAD: 0x7000360C 0x7000361C
 // CFLAGS: -O4,p -sdatathreshold 4
+// Inline VU0 asm (user-approved 2026-10-28 for the VU0 class, incl. the float-to-GPR
+// move before a VU0 transfer), one instruction per statement; mwcc inserts the hazard
+// nop after the move itself. The fade is a plain block macro (a `do { } while (0)`
+// wrapper makes mwcc pad its join labels); the colour and packet copies go through
+// pointer locals assigned one statement before each copy.
 //
 // Draws a gouraud line between two points when both pass camera 0's view
 // volume test: projects both endpoints (12.4 with a fog value), stages the two
@@ -86,7 +66,7 @@ static inline void vu0_project(int *out, const Vec4 *p)
 }
 
 #define DEPTH_FADE(mode, fw, col)                            \
-    do {                                                   \
+    {                                                      \
         fw = fw >> 4;                                \
         if (fw > 0xFF) fw = 0xFF;                   \
         if (fw < 0)      fw = 0;                     \
@@ -102,7 +82,7 @@ static inline void vu0_project(int *out, const Vec4 *p)
             break;                                         \
         }                                                  \
         fw = 0xFF0;                                     \
-    } while (0)
+    }
 
 /* Clip p against the matrix rows in VU0 registers 24..27; returns the six
    clip flags (0 = inside). */
@@ -152,8 +132,14 @@ void func_001CD940(int mode, const Vec4 *pa, const void *ca,
     vu0_project(D_70003600, pa);
     vu0_project(D_70003610, pb);
 
-    *(u128 *)D_70003620 = *(const u128 *)ca;
-    *(u128 *)D_70003630 = *(const u128 *)cb;
+    {
+        u128 *c0;
+        u128 *c1;
+        c0 = (u128 *)D_70003620;
+        *c0 = *(const u128 *)ca;
+        c1 = (u128 *)D_70003630;
+        *c1 = *(const u128 *)cb;
+    }
 
     if (mode != 0) {
         DEPTH_FADE(mode, D_7000360C[0], D_70003620);
@@ -163,10 +149,20 @@ void func_001CD940(int mode, const Vec4 *pa, const void *ca,
     }
 
     dst = func_001CB5F0((int)D_007635C0, D_70003600[2], 4);
-    ((u128 *)dst)[0] = *(u128 *)D_70003620;
-    ((u128 *)dst)[1] = *(u128 *)D_70003600;
-    ((u128 *)dst)[2] = *(u128 *)D_70003630;
-    ((u128 *)dst)[3] = *(u128 *)D_70003610;
+    {
+        u128 *p0;
+        u128 *p1;
+        u128 *p2;
+        u128 *p3;
+        p0 = (u128 *)D_70003620;
+        ((u128 *)dst)[0] = *p0;
+        p1 = (u128 *)D_70003600;
+        ((u128 *)dst)[1] = *p1;
+        p2 = (u128 *)D_70003630;
+        ((u128 *)dst)[2] = *p2;
+        p3 = (u128 *)D_70003610;
+        ((u128 *)dst)[3] = *p3;
+    }
     func_001CB6B0((int)D_007635C0, D_70003600[2], 2,
                   (int)D_00251240);
     func_001CB900((int)D_007635C0, D_70003600[2], mode);

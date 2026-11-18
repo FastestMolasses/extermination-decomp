@@ -1255,3 +1255,28 @@ bone_root_pulse.
   `p = G + off;` and `p = G + off; p += 0x40;` are all folded into the call
   and coloured before the other statement (func_001D2300, 93.62 -> 100; the
   old note listed "pointer locals" as tried, but only one-statement forms).
+- **`do { } while (0)` is a loop for label padding.** MATCH-A21's rule
+  (mwcc 2.3.3 pads a forward-branch join label inside a loop) also fires
+  inside a `do { ... } while (0)` macro wrapper. func_001E2800 and
+  func_001CD940 carried three such nops ("nop at clamp join labels", listed
+  as a version wall); their functions have no loop at all. Writing the macro
+  body as a plain `{ ... }` block removed all three. So the loop-label
+  padding hypothesis is NOT the cause for these two: check for a
+  `do/while (0)` wrapper before calling a join-label nop a version wall. The
+  2.3.1-versus-2.3.3 rule in docs/AREA21_OVERLAY.md still stands for real
+  loops (0x8243B0).
+- **Pointer locals assigned one statement before each use** (the
+  func_001D2300 lever again): `c0 = (u128 *)A; *c0 = *src0; c1 = (u128 *)B;
+  *c1 = *src1;` and `p0 = (u128 *)A; dst[0] = *p0; p1 = ...` give each
+  address its own register in order and let the copied values reuse the
+  low ones. Initialised declarations (`u128 *c0 = A, *c1 = B;`), direct
+  casts, one reused pointer and "all pointers first" all colour differently
+  (func_001E2800 / func_001CD940, 99.6 -> 100).
+- **integrate_nearmiss.py does not run reloc_normalize.** A file whose C
+  reads scratchpad words through an array extern (`D_70003620[1]`) scores
+  below 100 there (99.84 for func_001E2800) and is filed as NEARMISS, though
+  build.py's renormalised expected object gives 100. For such a file write
+  src/ directly, run build.py build, and take the verdict from verify_all's
+  match stage plus audit_link_provenance. In scratch, run
+  tools/decomp/reloc_normalize.py on a copy of the expected .s first
+  (build/match_ab/m3/try.py -r).

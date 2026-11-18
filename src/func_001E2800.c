@@ -1,34 +1,12 @@
-// NEARMISS func_001E2800  (vram 0x001E2800, 0x3A0 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 97.62% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0), was 94.65%.
-// Inline VU0 asm (user-approved 2026-10-28 for the VU0 class, incl. the float-to-GPR
-// move before a VU0 transfer), one instruction per statement; mwcc inserts the hazard
-// nop after the move itself (no explicit nop is written).
-// Matching wave 2026-10-28 rebuilt it block by block from the original:
-//  - each endpoint is projected by VU0 macro code inline (camera matrix in
-//    VU0 registers 28..31, fog ramp in 23, both loaded by the caller); the raw
-//    transformed vector is also spilled to a stack temporary, as the original does.
-//  - the w bias 1.0f is a float local of the projection (declared after the
-//    output and temp pointers), built once and moved to t0 before each VU0
-//    transfer; the fifth argument moves out of t0 at entry as in the original.
-//  - the scratchpad words are per-quad relocated externs, the fade words
-//    0x7000360C / 0x7000361C their own externs (// SPAD:); colours are
-//    128-bit copies.
-//  - the fade's mode test is a switch (2/3 colour, 1 alpha), clamp written "> 0xFF".
-//  - FIDELITY: func_001CB6B0's fourth argument is a plain 32-bit address (the old
-//    C zero-extended it to 64 bits); the old C emulated the VU0 projection on the FPU.
-// Remaining differences: mwcc pads the label after each fade clamp's 0xFF store
-// with a nop the original lacks (shifting the later branch targets), and the two
-// colour copies and the final packet copies colour their address registers
-// differently.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_001E2800: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // SPAD: 0x7000360C 0x7000361C
 // CFLAGS: -O4,p -sdatathreshold 0
+// Inline VU0 asm (user-approved 2026-10-28 for the VU0 class, incl. the float-to-GPR
+// move before a VU0 transfer), one instruction per statement; mwcc inserts the hazard
+// nop after the move itself. The fade is a plain block macro (a `do { } while (0)`
+// wrapper makes mwcc pad its join labels); the colour and packet copies go through
+// pointer locals assigned one statement before each copy.
 //
 // Draws one gouraud line between two points: projects both endpoints to 12.4
 // screen space with a depth-fade value in w, stages the two colours, optionally
@@ -89,7 +67,7 @@ static inline void vu0_project(int *out, const Vec4 *p)
 }
 
 #define DEPTH_FADE(mode, fw, col)                            \
-    do {                                                   \
+    {                                                      \
         fw = fw >> 4;                                \
         if (fw > 0xFF) fw = 0xFF;                   \
         if (fw < 0)      fw = 0;                     \
@@ -105,7 +83,7 @@ static inline void vu0_project(int *out, const Vec4 *p)
             break;                                         \
         }                                                  \
         fw = 0xFF0;                                     \
-    } while (0)
+    }
 
 void func_001E2800(int mode, const Vec4 *pa, const void *ca,
                    const Vec4 *pb, const void *cb)
@@ -116,9 +94,11 @@ void func_001E2800(int mode, const Vec4 *pa, const void *ca,
     vu0_project(D_70003610, pb);
 
     {
-        u128 *c0 = (u128 *)D_70003620;
-        u128 *c1 = (u128 *)D_70003630;
+        u128 *c0;
+        u128 *c1;
+        c0 = (u128 *)D_70003620;
         *c0 = *(const u128 *)ca;
+        c1 = (u128 *)D_70003630;
         *c1 = *(const u128 *)cb;
     }
 
@@ -130,10 +110,20 @@ void func_001E2800(int mode, const Vec4 *pa, const void *ca,
     }
 
     dst = func_001CB5F0((int)&D_007635C0, D_70003600[2], 4);
-    ((u128 *)dst)[0] = *(u128 *)D_70003620;
-    ((u128 *)dst)[1] = *(u128 *)D_70003600;
-    ((u128 *)dst)[2] = *(u128 *)D_70003630;
-    ((u128 *)dst)[3] = *(u128 *)D_70003610;
+    {
+        u128 *p0;
+        u128 *p1;
+        u128 *p2;
+        u128 *p3;
+        p0 = (u128 *)D_70003620;
+        ((u128 *)dst)[0] = *p0;
+        p1 = (u128 *)D_70003600;
+        ((u128 *)dst)[1] = *p1;
+        p2 = (u128 *)D_70003630;
+        ((u128 *)dst)[2] = *p2;
+        p3 = (u128 *)D_70003610;
+        ((u128 *)dst)[3] = *p3;
+    }
     func_001CB6B0((int)&D_007635C0, D_70003600[2], 2,
                   (int)&D_00253720);
     func_001CB900((int)&D_007635C0, D_70003600[2], mode);

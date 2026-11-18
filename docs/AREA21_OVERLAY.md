@@ -260,8 +260,10 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
   .s> <label address>...` prints these counts. So a function whose loop
   has a float clamp join at a "wrong" final parity cannot byte-match with
   2.3.3; this is the "nop at clamp join labels" residual of
-  docs/fanout/MATCHING_GUIDE.md (func_001E2800 / func_001CD940 not
-  re-checked against the rule).
+  docs/fanout/MATCHING_GUIDE.md. Re-checked by lane MATCH-3 (2026-11-17):
+  func_001E2800 / func_001CD940 are NOT this case. They have no loop; their
+  nops came from a `do { } while (0)` macro wrapper in the C, which mwcc
+  treats as a loop. With a plain block both are byte-identical.
 - **Equivalence.** Each was diffed against the original instruction by
   instruction (`overlay_match.py check AREA21 .. --show`): the differences
   are the constant / pointer scheduling and the reload-versus-forward
