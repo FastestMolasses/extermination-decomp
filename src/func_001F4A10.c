@@ -1,9 +1,16 @@
 // NEARMISS func_001F4A10  (vram 0x001F4A10, 0x1E0 bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 99.82% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful.
+// objdiff 99.92% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful.
 // Matching wave 2026-10-28 (was 80.55%): the fog-quad load, K-matrix row loads, projection with Q divide, fog clamp and 12.4 conversion are the original inline VU0 code, written as one-instruction asm statements; the K pointer and the pos/clip/screen addresses are locals set before the VU0 block (the original computes them ahead of it).
 // inline VU0 asm (user-approved 2026-10-28 for the VU0 class)
 // Remaining differences: register names of the three stack addresses before the VU0 block (original pos/screen/clip in v1/a2/v0, mwcc picks v0/a0/v1); declaration and assignment orders and an inline-helper form did not change it.
+// Lane MATCH-8 (2026-11-17, was 99.82): the three stack addresses are listed together on the last VU0
+// statement in the order clip, pos, screen (`"r"(pc), "r"(pp), "r"(ps)`), which gives pos and clip the
+// original's registers. Left: the screen address is in the first argument register where the original
+// has the third (2 instructions); 36 operand / assignment orders, later uses through `ps`, and the
+// assignments moved ahead of the func_00102948 call (worse) did not move it. The function calls float_to_int
+// afterwards: this is the shape of the float-helper version wall (MATCHING_GUIDE, lane MATCH-4 / -5:
+// a value two argument registers higher than ours), so no further attempts are planned.
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -97,7 +104,7 @@ void func_001F4A10(void *obj, const int *v)
     asm("vminix.w vf2, vf2, vf23x");
     asm("vmaxx.w vf2, vf2, vf0x");
     asm("vftoi4.xyzw vf2, vf2");
-    asm("sqc2 vf2, 0x0(%0)" : : "r"(ps));
+    asm("sqc2 vf2, 0x0(%2)" : : "r"(pc), "r"(pp), "r"(ps));
 
     /* screen.w is 16 * the GS FOG value, so this is 0xFFFFFF / F */
     screen.z = float_to_int(268435440.0f / (float)screen.w);

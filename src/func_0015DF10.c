@@ -1,8 +1,18 @@
 // NEARMISS func_0015DF10  (vram 0x0015DF10, 0xD38 bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 94.26% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
+// objdiff 95.00% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
 // diff is a genuine compiler artifact that no source change fixes here:
 // FP register-coloring + list-scheduling permutation (permuter class, NOT the clean-store delay-slot nop). Residual on mwcc 2.3.3 is ~50 of 865 instructions in four recurring spots, all with correct operands/opcodes but a different register assignment or issue order: (1) the two ledge-distance bloc...
+// Lane MATCH-8 (2026-11-17, was 94.16 on a fresh build): in the two ledge-distance blocks the dz word
+// 0x70003A24 is stored and read back through one relocated extern (the float self-move) and the dx word
+// 0x70003A20 is stored through the literal address and loaded through the extern (a real reload); the
+// sum is a statement of its own ahead of the square-root call. Left in those blocks (3 instructions
+// each): the original loads 0x700031B8 after the heading copy and BEFORE the dx subtraction, so the
+// difference takes the next register; every form tried loads it either first of all (a local, volatile
+// or not) or after the dx store (in the dz expression). About 690 variants: locals for x / b / z in all
+// declaration orders, volatile reads, in-place subtraction, function-scope locals, extern spellings of
+// 0x700031B0 / B8, a position pointer. The other spots (the 0x70003050 blocks, two delay slots) were
+// not worked this lane.
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -10,6 +20,7 @@
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
+// SPAD: 0x70003A20 0x70003A24
 
 // Ledge-grab / vault probe. Called with the entity `p`, `mode` (0 = running
 // vault, non-zero = standing grab) and `ang` = the entity's desired facing.
@@ -26,6 +37,7 @@ extern char D_827880[];
 extern char D_828700[];
 extern char D_002489F0[];
 extern float D_00282250[];
+extern float D_70003A20[];
 extern char D_70003070[];
 extern float D_700030F0[];
 extern unsigned short D_70003170[];
@@ -126,11 +138,15 @@ int func_0015DF10(char *p, int mode, float ang)
         func_00177510();
         h0 = *(float *)0x700031E4;
         t = func_0011DF78(func_001B1470(h0 - ang));
+        {
+        extern float D_70003A20[];
+        extern float D_70003A24[];
         *(float *)0x70003A20 = *(float *)0x700031B0 - *(float *)(p + 0xB0);
         e0 = t;
-        dz = *(float *)0x700031B8 - *(float *)(p + 0xB8);
-        *(float *)0x70003A24 = dz;
-        d0 = func_0011E748(*(float *)0x70003A20 * *(float *)0x70003A20 + dz * dz);
+        D_70003A24[0] = *(float *)0x700031B8 - *(float *)(p + 0xB8);
+        dz = D_70003A20[0] * D_70003A20[0] + D_70003A24[0] * D_70003A24[0];
+        d0 = func_0011E748(dz);
+        }
     } else {
         d0 = 50.0f;
     }
@@ -146,11 +162,15 @@ int func_0015DF10(char *p, int mode, float ang)
         func_00177510();
         h1 = *(float *)0x700031E4;
         t = func_0011DF78(func_001B1470(h1 - ang));
+        {
+        extern float D_70003A20[];
+        extern float D_70003A24[];
         *(float *)0x70003A20 = *(float *)0x700031B0 - *(float *)(p + 0xB0);
         e1 = t;
-        dz = *(float *)0x700031B8 - *(float *)(p + 0xB8);
-        *(float *)0x70003A24 = dz;
-        d1 = func_0011E748(*(float *)0x70003A20 * *(float *)0x70003A20 + dz * dz);
+        D_70003A24[0] = *(float *)0x700031B8 - *(float *)(p + 0xB8);
+        dz = D_70003A20[0] * D_70003A20[0] + D_70003A24[0] * D_70003A24[0];
+        d1 = func_0011E748(dz);
+        }
     } else {
         d1 = 50.0f;
     }
@@ -354,7 +374,7 @@ int func_0015DF10(char *p, int mode, float ang)
             *(float *)0x700038A4 = *(float *)(p + 0xB4);
             *(float *)0x700038A8 = *(float *)0x70003058 + *(float *)0x70003068;
             *(int *)0x700038AC = 0x3F800000;
-            if (func_001760C0(p, D_700038A0, 1, *(float *)0x70003A20) != 0) {
+            if (func_001760C0(p, D_700038A0, 1, D_70003A20[0]) != 0) {
                 goto next;
             }
             *(float *)(p + 0x2E0) = *(float *)0x70003050 + (1.5f * *(float *)0x70003060);

@@ -1,11 +1,19 @@
 // NEARMISS func_001F7E40  (vram 0x001F7E40, 0x508 bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 84.91% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC is now
+// objdiff 89.40% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC is now
 // faithful (matching wave 2026-10-27, was 55.17%): the old body had the random sequence wrong.
 // Remaining differences: in the sign/fade block the original keeps the +/-192 store to 0x70003A20
 // and reloads it, reading it before the fade and the X word; mwcc here reads the fade first and
 // forwards the stored constant (volatile fixes the branch but loses the fused product), shifting
 // register colouring through the rest of the loop body.
+// Lane MATCH-8 (2026-11-17, was 84.91): the sign/fade block now matches. The +/-192 is stored to
+// 0x70003A20 through the extern and read back through the literal address (a real reload); the faded
+// product is stored through the extern and re-read by the extern in the statement that forms the
+// float_to_int argument (the float self-move). Left: from the size/centre block on, mwcc issues the
+// next random draw's conversion ahead of the three grey stores and loads the height late; the original
+// keeps the three loads, the grey stores and the x store together (register colouring follows from
+// that). Tried without effect: volatile words, no locals, compound assignment, do/while(0) and label
+// barriers at every statement boundary, static inline helpers (190 variants).
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -86,9 +94,9 @@ void func_001F7E40(char *arg0) {
             r = r / 65535.0f;
             r += 0.0001f;
             n = n * 37 + 11;
-            fs = D_70003A20 * (*(float *)(self + 8) * (0.7f + 0.3f * r));
-            D_70003A20 = fs;
-            D_700038A0[0] = float_to_int((float)D_700038A0[0] + fs);
+            D_70003A20 = *(float *)0x70003A20 * (*(float *)(self + 8) * (0.7f + 0.3f * r));
+            fs = (float)D_700038A0[0] + D_70003A20;
+            D_700038A0[0] = float_to_int(fs);
             a2 = D_700038A0[4];
             a1 = D_700038A0[0];
             b4 = D_700038A0[5];

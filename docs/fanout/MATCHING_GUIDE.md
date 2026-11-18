@@ -1618,3 +1618,74 @@ bone_root_pulse.
   each publication block, 100 more variants), func_001A4D10 (FPU colouring
   of about 17 float locals: derive the declaration order from the target's
   live ranges, MATCH-6's method).
+
+## Lane MATCH-8 levers (2026-11-17)
+- **Self-move and true reload side by side (func_001647D0, func_0015DF10,
+  func_001F7E40).** A 2-D distance block stores dx and dz to two scratchpad
+  words; the original reloads the first from memory and has the float
+  self-move on the second. Spell the first word's store through the
+  literal address and its load through the extern (or the other way round),
+  the second word's store and re-read through one extern, and form the sum
+  in a statement of its own ahead of the square-root call:
+  `*(float *)0x70003A20 = ..; D_70003A28[0] = ..; t = D_70003A20[0] *
+  D_70003A20[0] + D_70003A28[0] * D_70003A28[0]; f = sqrt(t);`. A
+  block-scope `extern float D_7000xxxx[];` keeps the declaration next to
+  its use.
+- The self-move also follows a compound assignment that re-reads the word:
+  `D_7000368C[0] = k; v[0] *= D_7000368C[0]; v[1] *= D_7000368C[0];`
+  (func_001CE860). A local that holds the stored value forwards it and the
+  move is gone.
+- **A float max with a branch-likely and two stores** is
+  `r = (cur > lim) ? cur : lim; *dst = r;` on three block locals declared
+  cur, lim, r (func_001647D0). `(cur <= lim) ? lim : cur` and
+  `!(cur <= lim) ? cur : lim` branch on the opposite sense (mwcc
+  normalises the negation); an if / else with the copy inside loses the
+  register copy.
+- A byte tested after a call through a literal scratchpad address puts the
+  address half in the branch delay slot; the extern (array form under
+  `-sdatathreshold` 4 or more) leaves the slot empty (func_001647D0, three
+  sites; the MATCH-7 rule again).
+- The int-staged constant can be needed in ONE arm of an if / else whose
+  two calls take the same float constant: `else { int k = 8; float e =
+  (float)k; f(a, 1 - b, e); }` sets the constant up before the byte load
+  in that arm only, and it also changed which scratch registers an earlier
+  compare chain took (func_001647D0: 11 register rows fell with it).
+- **Three VU0 scratch pointers, again (func_001CE860, func_001F4A10).**
+  MATCH-5's rule holds with the pointers as locals assigned before the VU0
+  block and all three listed on the last VU0 statement in the order of the
+  original's registers, lowest first.
+- **A saved register shared by two values that never overlap** (the
+  parameter `tex` and the loop's `adc` in func_001CE860): the original
+  gave `tex` a higher register than ours because the record cursor was
+  already live. Assigning the cursor from the packet right after the
+  allocation call (`rec = pkt;` before the header stores, `rec += 0x40;`
+  after them) made `tex` interfere with it; the copy itself is still
+  emitted after the stores. When a parameter sits in a higher saved
+  register than expected, look for a local whose first assignment can move
+  ahead of the parameter's last use.
+- `float w = raw.w; x = 1.0f / w;` sets the constant up first and loads
+  the divisor second; `1.0f / raw.w` loads first (func_001CE860).
+- `reloc_normalize` respells the expected object by offset: after the
+  first size difference every later scratchpad access shows as a spelling
+  mismatch. Count the rows before that point; func_001CE860 read 51 rows
+  with four real sites.
+- Scratch tools (build/match_ab/m8/): `gen.py base.c spec.py out [single]`
+  writes the product (or one-site-at-a-time set) of alternative texts for
+  marked sites; `rng.py dir lo-hi` ranks a `batch2.py` directory by the
+  differing words inside a byte range (use it when another site's noise
+  hides a local change); `sbs.sh func lo hi` prints both objects side by
+  side from the raw bytes; `tryw.py` takes `TRYDIR` so a background scan
+  does not overwrite work directories.
+- Not solved, with what was tried: func_0015DF10 (the 0x700031B8 load must
+  come before the dx subtraction; about 690 variants), func_001F7E40 (issue
+  order of the size / centre block against the next random draw; 190
+  variants), func_001F4A10 (one address in the third argument register:
+  the float-helper version wall, it calls float_to_int), func_001FC9B0
+  (48 variants: struct or array spellings of the block and of the three
+  gp-relative words do not move the address half), func_001FB3E0 (14
+  spellings of `src += size`), func_001A2370 (not a self-move problem: its
+  six sites already match; the residual is three early-return delay slots
+  and saved-register colouring of the mesh loop). func_0017C580 and
+  func_0013BBB0 show the same "third argument register for the first"
+  shape as func_001F4A10: check them against the version wall before
+  spending attempts.
