@@ -156,9 +156,12 @@ roles are read from the code, not from placement labels.
 - **Groups 0x82B500 / 0x82BA70** (members of scripts 0x82B5E0 / 0x82C5C0):
   frame-counted effects (func_001EFD20 ids 0, 1, 0x80000047, 0x80000059),
   a func_001CD520 quad and func_001F4E20 points.
-- **Unreached code.** 0x823B40, 0x824CF0, 0x824FE0, 0x825B00 and 0x825C70
-  (with its code pointer 0x825C60) have no static reference in the tables
-  `area_overview.py` reads.
+- **No static code reference.** 0x823B40, 0x824CF0, 0x824FE0, 0x825B00 and
+  0x825C70 (with its code pointer 0x825C60) have no static reference in the
+  tables `area_overview.py` reads. That does not make them unreached:
+  0x824FE0 is the behaviour of the node that [43]/[44]'s deferred spawn
+  (func_001B6660 from 0x8262D0) creates, named only in spawn data; the
+  guided run reaches it in g77 (port lane PORT-A21-USE, 2026-11-18).
 
 ## Matching notes (mwcc 2.3.3)
 
