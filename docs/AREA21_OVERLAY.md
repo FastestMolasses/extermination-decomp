@@ -296,11 +296,14 @@ AREA14, build/a21c/gate.log for AREA21) gave the same PASS.
 ## Binding
 
 The port translates these owners (port merge 02210b96, lane PORT-A21; oracle
-`make test-area21-overlay-reference`); [52] 0x8243B0 had no C then and is
-untranslated; since lane MATCH-A21 (2026-11-17) it has NEARMISS C
-(src/overlays/AREA21/func_overlay_AREA21_00824370.c) that the port can
-translate. AREA21 does not load live in the port yet. This lane edited
-nothing in the port. For a port binding the C above is the ground truth; the NEARMISS
+`make test-area21-overlay-reference`); [52] 0x8243B0 had no C then. Since
+lane MATCH-A21 (2026-11-17) it has NEARMISS C
+(src/overlays/AREA21/func_overlay_AREA21_00824370.c), and lane PORT-A21-52
+(port branch a21-52, em_area21_groups) has translated it: every reachable
+word (513) ran against the original instructions and the five mutants tried
+were caught. The port's data addresses are the C names unshifted (only code
+names sit 0x40 below the runtime address); the packet is at sp - 0x60. AREA21
+does not load live in the port yet. For a port binding the C above is the ground truth; the NEARMISS
 bodies are correct apart from the listed scheduling. The two functions
 left in assembly (0x823B40, 0x824FE0; neither has a static reference) have
 no C yet.
