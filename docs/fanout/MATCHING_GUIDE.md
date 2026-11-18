@@ -1497,3 +1497,36 @@ bone_root_pulse.
   instruction where the original has none: check prototypes against the
   callee's real signature in other files before treating a size difference
   as a wall.
+- **The int-staged constant must sit in a float local.** `int t = 4; float
+  e = (float)t; f(..., e);` sets the constant up first; the cast written in
+  the argument list (`f(..., (float)t)`) compiles like the literal. Four
+  functions whose notes said "int-to-float constant tried" or "permuter
+  found nothing" fell to the local form in one batch each: func_001916C0
+  (a 4.0 argument), func_0016F600 (a 1.0 argument that must be set up before
+  a table address), func_001F28D0 (the 0.000001 epsilon, `1.0f /
+  (float)1000000`), func_00144040 (a 20.0 argument). First thing to try on
+  any residual where a float constant's set-up is in the wrong place.
+- **A hoisted global load: pin it between two volatile accesses.** mwcc
+  moved a gp-relative pointer load above an if/else (func_001CABA0); the
+  original loads it at the join. Declaring the global `char * volatile`
+  alone does nothing, because a volatile access is only ordered against
+  other volatile accesses. Reading the value loaded inside the if arm
+  `volatile` as well (`*(volatile float *)(arg1 + 0x20)`) fixed the order.
+  The same rule explains func_0013F240's latch block: the externs whose
+  accesses the original keeps in source order are volatile, and the one
+  load the original hoists (D_0081070A) is left plain.
+- Idiom 32 again (func_0013F240): two float constants stored to scratchpad
+  words, each loaded right before its store in the same scratch register,
+  need `extern volatile float D_7000xxxx[]` words (with a `// SPAD:` line);
+  literal-address stores, volatile or not, int or float typed, load both
+  constants early in two registers.
+- Not solved this lane (leads in each file header / NEARMISS row):
+  func_00144040 (one latch-block site: the constant 2 and the player byte in
+  swapped scratch registers), func_00203D30 (two parameters in swapped saved
+  registers; reuse, declaration order, copies, return forms: no effect),
+  func_001373B0 (the switch constant 2 reused for a store must be in the
+  fourth argument register), func_00177B80 (constant set-up order around
+  interleaved float arithmetic; idiom 32 makes it worse).
+- docs/NEARMISS.md had nine rows for functions that were already
+  byte-matched (func_00211400, func_001EF780, ...); they are marked now.
+  Before working a row, read line 1 of the src file.

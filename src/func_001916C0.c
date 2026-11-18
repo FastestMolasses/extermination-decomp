@@ -1,12 +1,11 @@
-// NEARMISS func_001916C0  (vram 0x001916C0, 0x674 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.31% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0) (was 98.80%). The LOGIC and STRUCTURE are faithful; the residual
-// diff is one scheduling site that no source change tried so far fixes:
-// 409 vs 409 instructions, identical instruction multiset. Fixed matching wave 2026-10-27: the computed-yaw scratchpad word 0x70003A20 is the relocated extern D_70003A20 (idiom-32), which stops mwcc pulling its upper half into the -20/-10 clamp-limit merge branch slot. Remaining differences: in case 10/25 (mode 0 height call) the original materialises the 4.0f argument first and the first-argument address before the first add, while mwcc emits the same instructions in the order of the textually identical case 29-36 block; tried operand order/parentheses, block-local and function-level temporaries, int-to-float constant (idiom-24), double literal, pointer spellings, switch on arg2, and a 560 s 2-job 2.3.3 permuter run (no improvement on 375).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001916C0: byte-matched (objdiff 100%), readable C (lane MATCH-6, 2026-11-17; was a NEARMISS at 99.31).
+// Fixed matching wave 2026-10-27: the computed-yaw scratchpad word 0x70003A20 is the relocated
+// extern D_70003A20 (idiom-32), which stops mwcc pulling its upper half into the -20/-10
+// clamp-limit merge branch slot.
+// Lever (lane MATCH-6, one batch): in case 10/25 (mode 0 height call) the 4.0 argument is an
+// int-staged constant held in a local (`int t = 4; float e = (float)t;`), which sets it up
+// first. The cast written directly in the argument list (`(float)t`) does NOT do it; the
+// float local is what matters (the old note listed the int-to-float constant as tried).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -110,8 +109,9 @@ void func_001916C0(char *arg0, char *arg1, int arg2) {
             func_0018C6A0(arg1 + 0xA0, arg0 + 0x20, 2.0f);
         }
         if (arg2 == 0) {
+            { int t = 4; float e = (float)t;
             func_0018C4B0(arg0 + 0x20,
-                          11.0f + *(float *)(arg1 + 0xA4) + *(float *)(arg0 + 0x8C), 4.0f);
+                          11.0f + *(float *)(arg1 + 0xA4) + *(float *)(arg0 + 0x8C), e); }
         } else if (arg2 == 2) {
             *(float *)(arg0 + 0x24) = 11.0f + *(float *)(arg1 + 0xA4) + *(float *)(arg0 + 0x8C);
         }

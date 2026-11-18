@@ -1,19 +1,13 @@
-// NEARMISS func_0016F600  (vram 0x0016F600, 0x6EC bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.99% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8) (was 79.81%).
+// func_0016F600: byte-matched (objdiff 100%), readable C (lane MATCH-6, 2026-11-17; was a NEARMISS at 98.99).
 // Matching wave 2026-10-27 fixes read from the original instructions: func_0011E620 takes two
 // floats (its definition in src/); D_00810E70 is not gp-relative (declared as an array);
 // each matrix-pick block clears and reuses the done flag like twin func_00171320 and sets it
 // to 1 afterwards; case 1's expiry arm skips the matrix pick; case 2 bumps the mode with ++
 // and its stage lookup is an if/else chain with no default store; case 3 stores both bytes
 // and both floats per arm; per-tick integrations are += ; the angle reads the scratchpad back.
-// Remaining differences: in case 1's 0x1D/0x1E arm, the second func_001749A0 call's
-// argument setup is scheduled in a different order (table address before the index load);
-// 30 source spellings and a 9-minute permuter run (5300 iterations) did not move it.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// Lever (lane MATCH-6, one batch): in case 1's 0x1D/0x1E arm the second func_001749A0 call's
+// 1.0 is an int-staged constant (`int t = 1; float e = (float)t;`), which sets it up before
+// the table address (index load, constant, table address, as in the original).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
@@ -104,7 +98,8 @@ void func_0016F600(unsigned char *arg0)
       st5 = arg0[5];
       if (st5 == 0x1D || st5 == 0x1E) {
         func_001749A0(arg0, D_00248B88[arg0[0x275]], 0, 0.0f);
-        func_001749A0(arg0, D_00248B98[arg0[0x275]], 0, 1.0f);
+        { int t = 1; float e = (float)t;
+        func_001749A0(arg0, D_00248B98[arg0[0x275]], 0, e); }
       } else {
         func_001749A0(arg0, D_00248C68[arg0[0x275]], 0, 0.0f);
         func_001749A0(arg0, D_00248C78[arg0[0x275]], 0, 1.0f);

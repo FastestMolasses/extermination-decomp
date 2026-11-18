@@ -1,18 +1,11 @@
-// NEARMISS func_001CABA0  (vram 0x001CABA0, 0x110 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 94.04% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful.
-// Remaining differences: one instruction placement only. mwcc hoists the gp-relative
-// D_00275B44 load above the arg1 test (into the entry block); the original loads it
-// at the join just before the func_001CA7B0 call. Wave 2026-10-27 fixed the handle/node
-// saved-register swap (twin func_001CACC0's `if (handle >= 0) { ... }` shape and its
-// single-expression packet-header stores). A permuter run reached 100% only with a
-// self-assignment of the float after the if/else (not honest C, rejected); copies into
-// a second local, empty blocks, do/while(0), inline wrappers, volatile, a ternary,
-// TU_STATIC func_001CA7B0 and other compilers did not stop the hoist.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001CABA0: byte-matched (objdiff 100%), readable C (lane MATCH-6, 2026-11-17; was a NEARMISS at 94.04).
+// Wave 2026-10-27 fixed the handle/node saved-register swap (twin func_001CACC0's
+// `if (handle >= 0) { ... }` shape and its single-expression packet-header stores).
+// Lever (lane MATCH-6, two small batches): mwcc hoisted the gp-relative D_00275B44 load above
+// the arg1 test. Two volatile accesses that must stay in order stop it: the pointer global is
+// declared `char * volatile` AND the radius is read `*(volatile float *)(arg1 + 0x20)`. Either
+// one alone does nothing (a volatile load is only ordered against other volatile accesses, so
+// the load can still move up as long as it crosses none).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -34,7 +27,7 @@ extern void func_001D3D90(char *a0);
 extern void func_001D3990(char *a0);
 extern int func_001CAAC0(char *a0, char *a1);
 
-extern char *D_00275B44;
+extern char * volatile D_00275B44;
 extern char *D_00275670;
 
 void func_001CABA0(char *arg0, char *arg1)
@@ -45,7 +38,7 @@ void func_001CABA0(char *arg0, char *arg1)
     char *base;
 
     if (arg1 != 0) {
-        f = *(float *)(arg1 + 0x20);
+        f = *(volatile float *)(arg1 + 0x20);
     } else {
         f = 20.0f;
     }

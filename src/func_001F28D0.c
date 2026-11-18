@@ -1,14 +1,7 @@
-// NEARMISS func_001F28D0  (vram 0x001F28D0, 0x2C4 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.80% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a scheduling order that no tried source change fixes:
-// Remaining differences: at the func_001CFAE0 call the original schedules the upper half of
-// D_70003A20 (the f13 argument) ahead of the 1.0f constant for f14; we emit the 1.0f first
-// (3 instructions swapped). Permuter (8 min, mwcc 2.3.3) found nothing.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001F28D0: byte-matched (objdiff 100%), readable C (lane MATCH-6, 2026-11-17; was a NEARMISS at 98.80).
+// Lever (lane MATCH-6, one batch): the 0.000001 argument of the func_001CFAE0 call is the
+// int-staged epsilon (`int t = 1000000; float e = 1.0f / (float)t;`), which sets it up
+// before the 1.0 argument as the original does.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -103,8 +96,9 @@ void func_001F28D0(unsigned char *p) {
             if (*(float *)(age2 + 0x80) < 1.7f) {
                 func_001029C0(D_700036A0);
                 func_00102918(D_700036A0, D_700036A0, mat);
+{ int t = 1000000; float e = 1.0f / (float)t;
                 func_001CFAE0(sp80, 0, D_700036A0, *(float *)(age2 + 0x80),
-                              D_70003A20, 1.0f, 9.999999974752427e-07f);
+                              D_70003A20, 1.0f, e); }
                 func_001CFBE0(*(int *)(base + 0xA8), 1, D_0025A210, sp80, 0);
                 func_001CFBE0(*(int *)(base + 0xA8), 1, D_0025A2A0, sp80, 0);
                 cnt = cnt + 1;
