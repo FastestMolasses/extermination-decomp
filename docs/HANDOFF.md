@@ -31,11 +31,7 @@ takes; story scenes play out, never START; the run ends once the clear save is w
 the credits). Done in the port: the six areas' static exports, overlay state and shared boot
 code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of AREA16, 17, 18, 20 and 21
 (port merges e4d97c25, b494313e, 2f33a892, 02210b96; oracle tests test-areaNN-overlay-reference), and
-(evening) continuous guided-run playback in the port (`tools/guided_chain.py`, port main 24deee4e):
-chain g17 (card g45, AREA14) row-exact g46..g58 but one disc-timing frame in g56 (Roger, cable,
-AREA11, 02, 04, 03, 19, 15, back to 01); chain g16 (card g59) row-exact g59..g66, g67 3 frames off,
-g68 diverges. AREA16/17/06s1/01s1/02s2 load live; AREA18/20/21 live in progress (lanes a18a14,
-live2021). First-level smoke passes on main. Pipeline: docs/PIPELINE_PERF.md; the orchestrator
+continuous guided-run playback in the port (`tools/guided_chain.py`, port main 0a295759, 2026-11-18): chain g18 (card g41) AREA14 -> AREA18 -> AREA14 twice, g42..g48 on the row (g48 fault-stops at the AREA11 entry-3 load, 450A20DC); chain g17 (card g45) g46..g58 on the row but one disc-timing frame in g56; chain g16 (card g59) g59..g66, g67 3 frames off, g68 diverges; chain g20 (card g73) AREA20 live, g73..g75 on the row to g75 row 2240 where AREA21 needs flag 0x22's grid background (lane a21grid, on a21render's far-light workers). The guided chain from the title in `watch_takes.py --root` drifts by pi/8 headings and stalls in AREA00 (user report 2026-11-18; lane watchdrift). First-level smoke passes on main. Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
 Guided run (GUIDED-71): **COMPLETE.** 79 takes g01..g80_area21_ending, every one verify-exact (g80 canonical
