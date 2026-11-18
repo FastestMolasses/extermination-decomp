@@ -400,12 +400,13 @@ def fit_lower_unit(r, unit: int, clips=range(4096)) -> int:
     """GUIDED-65: fit a lower U.R.S. unit from the status page (C: the hub's right hover enters the SPR4 SCREEN
     00211970, whose hover 6 (lower left) is LOWER U.R.S. 00218D90: a list of the held units C64 0..4 in index order,
     the cursor on entry 0; DOWN moves it (0020B210); Cross on an entry other than the fitted one opens the prompt on
-    No, LEFT then Cross commits D_00810CA6). Returns the fitted unit; raises if it did not change."""
-    held = r.s.read(LOWER_UNITS, 5)
+    No, LEFT then Cross commits D_00810CA6). Returns the fitted unit; raises if it did not change.
+    GUIDED-66: Pine reads are 32-bit aligned, so both bytes come from aligned words."""
+    held = r.s.read(LOWER_UNITS, 8)[:5]
     units = [i for i in range(5) if held[i]]
     if unit not in units:
         raise RuntimeError(f'unit {unit} not held: {held.hex()}')
-    if r.s.read(FITTED, 1)[0] == unit:
+    if r.s.read(FITTED & ~3, 4)[FITTED & 3] == unit:
         return unit
     with r.calm():
         r.set_pad(0)
@@ -441,7 +442,7 @@ def fit_lower_unit(r, unit: int, clips=range(4096)) -> int:
             r.step(30)
         r.until(rc.in_control, 900)
         settle_clips(r, 5, clips)
-    got = r.s.read(FITTED, 1)[0]
+    got = r.s.read(FITTED & ~3, 4)[FITTED & 3]
     if got != unit:
         raise RuntimeError(f'unit {unit} not fitted: D_00810CA6 = {got}')
     return got

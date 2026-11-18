@@ -204,6 +204,9 @@ measure or change something. Rules of thumb already learned:
   monitor cannot see (it reads only `threats.POLICY` behaviours); trace every pool record with `scouts.g85_trace`
   (`@R!`). A calm `take_item` waits a bug's grab out (-18, +40 infection); near bugs, take guarded and leave at once
   (`segments.g77_take_guarded`). FULL_RUN_PLAN 63.
+- Guided run (GUIDED-66): Pine reads (`r.s.read`) must start 32-bit aligned with a length that is a multiple of 4: read the
+  word and slice it. Tools that were written but never run fail on this first. The R1 armed stance is not `rc.in_control`,
+  so a loop that waits for control releases R1. Phase 3's grenade hits take 80 / 30 and never cause hurt (FULL_RUN_PLAN 66).
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.
 - An Xcode update can uninstall the Metal Toolchain (the fork's shader build then fails in a fresh

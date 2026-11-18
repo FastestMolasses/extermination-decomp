@@ -5381,3 +5381,66 @@ length (65.2); the take's own replay is the verify (verify.json: exact, canonica
 | g78_area21_phase2 | s39c | 15,530 (4:19) | EXACT at vsync 15530 (canonical, Metal) | AREA21 on the deck (100, 35, 224), counter 0x36 = 0xFF | 80 / 44, 48 | recovery A 2, B 3, vaccine 1, the knife, tags 15 | 18, 5, 4 |
 
 Timeline: 5 beats; the fight 0:26..3:28, the scene "The second form falls" 3:31. Chain: 77 takes.
+
+### 66.2 Phase 3 with the six-shot launcher: measured (M), no win
+
+Eight scouts from g78's end (`g87_steps`), all through a `--save-exact` state taken right after the fit
+(`build/guided_scout/s66_fit/end.p2s`, kept). **Phase 3 was not won and s39d is not registered; no g79.**
+
+- **The fit (M):** `fit:3` reaches the commit in 429 ticks, with no damage taken (D_00810CA6 1 -> 3).
+- **(a) One shot per hold (M):** R1 for 20 ticks, then R1 + Square held 6 ticks, fires exactly one grenade. 10 ticks of
+  R1 with a 4-tick hold fired none (0 of 18), and 16 ticks of R1 failed 6 of 24. With R1 kept held after a shot (the
+  stance), a 2-tick re-arm fires again: one shot every 60 ticks, which equals the guard.
+- **(b) The lock (M):** every damaging hit landed on the double, 34..45 ticks after the press, from 42..76 away on the
+  deck. No grenade went to a bug.
+- **(c) No hurt (M, C):** a hit takes **80**, or **30** (8 of 18 in one run, 4 in another; cause not read), never the
+  280 that double.md expected. The state stays (1, 2, 0). C (001381D0): a class-0x2000 hit sets a 60-frame guard
+  (ctl+0x40 = 0x3C) longer than the 45-frame sum window, so grenades alone can never reach the 160 sum. Only an x5
+  record hit would give hurt (001B41F0's armoured leg: the hit word gets 0x8000, so 80 x 5 = 400 plus hurt). The R1
+  lock from the north never landed one.
+- **The beam (M):** 15 and a throw (action 0x3E, ~90 ticks out of control, pushed back ~7) once per 150..270 ticks
+  everywhere on the deck. 8..28 hits per run.
+- **Infection (M):** it comes from bug spits (+12..17 with volley bugs 7..10 away, no damage), not from the beam. It
+  went 44 -> 100 in 2,000..3,600 ticks in every long run.
+- **The best run (s66_g):** 18 grenades in 2,266 ticks for 1,040 damage (2000 -> 960). Then the knife walk from the deck
+  to (103, 167) gave up 56 away, and every stab was thrown from 65 away. Dead at tick 5,371, all five heals used.
+- **Budget (L, from the measured rates):** health 80 + recovery A 2 x 30 + B 3 x ~31 = ~233, about 15 beam hits, about
+  2,300 ticks. 18 grenades give 1,040..1,440, and the rest at 60 a stab is 10..16 stabs (1,000..1,600 ticks plus the walk).
+  The fight does not close on this kit unless the beam is avoided or x5 grenade hits are made deliberately.
+
+### 66.3 What failed and why
+
+- `fit_lower_unit` and `g87_gren` / `gren` were never run before: Pine reads must be 32-bit aligned (fixed, aligned word
+  reads).
+- `g87_gl` crashed at the result write when `spot` was used (a tuple key in `blk`; fixed, string key). One full run lost.
+- s66_b: R1 10 / hold 4 fired nothing (0 of 18).
+- s66_c (deck, then the west stop): a bug grab (+40 infection) latched infection at 100; the walk stalled; dead at
+  3,686 ticks, 810 left.
+- s66_d (from the west stop): the walk stopped at (102, 205), 42 away, and the knife stabbed from 64 away; 28 beam hits;
+  dead at 4,321 ticks, 710 left.
+- s66_e (deck, grenades only): 1,360 damage in 2,693 ticks, infection 100. `pre2` was not used, because the R1 stance
+  is not `in_control` and the loop released R1.
+- s66_f: the vaccine through `use_healing(r, 0x20)` timed out ("condition not reached in 200 frames") and the page
+  stayed open to the end of the run.
+- s66_g: the held stance worked (fixed: `stance` in `g87_gl`), but the knife walk gave up 56 from (103, 167)
+  (GUIDED-59's `g84_knife` got to 14.8 from the same start). The cause was not read.
+
+### 66.4 Tools (GUIDED-66)
+
+`segments.fit_lower_unit`: aligned reads. `scouts.g87_gl`: `pre2` (keep R1 held between shots and re-arm in `pre2`
+ticks), `vacc_at` (the vaccine once infection reaches it; its menu step fails, see 66.3), the stance kept outside
+`in_control`, and a JSON key for `blk`. `g87_steps` `gren`: aligned reads.
+
+### 66.5 Next (for the orchestrator)
+
+Options, cheapest first:
+1. **Fix the knife walk in `g87_gl`.** Reuse `g84_knife`'s walk, which reached the 14.8 stop from this same start.
+   Then re-run s66_g's plan: grenades every 60 ticks, then the knife.
+2. **Find what makes a hit 30 rather than 80.** Read the projectile 0018AF50, which unit 3 appears to fire (80 = its
+   damage). Then test whether an x5 hit (400 + hurt, no beam) can be aimed.
+3. **Kill or avoid the volley bugs (infection).** Fix the vaccine step in `use_healing` (0x20).
+4. **If none closes the budget,** decide on a fork back for more grenades or healing.
+
+**States:** `build/guided_scout/s66_fit/end.p2s` (+ `end.carry.pkl`), save-exact at g78's end + 429 ticks (fitted, 80 / 44,
+18 grenades). Every other s66 scratch is deleted. The old g78 in `_tries/g78_area21_phase2/abandoned` stays until g79
+is kept.

@@ -10240,17 +10240,19 @@ G87_GREN = 0x810CAA        # the grenade pool (u16)
 
 def g87_gren(r) -> int:
     import struct
-    return struct.unpack('<H', r.s.read(G87_GREN, 2))[0]
+    return struct.unpack_from('<H', r.s.read(G87_GREN & ~3, 4), G87_GREN & 3)[0]   # Pine reads are 32-bit aligned
 
 
 def g87_gl(r, n: int, spot=None, tol: float = 1.5, keep: int = 0, pre: int = 20, hold: int = 6, post: int = 40,
            face_tol: float = 0.2, knife: bool = False, knife_spot=None, blob_r: float = 0.0, heal_at: float = 0.0,
-           stop_c37: bool = True, max_shots: int = 40) -> dict:
+           stop_c37: bool = True, max_shots: int = 40, pre2=None, vacc_at: float = 0.0) -> dict:
     """Phase 3 on foot, n ticks: walk to `spot` (or stay), face the double, R1 `pre` ticks, R1 + Square `hold`
     ticks, R1 `post` ticks, release; repeat while grenades > keep. With `knife`, once the grenades are at `keep`
     (or while the double is in a hurt state after a hit) walk to `knife_spot` and heavy-stab as g84_knife.
     Logs every shot (grenades spent, the double's hp drops with their tick and state), the double's state changes,
-    player hits with the side, blobs / bugs within blob_r (stabbed first when knife)."""
+    player hits with the side, blobs / bugs within blob_r (stabbed first when knife).
+    GUIDED-66: with `pre2`, R1 stays held after a shot and the next shot arms only `pre2` ticks while the stance held;
+    with `vacc_at`, the MTS vaccine (0x20) once infection reaches it."""
     import segments
     st = dict(shots=[], states=[], player_hits=[], heals=[], stabs=[], sides=0)
     k = 0
@@ -10308,7 +10310,8 @@ def g87_gl(r, n: int, spot=None, tol: float = 1.5, keep: int = 0, pre: int = 20,
             if row['m1F0'] in (0x3B, 0x3C, 0x3D):
                 o = tick(0, 0x00 if (k // 2) % 2 else 0xFF, 0x7F)
                 continue
-            if not rc.in_control(row):
+            stance = pre2 is not None and r.pad_state[0] == rc.PAD['R1'] and row['m1F0'] not in (0x3B, 0x3C, 0x3D, 0x3E)
+            if not rc.in_control(row) and not stance:      # the R1 stance is not "in control": keep it (pre2)
                 o = tick()
                 continue
             if heal_at and row['hp'] <= heal_at:
@@ -10323,6 +10326,15 @@ def g87_gl(r, n: int, spot=None, tol: float = 1.5, keep: int = 0, pre: int = 20,
                     k += 1
                     o = observe()
                     continue
+            if vacc_at and row['inf'] >= vacc_at and r.s.read(0x810C80, 8)[2 + segments.HEAL_KINDS[0x20]]:
+                try:
+                    st['heals'].append((k, '0x20', segments.use_healing(r, 0x20, clips=range(4096))))
+                except Exception as exc:  # noqa: BLE001
+                    st['heals'].append((k, '0x20', str(exc)[:120]))
+                vacc_at = 0.0
+                k += 1
+                o = observe()
+                continue
             gren = g87_gren(r)
             stab = knife and gren <= keep
             if len(st['shots']) >= max_shots and not knife:
@@ -10333,7 +10345,7 @@ def g87_gl(r, n: int, spot=None, tol: float = 1.5, keep: int = 0, pre: int = 20,
                 break
             want = (knife_spot if stab and knife_spot else spot)
             if want and math.hypot(row['pos'][0] - want[0], row['pos'][2] - want[1]) > tol:
-                bl = st.setdefault('blk', {}).setdefault(tuple(want), [999.0, 0])
+                bl = st.setdefault('blk', {}).setdefault(f'{want[0]},{want[1]}', [999.0, 0])   # a JSON key
                 dd = math.hypot(row['pos'][0] - want[0], row['pos'][2] - want[1])
                 if dd < bl[0] - 0.05:
                     bl[0], bl[1] = dd, 0
@@ -10369,14 +10381,17 @@ def g87_gl(r, n: int, spot=None, tol: float = 1.5, keep: int = 0, pre: int = 20,
                 cur['back'] = k - cur['k']
                 st['stabs'].append(cur)
             else:
-                for _ in range(pre):
+                held = pre2 is not None and r.pad_state[0] == rc.PAD['R1']
+                for _ in range(pre2 if held else pre):
                     o = tick(rc.PAD['R1'])
                 for _ in range(hold):
                     o = tick(rc.PAD['R1'] | rc.PAD['SQUARE'])
                 for _ in range(post):
                     o = tick(rc.PAD['R1'])
-                o = tick()
+                if pre2 is None:
+                    o = tick()
                 cur['spent'] = gren - g87_gren(r)
+                cur['pre'] = pre2 if held else pre
                 cur['back'] = k - cur['k']
                 st['shots'].append(cur)
             cur = None
@@ -10406,8 +10421,8 @@ def g87_steps(r, res, args) -> None:
                 n0 = len(r.rows)
                 out = dict(unit=segments.fit_lower_unit(r, int(v)), t=len(r.rows) - n0)
             elif op == 'gren':
-                out = dict(gren=g87_gren(r), fitted=r.s.read(segments.FITTED, 1)[0],
-                           units=r.s.read(segments.LOWER_UNITS, 5).hex())
+                out = dict(gren=g87_gren(r), fitted=r.s.read(segments.FITTED & ~3, 4)[segments.FITTED & 3],
+                           units=r.s.read(segments.LOWER_UNITS, 8)[:5].hex())
             elif op == 'gl':
                 s_ = g87_gl(r, **json.loads(v))
                 res.setdefault('gl', []).append(s_)
