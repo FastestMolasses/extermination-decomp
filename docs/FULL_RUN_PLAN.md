@@ -856,6 +856,8 @@ the six later beats are derived (anchored on the dog tag 4 / booster A pickups a
 changes), and its events come from an exact replay of the kept pad log. The chain so far is
 1:59:52 at 59.94 Hz, about 110 chapters.
 
+Guided takes now serve as port capture sources: the port's tools/capture_from_take.py turns kept takes into route sets under build/fork_refs/guided-20261117/ (AREA17: g44–g48).
+
 ## 9. What the recording lane does first
 
 1. **Probe (hidden, 2 minutes of play):** from the title state, inputs OFF in the config, drive
