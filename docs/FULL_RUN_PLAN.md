@@ -800,6 +800,29 @@ stretch to the emulator's uncapped speed (the checks run at about 3.5x real time
    written into the take or the chain, the session's scratch folder is removed after. In the port:
    `tools/watch_takes.py --root ../Extermination/build/guided_play` (8.3), which plays the chain
    from the title.
+**Watching the run** (lane SHOW-THROUGH, 2026-11-18). Every command reads the kept chain only;
+the fork window plays at 59.94 Hz with sound and closes at the end (Ctrl+C stops it early):
+
+- `.venv/bin/python tools/record_guided_run.py chapters`: the chapter times over the chain
+  (H:MM:SS); `list`: the kept takes in chain order; `timeline gNN`: one take's beats and events.
+- `show gNN`: one take, from its start state, then stop.
+- `show gNN --through [gMM]`: gNN, then every next kept take in chain order up to gMM (default
+  the last, g80: the ending, the credits and the clear save), in one window, no input needed.
+  Example, from Roger's fight to the end: `show g47_area17_roger --through`.
+- `show --at H:MM:SS --through`: starts at the kept take that holds that chapters time (at the
+  take's start; it prints how far before the asked time that is).
+
+How the boundaries stay exact: each take plays from its own start state, in its own block mode,
+with its own card re-seats; agent vsyncs run on across a session, so a re-seat's vsync is
+rebased on the take's start. At a boundary the next take's start state is loaded in place
+(`state_load`) when its block mode and card equal the session's (every boundary but one: the
+card first changes inside g80), else the session is closed and relaunched (only g46 -> g47,
+upstream -> canonical blocks). Every take's start and end machine (hashes + EE cycle) and its end
+card are checked against start.json / end.json / card_end.ps2, and a mismatch stops the show.
+Measured hidden (`--hidden`, tests only: no window, uncapped, muted), 2026-11-18: g45 -> g47
+and g79 -> g80 all exact, card included; an in-place boundary costs 0.14 s, the relaunch 2.2 s
+(visible, the window closes and reopens).
+
 4. **Sharing the emulator.** A take holds the run lock `build/.pcsx2.lock` (pcsx2dbg's
    `Session(lock_wait=...)`, as record_original_play) only while it plays and is checked; the
    driver takes the lock again for each take and waits for it like any job. While the run is

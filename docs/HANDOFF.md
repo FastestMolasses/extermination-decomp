@@ -51,7 +51,7 @@ save's done message after the credits (no NG+ recording, user 2026-11-16).
 - **Next:** the YouTube commentary video from the kept chain (user 2026-11-16). The old g78 in
   `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
 This paragraph keeps only the current position, so REPLACE it, never append.
-Timeline: `record_guided_run.py timeline gNN` / `chapters`.
+Watch it: `record_guided_run.py show gNN --through` (gNN to the end in one window; `--at H:MM:SS` from a `chapters` time; FULL_RUN_PLAN 8.7 "Watching the run").
 
 Standing facts (still true):
 - User takes: the user records play on the original (`tools/record_original_play.py`,

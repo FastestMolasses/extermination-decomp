@@ -34,6 +34,8 @@ Rosetta):
   .venv/bin/python tools/record_guided_run.py resume            # the next segment in chain.json's plan
   .venv/bin/python tools/record_guided_run.py verify g01_title_newgame
   .venv/bin/python tools/record_guided_run.py show g01_title_newgame   # watch a take (read-only)
+  .venv/bin/python tools/record_guided_run.py show g47_area17_roger --through   # ... and on to the end
+  .venv/bin/python tools/record_guided_run.py show --at 2:41:00 --through        # from a chapters time
   .venv/bin/python tools/record_guided_run.py list
   .venv/bin/python tools/record_guided_run.py timeline g02_area11     # its beats and events, mm:ss
   .venv/bin/python tools/record_guided_run.py chapters                # the chain's chapter timestamps
@@ -768,28 +770,118 @@ def verify_cmd(args) -> int:
     return 0 if verify(take_dir(args.take), args.shift) else 1
 
 
+def _same_machine(got: dict, want: dict) -> bool:
+    """The machine a take starts or ends on: every hashed region and the EE cycle (the agent vsync counts
+    from the session's start and is not restored by a load, so it is not compared)."""
+    return got['hashes'] == want['hashes'] and got['ee_cycle'] == want['ee_cycle']
+
+
+def show_plan(args) -> list:
+    """The kept takes `show` plays, in chain order: the take (or the one holding --at's chain time), then,
+    with --through, every next kept take up to LAST (default the chain's last)."""
+    names = [t['name'] for t in load_chain()['takes']]
+    first = args.take
+    if args.at:
+        parts = [float(x) for x in args.at.split(':')]
+        secs = sum(v * 60 ** i for i, v in enumerate(reversed(parts)))
+        off = tl.chain_offsets()
+        want = secs * TICK_HZ
+        first = next((n for n in reversed(names) if off[n] <= want), names[0])
+        if want >= off['_total']:
+            sys.exit(f'--at {args.at}: the chain is {tl.clock(off["_total"] / TICK_HZ)} long')
+        print(f'--at {args.at}: {first} holds it (the take starts at chain time {tl.clock(off[first] / TICK_HZ)},'
+              f' {tl.clock(want / TICK_HZ - off[first] / TICK_HZ)} before the asked point)', flush=True)
+    if not first:
+        sys.exit('show: name a take or give --at MM:SS')
+    if first not in names:
+        sys.exit(f'{first} is not a kept take')
+    if args.through is None:
+        return [first]
+    last = args.through or names[-1]
+    if last not in names or names.index(last) < names.index(first):
+        sys.exit(f'--through {last}: not a kept take at or after {first}')
+    return names[names.index(first):names.index(last) + 1]
+
+
 def show(args) -> int:
-    """Watch a kept take: its pad from its start in a visible window, read-only."""
-    t = take_dir(args.take)
-    start, end = (json.loads((t / f).read_text()) for f in ('start.json', 'end.json'))
-    scratch = guard(ROOT / 'build/guided_scout' / f'show_{args.take}')
+    """Watch kept takes, read-only: each take's own pad from its own start state, in its own block mode, in a
+    visible window at 59.94 Hz with sound (the emulator's own limiter: no per-tick halts). With --through the
+    next takes follow in the same window: at each boundary the next take's start state is loaded in place
+    (state_load) when its block mode and memory card equal the session's, else the session is relaunched
+    (the g46 -> g47 upstream -> canonical boundary). Every take's start and end machine is checked against
+    its start.json / end.json (hashes + EE cycle) and its end card against card_end.ps2, so the playback is
+    the kept chain's, exactly; a mismatch stops the show."""
+    plan = show_plan(args)
+    mode, limiter = ('hidden', False) if args.hidden else ('visible', True)
+    scratch = guard(ROOT / 'build/guided_scout' / f'show_{plan[0]}')
     if scratch.exists():
         remove_try(scratch)
     scratch.mkdir(parents=True)
-    shutil.copyfile(t / 'card_start.ps2', scratch / 'card_start.ps2')
+    s, rows, ok, t_end = None, [], True, None
     try:
-        # the recorded pad runs continuously under the emulator's own limiter: normal
-        # speed and unbroken sound (no per-tick halts, unlike a live take)
-        with GuidedSession(Path(start['state_abs']), scratch, scratch / 'card_start.ps2', 'visible',
-                           limiter=True, blocks=blocks_of(start)) as s:
-            s._client.call('input_timeline', entries=timeline(rop.records(t), start['vsync']), index='vsync',
-                           mode='replace')
-            rop.schedule_card_events(s._client, t, s.server_version)
-            s._client.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']},
-                           timeout_s=86400)
+        for name in plan:
+            t = take_dir(name)
+            start, end = (json.loads((t / f).read_text()) for f in ('start.json', 'end.json'))
+            blocks, card = blocks_of(start), t / 'card_start.ps2'
+            t0 = time.monotonic()
+            how = 'launch'
+            if s is not None:
+                same_card = s.card_path().read_bytes() == card.read_bytes()
+                if s.blocks == blocks and same_card:
+                    how = 'load'
+                else:
+                    how = 'relaunch (' + ('blocks ' + s.blocks + ' -> ' + blocks if s.blocks != blocks
+                                          else 'card differs') + ')'
+                    s.close()
+                    s = None
+            if s is None:
+                # the session folder is scratch (its logs land there); the kept take is only read
+                s = GuidedSession(Path(start['state_abs']), scratch, card, mode, limiter=limiter, blocks=blocks)
+                s.__enter__()
+                got0 = s.start_machine
+            else:
+                s._client.call('state_load', path=str(start['state_abs']))
+                got0 = rop.machine(s._client)
+            c = s._client
+            if not _same_machine(got0, start):
+                print(f'{name}: the session is not on the take\'s start machine: stopped', flush=True)
+                ok = False
+                break
+            base = got0['vsync']            # agent vsyncs run on from the session's start
+            c.call('input_timeline', entries=timeline(rop.records(t), start['vsync']), index='vsync',
+                   mode='replace')
+            events = rop.card_events(t)     # the take's card re-seats, at its vsyncs counted from this start
+            if events and rop.version_tuple(s.server_version) < (0, 5, 0):
+                raise RuntimeError(f'{name}: card re-seats need DebugServer 0.5.0, the server is {s.server_version}')
+            for e in events:
+                c.call('card_reseat', **dict(e, at_vsync=e['at_vsync'] - start['vsync'] + base))
+            hitch = time.monotonic() - (t_end if t_end is not None else t0)
+            print(f'{name}: {how}, {blocks} blocks, {end["vsync"] - start["vsync"]} vsyncs '
+                  f'({tl.clock((end["vsync"] - start["vsync"]) / TICK_HZ)})'
+                  + (f'; {len(events)} card re-seat(s)' if events else '')
+                  + (f'; boundary {hitch:.2f} s' if t_end is not None else ''), flush=True)
+            t1 = time.monotonic()
+            c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
+            t_end = time.monotonic()
+            got = rop.machine(c)
+            exact = _same_machine(got, end)
+            card_end = t / 'card_end.ps2'     # the card as the take left it (g80: the clear save)
+            card_ok = not card_end.exists() or s.card_path().read_bytes() == card_end.read_bytes()
+            rows.append(dict(take=name, how=how, boundary_s=round(hitch, 2) if len(rows) else None,
+                             run_s=round(t_end - t1, 1), exact=exact, card=card_ok))
+            print(f'{name}: end machine {"EXACT" if exact else "DIFFERS"}, card {"equal" if card_ok else "DIFFERS"} '
+                  f'to the take\'s ({t_end - t1:.1f} s)', flush=True)
+            exact = exact and card_ok
+            if not exact:
+                ok = False
+                break
     finally:
+        if s is not None:
+            s.close()
         remove_try(scratch)
-    return 0
+    if len(plan) > 1:
+        print(json.dumps(rows))
+    return 0 if ok else 1
 
 
 def fork(args) -> int:
@@ -959,8 +1051,14 @@ def main() -> int:
     p.add_argument('take')
     p.add_argument('--shift', type=int, default=SHIFT)
     p.set_defaults(run=verify_cmd)
-    p = sub.add_parser('show')
-    p.add_argument('take')
+    p = sub.add_parser('show', help='watch kept takes (visible, 59.94 Hz, sound), read-only')
+    p.add_argument('take', nargs='?', help='the first take (or give --at)')
+    p.add_argument('--through', nargs='?', const='', default=None, metavar='LAST',
+                   help='then every next kept take in chain order up to LAST (default: the chain\'s last take, '
+                        'the ending, the credits and the clear save), in one window')
+    p.add_argument('--at', metavar='[H:]MM:SS', help='start at the kept take holding this chain time '
+                   '(the times `chapters` prints)')
+    p.add_argument('--hidden', action='store_true', help='tests only: no window, uncapped, muted')
     p.set_defaults(run=show)
     p = sub.add_parser('fork')
     p.add_argument('take')
