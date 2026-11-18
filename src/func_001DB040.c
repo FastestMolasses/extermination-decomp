@@ -1,16 +1,9 @@
-// NEARMISS func_001DB040  (vram 0x001DB040, 0x200 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.41% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0) (was an asm-word body, matching
-// wave 2026-10-28). Damping, spring and 4 + stiffness are hoisted into locals; velocity uses compound *= / +=; loop counters declared j, i.
-// Remaining differences: register colouring only, in the final integration loop: the
-// original keeps the column counter in a0 and the cell pointer in a2 (ours swapped), and
-// the clamped height in f2 (ours f1 or f2 depending on spelling). Tried: fresh loop
-// variables, a row-pointer walk, ternary clamp, swapped declaration orders; the permuter
-// (400 s, 2 jobs) plateaued at its base score.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001DB040: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a 99.41% NEARMISS,
+// before that an asm-word body). Damping, spring and 4 + stiffness are hoisted into locals; velocity uses
+// compound *= / +=; loop counters declared j, i. The final integration loop has its own counters,
+// declared `int x, y;` (inner first) and used as y outer, x inner: a counter's first range is
+// coloured before the compiler's cell pointer and takes the lower register, as in the original
+// (reusing i / j, or declaring y before x, swaps the two).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -41,6 +34,7 @@ extern int func_00122BB8(void);
 
 void func_001DB040(struct grid *g) {
     int j, i;
+    int x, y;
     int im, ip, jm, jp;
     int r, c;
     float lap, h;
@@ -80,14 +74,14 @@ void func_001DB040(struct grid *g) {
     c = (func_00122BB8() >> 16) % 32;
     g->c[r][c].vel += g->impulse;
 
-    for (i = 0; i < 32; i++) {
-        for (j = 0; j < 32; j++) {
-            h = g->c[i][j].h;
-            h += g->c[i][j].vel;
+    for (y = 0; y < 32; y++) {
+        for (x = 0; x < 32; x++) {
+            h = g->c[y][x].h;
+            h += g->c[y][x].vel;
             if (h > 70.0f) {
                 h = 70.0f;
             }
-            g->c[i][j].h = h;
+            g->c[y][x].h = h;
         }
     }
 }

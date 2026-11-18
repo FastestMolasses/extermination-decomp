@@ -1,22 +1,14 @@
-// NEARMISS func_001D7C30  (vram 0x001D7C30, 0x370 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.68% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). Object similarity does not prove semantic equivalence.
-// Matching wave 2026-10-27 (was 86.54%): control flow, struct layout and all GPR
-// colouring of the first loop now match. Fixes read from the original instructions:
-// the 0xF00 input test is a one-case switch whose case ends in `continue` (a for
-// loop, so the increment runs); D_00810700/1 are plain (non-small-data) byte arrays;
-// the jitter clamps are ternaries; each light is a 0x80-byte struct (the old level
-// at +0x2C is the blend input); the second loop has no extra `count > 0` guard; the
-// random value is held in an int before conversion.
-// Remaining differences in this candidate:
-// In both jitter blocks the float temporaries for the 2^-31 scale constant and the
-// converted random value are coloured swapped (f1/f2); in the pending-copy loop the
-// saved registers holding the pending count and the 0x80 stride offset are swapped
-// (s2/s3). Pure register colouring; no source lever found (declaration order, temp
-// placement, operand order, helper inlining all tried).
-//
-// Original assembly remains linked. The corrected candidate is compiled and
-// measured separately; see docs/NEARMISS.md.
+// func_001D7C30: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a 99.68% NEARMISS).
+// Matching wave 2026-10-27: the 0xF00 input test is a one-case switch whose case ends in
+// `continue` (a for loop, so the increment runs); D_00810700/1 are plain (non-small-data) byte
+// arrays; the jitter clamps are ternaries; each light is a 0x80-byte struct (the old level at
+// +0x2C is the blend input); the second loop has no extra `count > 0` guard; the random value
+// is held in an int before conversion.
+// Lane MATCH-4: (1) the pending count reuses the first loop's counter `i` and the copy loop
+// counts in `n` (a later range of a reused variable is coloured after the compiler's stride
+// offset and takes the higher saved register); (2) the converted random is a named float
+// local (`f = (float)n;`) before the jitter expression, which colours it after the 2^-31
+// constant as in the original.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
@@ -97,12 +89,14 @@ void func_001D7C30(void) {
                 }
                 if (l->mode == 1) {
                     n = func_00122BB8();
-                    r = l->rx + (-0.001f + 0.002f * ((float)n * RNORM));
+                    f = (float)n;
+                    r = l->rx + (-0.001f + 0.002f * (f * RNORM));
                     r = (r < -0.03141593f) ? -0.03141593f : r;
                     r = (r > 0.03141593f) ? 0.03141593f : r;
                     l->rx = r;
                     n = func_00122BB8();
-                    r = l->ry + (-0.001f + 0.002f * ((float)n * RNORM));
+                    f = (float)n;
+                    r = l->ry + (-0.001f + 0.002f * (f * RNORM));
                     r = (r < -0.03141593f) ? -0.03141593f : r;
                     r = (r > 0.03141593f) ? 0.03141593f : r;
                     l->ry = r;
@@ -118,9 +112,9 @@ void func_001D7C30(void) {
         }
     }
 
-    count = D_00275670->count;
-    if (count != 0) {
-        for (n = 0; n < count; n++) {
+    i = D_00275670->count;
+    if (i != 0) {
+        for (n = 0; n < i; n++) {
             src = &D_00275670->pending[n];
                 for (j = 0; j < 0x20; j++) {
                     dst = &D_00275670->light[j];
