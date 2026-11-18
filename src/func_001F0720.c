@@ -1,21 +1,8 @@
-// NEARMISS func_001F0720  (vram 0x001F0720, 0x334 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.02% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4) (was 86.25%, then 98.88%).
-// Improved 2026-10-27 from the original instructions: the four GIF-tag address/size locals are
-// unsigned int (as int, mwcc folds them; the original keeps them in saved registers from entry),
-// the copy loop's count is the literal 0xC0, `count *= 60` replaces a separate total, the
-// per-slot divide converts `count` inline (the conversion is hoisted to the loop preheader),
-// `i` is declared before `slot`, and the size is shifted into place once before the chunk loop.
-// Matching wave 2026-10-28: declaring `addr3` where `k` was (and `k` last) gives the original's
-// saved registers (k in s6, addr3 in s2).
-// Remaining differences: one scheduling choice -- the size shift is placed one store earlier
-// than in the original (before the third mode-word store of the first packet instead of after
-// it); moving the statement, folding the shift into the tag expression, or `qwc = qwc << 16`
-// did not change it.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001F0720: byte-matched (objdiff 100%), readable C (lane MATCH-9, 2026-11-17; was a NEARMISS at 99.02).
+// The size shift (`qwc <<= 16`) is written right after the first packet's allocation
+// call, ahead of the quadword clear and the three mode-word stores; written after the
+// stores it is scheduled one store too early. The four GIF-tag locals are unsigned int,
+// `addr3` is declared where `k` was and `k` last (saved registers s2 / s6).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -152,12 +139,11 @@ void func_001F0720(int n)
     } while (i < 0x20);
 
     pkt = func_001CB5F0(D_007635C0, 0, 1);
+    qwc <<= 16;
     *(s128 *)pkt = 0;
     *(int *)pkt = 0x11000000;
     *(int *)(pkt + 4) = 0x14000000;
     *(int *)(pkt + 8) = 0x11000000;
-
-    qwc <<= 16;
     k = 0;
     do {
         pkt = func_001CB5F0(D_007635C0, 0, 0xC1);

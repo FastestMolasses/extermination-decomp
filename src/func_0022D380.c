@@ -1,12 +1,10 @@
-// NEARMISS func_0022D380  (vram 0x0022D380, 0x94C bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.12% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). Object similarity does not prove semantic equivalence.
-// Remaining differences in this candidate:
-// Residual differences have not been classified.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0022D380: byte-matched (objdiff 100%), readable C (lane MATCH-9, 2026-11-17; was a NEARMISS at 98.12).
+// The residual (114 rows, never classified) was saved-register colouring only. The state-2
+// row loop has its own locals (row2, i2, dy2, y2, ty2, xl2, xr2) instead of reusing the
+// state-1 loop's: as one variable each, the two loops shared a saved register that the
+// original gives to different values. With the locals split, the declaration order decides
+// the saved registers: i, y, st, x, row, dy, x2, ty, v, t, then i2, pB, y2, row2, dy2, ty2.
+// Found by a greedy search over single-declaration moves, then the 720 orders of the last six.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -49,7 +47,6 @@ int func_0022D380(void) {
     int i;
     int y;
     CreditState *st;
-    unsigned char *pB;
     int x;
     CreditRow *row;
     int dy;
@@ -57,6 +54,14 @@ int func_0022D380(void) {
     int ty;
     int v;
     float t;
+    int i2;
+    unsigned char *pB;
+    int y2;
+    CreditRow *row2;
+    int dy2;
+    int ty2;
+    int xl2;
+    int xr2;
 
     st = &D_00822CD0;
     pB = (unsigned char *)&colB;
@@ -153,40 +158,40 @@ int func_0022D380(void) {
             if (st->frac == 0.5f) v = 12; else v = 0;
             colB.ofs = v;
         }
-        for (row = D_00268B40, i = 0, dy = 0; ; row++, dy += 0x15, i++) {
-            ty = row->type;
-            if (ty == 4) {
+        for (row2 = D_00268B40, i2 = 0, dy2 = 0; ; row2++, dy2 += 0x15, i2++) {
+            ty2 = row2->type;
+            if (ty2 == 4) {
                 break;
             }
-            y = float_to_int(st->y);
-            y += dy;
-            if (y <= -0x90) {
+            y2 = float_to_int(st->y);
+            y2 += dy2;
+            if (y2 <= -0x90) {
                 continue;
             }
-            if (y >= 0x91) {
+            if (y2 >= 0x91) {
                 break;
             }
             {
-                switch (ty) {
+                switch (ty2) {
                 case 3:
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x7FF, y + 0x800, 10, 20, row->str, pB);
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x801, y + 0x800, 10, 20, row->str, pB);
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x800, y + 0x800, 10, 20, row->str, &colA);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x7FF, y2 + 0x800, 10, 20, row2->str, pB);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x801, y2 + 0x800, 10, 20, row2->str, pB);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x800, y2 + 0x800, 10, 20, row2->str, &colA);
                     break;
                 case 2:
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x7FF, y + 0x800, 10, 20, row->str, pB);
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x801, y + 0x800, 10, 20, row->str, pB);
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x800, y + 0x800, 10, 20, row->str, &colA);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x7FF, y2 + 0x800, 10, 20, row2->str, pB);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x801, y2 + 0x800, 10, 20, row2->str, pB);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x800, y2 + 0x800, 10, 20, row2->str, &colA);
                     break;
                 case 1:
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x7FF, y + 0x800, 10, 20, row->str, pB);
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x801, y + 0x800, 10, 20, row->str, pB);
-                    func_001CC1E0(1, -(func_001CC170(row->str) >> 1) + 0x800, y + 0x800, 10, 20, row->str, &colA);
-                    x = -(func_001CC170(row->str) >> 1);
-                    x2 = x + func_001CC170(row->str);
-                    func_00207F80(1, (x + 0x800) << 4, ((y + 0x80C) << 4) + colA.ofs,
-                                  (x2 + 0x802) << 4,
-                                  ((y + 0x80D) << 4) + colA.ofs, 0x80808080);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x7FF, y2 + 0x800, 10, 20, row2->str, pB);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x801, y2 + 0x800, 10, 20, row2->str, pB);
+                    func_001CC1E0(1, -(func_001CC170(row2->str) >> 1) + 0x800, y2 + 0x800, 10, 20, row2->str, &colA);
+                    xl2 = -(func_001CC170(row2->str) >> 1);
+                    xr2 = xl2 + func_001CC170(row2->str);
+                    func_00207F80(1, (xl2 + 0x800) << 4, ((y2 + 0x80C) << 4) + colA.ofs,
+                                  (xr2 + 0x802) << 4,
+                                  ((y2 + 0x80D) << 4) + colA.ofs, 0x80808080);
                     break;
                 }
             }

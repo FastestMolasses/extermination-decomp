@@ -1,6 +1,6 @@
 // NEARMISS func_001A4D10  (vram 0x001A4D10, 0x38C bytes) — readable companion C, NOT byte-identical.
 //
-// objdiff 98.85% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0) when compiled on its own. Object
+// objdiff 99.12% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0) when compiled on its own. Object
 // similarity does not prove semantic equivalence. Remaining differences:
 // FPU register colouring only (instruction stream, scheduling and control flow line up): the
 // original gives the published height (0x700031A4) f3 and the y-span delta f2, where mwcc 2.3.3
@@ -13,6 +13,10 @@
 // low bound from the high one. Decl orders, block-scoped temporaries, y as a local or a CSE'd
 // extern read, direct segment-input reads, span spellings, mwcc24 / 991202 and a 540 s
 // permuter run (6.3k iterations; its best was not honest C, rescored 99.01%) did not move it.
+// Lane MATCH-9 (2026-11-17, 98.85 -> 99.12): `fz` is declared ahead of the span locals, which
+// gives the x-span bounds the original's registers. About 1,600 single-declaration moves
+// (also with the height and the y delta as named locals, which are copy-propagated and do not
+// colour) found nothing further: the height still takes a later FP register than the original's.
 //
 // The function links from the asm body in src/func_001A4D10.c (kept by the user's asm-bodies decision
 // and so that matched_code does not drop); this companion is the readable ground truth and is
@@ -64,6 +68,7 @@ int func_001A4D10(unsigned char *rec) {
     float x1;
     float z0;
     float z1;
+    float fz;
     float xlo;
     float xhi;
     float zlo;
@@ -74,7 +79,6 @@ int func_001A4D10(unsigned char *rec) {
     float fx;
     float ddx;
     float ddz;
-    float fz;
 
     if ((unsigned int)(face - 3) < 2) {
         return 0;
