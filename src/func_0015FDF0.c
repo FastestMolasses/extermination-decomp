@@ -1,16 +1,10 @@
-// NEARMISS func_0015FDF0  (vram 0x0015FDF0, 0x42C bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.95% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). Object similarity does not prove semantic equivalence.
-// Remaining differences in this candidate:
-// Fixed (wave 2026-10-27): 0x700031B0 block, 0x70003A20 and 0x70003A28 are relocated externs
-// (idiom-32), the squared length reads both scratchpad words back, branch=1 is set after the
-// first call, local order. Left: the second +/-40deg selection; as an if/else mwcc merges
-// the two result copies after the join, as a switch the arms match but the dispatch is a
-// beqz/b pair where the original has a single bnez.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0015FDF0: byte-matched (objdiff 100%), readable C (lane MATCH-7, 2026-11-17; was a NEARMISS at 98.95).
+// Levers (lane MATCH-7, one batch of 48):
+//  - the second +/-40 degree selection is an if / else whose arms each take the call's
+//    result in a block-local float of their own before assigning it (`float q = f(..);
+//    a0 = q;`): the two result copies then stay in their arms and the dispatch is the
+//    original's single branch. Assigning a0 directly merged the copies after the join; a
+//    switch kept them but dispatched with a branch pair.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -102,13 +96,12 @@ int func_0015FDF0(char *arg0) {
     D_70003A20 = D_700031B0[0] - *(float *)(arg0 + 0xB0);
     D_70003A28 = D_700031B0[2] - *(float *)(arg0 + 0xB8);
     len0 = func_0011E748(D_70003A20 * D_70003A20 + D_70003A28 * D_70003A28);
-    switch (branch) {
-    case 0:
-        a0 = func_001B1470(0.69813174f + ang);
-        break;
-    default:
-        a0 = func_001B1470(ang - 0.69813174f);
-        break;
+    if (branch == 0) {
+        float q = func_001B1470(0.69813174f + ang);
+        a0 = q;
+    } else {
+        float m = func_001B1470(ang - 0.69813174f);
+        a0 = m;
     }
     func_001029C0(D_700036A0);
     func_00102BB0(D_700036A0, D_700036A0, a0);

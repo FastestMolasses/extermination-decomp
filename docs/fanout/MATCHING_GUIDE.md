@@ -1530,3 +1530,44 @@ bone_root_pulse.
 - docs/NEARMISS.md had nine rows for functions that were already
   byte-matched (func_00211400, func_001EF780, ...); they are marked now.
   Before working a row, read line 1 of the src file.
+
+## Lane MATCH-7 levers (2026-11-17)
+- **The register-to-itself float move is a store that is read back.** About
+  40 boot functions have a `mov.s` whose source and destination are the same
+  register right after a float store. It is the re-read of the stored
+  location, forwarded late (after register colouring), and three things
+  decide whether mwcc 2.3.3 emits it:
+  1. the location is read back by its own expression after the store
+     (`x = x + y; t = k * x;`), not through the local that was stored;
+  2. the re-read is in a statement of its own ahead of a call; written
+     inside the call's argument list it is forwarded early and the move is
+     gone (func_00144C20: `X = X + Y; t = pi * X / 180; f(.., t);`);
+  3. for a scratchpad word, the store AND the other loads between it and the
+     use are relocated externs (`// SPAD:` words or `D_700038D0[1]` vector
+     elements). One literal-address access (`*(float *)0x700038D4`) between
+     the store and the re-read makes the compiler treat the store as
+     movable: it sinks past the use and the move disappears
+     (func_001370C0, 97.53 -> 99.65 from this alone).
+  Search the original for the pattern before anything else when a
+  NEARMISS note says "a float self-copy" or "stores before the
+  subtraction"; `build/match_ab/m7/selfmov.py <func>` prints the sites.
+- A literal-address scratchpad load is also hoisted into a preceding branch
+  delay slot where the extern spelling is not (func_001370C0: the heading
+  call's `*(float *)0x700036A0` filled the clamp's delay slot; the
+  `D_700036A0[0]` element left it empty, as in the original). Under
+  `-sdatathreshold 4` or more a scalar `extern float D_7000xxxx` becomes
+  gp-relative: declare the word as an array (`extern float D_700038A4[];`).
+- **Block-local result per arm.** `if (c) { float q = f(a); r = q; } else {
+  float m = f(b); r = m; }` keeps the two result copies inside their arms
+  and dispatches with one branch; `r = f(..)` in both arms merges the copies
+  after the join, and a switch dispatches with a branch pair
+  (func_0015FDF0).
+- **Int-staged constants, enumerated per call site.** func_0016A8B0 has
+  eight calls with a 1.0 argument; the original sets the constant up before
+  the neighbouring load in five of them. Writing all eight both ways (2^8
+  files, one `batch2.py` run, about two minutes) found the one assignment.
+  When the same constant appears at several sites, enumerate the subsets
+  instead of converting all of them. func_001854E0 fell to the same lever
+  (a 2.0 depth argument) in a batch of 17.
+- `batch2.py` in build/match_ab/m7/ sorts size-mismatched variants (printed
+  negative) by closeness as well; m6's version listed them first.

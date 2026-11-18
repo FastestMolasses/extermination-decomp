@@ -1,17 +1,9 @@
-// NEARMISS func_00144C20  (vram 0x00144C20, 0x488 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 98.62% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful.
-// Improved this wave (was 93.27%): every switch case ends in break (single return after the
-// switch), the scratchpad word 0x70003A20 is a relocated extern (idiom-32), case 3 keeps the
-// accumulated arg1+0x54 in a local, the arg1+0x54 zero test is written !x, and both case-3
-// outcome arms clear arg0+6 themselves.
-// Remaining differences: one float register self-copy the original emits between the arg1+0x54
-// store and the degrees-to-radians multiply (and a nop it shifts); no spelling tried (locals,
-// compound assignment, inline helper, casts, operand order, 600 s permuter) reproduces it.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_00144C20: byte-matched (objdiff 100%), readable C (lane MATCH-7, 2026-11-17; was a NEARMISS at 98.62).
+// Levers (lane MATCH-7, one batch of 18):
+//  - case 3 stores the arg1+0x54 sum and then RE-READS the field for the degrees-to-radians
+//    product, in a statement of its own ahead of the call (`x = x + y; t = pi * x / 180;
+//    f(.., t)`); the re-read after the store is the original's register-to-itself float
+//    move. Reusing the stored local, or re-reading inside the argument list, drops it.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -134,9 +126,9 @@ void func_00144C20(char *arg0, char *arg1) {
       *(float *)(arg1 + 0x58) = 0.0f;
       *(float *)(arg1 + 0x54) = 0.0f;
     }
-    t = *(float *)(arg1 + 0x54) + *(float *)(arg1 + 0x58);
-    *(float *)(arg1 + 0x54) = t;
-    *(float *)(*(char **)(D_00275B40 + 4) + 0x74) = func_001B12B0(3.1415927f, *(float *)(*(char **)(D_00275B40 + 4) + 0x74), (3.1415927f * t) / 180.0f);
+    *(float *)(arg1 + 0x54) = *(float *)(arg1 + 0x54) + *(float *)(arg1 + 0x58);
+    t = (3.1415927f * *(float *)(arg1 + 0x54)) / 180.0f;
+    *(float *)(*(char **)(D_00275B40 + 4) + 0x74) = func_001B12B0(3.1415927f, *(float *)(*(char **)(D_00275B40 + 4) + 0x74), t);
     ang = *(float *)(*(char **)(D_00275B40 + 4) + 0x74);
     if (ang == 3.1415927f || !*(float *)(arg1 + 0x54)) {
       *(float *)(arg0 + 0xC4) = func_001B1470(*(float *)(arg0 + 0xC4) + ang);

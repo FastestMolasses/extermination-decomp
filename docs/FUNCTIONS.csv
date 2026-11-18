@@ -975,7 +975,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x00136C40,func_00136C40,104,readable,1,entity_logic
 0x00136CB0,func_00136CB0,624,readable,1,entity_logic
 0x00136F20,func_00136F20,416,readable,1,entity_logic
-0x001370C0,func_001370C0,744,nearmiss,3,entity_logic
+0x001370C0,func_001370C0,744,readable,3,entity_logic
 0x001373B0,func_001373B0,1148,nearmiss,0,entity_logic
 0x00137830,func_00137830,240,readable,0,entity_logic
 0x00137920,func_00137920,292,readable,1,entity_logic
@@ -1044,7 +1044,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001437E0,func_001437E0,772,readable,1,entity_logic
 0x00143AF0,func_00143AF0,1348,readable,1,entity_logic
 0x00144040,func_00144040,3028,nearmiss,1,entity_logic
-0x00144C20,func_00144C20,1160,nearmiss,1,entity_logic
+0x00144C20,func_00144C20,1160,readable,1,entity_logic
 0x001450B0,func_001450B0,348,readable,1,entity_logic
 0x00145210,func_00145210,420,readable,1,entity_logic
 0x001453C0,func_001453C0,476,readable,1,entity_logic
@@ -1229,7 +1229,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x0015DEC0,func_0015DEC0,76,readable,1,frame_update
 0x0015DF10,func_0015DF10,3384,nearmiss,1,frame_update
 0x0015EC50,func_0015EC50,4512,readable,1,frame_update
-0x0015FDF0,func_0015FDF0,1068,nearmiss,1,frame_update
+0x0015FDF0,func_0015FDF0,1068,readable,1,frame_update
 0x00160220,func_00160220,1444,readable,2,frame_update
 0x001607D0,func_001607D0,2128,readable,9,frame_update
 0x00161020,func_00161020,680,readable,1,frame_update
@@ -1258,7 +1258,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001696A0,func_001696A0,140,readable,1,entity_update
 0x00169730,func_00169730,3448,readable,1,entity_update
 0x0016A4B0,func_0016A4B0,1020,readable,2,entity_update
-0x0016A8B0,func_0016A8B0,916,nearmiss,2,entity_update
+0x0016A8B0,func_0016A8B0,916,readable,2,entity_update
 0x0016AC50,func_0016AC50,388,readable,1,entity_update
 0x0016ADE0,func_0016ADE0,96,readable,1,entity_update
 0x0016AE40,func_0016AE40,2376,readable,1,entity_update
@@ -1477,7 +1477,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x00184BA0,func_00184BA0,372,readable,3,actor_anim
 0x00184D20,func_00184D20,1788,readable,1,actor_anim
 0x00185420,func_00185420,180,readable,3,actor_anim
-0x001854E0,func_001854E0,640,nearmiss,1,actor_anim
+0x001854E0,func_001854E0,640,readable,1,actor_anim
 0x00185760,func_00185760,688,readable,1,actor_anim
 0x00185A10,func_00185A10,1052,readable,2,actor_anim
 0x00185E30,func_00185E30,620,readable,2,actor_anim

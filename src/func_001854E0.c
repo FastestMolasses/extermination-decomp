@@ -1,16 +1,9 @@
-// NEARMISS func_001854E0  (vram 0x001854E0, 0x280 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 93.47% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful.
-// Matching wave 2026-10-27 (was 88.66%): the staging scale is 260.0f (0x43820000; the old C said
-// 65.0f), the scratchpad vectors are float[4] arrays, the distance is stored to a volatile
-// scratchpad word and re-read for the 20.0f offset, and the draw call uses the matched callers'
-// prototype (rgba as the fifth integer argument) with width/height from one chained 3.0f.
-// Remaining differences: register colouring and scheduling of the packed-colour argument at
-// the final draw call (the original keeps $a0 free and loads 3.0f into $f13 first).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001854E0: byte-matched (objdiff 100%), readable C (lane MATCH-7, 2026-11-17; was a NEARMISS at 93.47).
+// Levers (lane MATCH-7, one batch of 17):
+//  - the draw call's depth 2.0 is an int local converted into a float local (`int t = 2;
+//    z = (float)t;`, MATCH-6's int-staged constant): the bucket argument and the constant
+//    are then set up ahead of the colour words, which leaves the first argument register
+//    out of the colour packing.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -99,9 +92,12 @@ void func_001854E0(char *arg0) {
     {
         float w;
         float h;
+        float z;
+        int t = 2;
         h = w = 3.0f;
+        z = (float)t;
         func_001CD520(0, 2, D_700038A0, 0x20045BA5154222DCULL,
                       *(int *)0x700038B0 | ((*(int *)0x700038B4 << 8) | ((*(int *)0x700038BC << 24) | (*(int *)0x700038B8 << 16))),
-                      w, h, 2.0f);
+                      w, h, z);
     }
 }

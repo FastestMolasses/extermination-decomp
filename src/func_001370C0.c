@@ -1,15 +1,16 @@
-// NEARMISS func_001370C0  (vram 0x001370C0, 0x2E8 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 97.53% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful.
-// Splitting the (20 + target y) sum into its own local ahead of the scratch store raised it from 96.88%.
-// Remaining differences: the target loads rec+0xB4 before materialising 20.0f, stores it to the scratch y (0x700038A4) BEFORE the subtraction (through a self-move of that register), leaving the clamp branch's delay slot empty; ours sinks the store into that delay slot (4 bytes shorter). Literal-address, extern (gp/array), chained-assignment, local-copy and inline-helper spellings all tried.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001370C0: byte-matched (objdiff 100%), readable C (lane MATCH-7, 2026-11-17; was a NEARMISS at 97.53).
+// Levers (lane MATCH-7, three batches, about 110 compiles):
+//  - the scratch y word 0x700038A4 is a relocated extern (// SPAD:) and the preset's y is
+//    read as D_700038D0[1]: with BOTH operands of the subtraction spelled as externs (no
+//    literal-address access in between) the store to the y word stays ahead of the
+//    subtraction and the re-read becomes the register-to-itself float move of the original;
+//    a literal-address read of the preset between them lets the store sink past the compare;
+//  - the heading call reads D_700036A0[0] / D_700036A0[2] (float vector elements): a
+//    literal-address first argument was hoisted into the clamp branch's delay slot.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
+// SPAD: 0x700038A4
 
 //
 // Spawns/initializes an actor-preset record via func_001AFA90(2). arg0
@@ -40,11 +41,12 @@ extern float func_001B1470(float a);
 extern float func_001B15D0(void *a0, void *a1);
 extern int D_00275B40;
 extern unsigned char D_00810360[16];
-extern unsigned char D_700036A0[16];
+extern float D_700036A0[4];
 extern unsigned char D_700038A0[16];
 extern unsigned char D_700038B0[16];
-extern unsigned char D_700038D0[16];
+extern float D_700038D0[4];
 extern void func_001373B0();
+extern float D_700038A4[];
 
 void func_001370C0(int arg0, unsigned char arg1) {
     char *rec;
@@ -78,7 +80,7 @@ void func_001370C0(int arg0, unsigned char arg1) {
     *(float *)(p + 0xC) = *(float *)0x700038DC;
     copy_qw4(D_700036A0, *(char **)(D_00275B40 + arg0 * 4) + 0x90);
     *(int *)0x700038A0 = 0x41100000;
-    *(float *)0x700038A4 = 0.0f;
+    D_700038A4[0] = 0.0f;
     *(int *)0x700038A8 = 0;
     *(int *)0x700038AC = 0x3F800000;
     func_001026A0(D_700038A0, D_700036A0, D_700038A0);
@@ -86,19 +88,19 @@ void func_001370C0(int arg0, unsigned char arg1) {
     *(int *)0x700036D4 = 0;
     *(int *)0x700036D0 = 0;
     *(float *)(rec + 0xB0) = *(float *)0x700038A0;
-    *(float *)(rec + 0xB4) = *(float *)0x700038A4;
+    *(float *)(rec + 0xB4) = D_700038A4[0];
     *(float *)(rec + 0xB8) = *(float *)0x700038A8;
     func_00102948(D_700038B0, D_700038D0);
     *(int *)0x700038B4 = 0;
-    *(int *)0x700038A4 = 0;
+    D_700038A4[0] = 0.0f;
     t = func_001B15D0(D_700038A0, D_700038B0);
-    b = 20.0f + *(float *)0x700038D4;
-    *(float *)0x700038A4 = *(float *)(rec + 0xB4);
-    d = b - *(float *)0x700038A4;
+    b = 20.0f + D_700038D0[1];
+    D_700038A4[0] = *(float *)(rec + 0xB4);
+    d = b - D_700038A4[0];
     if (d < 0.0f) {
         d = 0.0f;
     }
-    *(float *)(p + 0x24) = func_001B1470(func_0011E620(*(float *)0x700036A0, *(float *)0x700036A8));
+    *(float *)(p + 0x24) = func_001B1470(func_0011E620(D_700036A0[0], D_700036A0[2]));
     if (mask != 0) {
         *(float *)(p + 0x28) = -0.06981317f;
     } else {

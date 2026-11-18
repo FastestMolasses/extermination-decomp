@@ -1,19 +1,9 @@
-// NEARMISS func_0016A8B0  (vram 0x0016A8B0, 0x394 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 94.06% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful.
-// Wave 2026-10-27: the self+0xC0 / self+0x38 integrations are compound assignments (fixes the
-// FP add operand order); anim_clip_arbiter returns int as in its definition.
-// Remaining differences: in five of the eight anim_clip_arbiter calls of the switch the original
-// loads self+0x28 after the 1.0f / clip-id setup (into the same scratch register as the 1.0f
-// constant), and the case-1/2/3 clip-test branches then copy that constant setup into their delay
-// slot; this compile always loads self+0x28 first. Tried: frame/clip/speed locals, int/short/float
-// frame temps, struct field access, increment spellings, switch local, flipped tests, local
-// declaration order, other compiler versions, a 9-minute permuter run (only dishonest
-// assignment-in-argument hints).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0016A8B0: byte-matched (objdiff 100%), readable C (lane MATCH-7, 2026-11-17; was a NEARMISS at 94.06).
+// Levers (lane MATCH-7, one batch of 256):
+//  - in five of the eight anim_clip_arbiter calls the 1.0 speed is an int local converted
+//    into a float local (`int t = 1; float e = (float)t;`, MATCH-6's int-staged constant),
+//    which sets the constant up before the self+0x28 frame load; the other three keep the
+//    literal. Which calls take which form was enumerated (2^8 variants, one container run).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -70,7 +60,11 @@ void func_0016A8B0(char *self) {
         switch (*(unsigned short *)(self + 0x2E)) {
         case 0:
             if (*(unsigned char *)(self + 0x25C) == 3) {
-                anim_clip_arbiter(self, 0xDA, 1.0f, (float) *(short *)(self + 0x28));
+                {
+                    int t = 1;
+                    float e = (float)t;
+                    anim_clip_arbiter(self, 0xDA, e, (float) *(short *)(self + 0x28));
+                }
             } else {
                 anim_clip_arbiter(self, 0xD8, 1.0f, (float) *(short *)(self + 0x28));
             }
@@ -84,7 +78,11 @@ void func_0016A8B0(char *self) {
             if (*(unsigned char *)(self + 0x25C) == 3) {
                 anim_clip_arbiter(self, 0xDA, 1.0f, (float) *(short *)(self + 0x28));
             } else {
-                anim_clip_arbiter(self, 0xD8, 1.0f, (float) *(short *)(self + 0x28));
+                {
+                    int t = 1;
+                    float e = (float)t;
+                    anim_clip_arbiter(self, 0xD8, e, (float) *(short *)(self + 0x28));
+                }
             }
             if (*(short *)(self + 0x28) == 0) {
                 *(unsigned short *)(self + 0x2E) = *(unsigned short *)(self + 0x2E) + 1;
@@ -94,9 +92,17 @@ void func_0016A8B0(char *self) {
             break;
         case 2:
             if (*(unsigned char *)(self + 0x25C) == 3) {
-                anim_clip_arbiter(self, 0xDB, 1.0f, (float) *(short *)(self + 0x28));
+                {
+                    int t = 1;
+                    float e = (float)t;
+                    anim_clip_arbiter(self, 0xDB, e, (float) *(short *)(self + 0x28));
+                }
             } else {
-                anim_clip_arbiter(self, 0xD9, 1.0f, (float) *(short *)(self + 0x28));
+                {
+                    int t = 1;
+                    float e = (float)t;
+                    anim_clip_arbiter(self, 0xD9, e, (float) *(short *)(self + 0x28));
+                }
             }
             if (*(short *)(self + 0x28) >= 0x18) {
                 *(unsigned short *)(self + 0x2E) = *(unsigned short *)(self + 0x2E) + 1;
@@ -108,7 +114,11 @@ void func_0016A8B0(char *self) {
             if (*(unsigned char *)(self + 0x25C) == 3) {
                 anim_clip_arbiter(self, 0xDB, 1.0f, (float) *(short *)(self + 0x28));
             } else {
-                anim_clip_arbiter(self, 0xD9, 1.0f, (float) *(short *)(self + 0x28));
+                {
+                    int t = 1;
+                    float e = (float)t;
+                    anim_clip_arbiter(self, 0xD9, e, (float) *(short *)(self + 0x28));
+                }
             }
             if (*(short *)(self + 0x28) == 0) {
                 *(unsigned short *)(self + 0x2E) = 0;
