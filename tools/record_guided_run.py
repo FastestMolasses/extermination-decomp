@@ -860,7 +860,11 @@ def scout(args) -> int:
     scouts = importlib.import_module('scouts')
     res: dict = dict(script=args.script, state=str(state), blocks=args.blocks)
     carry = state.with_name(state.stem + '.carry.pkl')   # a --save-exact state's pad hold and monitor
-    with GuidedSession(state, out, None, 'hidden', blocks=args.blocks) as s:
+    card = None
+    if args.card:
+        card = out / 'card_start.ps2'
+        shutil.copyfile(guard(Path(args.card).resolve()), card)
+    with GuidedSession(state, out, card, 'hidden', blocks=args.blocks) as s:
         r = threats.GuidedRoute(s)
         r.begin()
         if carry.exists():
@@ -896,6 +900,8 @@ def scout(args) -> int:
             s.to_vsync()
             s._client.call('state_save', path='end.p2s', exact=True, timeout=300)
             shutil.copyfile(s.root / 'end.p2s', out / 'end.p2s')
+        if card is not None:
+            shutil.copyfile(s.card_path(), out / 'card_end.ps2')
     (out / 'result.json').write_text(json.dumps(res, indent=1) + '\n')
     print(json.dumps({k: v for k, v in res.items() if k not in ('trace', 'monitor')}, indent=1))
     print('monitor:', json.dumps(dict(stats=res['monitor']['stats'], min_hp=res['monitor']['min_hp'])))
@@ -985,6 +991,10 @@ def main() -> int:
     p.add_argument('--arg', default='')
     p.add_argument('--blocks', choices=('canonical', 'upstream'), default='canonical',
                    help='the timing mode (default canonical; upstream only to reproduce a pre-0.4.0 take)')
+    p.add_argument('--card', default='',
+                   help="a memory card image for slot 1 (e.g. a kept take's card_end.ps2; GUIDED-69, the save "
+                        "screen); without it the session's own fresh card. The card after the scout is kept as "
+                        "card_end.ps2 in the scout folder")
     p.set_defaults(run=scout)
     sub.add_parser('selftest').set_defaults(run=selftest)
     args = ap.parse_args()

@@ -10962,3 +10962,240 @@ def g89_steps(r, res, args) -> None:
     res['end'] = where(r)
     row = r.rows[-1]
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
+
+
+# -- GUIDED-69 (FULL_RUN_PLAN 69): the ending. Script 0x82CBD0 (its lines advanced with Cross every 120 ticks while
+# a line holds the player; NEVER START: a skip sets 0x70003B93 = 2 and the end task jumps over the credits), the end
+# task 001AD740 runs in the gameplay task slot 0x28A750 (001ACEC0; the scratchpad pointer 0x70003B6C names the task
+# running at the moment, so between frames it holds another slot, measured 0x28A7B0): +9 the dispatcher mode (1
+# gameplay, 3 the end task), +0xA the end task's state, +0xB its sub-state: 1 the credits, 2 the NG+ reset, 3 the two
+# pictures, 4/5 the card screen 00225AC0(1), 6 the teardown, which sets +9 = 4. The script's lines that wait for
+# Cross are op0C sub 1 (001B7D60) with its handshake word D_00282224 = 1 until bit 0x8000. The clear save runs on the
+# card screen's record m = D_00810040 (decomp C 00225AC0, 00225D20, 00226070, 00227300; port docs SAVE_GAME.md
+# section 6). Every input is gated on these bytes.
+G90_TASKP = 0x70003B6C
+G90_SLOT = 0x28A750
+G90_HAND = 0x282224
+G90_CARD = 0x810040
+
+
+def g90_task(r) -> tuple:
+    """No ticks: (dispatcher mode +9, end-task state +0xA, sub-state +0xB) of the gameplay task slot."""
+    b = r.s.read(G90_SLOT + 8, 4)
+    return (b[1], b[2], b[3])
+
+
+def g90_hand(r) -> int:
+    """No ticks: op0C sub 1's handshake word D_00282224 (1 = a line waits for Cross, bit 0x8000 = answered)."""
+    return int.from_bytes(r.s.read(G90_HAND, 4)[:2], 'little')
+
+
+def g90_card(r) -> bytes:
+    """No ticks: the card screen's record m (0x80 bytes)."""
+    return r.s.read(G90_CARD, 0x80)
+
+
+def _g90_mark(r, st: dict, kind: str, key) -> None:
+    """Log `key` under `kind` when it changes (the tick and the value)."""
+    last = st.setdefault('_last', {})
+    if last.get(kind) != key:
+        last[kind] = key
+        st.setdefault('events', []).append((r.rows[-1]['f'], kind, key))
+
+
+def g90_script(r, st: dict, every: int = 120, limit: int = 15000) -> None:
+    """From the kill: the ending script 0x82CBD0 plays in full. A Cross only while a line waits for it (op0C sub 1's
+    handshake D_00282224 = 1, bit 0x8000 clear), `every` ticks into the wait and every `every` while it still waits;
+    no START, no other input. Ends at the end task (the slot's dispatcher mode 3)."""
+    f0 = r.rows[-1]['f']
+    w = 0
+    st['presses'] = []
+    st['waits'] = []
+    with r.calm():
+        while True:
+            t = g90_task(r)
+            h = g90_hand(r)
+            row = r.rows[-1]
+            mm = r.s.read(0x2821B0, 8)
+            _g90_mark(r, st, 'task', t)
+            _g90_mark(r, st, 'msg', (hex(h), mm[0], mm[4]))
+            _g90_mark(r, st, 'scene', (row['spad'][2:4], row['spad'][14:16], hex(row['m1F0'])))
+            if t[0] == 3:
+                break
+            if row['f'] - f0 > limit:
+                raise RuntimeError('the end task did not start: ' + rc.summary(row))
+            if h & 0x8001 == 1:
+                if w == 0:
+                    st['waits'].append(row['f'] - f0)
+                w += 1
+                if w % every == 0:
+                    st['presses'].append(row['f'] - f0)
+                    r.press('CROSS', 2)
+                    continue
+            else:
+                w = 0
+            r.set_pad(0)
+            r.step(1)
+    st['script_ticks'] = r.rows[-1]['f'] - f0
+    st['mode_byte'] = r.rows[-1]['spad'][14:16]
+    r.monitor.log('end_task', ticks=st['script_ticks'], presses=len(st['presses']), mode=st['mode_byte'])
+    if st['mode_byte'] != '01':
+        raise RuntimeError(f"0x70003B93 = {st['mode_byte']}, not 1: the credits would be skipped")
+
+
+def g90_credits(r, st: dict, limit: int = 40000) -> None:
+    """The end task's credits (state 1), the NG+ reset (2) and the pictures (3) with no input, until the card
+    screen runs (state 5) and its record is past its fade-in (m[0] = 1)."""
+    f0 = r.rows[-1]['f']
+    st['marks'] = {}
+    r.set_pad(0)
+    with r.calm():
+        while True:
+            t = g90_task(r)
+            _g90_mark(r, st, 'task', t)
+            st['marks'].setdefault(f'{t[0]}.{t[1]}.{t[2]}', r.rows[-1]['f'] - f0)
+            if t[0] == 3 and t[1] == 5 and g90_card(r)[0] == 1:
+                break
+            if t[0] != 3:
+                raise RuntimeError(f'the end task left before the card screen: {t}')
+            if r.rows[-1]['f'] - f0 > limit:
+                raise RuntimeError(f'the card screen did not come: {t}')
+            r.step(1)
+    st['credits_ticks'] = r.rows[-1]['f'] - f0
+    r.monitor.log('card_screen', ticks=st['credits_ticks'])
+
+
+def _g90_edge(r, name: str) -> None:
+    """One press edge: 2 ticks held, then 8 released (the screens act on D_00810E74's press edge)."""
+    r.press(name, 2, after=8)
+
+
+def g90_save(r, st: dict, limit: int = 6000) -> None:
+    """The card screen 00225AC0(1), driven by m = D_00810040 (never Circle or Triangle; START never):
+    m[0x15] 1 the port choice 00226070 (m[1] = 2 drawn, port 1 found m[0x28], m[0x48] = 0): Cross;
+    m[0x15] 2 the slot screen 00227300: m[1] = 2 m[2] = 0 the cursor (m[0xA] = 0 = EX_DATA.00, presence m[0x6C] = 0):
+    Cross; m[2] = 1 the confirmation: m[9] to 1 (Yes) by the d-pad, the direction read back from m[9], then Cross;
+    m[2] = 2 the write, 3 the done message: wait. An error screen (m[1] = 4) or a failure (m[2] = 4) fails the beat.
+    The pre-question (m[0x15] = 0 with m[0x19] set) comes only after a back-out, which this never presses.
+    Ends when the end task leaves state 5."""
+    f0 = r.rows[-1]['f']
+    st['inputs'] = []
+    st['yes_dir'] = None
+    r.set_pad(0)
+    with r.calm():
+        while True:
+            t = g90_task(r)
+            if t[0] != 3 or t[1] != 5:
+                break
+            m = g90_card(r)
+            f = r.rows[-1]['f'] - f0
+            key = (m[0], m[0x15], m[1], m[2], m[9], m[0xA], m[0x48], m[0x19], bytes(m[0x6C:0x71]).hex(), m[3])
+            _g90_mark(r, st, 'card', key)
+            if f > limit:
+                raise RuntimeError(f'the save did not finish: {key}')
+            if m[0] != 1:
+                r.step(1)
+                continue
+            if m[0x15] == 0 and m[0x19]:
+                raise RuntimeError(f'the pre-question came (a back-out): {key}')
+            if m[0x15] == 1 and m[1] == 2:
+                if not m[0x28] or int.from_bytes(m[0x48:0x4C], 'little') != 0:
+                    raise RuntimeError(f'port 1 not chosen: {key}')
+                st['inputs'].append((f, 'CROSS', 'port 1'))
+                _g90_edge(r, 'CROSS')
+                continue
+            if m[0x15] == 2 and m[1] == 4 or m[0x15] == 2 and m[1] == 2 and m[2] == 4:
+                raise RuntimeError(f'a card error: {key}')
+            if m[0x15] == 2 and m[1] == 2 and m[2] == 0:
+                if m[0xA] != 0 or m[0x6C] != 0:
+                    raise RuntimeError(f'slot 0 not chosen or not empty: {key}')
+                st['inputs'].append((f, 'CROSS', 'slot 0'))
+                _g90_edge(r, 'CROSS')
+                continue
+            if m[0x15] == 2 and m[1] == 2 and m[2] == 1:
+                if m[9] == 1:
+                    st['inputs'].append((f, 'CROSS', 'yes'))
+                    _g90_edge(r, 'CROSS')
+                    continue
+                if st['yes_dir'] is None:
+                    for d in ('LEFT', 'RIGHT'):
+                        st['inputs'].append((f, d, 'to yes'))
+                        _g90_edge(r, d)
+                        if g90_card(r)[9] == 1:
+                            st['yes_dir'] = d
+                            break
+                    else:
+                        raise RuntimeError(f'm[9] did not reach 1: {key}')
+                    continue
+                st['inputs'].append((f, st['yes_dir'], 'to yes'))
+                _g90_edge(r, st['yes_dir'])
+                continue
+            r.step(1)
+    st['save_ticks'] = r.rows[-1]['f'] - f0
+    st['task_after'] = g90_task(r)
+    r.monitor.log('saved', ticks=st['save_ticks'], inputs=len(st['inputs']), yes=st['yes_dir'])
+
+
+def g90_after(r, st: dict, observe: int = 0) -> None:
+    """After the card screen: idle until the dispatcher leaves the end task (state 6's teardown sets +9 = 4), then
+    `observe` more ticks with no input (scouts only: what follows is not read)."""
+    f0 = r.rows[-1]['f']
+    r.set_pad(0)
+    with r.calm():
+        while g90_task(r)[0] == 3:
+            if r.rows[-1]['f'] - f0 > 2000:
+                raise RuntimeError(f'the end task did not end: {g90_task(r)}')
+            r.step(1)
+        st['teardown_ticks'] = r.rows[-1]['f'] - f0
+        for _ in range(observe):
+            row = r.rows[-1]
+            _g90_mark(r, st, 'task', g90_task(r))
+            _g90_mark(r, st, 'after', (row['area'][:6], row['spad'][2:4], row['spad'][14:16], hex(row['m1F0']),
+                                       row['ui'][:8]))
+            r.step(1)
+
+
+def g90_ending(r, res, args) -> None:
+    """--arg 'stop=script|credits|save|after;observe=N': the ending from g79's end (see g90_save)."""
+    rc.use_sixteenth_sampler(r)
+    opts = dict(kv.split('=', 1) for kv in (args.arg or '').split(';') if '=' in kv)
+    stop = opts.get('stop', 'after')
+    st: dict = {}
+    res['st'] = st
+    try:
+        if res.get('skip_script') is None and opts.get('from', 'script') == 'script':
+            g90_script(r, st)
+        if stop == 'script':
+            return
+        if opts.get('from', 'script') in ('script', 'credits'):
+            g90_credits(r, st)
+        if stop == 'credits':
+            return
+        g90_save(r, st)
+        if stop == 'save':
+            return
+        g90_after(r, st, int(opts.get('observe', 0)))
+    finally:
+        st.pop('_last', None)
+        res['task_end'] = g90_task(r)
+        m = g90_card(r)
+        res['card_end'] = dict(m0=m[0], m15=m[0x15], m1=m[1], m2=m[2], m9=m[9], mA=m[0xA], pres=bytes(m[0x6C:0x71]).hex())
+
+
+def g90_probe(r, res, args) -> None:
+    """--arg N: N idle ticks (no input), logging the op0C handshake word D_00282224, the message machine
+    D_002821B0 (mode, state), the task slot pointer 0x70003B6C and the slot 0x28A750 +8..+B, and the scene bytes."""
+    rc.use_sixteenth_sampler(r)
+    st: dict = {}
+    res['st'] = st
+    r.set_pad(0)
+    with r.calm():
+        for _ in range(int(args.arg or 400)):
+            row = r.rows[-1]
+            h = int.from_bytes(r.s.read(0x282224, 4)[:2], 'little')
+            mm = r.s.read(0x2821B0, 8)
+            _g90_mark(r, st, 'msg', (hex(h), mm[0], mm[4]))
+            _g90_mark(r, st, 'taskp', (r.s.read(G90_TASKP, 4).hex(), r.s.read(0x28A758, 4).hex()))
+            _g90_mark(r, st, 'scene', (row['spad'], hex(row['m1F0']), row['ui'][:8]))
+            r.step(1)
+    st.pop('_last', None)

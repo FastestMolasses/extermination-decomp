@@ -8214,6 +8214,63 @@ S39D = ('_g89_fit', '_g89_fight', '_g89_ending')
 EXTRA_BEATS.update({'_g89_fit': lambda r: g89_fit(r), '_g89_fight': lambda r: g89_fight(r),
                     '_g89_ending': lambda r: g89_ending(r)})
 
+# -- S40 the ending (GUIDED-69, FULL_RUN_PLAN 69): from g79's end (the ending script 0x82CBD0 just started) the script
+# in full (Cross every 120 ticks while a line holds the player; NEVER START), the end task 001AD740 with no input (the
+# credits, the NG+ reset, the two pictures), the clear save on the card screen (port 1, slot EX_DATA.00, Yes; the
+# record D_00810040 gates every press, scouts.g90_save), and the end task's teardown. The run ends there.
+G90_BLOCK = 0x810700        # the progress block (the slot's bytes): +0xA the clear counter, +0xF the saved byte
+
+
+def _g90_st(r) -> dict:
+    st = getattr(r, 'g90', None)
+    if st is None:
+        st = r.g90 = {}
+    return st
+
+
+def g90_script(r):
+    """The ending script 0x82CBD0 in full, its lines advanced every 120 ticks, until the end task starts."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    sc.g90_script(r, _g90_st(r))
+
+
+def g90_credits(r):
+    """The credits, the NG+ reset and the two pictures with no input, until the card screen."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    sc.g90_credits(r, _g90_st(r))
+
+
+def g90_save(r):
+    """The clear save: port 1, slot EX_DATA.00 (empty), Yes, the write and its done message."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    sc.g90_save(r, _g90_st(r))
+
+
+def g90_after(r):
+    """The end task's teardown (the dispatcher leaves mode 3); the run ends here."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    sc.g90_after(r, _g90_st(r), 0)
+
+
+def s40a_done(seg, r, s):
+    """The card screen done and the end task torn down; the live block is the cleared one (+0xA >= 1, +0xF = 1,
+    area 0B 00 00). The card itself is read after the take (ps2_card.listing / read_file)."""
+    import scouts as sc
+    t = sc.g90_task(r)
+    b = r.s.read(G90_BLOCK, 0x10)
+    ok = t[0] != 3 and b[0xA] >= 1 and b[0xF] == 1 and bytes(b[:3]) == bytes((0x0B, 0, 0))
+    return ok, (f'the clear save written (clear counter {b[0xA]}), the end task over {t}' if ok else
+                f'task {t}, block +0xA {b[0xA]} +0xF {b[0xF]} area {bytes(b[:3]).hex()}')
+
+
+S40A = ('_g90_script', '_g90_credits', '_g90_save', '_g90_after')
+EXTRA_BEATS.update({'_g90_script': lambda r: g90_script(r), '_g90_credits': lambda r: g90_credits(r),
+                    '_g90_save': lambda r: g90_save(r), '_g90_after': lambda r: g90_after(r)})
+
 EXTRA_BEATS.update({'_g80_phase1': lambda r: g80_phase1(r), '_g80_phase_end': lambda r: g80_phase_end(r)})
 # S39 (1): g75's end (AREA21 entry 3): the vaccine g[6], door [30], recovery B g[8] on the east roof (the box broken),
 # door [27] into the east room (entry 1), the bed [40], out by [27] (entry 2), door [33] into the west room (entry 5),
@@ -8554,6 +8611,10 @@ OBJECTIVES = {
     '_g89_fit': 'Fit the six-shot grenade launcher on the status page',
     '_g89_fight': 'Circle west of the double, grenade it each time its guard drops, then finish it with the knife',
     '_g89_ending': 'The double falls: wait for the ending to begin',
+    '_g90_script': 'The ending: let the story play in full, reading every line',
+    '_g90_credits': 'The credits and the ending pictures: watch them to the end',
+    '_g90_save': 'Save the cleared game to the memory card for New Game+',
+    '_g90_after': 'The save is done: the run ends here',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
@@ -9076,6 +9137,14 @@ SEGMENTS = {
                                   'FULL_RUN_PLAN 66..68',
                                   beats(S39D, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39d_done,
                                   floor=(10.0, 100.0)),
+    's40a_area21_ending': Segment('s40a_area21_ending', "S40 the ending: from g79's end (script 0x82CBD0 started) the "
+                                  'script in full (Cross every 120 ticks on a held line, never START), the end task '
+                                  '001AD740 with no input (the credits, the NG+ reset, the two pictures), the clear '
+                                  'save on the card screen (port 1, EX_DATA.00, Yes) and the end task\'s teardown',
+                                  '001AD740 (the end task) / 00225AC0 / 00225D20 / 00226070 (the card screen, decomp '
+                                  'C); port SAVE_GAME.md section 6 (00227300); build/endgame_plan plan sections 4-5; '
+                                  'scouts s69_a..b (g90_ending); FULL_RUN_PLAN 69',
+                                  beats(S40A), s40a_done, floor=(0.0, 100.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -9144,4 +9213,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g76_area21_prep', 's39a_area21_prep'),
         ('g77_area21_phase1', 's39b_area21_phase1'),
         ('g78_area21_phase2', 's39c_area21_phase2'),
-        ('g79_area21_phase3', 's39d_area21_phase3')]
+        ('g79_area21_phase3', 's39d_area21_phase3'),
+        ('g80_area21_ending', 's40a_area21_ending')]

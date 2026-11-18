@@ -9,6 +9,7 @@ Every other page is erased. Nothing here comes from the disc.
 
 Usage (native arm64 macOS): python3 tools/ps2_card.py <out.ps2> [<save directory>]
 (with a save directory: the card holds that one directory and its files)
+       python3 tools/ps2_card.py ls <card.ps2>   (the directories and files on a card, names and sizes)
 """
 import struct
 import sys
@@ -155,10 +156,89 @@ def write_save(path, folder):
     Path(path).write_bytes(image_with_dir(folder.name, files))
 
 
+# -- reading a card (GUIDED-69: the clear save on a take's card_end.ps2) --------------------
+
+def _clusters(img):
+    """The card's geometry from its superblock: (alloc offset, root cluster, IFC list)."""
+    alloc_offset, _end, root = struct.unpack_from('<3I', img, 0x34)
+    return alloc_offset, root, struct.unpack_from('<32I', img, 0x50)
+
+
+def _cluster(img, k):
+    """Absolute cluster k's data bytes (the spare areas left out)."""
+    raw = PAGE + SPARE
+    return b''.join(img[(k * PAGES_PER_CLUSTER + i) * raw:(k * PAGES_PER_CLUSTER + i) * raw + PAGE]
+                    for i in range(PAGES_PER_CLUSTER))
+
+
+def _fat(img, c):
+    """The FAT entry of relative cluster c, through the indirect FAT."""
+    per = CLUSTER // 4
+    ifc = _clusters(img)[2]
+    ind = struct.unpack_from('<I', _cluster(img, ifc[c // per // per]), (c // per % per) * 4)[0]
+    return struct.unpack_from('<I', _cluster(img, ind), (c % per) * 4)[0]
+
+
+def _chain(img, first, nbytes):
+    """`nbytes` bytes of the chain from relative cluster `first`."""
+    off = _clusters(img)[0]
+    out, c = bytearray(), first
+    while len(out) < nbytes:
+        out += _cluster(img, off + c)
+        nxt = _fat(img, c)
+        if nxt == CHAIN_END:
+            break
+        c = nxt & 0x7FFFFFFF
+    return bytes(out[:nbytes])
+
+
+def _entries(img, first, count):
+    blob = _chain(img, first, count * PAGE)
+    out = []
+    for i in range(count):
+        e = blob[i * PAGE:(i + 1) * PAGE]
+        mode, _r, length = struct.unpack_from('<HHI', e, 0)
+        cluster = struct.unpack_from('<I', e, 0x10)[0]
+        name = e[0x40:0x60].split(b'\0')[0].decode('latin-1')
+        out.append(dict(mode=mode, length=length, cluster=cluster, name=name))
+    return out
+
+
+def listing(path):
+    """{directory: {file: size}} of the root's directories (mode bit 0x8000 = in use, 0x20 = directory)."""
+    img = Path(path).read_bytes()
+    root = _clusters(img)[1]
+    count = _entries(img, root, 1)[0]['length']
+    out = {}
+    for d in _entries(img, root, count)[2:]:
+        if d['mode'] & 0x8020 == 0x8020:
+            out[d['name']] = {f['name']: f['length'] for f in _entries(img, d['cluster'], d['length'])[2:]
+                              if f['mode'] & 0x8000}
+    return out
+
+
+def read_file(path, dirname, name):
+    """A file's bytes from a root directory of the card."""
+    img = Path(path).read_bytes()
+    root = _clusters(img)[1]
+    count = _entries(img, root, 1)[0]['length']
+    for d in _entries(img, root, count)[2:]:
+        if d['mode'] & 0x8020 == 0x8020 and d['name'] == dirname:
+            for f in _entries(img, d['cluster'], d['length'])[2:]:
+                if f['mode'] & 0x8000 and f['name'] == name:
+                    return _chain(img, f['cluster'], f['length'])
+    raise FileNotFoundError(f'{dirname}/{name}')
+
+
 if __name__ == '__main__':
     if any(a.startswith('-') for a in sys.argv[1:]):
         sys.exit(__doc__)          # `--help` once wrote an 8.6 MB card named "--help"
-    if len(sys.argv) == 3:
+    if len(sys.argv) == 3 and sys.argv[1] == 'ls':
+        for _d, _files in listing(sys.argv[2]).items():
+            print(_d)
+            for _f, _n in _files.items():
+                print(f'  {_f} {_n}')
+    elif len(sys.argv) == 3:
         write_save(sys.argv[1], sys.argv[2])
     elif len(sys.argv) == 2:
         write(sys.argv[1])

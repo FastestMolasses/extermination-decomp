@@ -5580,3 +5580,76 @@ skip jumps over the credits), the credits (end task, scroller 0022D380), the cle
 
 **States:** `build/guided_scout/s66_fit/end.p2s` (+ `end.carry.pkl`) kept as briefed (no longer needed once the ending
 is kept). The s68 scratch is deleted. The old g78 in `_tries/g78_area21_phase2/abandoned` stays (a recording).
+
+## 69. Lane GUIDED-69 (2026-11-17): the ending scouted to the card screen; segment s40a registered (no take yet)
+
+Marks: **C** code, **M** measured. One straight scout (s69_a, hidden, from g79's end with g79's card, no input at all)
+to the card screen, plus a 700-tick probe. The lane stopped at the context cap before the save and the take
+(orchestrator): **g80 is not recorded; the run is not complete yet.**
+
+### 69.1 The ending as measured (M; ticks from g79's end)
+
+| Part | Ticks | Notes |
+|---|---|---|
+| Script 0x82CBD0 | 8,245 (2:18) | the player in action 0x41 for the first 334 ticks; the message machine D_002821B0 in mode 2 from 582 to 7,877 (the voiced stream); the selector clears at 8,244 with 0x70003B93 = 1 |
+| End task state 0 / 1 sub 0 | 1 + 48 | the 0x30 wait |
+| The credits (state 1 sub 1) | 11,614 (3:14) | exactly plan.md's figure; then the sub-2 fade, 64 |
+| The NG+ reset (state 2) | 1 | |
+| Picture A (state 3 sub 2) | 7,265 (2:01) | after 28 ticks of sub 0/1; then a 64-tick fade |
+| Picture B (state 3 sub 5) | 429 | then a 64-tick fade |
+| State 4, then the card screen (state 5, m[0] = 1) | at 27,846 | 19,601 after the end task began |
+
+**No Cross is needed in this script:** op0C sub 1's handshake word D_00282224 (1 = a line waits, bit 0x8000 = answered;
+001B7D60, C) stayed 0 for the whole script, and it ran to its end with no input. The lane-standard proxy (Cross every
+120 ticks while the selector is set and the player is in 0x41) would have pressed twice (ticks 119 and 240) on no wait;
+`scouts.g90_script` now presses only on D_00282224 = 1, 120 ticks into the wait.
+
+### 69.2 Corrections to build/endgame_plan/plan.md sections 4-5 (C, M)
+
+- The end task's bytes are the gameplay task slot 0x28A750 (rows.tbl `task0`): +9 the dispatcher mode (1 gameplay, 3
+  the end task), +0xA the state, +0xB the sub-state. The scratchpad pointer 0x70003B6C names whichever task ran last
+  (measured 0x28A7B0 between frames): do not read the slot through it.
+- "op0C lines: Cross waits": none in 0x82CBD0 (69.1).
+- The card screen (C, 00225D20 / 00226070): m[0x15] is its step (0 the pre-question, 1 the port choice, 2 the slot
+  screen 00227300). The pre-question (m[0x19] set) comes only after a back-out; there Cross with m[9] = 0 leaves WITHOUT
+  saving. In the port choice, port 1 is m[0x48] = 0 (forced when only port 1 answers, m[0x28]); Cross (game bit 0x40)
+  takes it. In 00225D20, game bit 0x2000 sets m[9] = 1 and 0x8000 clears it; by the libpad byte swap (START 0x0008 is
+  the game's 0x0800) 0x2000 is d-pad Right and 0x8000 Left. Which one the slot confirmation 00227980 uses for Yes is
+  not yet measured: `scouts.g90_save` tries Left then Right and keeps the one that reads m[9] = 1.
+
+### 69.3 Tools (GUIDED-69)
+
+- `record_guided_run.py scout --card <card.ps2>`: the session's slot-1 card (e.g. a kept take's card_end.ps2); the card
+  after the scout is kept as card_end.ps2 in the scout folder.
+- `tools/ps2_card.py ls <card.ps2>` and `listing()` / `read_file()`: the directories and files on a card image (round
+  trip checked on a built card), to read the clear slot EX_DATA.0n after the take.
+- `scouts.g90_*` (script, credits, save, after; `g90_ending --arg 'stop=...;from=...;observe=N'`, `g90_probe`) and
+  segment **s40a_area21_ending** (beats `_g90_script`, `_g90_credits`, `_g90_save`, `_g90_after`; done = the end task
+  over, block +0xA >= 1, +0xF = 1, area 0B 00 00), planned as `g80_area21_ending` in `segments.PLAN`.
+- timeline: the end task's credits and pictures are scene events (`END_SCENES`: 'The end: the credits', 'The ending
+  pictures', numbered with the selector scenes for `SCENES`); no location event while the end task runs (its NG+
+  reset rewrites the block's area bytes to AREA11).
+
+### 69.4 Next (for the orchestrator)
+
+1. Scout the save from `build/guided_scout/s69_a/end.p2s` (save-exact at the card screen, + `end.carry.pkl`) with
+   `--card build/guided_scout/s69_a/card_start.ps2` (g79's card): `--script g90_ending --arg 'from=save;observe=600'`.
+   Read the result's card events (m[0x15], m[1], m[2], m[9]) and which direction set Yes; check
+   `python3 tools/ps2_card.py ls build/guided_scout/<name>/card_end.ps2` shows BASCUS-97112-DS00-00 with its eight
+   files, and EX_DATA.00's byte 0x0A >= 1, +0xF = 1, area 0B 00 00, the knife and tag bonuses (block 0x582..0x586
+   healing counts, 0x567, pools at 0x5A8 / 0x5AA / 0x5AC / 0x5B0, 0x5A6 = 3). What follows state 6 is still unread.
+2. Then `take g80_area21_ending --segment s40a_area21_ending --hidden --dry --tries 1`, the take (`--tries 2`), verify,
+   timeline (check `chapters` lists 'The end: the credits'), commit; the kept take's card_end.ps2 is the user's NG+
+   card (never delete it).
+3. Endgame-plan facts not yet in this file (from a read-only check before deleting build/endgame_plan/): the clear
+   byte's hard-mode HP 1500 / 3000 / 3000; AREA21 [37] (160.4, 43, 233), [38] (153.3, 43, 230.9), [36] (173, 35.2,
+   224.3), [39] (28.3, 47.8, 112.4); door [30] open only in frames 1492..2000 of phase 2's scene; the double's damage
+   per weapon (shotgun 42 / 35 / 25 by range, flamethrower 10 with a 30-frame guard, light knife 12 / 12 / 20); the
+   0x823B40 nodes are visuals only (59.3's lead); action 0x3F is the infected death; phase 2 stays in x 85..105,
+   z 80..200; do not be on the status page when the double dies; the x5 box on bone 2 at (1.88, 1.48, -0.04), about
+   1.8 x 1.0 x 1.7, and at most 6 shots per stance (x5_rule.md). 67.1's "the round homes" is wrong (68.4).
+   References to build/endgame_plan/ remain at FULL_RUN_PLAN 4722, 4817, 4868, 5566, 5570, 5579, HANDOFF 44 and in
+   segment / scout description strings.
+
+**States kept:** `build/guided_scout/s69_a/` (the card-screen state for step 1). Deleted: the probe scratch s69_p.
+`build/guided_scout/s66_fit` is still there (delete once g80 is kept).

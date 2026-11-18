@@ -34,15 +34,14 @@ code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of ARE
 loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-68): recorded through g79, phase 3: the double is down and the ending script has started. The
-chain has 78 takes, every one verify-exact with canonical blocks.
-- **g79** (s39d, 6,868 ticks, EXACT, Metal) from g78's end: the six-shot launcher fitted, 18 grenades from the west
-  stop timed off the double's live guard (`scouts.g89_combo`), then the knife on the 14.8 ring; counter 0x37 = 1 and
-  D_0081078F = 1 (the ending script 0x82CBD0 started) at the take's end. Vitals 20 / 100 (latched), every recovery
-  used; grenades 0, napalm 5, shells 4, vaccine 1, the knife, 15 tags.
-- **Next:** the ending segment from g79's end: script 0x82CBD0 (Cross every 120 ticks on a line that waits for it,
-  NEVER START), the credits, the clear save; end after the credits (build/endgame_plan/plan.md section 4,
-  FULL_RUN_PLAN 68.5).
+Guided run (GUIDED-69): recorded through g79 (78 takes, every one verify-exact, canonical blocks); the ending is
+scouted to the card screen, segment s40a_area21_ending is registered, g80 is NOT recorded yet.
+- **The ending measured** (FULL_RUN_PLAN 69): script 0x82CBD0 8,245 ticks with no input (no op0C Cross wait in it),
+  credits 11,614, pictures 7,265 + 429, the card screen 27,846 ticks after g79's end. The end task's bytes are the slot
+  0x28A750 (+9 / +0xA / +0xB).
+- **Next:** FULL_RUN_PLAN 69.4: scout the save from `build/guided_scout/s69_a/end.p2s` (`--card` its card_start.ps2,
+  `g90_ending --arg 'from=save;observe=600'`), read the card with `tools/ps2_card.py ls`, then the g80 take; its
+  card_end.ps2 is the user's NG+ card. NEVER START from g79's end on.
 - **Old take:** the old g78 in `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.

@@ -141,6 +141,7 @@ SCENES = {('g47_area17_roger', 0): "Roger's death",
           ('g77_area21_phase1', 0): 'Dennis: father and son',
           ('g77_area21_phase1', 1): 'The creature changes into its second form',
           ('g78_area21_phase2', 0): 'The second form falls'}   # (take, n-th scene of that take) -> label
+END_SCENES = {1: 'The end: the credits', 3: 'The ending pictures'}   # end task 001AD740 states (GUIDED-69)
 SCENE_MIN_S = 12.0           # a scripted stretch (selector set) at least this long is a scene event
                              # (a door's own stretch runs about 8.7 s)
 LOCATION_HOLD = 30           # ticks a new area / sub must hold to count (loads flicker)
@@ -201,7 +202,7 @@ def take_ticks(take: Path) -> dict:
     start = json.loads((take / 'start.json').read_text())
     rows = _table(take / 'rows.tbl')
     v0 = start.get('vsync', 0)
-    out = dict(counter=[], vsync=[], area=[], s8d=[], load=[], title=[])
+    out = dict(counter=[], vsync=[], area=[], s8d=[], load=[], title=[], endst=[])
     for r in rows:
         out['counter'].append(struct.unpack('<I', r['counter'].tobytes())[0])
         out['vsync'].append(int(r['vsync']) - v0)
@@ -210,6 +211,8 @@ def take_ticks(take: Path) -> dict:
         spad, task0 = r['spad'].tobytes(), r['task0'].tobytes()
         out['s8d'].append(spad[1])
         out['load'].append(bool(r['bd8'].tobytes()[0]) or task0[9] == 5)
+        # the end task 001AD740 (the slot's dispatcher mode 3): its state, else -1 (GUIDED-69, FULL_RUN_PLAN 69)
+        out['endst'].append(task0[10] if task0[9] == 3 else -1)
         # take.rec's world test: area 0 is the title and AREA00, only the task tells them apart
         out['title'].append(not (a[0] or task0[9] == 5 or task0[11] or spad[1]))
     end = json.loads((take / 'end.json').read_text())
@@ -324,7 +327,8 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
     while k < n:
         a = tk['area'][k]
         key = (a[0], a[1])
-        if key != cur and not tk['load'][k] and not tk['title'][k]:
+        # the end task's NG+ reset rewrites the progress block's area bytes: not a place
+        if key != cur and not tk['load'][k] and not tk['title'][k] and tk['endst'][k] < 0:
             hold = all((tk['area'][j][0], tk['area'][j][1]) == key for j in range(k, min(n, k + LOCATION_HOLD)))
             if hold:
                 events.append(_ev(k, tk, 'location', area_name(*key), 'take', area=key[0], sub=key[1],
@@ -349,23 +353,35 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
             label = MOVIES.get((name, i)) or 'Movie' + (f': {beat["objective"]}' if beat else '')
             events.append(dict(tick=t, vsync=a, kind='movie', label=label, source='take',
                                seconds=round((b - a + 1) / TICK_HZ, 1)))
-    # scripted scenes: the selector set (not a load) for SCENE_MIN_S or longer
-    k, ns = 0, 0
+    # scripted scenes: the selector set (not a load) for SCENE_MIN_S or longer; and the end task's credits (state 1)
+    # and ending pictures (state 3), numbered with them in time order for the SCENES labels
+    spans = []
+    k = 0
     while k < n:
-        if tk['s8d'][k] and not tk['load'][k]:
+        if tk['s8d'][k] and not tk['load'][k] and tk['endst'][k] < 0:
             j = k
-            while j < n and (tk['s8d'][j] or tk['load'][j]):
+            while j < n and (tk['s8d'][j] or tk['load'][j]) and tk['endst'][j] < 0:
                 j += 1
-            secs = (tk['vsync'][j - 1] - tk['vsync'][k]) / TICK_HZ
-            if secs >= SCENE_MIN_S:
-                beat = next((b for b in beats if b['start_tick'] <= k < b['end_tick']), None)
-                label = SCENES.get((name, ns)) or 'Scene' + (f': {beat["objective"]}' if beat else '')
-                ns += 1
-                events.append(_ev(k, tk, 'scene', label, 'take', seconds=round(secs, 1),
-                                  beat=beat['beat'] if beat else None))
+            spans.append((k, j))
+            k = j
+        elif tk['endst'][k] in END_SCENES:
+            j = k
+            while j < n and tk['endst'][j] == tk['endst'][k]:
+                j += 1
+            spans.append((k, j))
             k = j
         else:
             k += 1
+    ns = 0
+    for k, j in spans:
+        secs = (tk['vsync'][j - 1] - tk['vsync'][k]) / TICK_HZ
+        if secs >= SCENE_MIN_S:
+            beat = next((b for b in beats if b['start_tick'] <= k < b['end_tick']), None)
+            label = (SCENES.get((name, ns)) or END_SCENES.get(tk['endst'][k])
+                     or 'Scene' + (f': {beat["objective"]}' if beat else ''))
+            ns += 1
+            events.append(_ev(k, tk, 'scene', label, 'take', seconds=round(secs, 1),
+                              beat=beat['beat'] if beat else None))
     # fights: their beats
     for b in beats:
         if b['beat'] in FIGHTS:
