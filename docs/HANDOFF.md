@@ -34,18 +34,18 @@ code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of ARE
 loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-70): recorded through g79 (78 takes, every one verify-exact, canonical blocks); g80 (the ending
-and the clear save, segment s40a_area21_ending) is NOT recorded: the save is blocked.
-- **The blocker** (FULL_RUN_PLAN 70): in the chain's machine history the game's card check reads the card as
-  unformatted (GetInfo 0 = same card, format word 0) and shows its format prompt, and the game's Format then fails
-  in the fork (-2). Cause (L): the IOP cached "unformatted" from the title state (made on a fresh card) and the
-  chain's sessions never report a card change. t1's single session got -1 (changed) and saved. Waiting or editing
-  the card's bytes does not help.
-- **Next:** a decision, FULL_RUN_PLAN 70.3. Recommended: a fork lane adds a slot-1 card re-seat (eject and reinsert)
-  to the DebugServer / MCP, then g80 re-seats the card once on the card screen and saves (scout from
-  `build/guided_scout/s69_a/end.p2s` with its card_start.ps2, then the take). NEVER START from g79's end on; never
-  Circle or Triangle on the save screens.
-- **Old take:** the old g78 in `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
+Guided run (GUIDED-71): **COMPLETE.** 79 takes g01..g80_area21_ending, every one verify-exact (g80 canonical
+blocks, DebugServer 0.5.0), 3:14:33 at 59.94 Hz, 181 chapters (`record_guided_run.py chapters`). It ends at the clear
+save's done message after the credits (no NG+ recording, user 2026-11-16).
+- **The save** (FULL_RUN_PLAN 70 / 71): the chain's card check answered "same card, unformatted" because upstream's
+  card change test misses an unwritten card across state loads. g80 re-seats the slot-1 card on the card screen
+  (fork `card_reseat`, docs/PCSX2_FORK.md), then port 1, slot 0, Left = Yes, Cross; the input log marks the re-seat
+  and every replay re-schedules it (`record_original_play.schedule_card_events`).
+- **The user's NG+ card:** `build/guided_play/g80_area21_ending/card_end.ps2` (Mcd001.ps2 format; EX_DATA.00 clear
+  counter 1, the knife and all-tags bonuses). The user copies it into their own PCSX2 memcards folder or points slot 1
+  at a copy (FULL_RUN_PLAN 71.3). Never delete it; never touch the user's PCSX2 folders.
+- **Next:** the YouTube commentary video from the kept chain (user 2026-11-16). The old g78 in
+  `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 

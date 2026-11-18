@@ -5724,3 +5724,55 @@ read's plan 1 are in 58, 60 and 68.4. 67.1's homing claim is corrected there (68
 Kept: `build/guided_scout/s69_a/` (the card-screen state with g79's card, for the save scout once the card can be
 re-seated) and `build/guided_scout/s66_fit` (to be deleted once g80 is kept, as 68.5 says). Deleted: the s70_*
 scouts and their scratch cards, and `build/endgame_plan/` (its facts are in 70.5).
+
+## 71. Lane GUIDED-71 (2026-11-17): the clear save written (g80); the guided run is complete
+
+Marks: **C** code, **M** measured. **The run is done:** g80_area21_ending is kept (try 1, 28,268 ticks = 7:51,
+verify-exact twice, canonical blocks, DebugServer 0.5.0), and its card holds the clear save. The chain is 79 takes,
+3:14:33 at 59.94 Hz, 181 chapters (`record_guided_run.py chapters`). It ends at the save's done message and the end
+task's teardown, as the user asked (no NG+ recording, never START from g79's end on).
+
+### 71.1 The re-seat (M; fork DebugServer 0.5.0, docs/PCSX2_FORK.md)
+
+- What blocked the save (70) was the emulator's card change test, not the game or the card: see PCSX2_FORK.md "Memory-
+  card re-seat". The fix is an action a player can do: **pull the memory card out of slot 1 and put it back.** On the
+  card screen, before the port choice, `scouts.g90_reseat` asks the fork for `card_reseat {port 0, slot 0, frames 60,
+  after_vsyncs 1}` (the card out for 60 vsyncs) and idles 120 ticks with no input; the game's card check then reads a
+  changed, formatted card and the save goes through (the t1 path). In g80 it began at vsync 27,846 (reinserted at
+  27,906); `card_status` after the idle (scout s71_save): slot 1 present, not out, terminator 0x5A (the game's).
+- **Recorded and replayed:** the input log marks the re-seat (record byte 16 bit 0, port 17, slot 18, frames u16 at 20).
+  `record_original_play.card_events` / `schedule_card_events` re-schedule every mark (`card_reseat {at_vsync}`) after
+  the start-machine check and before `run` in `replay()` (verify), `replay_events()` and `show`; a marked take needs a
+  0.5.0 server. g80's verify.json lists the re-seat it scheduled. The request's reply is also in the take's threats.json
+  (`card_reseat` event: `scheduled` and `now_vsync`).
+- Regression (0.5.0, before the take): g01_title_newgame (upstream blocks), g46_area17_ramp (upstream) and
+  g79_area21_phase3 (canonical) all replay exact. No kept take before g80 has a mark.
+
+### 71.2 The save (M; scout s71_save from s69_a, then g80)
+
+- With the re-seat: port 1 Cross at tick 0 of the save beat, slot 0 Cross at 17, **Left sets Yes** (m[9] = 1) at 27,
+  Cross at 37; the write's card steps finish about 222 ticks into the beat, the done message follows, and the end
+  task leaves the card screen (state 6) at 301. The scout's card and g80's card_end.ps2 are byte-identical.
+- The card (`python3 tools/ps2_card.py ls`): directory BASCUS-97112-DS00-00 with its eight files (the directory entry,
+  EX.ico, icon.sys, EX_DATA.00..04). **EX_DATA.00** (1,600 bytes, the block at 0x810700): area 0B 00 00, byte 0x0A
+  (the clear counter) 1, byte 0x0F 1; the knife bonus: healing counts 0x582..0x586 = 20, 5, 5, 5, 3; the all-tags bonus:
+  0x567 = 1 (the six-shot launcher unit), grenades 0x5AA = 99, byte 0x5A6 = 3; pools shells 0x5A8 = 50, napalm 0x5AC =
+  10, missiles 0x5B0 = 25 (section 5). EX_DATA.01..04 are empty (area 0, clear 0).
+- After the save (scout, 600 observed ticks): the dispatcher goes 4 (teardown), 0, 1, then 2 (the new game's load);
+  the take stops at the teardown.
+- The timeline's "Used ..." / "Got ..." events at 5:33 into g80 are the NG+ reset rewriting the bag (section 5), not
+  item use.
+
+### 71.3 The New Game+ card (for the user)
+
+**`/Users/abe/Documents/Extermination.nosync/Extermination/build/guided_play/g80_area21_ending/card_end.ps2`**
+(8,650,752 bytes) is a PCSX2 memory-card image in the Mcd001.ps2 format, holding the clear save in its first slot.
+To test New Game+: copy it into your own PCSX2 memcards folder (for example as a new card file) and select it for
+slot 1 in PCSX2's Memory Cards settings, or point slot 1 at a copy. Use a copy, so the kept take's file stays
+unchanged; it is part of a kept recording and is never deleted. Then LOAD GAME on the title. The tools never touch the
+user's PCSX2 folders.
+
+### 71.4 Cleanup
+
+Deleted once g80 was kept: `build/guided_scout/s69_a`, `build/guided_scout/s66_fit` and this lane's scout
+`build/guided_scout/s71_save` (and its logs). The chain has no `_tries/g80_area21_ending` left.

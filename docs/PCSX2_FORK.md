@@ -151,6 +151,29 @@ section "step_ticks" (and `EXTERMINATION.md` section 9).
   Emulation (about 12 ms per tick there) dominates; the client overhead per
   tick fell from about 1.5 ms to about 0.14 ms.
 
+## Memory-card re-seat: `card_reseat` / `card_status` (fork DebugServer 0.5.0, `795c93dac`, 2026-11-17)
+
+DebugServer 0.5.0 (fork 795c93dac): `card_reseat` / `card_status`. Upstream
+re-reads a card on a state load only when its checksum (8 bytes at file offset
+0x210, FF on every unwritten card) differs, and upstream states drop the card's
+terminator, so after the first session of a chain the game's card check answers
+'same card' with the format cached from `slot01_title`'s fresh card
+(FULL_RUN_PLAN 70). Loading `slot01_title` itself ejects the card, which is why
+t1 saved. `card_reseat {port 0, frames 60}` pulls and reinserts the slot-1 card
+at an exact vsync; the game then reads a changed, formatted card and saves
+(proven from s69_a: BASCUS-97112-DS00-00 written, replay exact). The input log
+marks it (record byte 16 bit 0, port 17, slot 18, frames u16 at 20; byte 19 =
+cards out). Fork states saved by 0.5.0 (AgentDebugExact v3) carry each card's
+terminator and eject countdown; states from older builds load unchanged.
+Format -2 is not root-caused; it is not needed after a re-seat.
+
+In the decomp's tools: `record_original_play.card_events(take)` reads the marks
+and `schedule_card_events(c, take, server_version)` re-schedules each one
+(`card_reseat {at_vsync}`) after the start-machine check and before `run`; the
+guided run's replay, its events replay and `show` call it, and a marked take
+needs a 0.5.0 server. `scouts.g90_reseat` is the live re-seat on the ending's
+card screen (FULL_RUN_PLAN 71).
+
 ## Restore-then-run equals the straight run (fork DebugServer 0.4.0, `42054772b`, 2026-11-17)
 
 Behaviour only; the contract is the fork's `extermination/docs/API.md` (after

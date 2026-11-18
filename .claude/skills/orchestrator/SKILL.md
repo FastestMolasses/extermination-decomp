@@ -23,7 +23,11 @@ Do not reread big docs (FINDINGS.md, route docs) yourself; brief lanes to grep t
 - Port every area to the original's behaviour (AREA14/16/17/18/20/21 and the ending were
   the last; per-area state in the port's docs/SECOND_HALF_AREAS.md, AREA*_PORT.md).
 - Claude's guided run of the whole game on the original as ONE continuous chain
-  (docs/FULL_RUN_PLAN.md, tools/record_guided_run.py, kept chain build/guided_play/).
+  (docs/FULL_RUN_PLAN.md, tools/record_guided_run.py, kept chain build/guided_play/):
+  **COMPLETE (GUIDED-71, 2026-11-17)**: 79 takes g01..g80, every one verify-exact, 3:14:33,
+  181 chapters; it ends at the clear save's done message. The user's NG+ card is
+  build/guided_play/g80_area21_ending/card_end.ps2 (FULL_RUN_PLAN 71.3; never delete it).
+  Next on this line: the YouTube commentary video (user 2026-11-16) from the kept chain.
 - The user's own takes (tools/record_original_play.py; port tools/watch_takes.py) are
   the port's QA; never mix them into Claude's run.
 - Continuously optimize the pipeline (section 6).
@@ -126,6 +130,9 @@ measure or change something. Rules of thumb already learned:
   15 dog tags, complete the game and END once the credits finish, keeping the clear save
   (the final take's card) for the user to test New Game+ themself; no NG+ recording (user
   2026-11-16). Survive smartly (items, threat handling, fork back); headless is fine.
+  DONE 2026-11-17 (GUIDED-71): the save needed a slot-1 card re-seat on the card screen
+  (fork DebugServer 0.5.0 `card_reseat`, recorded in the input log and re-scheduled by every
+  replay); the NG+ card is g80_area21_ending/card_end.ps2. Do not add takes after g80.
 - Guided run story scenes (user 2026-11-17, "Let them play"): let dialogue/story scenes play out;
   never skip them with START (they matter for the video). Earlier skips stay (AREA17's intro in g46);
   the AREA16 booth (g64) was re-recorded with its Falken dialogue (GUIDED-44: the wait ends by itself), and g65 after it.
