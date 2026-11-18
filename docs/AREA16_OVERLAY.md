@@ -50,9 +50,10 @@ pieces are absorbed by four compiled objects.
 
 ## Status
 
-32 functions: 27 are compiled C that links byte-identical (25 new, plus the
-earlier init 008243E0 and 00825620). 4 are NEARMISS readable C, linked from
-their splat .s. The entry pad stays an asm body. The hybrid asm files
+32 functions: 29 are compiled C that links byte-identical (25 new, plus the
+earlier init 008243E0 and 00825620, plus 0x823D20 and 0x825310, promoted by
+lane MATCH-OVL2 on 2026-11-17). 2 are NEARMISS readable C (0x8237A0,
+0x824690), linked from their splat .s. The entry pad stays an asm body. The hybrid asm files
 008255F0, 008256E0 (deleted), 008256F0 and 00826BE0 were replaced by C.
 
 | link name | runtime | size | status | reached by (static) |
@@ -61,7 +62,7 @@ their splat .s. The entry pad stays an asm body. The hybrid asm files
 | overlay_AREA16_func_00823540 | 0x823580 | 0x214 | C, byte-identical | group 0x829750 x5 |
 | func_overlay_AREA16_00823760 | 0x8237A0 | 0x208 | NEARMISS 98.27% | - (no static reference) |
 | func_overlay_AREA16_00823970 | 0x8239B0 | 0x370 | C, byte-identical | - |
-| func_overlay_AREA16_00823CE0 | 0x823D20 | 0x244 | NEARMISS 99.34% | - |
+| func_overlay_AREA16_00823CE0 | 0x823D20 | 0x244 | C, byte-identical (lane MATCH-OVL2; was NEARMISS 99.34%) | - |
 | func_overlay_AREA16_00823F30 | 0x823F70 | 0x1A0 | C, byte-identical | - |
 | func_overlay_AREA16_008240D0 | 0x824110 | 0x308 | C, byte-identical | - |
 | func_overlay_AREA16_008243E0 | 0x824420 | 0x20 | C, byte-identical (earlier; init) | boot 0x1E7780 |
@@ -70,7 +71,7 @@ their splat .s. The entry pad stays an asm body. The hybrid asm files
 | func_overlay_AREA16_00824650 | 0x824690 | 0x778 | NEARMISS 99.04% | sub1 place |
 | func_overlay_AREA16_00824DD0 | 0x824E10 | 0x44C | C, byte-identical | groups 0x829660, 0x829750 |
 | func_overlay_AREA16_00825220 | 0x825260 | 0xAC | C, byte-identical | code pointer in 0x824690 |
-| func_overlay_AREA16_008252D0 | 0x825310 | 0x314 | NEARMISS 92.05% | sub1 place |
+| func_overlay_AREA16_008252D0 | 0x825310 | 0x314 | C, byte-identical (lane MATCH-OVL2; was NEARMISS 92.05%) | sub1 place |
 | func_overlay_AREA16_008255F0 | 0x825630 | 0x24 | C, byte-identical (was hybrid asm) | script 0x829970 op09 x2 |
 | func_overlay_AREA16_00825620 | 0x825660 | 0xC | C, byte-identical (earlier) | call from 0x824440 |
 | func_overlay_AREA16_00825630 | 0x825670 | 0x64 | C, byte-identical (two-function slot) | calls from 0x8256E0, 0x825780 |
@@ -167,12 +168,20 @@ spawn-entry or nest tables).
   copy in the original, and into a0 after it in mwcc 2.3.3. Extra
   parameters, a switch local and every declaration order fail to change
   it.
-- **0x823D20 (99.34%).** Saved-register assignment in the state-1 loop. All
-  5040 declaration orders and separate loop variables were tried.
-- **0x825310 (92.05%).** List scheduling in the state-1 packet loop: the
-  float constants and the two 0x82A140 / 0x82A148 stores are ordered
-  differently. 720 declaration orders, statement orders and a chained
-  store were tried.
+- **0x823D20, resolved by lane MATCH-OVL2 (2026-11-17; was 99.34%).** The
+  original walks the block pointer itself in state 1; the earlier C walked
+  a second pointer. With that, the locals declared in the order of the
+  original's saved registers for their first use (counter, seed, fill
+  pointer, done count, block pointer, table pointer; the "first web" rule
+  of docs/fanout/MATCHING_GUIDE.md) and the fill loop's counter set before
+  its pointer, it is byte-identical and compiled. The 5040 declaration
+  orders tried earlier all kept the second pointer.
+- **0x825310, resolved by lane MATCH-OVL2 (2026-11-17; was 92.05%).** The
+  size is stored to 0x70003A20 inside the product and read back
+  (`10.0f * (D_70003A20 = ..., D_70003A20)`), which loads 10.0 before the
+  division as the original does; 0.3 is `3.0f / (float)t` with `int t =
+  10` (set up before 1.0); the random's 0.0001 is added before the seed
+  step. Byte-identical and compiled.
 - **0x824690 (99.04%, 0x10 short).** The original keeps an explicit compare
   for D_00810809 == 1 that branches to the default body. mwcc 2.3.3 merges
   case 1 into default for every label order tried. The original also pads
@@ -193,8 +202,9 @@ spawn-entry or nest tables).
 - **Lane DMATCH (2026-10-02).** 0x8237A0: a volatile state read does not
   move the state byte's register; 0x824690: case 1 with its own copy of the
   default body is not merged (91.81-98.06); 0x823D20 and 0x8237A0 got
-  500 s of the decomp-permuter each. All four stay NEARMISS
-  (docs/LEVELS_DECOMP.md section 7).
+  500 s of the decomp-permuter each. All four stayed NEARMISS then
+  (docs/LEVELS_DECOMP.md section 7); 0x823D20 and 0x825310 are resolved
+  since lane MATCH-OVL2 (above).
 
 ## Verification
 
@@ -240,7 +250,7 @@ binding.
 
 ## Known gaps
 
-- Four NEARMISS functions (above). The entry pad is an asm body.
+- Two NEARMISS functions (0x8237A0, 0x824690; above). The entry pad is an asm body.
 - The data section (0x4080 bytes) is linked from splat's data assembly.
 - AREA16 is not captured. No placement was seen running. The spawn origin
   of the five effect functions 0x8237A0..0x824110 is open.

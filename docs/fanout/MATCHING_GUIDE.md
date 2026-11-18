@@ -1217,7 +1217,17 @@ bone_root_pulse.
   `g = expr; a = K * g;` loads K last (AREA16 0x825310, with g an extern
   scratchpad float). The idiom-24 int-staged divisor works for non-unit
   numerators too: `int t = 10; float e = 3.0f / (float)t;` gives 0.3 set up
-  before 1.0.
+  before 1.0. A plain conversion works as well: `int t = 20; float e =
+  (float)t;` set 20.0 up first of three argument constants (AREA19
+  0x823D10).
+- "All declaration orders tried" does not cover the variable set: AREA16
+  0x823D20 stayed at 99.34 over 5040 orders because the C walked a second
+  pointer where the original walks the block pointer itself. Read which
+  register the loop really advances before permuting declarations.
+- A random computed between two groups of stores schedules differently
+  from one computed after them, though the stores come out in the same
+  order (AREA19 0x823D10: 93.11 -> 99.96 by moving the three random
+  statements below the size products).
 - An index scaled before the base is added: `*(T **)((unsigned char *)(h *
   4) + (int)base + 0x110)` gives the scaled index as the first operand of
   the add; every `base + h * 4` spelling (ints, arrays, pointer casts) puts

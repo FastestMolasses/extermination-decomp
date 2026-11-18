@@ -1,4 +1,3 @@
-// NEARMISS func_overlay_AREA19_00823CD0 (93.11%, mwcc 2.3.3; linked from its splat .s)
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
 // AREA19 overlay, runtime 0x00823D10 (splat/link name 00823CD0; overlay code
@@ -15,14 +14,13 @@
 //  in state 3 past 5; func_001FC3C0(self, blk + 0x20, 0x413, 300, 4096) in
 //  state 1; the block's +0 / +4 / +8 = (18, 45 * size, 35). State 3
 //  func_001FC520 and func_001AFC10.
-// Divergence: list scheduling in the flame and smoke loops: the float
-//  constants of the func_001CFB50 calls and of the size products are
-//  materialised in different registers and order, one scratch store uses a
-//  different base form, and the original pads the end of the flame loop with
-//  one nop. Calls, stores and control flow are the same. The switch-form
-//  early return, an unsigned-char staged model index, extern-array scratch
-//  updates, the order of the +0x204 if / else arms (92.35 -> 93.11) and
-//  bounded declaration permutations were tried.
+// Byte-identical (tools/overlay/overlay_match.py check AREA19; lane
+//  MATCH-OVL2; was NEARMISS 93.11%).
+// Matching notes: in the smoke loops the size products are written before
+//  the seeded random (the earlier C had the random between them); the
+//  fourth packet's +0x14 word is stored through its own extern; the flame
+//  packet's 20.0 is an int local converted to float (idiom-24 family), which
+//  sets it up first, before 0.2 and 1.0.
 extern unsigned char D_00810702;
 extern float D_700036A0[];
 extern float D_700036E0[];
@@ -31,6 +29,7 @@ extern float D_overlay_AREA19_0082B000[];
 extern float D_overlay_AREA19_0082B040[];
 extern float D_overlay_AREA19_0082B050[];
 extern float D_overlay_AREA19_0082B090[];
+extern int D_overlay_AREA19_0082B0A4;
 extern float D_overlay_AREA19_0082B0D0[];
 extern float D_overlay_AREA19_0082B0E0[];
 extern char D_overlay_AREA19_0082B120[];
@@ -59,6 +58,7 @@ void func_overlay_AREA19_00823CD0(unsigned char *self) {
     int t;
     float r;
     float f;
+    int ri;
     switch (self[4]) {
     case 0:
         *(float *)(self + 0xB0) = 848.0f;
@@ -134,7 +134,7 @@ void func_overlay_AREA19_00823CD0(unsigned char *self) {
             r = r / 65535.0f;
             r += 0.0001f;
             seed = seed * 37 + 11;
-            func_001CFB50(pkt, 0, D_700036E0, *(float *)(blk + 0x28), r, 1.0f, 0.2f, 20.0f);
+            { int t = 20; float e = (float)t; func_001CFB50(pkt, 0, D_700036E0, *(float *)(blk + 0x28), r, 1.0f, 0.2f, e); }
             func_001CFBE0(h, 1, D_overlay_AREA19_0082B120, pkt, 0);
         }
         func_0021B9A0(2, 1.0f, 150.0f);
@@ -171,29 +171,29 @@ void func_overlay_AREA19_00823CD0(unsigned char *self) {
                     f = 4.0f * (float)j;
                     D_overlay_AREA19_0082B000[4] = f;
                     D_overlay_AREA19_0082B000[6] = f;
-                    r = (float)((seed >> 16) & 0xFFFF);
-                    r = r / 65535.0f;
-                    r += 0.0001f;
-                    seed = seed * 37 + 11;
                     D_overlay_AREA19_0082B000[5] = 10.0f * *(float *)(blk + 0x24);
                     D_overlay_AREA19_0082B000[1] = 15.0f * *(float *)(blk + 0x24);
                     D_overlay_AREA19_0082B040[0] = 8.0f * *(float *)(blk + 0x24);
                     D_overlay_AREA19_0082B040[1] = 8.0f * *(float *)(blk + 0x24);
                     D_overlay_AREA19_0082B050[0] = 8.0f * *(float *)(blk + 0x24);
                     D_overlay_AREA19_0082B050[1] = 8.0f * *(float *)(blk + 0x24);
+                    r = (float)((seed >> 16) & 0xFFFF);
+                    r = r / 65535.0f;
+                    r += 0.0001f;
+                    seed = seed * 37 + 11;
                     func_001CFB50(pkt, 0, D_700036A0, *(float *)(blk + 0x2C), r, 1.0f, 0.2f, 20.0f);
                     func_001CFBE0(h, k, D_overlay_AREA19_0082B000, pkt, 1);
                 }
-                *(int *)&D_overlay_AREA19_0082B090[5] = 0;
+                D_overlay_AREA19_0082B0A4 = 0;
                 D_overlay_AREA19_0082B090[1] = 40.0f * *(float *)(blk + 0x24);
-                r = (float)((seed >> 16) & 0xFFFF);
-                r = r / 65535.0f;
-                r += 0.0001f;
-                seed = seed * 37 + 11;
                 D_overlay_AREA19_0082B0D0[0] = 20.0f * *(float *)(blk + 0x24);
                 D_overlay_AREA19_0082B0D0[1] = 20.0f * *(float *)(blk + 0x24);
                 D_overlay_AREA19_0082B0E0[0] = 20.0f * *(float *)(blk + 0x24);
                 D_overlay_AREA19_0082B0E0[1] = 30.0f * *(float *)(blk + 0x24);
+                r = (float)((seed >> 16) & 0xFFFF);
+                r = r / 65535.0f;
+                r += 0.0001f;
+                seed = seed * 37 + 11;
                 func_001CFB50(pkt, 0, D_700036E0, *(float *)(blk + 0x30), r, 1.0f, 0.2f, 20.0f);
                 func_001CFBE0(h, k, D_overlay_AREA19_0082B090, pkt, 1);
             }

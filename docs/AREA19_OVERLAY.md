@@ -53,7 +53,7 @@ The five asm-body files 00825200, 008253E0, 008264C0, 00826500 and
 | func_overlay_AREA19_00823730 | 0x823770 | 0x8 | C, byte-identical (earlier; empty) | code pointer in 0x823780 |
 | func_overlay_AREA19_00823740 | 0x823780 | 0x520 | NEARMISS 99.39% | sub1 place [40] |
 | func_overlay_AREA19_00823C60 | 0x823CA0 | 0x6C | C, byte-identical | code pointer stored by 0x823D10 |
-| func_overlay_AREA19_00823CD0 | 0x823D10 | 0x97C | NEARMISS 93.11% | sub1 place [39] |
+| func_overlay_AREA19_00823CD0 | 0x823D10 | 0x97C | C, byte-identical (lane MATCH-OVL2; was NEARMISS 93.11%) | sub1 place [39] |
 | func_overlay_AREA19_00824650 | 0x824690 | 0x3F4 | C, byte-identical | sub0 place [11] |
 | func_overlay_AREA19_00824A50 | 0x824A90 | 0x148 | C, byte-identical | - (no static reference) |
 | func_overlay_AREA19_00824BA0 | 0x824BE0 | 0x310 | NEARMISS 98.66% | - (no static reference) |
@@ -203,6 +203,14 @@ The lane's AREA13 notes apply (docs/AREA13_OVERLAY.md). Specific to AREA19:
 - **0x823780 (99.39%, same size).** Registers and order match; the original
   has one nop after the outer-loop phase store and mwcc 2.3.3 one after the
   inner-loop wrap, which shifts two branch offsets.
+- **0x823D10, resolved by lane MATCH-OVL2 (2026-11-17; was 93.11%).** In
+  both smoke loops the size products are written before the seeded random
+  (the earlier C had the random between them); the fourth packet's +0x14
+  word is stored through its own extern (0x82B0A4), not through the array
+  base; the flame packet's 20.0 is an int local converted to float (`int t
+  = 20; float e = (float)t;`), which sets it up before 0.2 and 1.0. The
+  flame loop's end nop came out right with these. Byte-identical and
+  compiled; the entry below is historical.
 - **0x823D10 (93.11%, same size).** List scheduling in the flame and smoke
   loops: the float constants of the func_001CFB50 calls and of the size
   products come in a different register and order, one scratch store uses
@@ -228,8 +236,9 @@ The lane's AREA13 notes apply (docs/AREA13_OVERLAY.md). Specific to AREA19:
   the child pointer before the +0x2E8 slot pointer puts the child in s0 and
   the slot pointer in s1, as in the original. Byte-identical and compiled.
 - The status table above still lists these three as NEARMISS; the entries
-  here supersede it (docs/LEVELS_DECOMP.md section 7). Three NEARMISS
-  remain: 0x823780, 0x823D10, 0x827430.
+  here supersede it (docs/LEVELS_DECOMP.md section 7). Two NEARMISS
+  remain: 0x823780 and 0x827430 (0x823D10 was the third until lane
+  MATCH-OVL2).
 - **Equivalence.** Each was diffed against the original instruction by
   instruction (`overlay_match.py check AREA19 .. --show`): the differences
   are the register, scheduling and nop placements listed; calls, stores

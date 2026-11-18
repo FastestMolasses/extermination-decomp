@@ -316,12 +316,12 @@ twins (whole-struct volatile 94.94, selective reads 93.38-96.11) or AREA17 0x825
 | func_overlay_AREA15_00824030 | 95.13 | Same class as AREA14 0x823E30 (sweep only). |
 | func_overlay_AREA15_008253F0 / 00825CD0 | 96.42 / 96.45 | Reloads of 0x70003A2C after its store: `volatile` struct and selective volatile reads of +0x0 / +0xC (93.38-96.11). |
 | func_overlay_AREA16_00823760 | 98.27 | Same state-byte residual as AREA13 0x829AA0 (volatile state read unchanged). Permuter: no better candidate. |
-| func_overlay_AREA16_00823CE0 | 99.34 | Saved-register order in the case-1 loop (5040 declaration orders earlier). Permuter: 99.47 by swapping the two pointer increments at the loop end; the saved-register residual remains; not applied. |
+| func_overlay_AREA16_00823CE0 | 99.34 | RESOLVED 2026-11-17 (lane MATCH-OVL2): byte-identical and compiled (state 1 walks the block pointer itself; locals declared in first-use register order). Earlier: Saved-register order in the case-1 loop (5040 declaration orders earlier). Permuter: 99.47 by swapping the two pointer increments at the loop end; the saved-register residual remains; not applied. |
 | func_overlay_AREA16_00824650 | 99.04 | The D_00810809 == 1 compare to the default body: case 1 with its own copy of the body (91.81-98.06, mwcc does not merge it), plus a loop-padding nop. |
-| func_overlay_AREA16_008252D0 | 92.05 | List scheduling of the packet loop (sweep only). |
+| func_overlay_AREA16_008252D0 | 92.05 | List scheduling of the packet loop (sweep only). RESOLVED 2026-11-17 (lane MATCH-OVL2): the size stored inside the product and read back, 0.3 as `3.0f / (float)t`, 0.0001 added before the seed step; byte-identical and compiled. |
 | func_overlay_AREA17_00825520 | 99.41 | The 0x70003A20 load before the 0x70003A24 store: volatile reads, locals, compound forms (98.66-99.50, all change size). Permuter best scored 99.17 by objdiff (worse). |
 | func_overlay_AREA19_00823740 | 99.39 | Branch-target padding nop in a different place (sweep only). |
-| func_overlay_AREA19_00823CD0 | 93.11 | List scheduling of the flame / smoke loops (sweep only). |
+| func_overlay_AREA19_00823CD0 | 93.11 | List scheduling of the flame / smoke loops (sweep only). RESOLVED 2026-11-17 (lane MATCH-OVL2): size products before the random, a direct extern store, 20.0 as an int local converted to float; byte-identical and compiled. |
 | func_overlay_AREA19_008273F0 | 94.91 | The (self + 0x1F0) + 0xF4 store pointer: block-pointer locals of four types and placements (83.83-90.68). Permuter: candidates at 94.91 (no gain). |
 | func_overlay_AREA21_00825AC0 | 97.59 | 0.1 is materialised before 1.0 in the original: argument locals, assignment expressions, volatile reads (97.45-98.43, same 8 differing words). Permuter: no better candidate. RESOLVED 2026-11-17 (lane MATCH-A21): 0.1 as an int local converted to float, `1.0f / (float)t` with `int t = 10`; byte-identical and compiled. |
 | func_overlay_AREA21_00827380 | 96.50 | The block pointer built last: removing the `blk` local cuts the differing words from 22 to 9 (objdiff 95.86, not kept); staged floats (96.24). Its jump table would also need pinning. |

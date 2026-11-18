@@ -1,4 +1,3 @@
-// NEARMISS func_overlay_AREA16_008252D0 (92.05%, mwcc 2.3.3; linked from its splat .s)
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
 // AREA16 overlay, runtime 0x00825310 (splat/link name 008252D0; overlay code is
@@ -12,11 +11,13 @@
 //  size) with seeded randoms (func_001CFAE0, func_001CFBE0 table 0x82A130),
 //  each +0x1F0 value += 0.0025 size, wrapping past 2. State 3/other
 //  func_001AFC10.
-// Divergence: list scheduling in the case-1 packet loop: the original
-//  materialises the 10.0 constant first, converts i+1 in f1 and stores
-//  0x82A140 before 0x82A148; mwcc 2.3.3 orders the float constants and the two
-//  stores differently (all 720 declaration orders, statement orders and a
-//  chained store tried). The multiset audit is clean.
+// Byte-identical (tools/overlay/overlay_match.py check AREA16; lane
+//  MATCH-OVL2; was NEARMISS 92.05%).
+// Matching notes: the size is stored to the scratchpad inside the product
+//  and read back (10.0 is loaded before the division, as the original
+//  does); 0.3 is 3.0 over an int local converted to float (idiom-24 family),
+//  which sets it up before 1.0; the random's 0.0001 is added before the
+//  seed step.
 extern unsigned char D_00810809;
 extern unsigned char D_70003B92;
 extern float D_70003A20;
@@ -76,13 +77,13 @@ void func_overlay_AREA16_008252D0(unsigned char *self) {
         D_700036D0[2] = blk[5];
         D_700036D0[1] = 115.0f;
         for (i = 0; i < 4; i++) {
-            D_70003A20 = (float)(i + 1) / 4.0f;
+            D_overlay_AREA16_0082A140 = 10.0f * (D_70003A20 = (float)(i + 1) / 4.0f, D_70003A20);
+            D_overlay_AREA16_0082A148 = D_overlay_AREA16_0082A140;
             r = (float)((seed >> 16) & 0xFFFF);
             r = r / 65535.0f;
-            seed = seed * 37 + 11;
-            D_overlay_AREA16_0082A140 = D_overlay_AREA16_0082A148 = 10.0f * D_70003A20;
             r += 0.0001f;
-            func_001CFAE0(pkt, 0, D_700036A0, *blk, r, 1.0f, 0.3f);
+            seed = seed * 37 + 11;
+            { int t = 10; float e = 3.0f / (float)t; func_001CFAE0(pkt, 0, D_700036A0, *blk, r, 1.0f, e); }
             func_001CFBE0(0, 1, D_overlay_AREA16_0082A130, pkt, 1);
             *blk += 0.0025f * D_70003A20;
             if (*blk > 2.0f) {
