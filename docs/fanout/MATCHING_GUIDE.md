@@ -1280,3 +1280,23 @@ bone_root_pulse.
   match stage plus audit_link_provenance. In scratch, run
   tools/decomp/reloc_normalize.py on a copy of the expected .s first
   (build/match_ab/m3/try.py -r).
+- **Saved-register permutations: fix the variable set, then sweep the
+  declaration order by machine.** func_00209280 (53 register-only rows over
+  nine saved registers) was filed as a colouring wall. A hill-climb over
+  "move one declaration" neighbours (about 170 compiles per round in ONE
+  container run, about one minute; build/match_ab/m3/sweep.py, template with
+  a `//@DECLS` line) took it from 99.10 to 99.85 in three rounds and then
+  stalled with two variables swapped. The stall was the variable set again:
+  the original keeps a call result that is passed on as an argument in the
+  saved register of the value it was computed from, which is a named local
+  (`sx = float_to_int(...); f(1, sx, ...)`). With that local added, one more
+  round reached 100. Reusing the old variable (`xo = float_to_int(...)`) was
+  worse (99.41 plateau). When a sweep stalls a few rows short, look for a
+  temporary that should be a variable; do not add rounds.
+- Not solved: func_001DAC90 (99.38). The two long-lived float-constant
+  temporaries take the first two argument registers where the original uses
+  the last two, and one parameter copy is scheduled later in the original.
+  About 30 compiles: parameter order, local copies (initialised or assigned),
+  inline helpers, named constants, three compilers, all without effect on
+  the temporaries. A direct read through the second parameter before the
+  first branch reproduces the copy order but adds an instruction.

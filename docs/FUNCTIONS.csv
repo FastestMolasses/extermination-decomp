@@ -2734,7 +2734,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x00208750,func_00208750,860,nearmiss,1,draw2d
 0x00208AB0,func_00208AB0,24,readable,1,draw2d
 0x00208AD0,func_00208AD0,1960,readable,2,draw2d
-0x00209280,func_00209280,1492,nearmiss,2,ui_menu_lib
+0x00209280,func_00209280,1492,readable,2,ui_menu_lib
 0x00209860,func_00209860,1412,nearmiss,1,ui_menu_lib
 0x00209DF0,func_00209DF0,2480,readable,1,ui_menu_lib
 0x0020A7A0,func_0020A7A0,1224,readable,21,ui_menu_lib

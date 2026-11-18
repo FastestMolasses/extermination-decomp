@@ -20014,6 +20014,14 @@
       }
     },
     {
+      "name": "func_00209280",
+      "target_path": "build/expected/func_00209280.o",
+      "base_path": "build/obj/func_00209280.o",
+      "metadata": {
+        "source_path": "src/func_00209280.c"
+      }
+    },
+    {
       "name": "func_00209DF0",
       "target_path": "build/expected/func_00209DF0.o",
       "base_path": "build/obj/func_00209DF0.o",

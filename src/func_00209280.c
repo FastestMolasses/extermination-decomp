@@ -1,17 +1,7 @@
-// NEARMISS func_00209280  (vram 0x00209280, 0x5D4 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.10% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// GPR saved-register coloring permutation (the documented CW-declaration-order vs mwcc-web-start allocation-ORDER wall) — body/structure/schedule byte-identical, EVERY residual line is DIFF_ARG_MISMATCH on s-reg numbers only: x/y params s1<->s2 (both live across the first call so both webs start at...
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
-//
+// func_00209280: byte-matched (objdiff 100%), readable C.
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
 
-//
 // UI meter/grid panel draw (ui_menu_lib). Draws an underline bar + a numeric
 // caption (count "/" total from D_00810CB2/D_00810CB7 via the digit formatter
 // func_001C5FB0 into the scratch string D_002862C0), then renders D_00810CB2
@@ -50,20 +40,21 @@ extern float D_700038C0[];
 
 void func_00209280(int a, int x, int y, unsigned long long prim, int flag)
 {
-    int w;
+    int xOff;
+    int xo;
     int row;
     int q;
     int r;
     int yBase;
-    int yOff;
     volatile int xStart;
-    int n;
-    int i;
-    int xOff;
-    int xo;
-    int half;
+    int yOff;
     unsigned int col;
+    int w;
     float fy;
+    int half;
+    int sx;
+    int i;
+    int n;
 
     func_00207D00(1, 0);
     if (flag == 0) {
@@ -139,10 +130,8 @@ void func_00209280(int a, int x, int y, unsigned long long prim, int flag)
                         col |= func_00128250(*(float *)0x700038A4) << 8;
                         col |= func_00128250(*(float *)0x700038A8) << 16;
                         col |= func_00128250(*(float *)0x700038AC) << 24;
-                        func_00207E40(1,
-                            float_to_int(16.0f * (float)(xo + 0x700)),
-                            float_to_int(fy),
-                            w, w, col, prim);
+                        sx = float_to_int(16.0f * (float)(xo + 0x700));
+                        func_00207E40(1, sx, float_to_int(fy), w, w, col, prim);
                         func_001028B8(D_700038A0, D_700038A0, D_700038C0);
                         i += 1;
                         xOff += w;
