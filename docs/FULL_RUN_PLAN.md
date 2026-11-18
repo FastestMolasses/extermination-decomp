@@ -5323,3 +5323,46 @@ length (64.2, item 4), so no dry-run re-run was needed.
 
 Timeline: 7 beats; Dennis's scene 0:11, the fight 1:13..3:08, the second form's scene 3:12 (both SCENES labels show).
 Chain: 76 takes.
+
+### 65.2 g78: phase 2 dry run (M)
+
+A straight dry run from g77's end, with S39C and `G82_LOOP` unchanged (`take g78_area21_phase2 --segment
+s39c_area21_phase2 --hidden --dry --tries 1`), **reached on try 1: 15,530 ticks, phase 2 down (counter 0x36 = 0xFF),
+end 80 / 44, charge 48, tags 15.**
+- Infection stays under the 100 latch, unlike the old g78 (24 / 100). So the arrival needs no zip-pad hold, and
+  option 3 of 58.5 is not needed.
+- The Gatling fires its own rounds, so the 18 grenades are untouched (not read in the dry run; check the take's end.json).
+- No take was recorded yet: the lane stopped at its context cap.
+
+### 65.3 Phase 3 with grenades: what is read and written, untested (C)
+
+- **Fitting the launcher (C, 00211970 / 00218D90 / 0020B210 / 0017A970).**
+  1. In the status hub, the right hover enters the SPR4 SCREEN.
+  2. Its hover 6 (lower left; help words 0x2821B4 = 1, 0x2821B8 = 2) is LOWER U.R.S.
+  3. That page lists the held units C64 0x00..0x04 in index order. At g77's end those are 0, 1 (shotgun), 3 (the
+     six-shot launcher) and 4, so the six-shot is entry 2. The cursor starts on entry 0, and DOWN moves it.
+  4. Cross on an entry that is not fitted opens the Yes / No prompt on No. LEFT, then Cross, commits
+     D_00810CA6 = the entry.
+- **Firing (C).** With D_00810CA6 = 3, the armed stance (R1) plus Square HELD fires: 0017A970 calls 0017A8B0(p, 2) on
+  hold. Each fire spawns a grenade actor (0018B3E0).
+- **The tools, written but not run:**
+  - `segments.fit_lower_unit(r, unit)`: the hover is probed by its help words before Cross; it raises if D_00810CA6
+    did not change.
+  - `scouts.g87_gl` / `g87_steps`, with ops `fit:3`, `gren` and `gl:{n, spot, keep, pre, hold, post, knife,
+    knife_spot, blob_r, heal_at}`. It logs, per shot: the grenades spent, the double's HP drops with their state, and
+    the player's hits.
+- **Plan for the next lane:**
+  1. Take g78.
+  2. From g78's end: `fit:3` (check that it reaches the commit), then `gl` with a short hold. Measure whether one hold
+     fires one grenade or a burst, the reach, the arc, the lock target (bugs vs the double), and the 280 hit and hurt.
+  3. Then grenades in the hurt windows, plus knife stabs from the 14.8 stop (`knife: true`).
+  4. Register s39d (g78's end to counter 0x37 = 1 and the ending script 0x82CBD0 starting), add its OBJECTIVES and
+     FIGHTS entries, then dry run, take, verify and timeline it as g79.
+
+### 65.4 What failed, states, cleanup
+
+- Nothing failed: g77 matched its dry run, and the g78 dry run reached its end.
+- Phase 3 was not reached (context cap).
+- **States:** none kept (no save-exact). The scratch `build/guided_scout/s65` (logs only) was deleted.
+- **Deletion:** the abandoned old g76..g78 (`_tries/<take>/abandoned`) are superseded only once g78 and g79 are kept.
+  Keep them until then.

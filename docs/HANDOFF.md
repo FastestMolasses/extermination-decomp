@@ -34,15 +34,16 @@ code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of ARE
 loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-64): the grenade branch is recorded through g76. The chain has 75 takes, every one verify-exact
+Guided run (GUIDED-65): the grenade branch is recorded through g77. The chain has 76 takes, every one verify-exact
 with canonical blocks.
-- **g76** (s39a, 6,500 ticks) is the prep plus the boxed grenades g[3]. It ends in the west room at 100 / 0, charge 48,
-  with grenades 18, napalm 5, shells 4, recovery A 2 / B 3 / vaccine 1, the knife and 15 tags; counter 0x35 = 3.
-- **g77** (s39b) is not recorded yet, but its dry run passes: 12,864 ticks, ending in phase 2 at 95 / 0. Two changes
-  made it pass: `G86_PRE_WAIT` 60 in the west room (a spray hit the zip pad without it), and `g80_track` with
-  `live_mount` plus seated heals (walkway bugs had killed the player after a throw).
-- **Next:** take, verify and timeline g77; then g78 (s39c, with an arrival that has no blobs in the air if cheap); then
-  phase 3 with the grenades (FULL_RUN_PLAN 64.3).
+- **g77** (s39b, 12,864 ticks, kept on try 1, EXACT) is phase 1. It ends in phase 2 (counter 0x36 = 0x11) at 95 / 0,
+  charge 48, with grenades 18, napalm 5, shells 4, recovery A 2 / B 3 / vaccine 1, the knife and 15 tags.
+- **g78** (s39c, unchanged) is not recorded yet, but its straight dry run from g77 passes: 15,530 ticks, ending on the
+  deck with phase 2 down (counter 0x36 = 0xFF) at 80 / 44. Infection stays under the 100 latch, so the arrival needs no
+  change.
+- **Next:** take, verify and timeline g78. Then phase 3 with the grenades: fit the six-shot launcher with
+  `segments.fit_lower_unit(r, 3)`, then scout with `scouts.g87_steps` (`fit:3`, `gl:{...}`). Both are written but
+  untested (FULL_RUN_PLAN 65.3).
 - The old g76..g78 still sit in `_tries/<take>/abandoned`.
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.
