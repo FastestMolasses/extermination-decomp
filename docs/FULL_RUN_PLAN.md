@@ -5366,3 +5366,18 @@ end 80 / 44, charge 48, tags 15.**
 - **States:** none kept (no save-exact). The scratch `build/guided_scout/s65` (logs only) was deleted.
 - **Deletion:** the abandoned old g76..g78 (`_tries/<take>/abandoned`) are superseded only once g78 and g79 are kept.
   Keep them until then.
+
+## 66. Lane GUIDED-66 (2026-11-17): S39 (3) phase 2 recorded (g78); phase 3 with the six-shot grenade launcher
+
+Marks as section 3 (**C** code, **M** measured). Scratch in `build/guided_scout/s66*`.
+
+### 66.1 g78: phase 2 (M)
+
+`take g78_area21_phase2 --segment s39c_area21_phase2 --hidden --tries 2` reached on try 1 with the dry run's exact
+length (65.2); the take's own replay is the verify (verify.json: exact, canonical, shift -1, Metal).
+
+| Take | Segment | Ticks | Verify | End | hp / inf, charge | Items | Grenades, napalm, shells |
+|---|---|---|---|---|---|---|---|
+| g78_area21_phase2 | s39c | 15,530 (4:19) | EXACT at vsync 15530 (canonical, Metal) | AREA21 on the deck (100, 35, 224), counter 0x36 = 0xFF | 80 / 44, 48 | recovery A 2, B 3, vaccine 1, the knife, tags 15 | 18, 5, 4 |
+
+Timeline: 5 beats; the fight 0:26..3:28, the scene "The second form falls" 3:31. Chain: 77 takes.
