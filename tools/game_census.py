@@ -450,6 +450,7 @@ def cmd_dynamic(a) -> None:
         except Exception as exc:  # noqa: BLE001  (one take's failure is recorded, the rest go on)
             print(t.name, "FAILED", type(exc).__name__, exc, flush=True)
             continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_text(json.dumps(doc))
         nhit = len({h for ch in doc["chunks"] for h in ch["hits"]})
         print(f"{t.name}: {'EXACT' if doc['exact'] else 'DIFFERS'} {doc['vsyncs']} vsyncs "
