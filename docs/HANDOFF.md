@@ -47,7 +47,7 @@ save's done message after the credits (no NG+ recording, user 2026-11-16).
 - **Next:** the YouTube commentary video from the kept chain (user 2026-11-16). The old g78 in
   `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
 This paragraph keeps only the current position, so REPLACE it, never append.
-Whole-game census (2026-11-18, port docs/WHOLE_GAME_CENSUS.md, decomp tools/game_census.py; 81 recordings replayed exact): P 2446, A 18 (executed, not credited), B 49 (~27 KB reachable, never executed, unported: the hidden-gap list), C 527, D 361. Lanes gap1 (A + small B groups) and gap2 (save_memcard, frame_main, lowmem) close it; AREA00 boss chain stop at g33 tick 71 (lane a00boss2); port speed (lane perf).
+Whole-game census (2026-11-18, port docs/WHOLE_GAME_CENSUS.md + WHOLE_GAME_LEDGER.md, decomp tools/game_census.py; 81 recordings replayed exact), port 5ab27cb3: P 2468, C 550, D 366, A 3 (AREA00 boss, lane a00boss2), B 14 (the weapon sights, lane sights). Done since the census: title OPTIONS, the attract demo (demos 0/2; lane demo2 for 0/1), flamethrower burst, op19, four functions proven unreachable; port logic ~20% faster (perf). Open: title screens' background black (lane titlebg).
 Watch it: `record_guided_run.py show gNN --through` (gNN to the end in one window; `--at H:MM:SS` from a `chapters` time; FULL_RUN_PLAN 8.7 "Watching the run").
 
 Standing facts (still true):
