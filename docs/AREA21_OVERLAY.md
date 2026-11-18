@@ -252,8 +252,10 @@ AREA14, build/a21c/gate.log for AREA21) gave the same PASS.
 
 ## Binding
 
-The native port has no AREA21 module, and this lane edited nothing in the
-port. For a port binding the C above is the ground truth; the NEARMISS
+The port translates these owners (port merge 02210b96, lane PORT-A21; oracle
+`make test-area21-overlay-reference`); [52] 0x8243B0 has no C and is
+untranslated. AREA21 does not load live in the port yet. This lane edited
+nothing in the port. For a port binding the C above is the ground truth; the NEARMISS
 bodies are correct apart from the listed scheduling. The three functions
 left in assembly (0x823B40, 0x8243B0 [52], 0x824FE0) have no C yet.
 
