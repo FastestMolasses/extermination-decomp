@@ -1,6 +1,6 @@
 // NEARMISS func_0019FE50  (vram 0x0019FE50, 0x850 bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 98.54% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful.
+// objdiff 98.82% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful.
 // Matching wave 2026-10-27 (was 93.39%, then 96.91%): the hit-block scratchpad words 0x700030CA,
 // 0x70003190, 0x70003198, 0x700031A0, 0x700031A8 and 0x700031D4 are relocated externs, and so are
 // the uid table 0x70003250 (both passes) and the pass-2 count 0x7000324C (they keep the original's
@@ -15,6 +15,11 @@
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
 // excluded from matched_code. Registry: docs/NEARMISS.md.
+//
+// Lane MATCH-9 (2026-11-17, 98.54 -> 98.82): in the pass-1 hit block the 0x700031A0 store is
+// written after the 0x700031A8 store, which puts the 0x700030CA load ahead of it as in the
+// original (found by the single-statement move sweep; 14 rows left: the re-clamp load and one
+// temporary register).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
@@ -181,9 +186,9 @@ int func_0019FE50(void)
                     }
 
                     if (hit != 0) {
-                        D_700031A0[0] = *(float *)0x700031B0;
                         ret = 0;
                         D_700031A8[0] = *(float *)0x700031B8;
+                        D_700031A0[0] = *(float *)0x700031B0;
                         D_700031D4[0] = 0;
                         D_700030CA[0] = (D_700030CA[0] & 0xFF00) |
                             D_0024D7C0[D_00810700[0]][D_00810701[0]][off28 + 8];

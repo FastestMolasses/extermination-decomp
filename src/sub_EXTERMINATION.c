@@ -1,12 +1,18 @@
 // NEARMISS sub_EXTERMINATION  (vram 0xXTERMINATION, 0xAA8 bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 94.31% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful; the residual
+// objdiff 96.79% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). The LOGIC and STRUCTURE are faithful; the residual
 // diff is register colouring:
 // Register colouring only remains (see the NEARMISS paragraph below); the emitted shape is recovered instruction for instruction, including the conditional-move template select in bank A, the quadword arena clear and the two jump-table dispatches.
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
 // excluded from matched_code. Registry: docs/NEARMISS.md.
+//
+// Lane MATCH-9 (2026-11-17, 94.31 -> 96.79): each later packet bank has its own copies of the
+// locals it redefines (suffix _b .. _g: counter, packet pointer, template pointers), so the banks
+// no longer share registers, and two declarations were moved by the greedy declaration-order
+// search (the func_0022D380 lever). The search was stopped after two rounds (about 800 compiles a
+// round); 223 rows of register colouring are left and the score was still rising.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
@@ -76,6 +82,23 @@ void sub_EXTERMINATION(void) {
     int k;
     int mode;
     int field;
+    char *tplA_b;
+    char *tplB_b;
+    unsigned int i_b;
+    char *p_b;
+    unsigned int i_c;
+    char *p_c;
+    char *tplC_d;
+    unsigned int i_d;
+    char *p_d;
+    unsigned int i_e;
+    char *p_e;
+    char *p_f;
+    char *q_f;
+    unsigned int i_f;
+    char *p_g;
+    char *q_g;
+    unsigned int i_g;
 
     i = 0;
     pat = (u128)*(long long *)D_0026E3F0;
@@ -102,206 +125,206 @@ void sub_EXTERMINATION(void) {
     *(long long *)(fb + 0x2F0) = (long long)0x8000 << 0x10;   /* sp+0x370 */
 
     /* bank A: two 0x190-stride main draw environments */
-    tplA = fb + 0x50;
-    tplB = fb + 0x1C0;
-    i = 0;
+    tplA_b = fb + 0x50;
+    tplB_b = fb + 0x1C0;
+    i_b = 0;
     do {
-        p = D_00275674 + i * 0x190 + 0x20;
-        block_copy(p + 0x10, (i == 0) ? tplA : tplB, 0x110);
-        *(int *)(p + 0x00) = 0;
-        *(int *)(p + 0x04) = 0;
-        *(int *)(p + 0x08) = 0x11000000;
-        *(int *)(p + 0x0C) = 0x50000018;
-        *(long long *)(p + 0x10) = ((long long)0x10000000 << 0x20) | 0x8017;
-        *(long long *)(p + 0x18) = 0xE;
-        *(long long *)(p + 0x120) = 0;
-        *(long long *)(p + 0x128) = 8;
-        *(long long *)(p + 0x130) = 1;
-        *(long long *)(p + 0x138) = 0x46;
-        *(long long *)(p + 0x140) = 0;
-        *(long long *)(p + 0x148) = 0x4A;
-        *(long long *)(p + 0x150) = 0;
-        *(long long *)(p + 0x158) = 0x49;
-        *(long long *)(p + 0x160) = 0;
-        *(long long *)(p + 0x168) = 0x22;
-        *(long long *)(p + 0x170) = 0x60;
-        *(long long *)(p + 0x178) = 0x14;
-        *(long long *)(p + 0x180) = (long long)1 << 0x20;
-        i += 1;
-        *(long long *)(p + 0x188) = 0x3B;
-    } while (i < 2);
+        p_b = D_00275674 + i_b * 0x190 + 0x20;
+        block_copy(p_b + 0x10, (i_b == 0) ? tplA_b : tplB_b, 0x110);
+        *(int *)(p_b + 0x00) = 0;
+        *(int *)(p_b + 0x04) = 0;
+        *(int *)(p_b + 0x08) = 0x11000000;
+        *(int *)(p_b + 0x0C) = 0x50000018;
+        *(long long *)(p_b + 0x10) = ((long long)0x10000000 << 0x20) | 0x8017;
+        *(long long *)(p_b + 0x18) = 0xE;
+        *(long long *)(p_b + 0x120) = 0;
+        *(long long *)(p_b + 0x128) = 8;
+        *(long long *)(p_b + 0x130) = 1;
+        *(long long *)(p_b + 0x138) = 0x46;
+        *(long long *)(p_b + 0x140) = 0;
+        *(long long *)(p_b + 0x148) = 0x4A;
+        *(long long *)(p_b + 0x150) = 0;
+        *(long long *)(p_b + 0x158) = 0x49;
+        *(long long *)(p_b + 0x160) = 0;
+        *(long long *)(p_b + 0x168) = 0x22;
+        *(long long *)(p_b + 0x170) = 0x60;
+        *(long long *)(p_b + 0x178) = 0x14;
+        *(long long *)(p_b + 0x180) = (long long)1 << 0x20;
+        i_b += 1;
+        *(long long *)(p_b + 0x188) = 0x3B;
+    } while (i_b < 2);
 
     /* bank B: two 0x30-stride single-register packets at +0x340 */
-    i = 0;
+    i_c = 0;
     do {
-        p = D_00275674 + i * 0x30;
-        *(int *)(p + 0x340) = 0;
-        *(int *)(p + 0x344) = 0;
-        *(int *)(p + 0x348) = 0x11000000;
-        *(int *)(p + 0x34C) = 0x50000002;
-        *(long long *)(p + 0x350) = ((long long)0x10000000 << 0x20) | 0x8001;
-        *(long long *)(p + 0x358) = 0xE;
-        *(long long *)(p + 0x360) = 0;
-        *(long long *)(p + 0x368) = 0x3D;
-        i += 1;
-    } while (i < 2);
+        p_c = D_00275674 + i_c * 0x30;
+        *(int *)(p_c + 0x340) = 0;
+        *(int *)(p_c + 0x344) = 0;
+        *(int *)(p_c + 0x348) = 0x11000000;
+        *(int *)(p_c + 0x34C) = 0x50000002;
+        *(long long *)(p_c + 0x350) = ((long long)0x10000000 << 0x20) | 0x8001;
+        *(long long *)(p_c + 0x358) = 0xE;
+        *(long long *)(p_c + 0x360) = 0;
+        *(long long *)(p_c + 0x368) = 0x3D;
+        i_c += 1;
+    } while (i_c < 2);
 
     /* bank C: two 0x80-stride packets at +0x3A0 */
-    tplC = fb + 0x160;
-    i = 0;
+    tplC_d = fb + 0x160;
+    i_d = 0;
     do {
-        p = D_00275674 + i * 0x80 + 0x3A0;
-        block_copy(p + 0x20, tplC, 0x60);
-        *(int *)(p + 0x00) = 0;
-        *(int *)(p + 0x04) = 0;
-        *(int *)(p + 0x08) = 0x11000000;
-        *(int *)(p + 0x0C) = 0x50000007;
-        *(long long *)(p + 0x10) = ((long long)0x10000000 << 0x20) | 0x8006;
-        *(long long *)(p + 0x18) = 0xE;
-        switch (i) {
+        p_d = D_00275674 + i_d * 0x80 + 0x3A0;
+        block_copy(p_d + 0x20, tplC_d, 0x60);
+        *(int *)(p_d + 0x00) = 0;
+        *(int *)(p_d + 0x04) = 0;
+        *(int *)(p_d + 0x08) = 0x11000000;
+        *(int *)(p_d + 0x0C) = 0x50000007;
+        *(long long *)(p_d + 0x10) = ((long long)0x10000000 << 0x20) | 0x8006;
+        *(long long *)(p_d + 0x18) = 0xE;
+        switch (i_d) {
         case 0:
-            *(long long *)(p + 0x20) = 0x32001;
+            *(long long *)(p_d + 0x20) = 0x32001;
             break;
         case 1:
-            *(long long *)(p + 0x20) = 0x30000;
+            *(long long *)(p_d + 0x20) = 0x30000;
             break;
         }
-        i += 1;
-    } while (i < 2);
+        i_d += 1;
+    } while (i_d < 2);
 
     /* bank D: four 0x40-stride TEST-register packets at +0x4A0 */
-    i = 0;
+    i_e = 0;
     do {
-        *(int *)(D_00275674 + i * 0x40 + 0x4A0) = 0;
-        *(int *)(D_00275674 + i * 0x40 + 0x4A4) = 0;
-        *(int *)(D_00275674 + i * 0x40 + 0x4A8) = 0x11000000;
-        *(int *)(D_00275674 + i * 0x40 + 0x4AC) = 0x50000003;
-        *(long long *)(D_00275674 + i * 0x40 + 0x4B0) = ((long long)0x10000000 << 0x20) | 0x8002;
-        *(long long *)(D_00275674 + i * 0x40 + 0x4B8) = 0xE;
-        switch (i) {
+        *(int *)(D_00275674 + i_e * 0x40 + 0x4A0) = 0;
+        *(int *)(D_00275674 + i_e * 0x40 + 0x4A4) = 0;
+        *(int *)(D_00275674 + i_e * 0x40 + 0x4A8) = 0x11000000;
+        *(int *)(D_00275674 + i_e * 0x40 + 0x4AC) = 0x50000003;
+        *(long long *)(D_00275674 + i_e * 0x40 + 0x4B0) = ((long long)0x10000000 << 0x20) | 0x8002;
+        *(long long *)(D_00275674 + i_e * 0x40 + 0x4B8) = 0xE;
+        switch (i_e) {
         case 0:
-            *(long long *)(D_00275674 + i * 0x40 + 0x4D0) = 5;
+            *(long long *)(D_00275674 + i_e * 0x40 + 0x4D0) = 5;
             break;
         case 1:
-            *(long long *)(D_00275674 + i * 0x40 + 0x4D0) = 0;
+            *(long long *)(D_00275674 + i_e * 0x40 + 0x4D0) = 0;
             break;
         case 2:
-            *(long long *)(D_00275674 + i * 0x40 + 0x4D0) = ((long long)0x37C << 0x20) | 0x7FC00A;
+            *(long long *)(D_00275674 + i_e * 0x40 + 0x4D0) = ((long long)0x37C << 0x20) | 0x7FC00A;
             break;
         case 3:
-            *(long long *)(D_00275674 + i * 0x40 + 0x4D0) = ((long long)0x3FC << 0x20) | 0x3FC00A;
+            *(long long *)(D_00275674 + i_e * 0x40 + 0x4D0) = ((long long)0x3FC << 0x20) | 0x3FC00A;
             break;
         }
-        p = D_00275674 + i * 0x40;
-        *(long long *)(p + 0x4D8) = 8;
-        i += 1;
-    } while (i < 4);
+        p_e = D_00275674 + i_e * 0x40;
+        *(long long *)(p_e + 0x4D8) = 8;
+        i_e += 1;
+    } while (i_e < 4);
 
     /* bank E: four 0x40-stride FRAME/field packets at +0x5A0 */
-    i = 0;
+    i_f = 0;
     do {
-        p = D_00275674 + i * 0x40;
-        *(int *)(p + 0x5A0) = 0x11000000;
-        *(int *)(p + 0x5A4) = 0;
-        *(int *)(p + 0x5A8) = 0;
-        *(int *)(p + 0x5AC) = 0x50000003;
-        *(long long *)(p + 0x5B0) = ((long long)0x10000000 << 0x20) | 0x8002;
-        *(long long *)(p + 0x5B8) = 0xE;
-        q = p + 0x5A0;
-        switch (i) {
+        p_f = D_00275674 + i_f * 0x40;
+        *(int *)(p_f + 0x5A0) = 0x11000000;
+        *(int *)(p_f + 0x5A4) = 0;
+        *(int *)(p_f + 0x5A8) = 0;
+        *(int *)(p_f + 0x5AC) = 0x50000003;
+        *(long long *)(p_f + 0x5B0) = ((long long)0x10000000 << 0x20) | 0x8002;
+        *(long long *)(p_f + 0x5B8) = 0xE;
+        q_f = p_f + 0x5A0;
+        switch (i_f) {
         case 1:
-            *(long long *)(q + 0x20) = 0x5000D;
-            *(long long *)(q + 0x30) = ((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
+            *(long long *)(q_f + 0x20) = 0x5000D;
+            *(long long *)(q_f + 0x30) = ((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
                                        (((long long)*(unsigned char *)(fb + 0x73) & 0xF) << 24);
             break;
         case 0:
-            *(long long *)(q + 0x20) = 0x3000D;
-            *(long long *)(q + 0x30) = (((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
+            *(long long *)(q_f + 0x20) = 0x3000D;
+            *(long long *)(q_f + 0x30) = (((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
                                         (((long long)*(unsigned char *)(fb + 0x73) & 0xF) << 24)) |
                                        ((long long)1 << 0x20);
             break;
         case 2:
-            *(long long *)(q + 0x20) = 0x5000D;
-            *(long long *)(q + 0x30) = (((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
+            *(long long *)(q_f + 0x20) = 0x5000D;
+            *(long long *)(q_f + 0x30) = (((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
                                         (((long long)*(unsigned char *)(fb + 0x73) & 0xF) << 24)) |
                                        ((long long)1 << 0x20);
             break;
         case 3:
-            *(long long *)(q + 0x20) = 0x3000D;
-            *(long long *)(q + 0x30) = ((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
+            *(long long *)(q_f + 0x20) = 0x3000D;
+            *(long long *)(q_f + 0x30) = ((long long)*(unsigned short *)(fb + 0x70) & 0x1FF) |
                                        (((long long)*(unsigned char *)(fb + 0x73) & 0xF) << 24);
             break;
         }
-        *(long long *)(q + 0x28) = 0x47;
-        i += 1;
-        *(long long *)(q + 0x38) = 0x4E;
-    } while (i < 4);
+        *(long long *)(q_f + 0x28) = 0x47;
+        i_f += 1;
+        *(long long *)(q_f + 0x38) = 0x4E;
+    } while (i_f < 4);
 
     /* bank F: ten 0x80-stride blend presets at +0x6A0 */
-    i = 0;
+    i_g = 0;
     do {
-        p = D_00275674 + i * 0x80;
-        *(int *)(p + 0x6A0) = 0;
-        *(int *)(p + 0x6A4) = 0;
-        *(int *)(p + 0x6A8) = 0x11000000;
-        *(int *)(p + 0x6AC) = 0x50000007;
-        *(long long *)(p + 0x6B0) = ((long long)0x10000000 << 0x20) | 0x8006;
-        *(long long *)(p + 0x6B8) = 0xE;
-        *(long long *)(p + 0x6C0) = 0x17E;
-        *(long long *)(p + 0x6C8) = 0;
-        *(long long *)(p + 0x6D0) = 0x60;
-        *(long long *)(p + 0x6D8) = 0x14;
-        *(long long *)(p + 0x700) = 0;
-        *(long long *)(p + 0x708) = 8;
-        *(long long *)(p + 0x710) = 1;
-        *(long long *)(p + 0x718) = 0x46;
-        *(long long *)(p + 0x6E8) = 0x47;
-        q = p + 0x6A0;
-        *(long long *)(p + 0x6F8) = 0x42;
-        switch (i) {
+        p_g = D_00275674 + i_g * 0x80;
+        *(int *)(p_g + 0x6A0) = 0;
+        *(int *)(p_g + 0x6A4) = 0;
+        *(int *)(p_g + 0x6A8) = 0x11000000;
+        *(int *)(p_g + 0x6AC) = 0x50000007;
+        *(long long *)(p_g + 0x6B0) = ((long long)0x10000000 << 0x20) | 0x8006;
+        *(long long *)(p_g + 0x6B8) = 0xE;
+        *(long long *)(p_g + 0x6C0) = 0x17E;
+        *(long long *)(p_g + 0x6C8) = 0;
+        *(long long *)(p_g + 0x6D0) = 0x60;
+        *(long long *)(p_g + 0x6D8) = 0x14;
+        *(long long *)(p_g + 0x700) = 0;
+        *(long long *)(p_g + 0x708) = 8;
+        *(long long *)(p_g + 0x710) = 1;
+        *(long long *)(p_g + 0x718) = 0x46;
+        *(long long *)(p_g + 0x6E8) = 0x47;
+        q_g = p_g + 0x6A0;
+        *(long long *)(p_g + 0x6F8) = 0x42;
+        switch (i_g) {
         case 0:
-            *(long long *)(q + 0x40) = 0x5000D;
-            *(long long *)(q + 0x50) = ((long long)0x80 << 0x20) | 0xA8;
+            *(long long *)(q_g + 0x40) = 0x5000D;
+            *(long long *)(q_g + 0x50) = ((long long)0x80 << 0x20) | 0xA8;
             break;
         case 1:
-            *(long long *)(q + 0x40) = 0x53001;
-            *(long long *)(q + 0x50) = 0x44;
+            *(long long *)(q_g + 0x40) = 0x53001;
+            *(long long *)(q_g + 0x50) = 0x44;
             break;
         case 2:
-            *(long long *)(q + 0x40) = 0x53001;
-            *(long long *)(q + 0x50) = ((long long)0x80 << 0x20) | 0x68;
+            *(long long *)(q_g + 0x40) = 0x53001;
+            *(long long *)(q_g + 0x50) = ((long long)0x80 << 0x20) | 0x68;
             break;
         case 3:
-            *(long long *)(q + 0x40) = 0x5000D;
-            *(long long *)(q + 0x50) = ((long long)0x80 << 0x20) | 0x62;
+            *(long long *)(q_g + 0x40) = 0x5000D;
+            *(long long *)(q_g + 0x50) = ((long long)0x80 << 0x20) | 0x62;
             break;
         case 4:
-            *(long long *)(q + 0x40) = 0x53001;
-            *(long long *)(q + 0x50) = 0x49;
+            *(long long *)(q_g + 0x40) = 0x53001;
+            *(long long *)(q_g + 0x50) = 0x49;
             break;
         case 5:
-            *(long long *)(q + 0x40) = 0x5C00D;
-            *(long long *)(q + 0x50) = 0x49;
+            *(long long *)(q_g + 0x40) = 0x5C00D;
+            *(long long *)(q_g + 0x50) = 0x49;
             break;
         case 6:
-            *(long long *)(q + 0x40) = 0x5C00D;
-            *(long long *)(q + 0x50) = 0x44;
+            *(long long *)(q_g + 0x40) = 0x5C00D;
+            *(long long *)(q_g + 0x50) = 0x44;
             break;
         case 7:
-            *(long long *)(q + 0x40) = 0x50003;
-            *(long long *)(q + 0x50) = ((long long)0x80 << 0x20) | 0xA8;
+            *(long long *)(q_g + 0x40) = 0x50003;
+            *(long long *)(q_g + 0x50) = ((long long)0x80 << 0x20) | 0xA8;
             break;
         case 8:
-            *(long long *)(q + 0x40) = 0x52001;
-            *(long long *)(q + 0x50) = ((long long)0x80 << 0x20) | 0xA8;
+            *(long long *)(q_g + 0x40) = 0x52001;
+            *(long long *)(q_g + 0x50) = ((long long)0x80 << 0x20) | 0xA8;
             break;
         case 9:
-            *(long long *)(q + 0x40) = 0x51001;
-            *(long long *)(q + 0x50) = ((long long)0x80 << 0x20) | 0xA9;
+            *(long long *)(q_g + 0x40) = 0x51001;
+            *(long long *)(q_g + 0x50) = ((long long)0x80 << 0x20) | 0xA9;
             break;
         }
-        i += 1;
-    } while (i < 0xA);
+        i_g += 1;
+    } while (i_g < 0xA);
 
     /* bank G: 4 passes x 10 blend presets at +0xBA0 (strides 0x5A0 / 0x90) */
     k = 0;

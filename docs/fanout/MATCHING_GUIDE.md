@@ -1689,3 +1689,58 @@ bone_root_pulse.
   func_0013BBB0 show the same "third argument register for the first"
   shape as func_001F4A10: check them against the version wall before
   spending attempts.
+
+## Lane MATCH-9 levers (2026-11-17)
+- **Two loops that reuse the same locals share saved registers
+  (func_0022D380, 98.12 -> 100; its 114 rows had never been classified).**
+  The function draws the same table in two states, each with a
+  `for (row = .., i = 0, dy = 0; ..)` loop over the locals row, i, dy, y
+  and ty. Written with one set of locals, mwcc 2.3.3 coloured the two
+  loops' values together; the original gives the second loop's row, index,
+  offset and y other saved registers than the first loop's. Give every
+  later loop its own locals (row2, i2, dy2, y2, ..), then order the
+  declarations: once the locals are split, the declaration order decides
+  the saved registers (before the split it moved one register at most).
+  Look for this whenever a saved-register "rotation" starts at a second
+  loop or a second switch case and the first one matches.
+- **Search the declaration order mechanically.** Greedy single moves
+  (take the best single-declaration move, repeat) went 97.77 -> 98.47 ->
+  99.21 -> 99.68 -> 99.85 in four rounds of about 380 compiles; the last
+  swap (two locals of the second loop) needed the 720 orders of the six
+  declarations involved, because no single move improved the score.
+- **A "scheduling slot" residual can be a statement several lines away
+  (func_001F0720, 99.02 -> 100).** A shift the original issues after three
+  stores was scheduled one store early; three earlier notes called it a
+  scheduling choice because moving the statement around the stores did
+  nothing. Written before all of them, right after the allocation call
+  (three statements up), it matches: the compiler then sees it as
+  available early and sinks it to where the original has it. Sweep each
+  statement over every earlier and later position in its block, not just
+  the neighbouring one.
+- A compare constant and a later store of the same constant are one
+  value for mwcc 2.3.3 in every spelling tried (func_001DFF70: 120 type /
+  cast spellings of the compare and the store, switch / goto / do-while
+  forms): the original rematerialises the constant because its register
+  was reused in between. `p->done - 1 != 0` removes the shared constant
+  but changes the compare.
+- FPU colouring of compiler temporaries does not follow the declaration
+  order: in func_001A4D10 only one of 17 float locals moved a register
+  (98.85 -> 99.12), and naming the temporaries as locals changed nothing
+  (they are copy-propagated).
+- The version wall again: func_0017C580 and func_0013BBB0 are confirmed
+  (one value in the third argument register where 2.3.3 uses the first,
+  in a function that calls a float runtime helper; the only differing
+  rows). Do not spend attempts on them, on anim_matrix_multi, or on the
+  other units of that class in docs/fanout/NEARMISS_CENSUS.md.
+- **docs/fanout/NEARMISS_CENSUS.md** classifies every remaining NEARMISS
+  unit (score, residual class, levers tried, next idea or wall) and
+  estimates what a mwcc 2.3.1 build might reach. Start there.
+- Scratch tools (build/match_ab/m9/): `stmtmove.py base.c out [maxdist]
+  [decl]` writes one variant per single-line statement (or declaration)
+  moved up or down within its block; `climb.py func base.c tag decl|stmt
+  maxdist rounds` repeats that greedily with `batch2.py`; `sweepall.py
+  list` runs one round over many units; `splitwebs.py in.c out.c [cases]`
+  gives each later loop (and, with `cases`, each switch case) its own
+  copies of the locals it redefines (a heuristic: read the result);
+  `scan.py` scores `src/` and `src/readable/` (MATCH-8's scan read only
+  `src/`); `census.py` regenerates the census from `classes.txt`.

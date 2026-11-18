@@ -16,6 +16,7 @@ Start: HANDOFF.md (current state, ~1k tokens). Sizes: FINDINGS ~260k tokens, PRO
 - FUNCTIONS.csv: every function (address, size, status, callers); status is generated.
 - NEARMISS.md: registry of readable near-miss C (not byte-identical). BUILD_AUDIT.md: build-audit tool.
 - fanout/MATCHING_GUIDE.md: compiler idioms, matching-wave batches (how to byte-match).
+- fanout/NEARMISS_CENSUS.md: every remaining NEARMISS unit by residual class, levers tried and next idea (2026-11-17); the mwcc 2.3.1 estimate.
 - fanout/MATCHING_REFERENCE.md: compiler setup, build loop, NEARMISS rules, process lessons.
 - fanout/EEGCC_GUIDE.md, fanout/PERMUTER_GUIDE.md: ee-gcc and permuter how-tos (untracked).
 - PS2_DECOMP_PLAYBOOK.md: portable lessons for PS2 matching decomps.
