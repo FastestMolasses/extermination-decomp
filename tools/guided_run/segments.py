@@ -8155,6 +8155,65 @@ def s39c_done(seg, r, s):
 S39C = ('_g79_tower', '_g79_zip', '_g79_mount', '_g82_fight', '_g82_scene')
 EXTRA_BEATS.update({'_g82_fight': lambda r: g82_fight(r), '_g82_scene': lambda r: g82_scene(r)})
 
+# -- S39 (4) phase 3 (GUIDED-68, FULL_RUN_PLAN 68): from g78's end (the deck) fit the six-shot grenade launcher
+# (lower unit 3), walk west round the double to the west stop (88.2, 163.8) by (86, 168), fire the 18 grenades from a
+# fresh R1 stance only when the double is not hurt and its guard ctl+0x40 runs out before the hit lands (scouts.g89_combo),
+# stab volley bugs within 5, walk back after the beam's throws, heal from the status page (B first), then the knife
+# (g84_knife, the 14.8 ring) until counter 0x37 = 1; then idle until [53] starts the ending script 0x82CBD0.
+G89_LOOP = dict(n=6000, blob_r=5.0)
+G89_C37 = 0x81080F            # counter 0x37: 1 at the double's hit points 0 (00137C80)
+G89_ENDING = 0x81078F         # D_0081078F: 1 once [53] starts the ending script 0x82CBD0
+
+
+def g89_fit(r):
+    """Fit the six-shot grenade launcher (lower unit 3) from the status page."""
+    rc.use_sixteenth_sampler(r)
+    unit = fit_lower_unit(r, 3)
+    r.monitor.log('fit', unit=unit, fitted=r.s.read(FITTED & ~3, 4)[FITTED & 3])
+    if unit != 3:
+        raise RuntimeError(f'the launcher not fitted: {unit}')
+
+
+def g89_fight(r):
+    """Phase 3 (the double, 2000) until counter 0x37 = 1: grenades from the west stop, then the knife."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    st = sc.g89_combo(r, **G89_LOOP)
+    kn = st.get('knife') or {}
+    r.monitor.log('phase3', end=st.get('end'), hp=st.get('hp_end'), c37=st.get('c37'), gren=st.get('gren'),
+                  shots=[(x['k'], x.get('spent'), x.get('dmg')) for x in st['shots']], heals=st['heals'],
+                  stabs=kn.get('stabs'), throws=st['throws'])
+    if st.get('end') != 'c37' or st.get('c37') != 1:
+        raise RuntimeError(f"phase 3 not down: {st.get('end')} {st.get('hp_end')} {rc.summary(r.rows[-1])}")
+
+
+def g89_ending(r):
+    """Idle (no START, no input) until the ending script 0x82CBD0 has started (D_0081078F = 1)."""
+    rc.use_sixteenth_sampler(r)
+    with r.calm():
+        for _ in range(600):
+            if r.s.read(G89_ENDING & ~3, 4)[G89_ENDING & 3] == 1:
+                break
+            r.set_pad(0)
+            r.step(1)
+        else:
+            raise RuntimeError('the ending script did not start: ' + rc.summary(r.rows[-1]))
+    r.monitor.log('ending_start', c37=r.s.read(G89_C37 & ~3, 4)[G89_C37 & 3])
+
+
+def s39d_done(seg, r, s):
+    """The double down (counter 0x37 = 1) and the ending script 0x82CBD0 started (D_0081078F = 1)."""
+    c37 = r.s.read(G89_C37 & ~3, 4)[G89_C37 & 3]
+    end = r.s.read(G89_ENDING & ~3, 4)[G89_ENDING & 3]
+    ok = c37 == 1 and end == 1
+    return ok, (f'the double down, counter 0x37 {c37:#x}, the ending started' if ok else
+                f'counter 0x37 {c37:#x}, D_0081078F {end:#x}: {rc.summary(r.rows[-1])}')
+
+
+S39D = ('_g89_fit', '_g89_fight', '_g89_ending')
+EXTRA_BEATS.update({'_g89_fit': lambda r: g89_fit(r), '_g89_fight': lambda r: g89_fight(r),
+                    '_g89_ending': lambda r: g89_ending(r)})
+
 EXTRA_BEATS.update({'_g80_phase1': lambda r: g80_phase1(r), '_g80_phase_end': lambda r: g80_phase_end(r)})
 # S39 (1): g75's end (AREA21 entry 3): the vaccine g[6], door [30], recovery B g[8] on the east roof (the box broken),
 # door [27] into the east room (entry 1), the bed [40], out by [27] (entry 2), door [33] into the west room (entry 5),
@@ -8492,6 +8551,9 @@ OBJECTIVES = {
     '_g80_phase_end': 'The creature falls: watch it change into its second form',
     '_g82_fight': 'From the Gatling, cancel every burst with a shoulder shot and wear the second form down',
     '_g82_scene': 'The second form falls: watch the scene',
+    '_g89_fit': 'Fit the six-shot grenade launcher on the status page',
+    '_g89_fight': 'Circle west of the double, grenade it each time its guard drops, then finish it with the knife',
+    '_g89_ending': 'The double falls: wait for the ending to begin',
     '_g75_door48': 'Hear the radio, drop to the storage floor, and go through the security room to the dock door',
     '_g45_deck': 'Slide into the hold, jump to the north deck and refill the rifle',
     '_g45_trench': 'Drop into the trench, break the box for shotgun shells, back up to the crate',
@@ -9005,6 +9067,15 @@ SEGMENTS = {
                                   's57_fix1 / s57_fix2 / s57_cancel / s57_full (g82_steps, g81_track); FULL_RUN_PLAN 58',
                                   beats(S39C, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39c_done,
                                   floor=(10.0, 100.0)),
+    's39d_area21_phase3': Segment('s39d_area21_phase3', "S39 (4) AREA21 the fight, phase 3: from g78's end (the deck) "
+                                  'the six-shot grenade launcher fitted; the double (00137830, 2000): 18 grenades from '
+                                  'the west stop timed off its guard, then the knife on the 14.8 ring; counter 0x37 = 1 '
+                                  'and the ending script 0x82CBD0 starting',
+                                  '00137830 / 001381D0 (the guard) / 001B41F0 (x5) / 0018AF50 (the grenade) / 001A91C0 '
+                                  '(the blast) / 0017A970 (the sub-weapon); scouts s68_a..b (g89_steps, g89_combo); '
+                                  'FULL_RUN_PLAN 66..68',
+                                  beats(S39D, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39d_done,
+                                  floor=(10.0, 100.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '
                                   'the tower to the lift [36] (raised since g20), the pillar, the crate [39], the north '
                                   'and west balconies, the jump onto the deck, door [44]: AREA03 sub 1 entry 0',
@@ -9072,4 +9143,5 @@ PLAN = [('g01_title_newgame', 's01_title_newgame'), ('g02_area11', 's02_area11')
         ('g75_area20_area21', 's38c_area20_area21'),
         ('g76_area21_prep', 's39a_area21_prep'),
         ('g77_area21_phase1', 's39b_area21_phase1'),
-        ('g78_area21_phase2', 's39c_area21_phase2')]
+        ('g78_area21_phase2', 's39c_area21_phase2'),
+        ('g79_area21_phase3', 's39d_area21_phase3')]

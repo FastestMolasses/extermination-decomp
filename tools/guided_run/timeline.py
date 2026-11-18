@@ -116,6 +116,7 @@ FIGHTS = {
     '_g67_exit': ('The leaper at the platform\'s foot', 'The leaper down'),
     '_g80_phase1': ('Final battle: the creature, first form', 'The first form defeated'),
     '_g82_fight': ('Final battle: the creature, second form', 'The second form defeated'),
+    '_g89_fight': ('Final battle: the double', 'The double defeated'),
 }
 # Named movies and scenes: (take, n-th movie or scene of that take) -> label.
 MOVIES = {('g01_title_newgame', 0): 'Opening movie', ('g75_area20_area21', 0): 'The hovercraft movie'}

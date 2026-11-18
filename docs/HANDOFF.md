@@ -34,20 +34,16 @@ code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of ARE
 loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-67): recorded through g78, phase 2. The chain has 77 takes, every one verify-exact with
-canonical blocks.
-- **g78** (s39c, 15,530 ticks, EXACT) ends on the deck (100, 35, 224) with phase 2 down (counter 0x36 = 0xFF). Vitals
-  80 / 44, charge 48; grenades 18, napalm 5, shells 4, recovery A 2 / B 3 / vaccine 1, the knife, 15 tags.
-- **Phase 3 is not won; there is no s39d and no g79.** Five scouts (FULL_RUN_PLAN 67):
-  - The 30s are grenades landing at the edge of the double's 60-frame guard; `hit_gap` 34 makes all 18 hit 80 (1,440).
-  - From the west stop (88.2, 163) on the 14.8 ring some grenades strike an x5 record: 400 and 216 ticks of hurt with
-    no beam (2 seen, 1 in 6 hits).
-  - The knife walk is fixed (`g84_knife` `reach`); best run s67_c left the double at 315.
-  - Recovery B fills to 100 only while infection is under 100 (60 under the latch).
-- **Next:** FULL_RUN_PLAN 67.5: grenades with `hit_gap` from the west stop, then the knife; fix the presses that fire
-  nothing at the ring; then decide on a fork back.
-- **Saved state:** `build/guided_scout/s66_fit/end.p2s` (save-exact, the launcher fitted).
-- **Old take:** the old g78 stays in `_tries/g78_area21_phase2/abandoned` until g79 is kept.
+Guided run (GUIDED-68): recorded through g79, phase 3: the double is down and the ending script has started. The
+chain has 78 takes, every one verify-exact with canonical blocks.
+- **g79** (s39d, 6,868 ticks, EXACT, Metal) from g78's end: the six-shot launcher fitted, 18 grenades from the west
+  stop timed off the double's live guard (`scouts.g89_combo`), then the knife on the 14.8 ring; counter 0x37 = 1 and
+  D_0081078F = 1 (the ending script 0x82CBD0 started) at the take's end. Vitals 20 / 100 (latched), every recovery
+  used; grenades 0, napalm 5, shells 4, vaccine 1, the knife, 15 tags.
+- **Next:** the ending segment from g79's end: script 0x82CBD0 (Cross every 120 ticks on a line that waits for it,
+  NEVER START), the credits, the clear save; end after the credits (build/endgame_plan/plan.md section 4,
+  FULL_RUN_PLAN 68.5).
+- **Old take:** the old g78 in `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 

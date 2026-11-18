@@ -5524,3 +5524,59 @@ The best line measured is s67_c's (1,440 + 245, 315 short) with s67_d/e's x5 on 
 
 **States:** `build/guided_scout/s66_fit/end.p2s` (+ `end.carry.pkl`) stays (save-exact, fitted, 80 / 44, 18 grenades).
 The s67 scratch is deleted. The old g78 in `_tries/g78_area21_phase2/abandoned` stays until g79 is kept.
+
+## 68. Lane GUIDED-68 (2026-11-17): S39 (4) phase 3 won and recorded (g79): the double down, the ending started
+
+Marks: **C** code, **M** measured, **L** inference. Three scouts (s68_a, s68_b from `build/guided_scout/s66_fit/end.p2s`;
+s68_c straight from g78's end), then the take. **Phase 3 is won: s39d is registered and g79 is kept.**
+
+### 68.1 The line (`scouts.g89_combo`, `g89_steps` op `combo`) (M)
+
+- **The walk:** full stick to (86, 168), then to the west stop (88.2, 163.8); 25 ticks without gain = stop here. After a
+  throw, farther than 3.5 from the stop walks back (10 walk-backs in the kept run, ~27 ticks each).
+- **The presses:** a fresh R1 stance (R1 20 ticks), R1 + Square 6 ticks, R1 4 ticks. Fire only when the double is not
+  hurt (state 2) and its guard ctl+0x40 is at most the arm time + 9 - 4 (the hit lands 9 ticks after Square, after the
+  guard). This replaced `hit_gap`: it reads the guard directly. 18 of 19 presses fired; 16 hit 80, two hit 30.
+- **Bugs:** a live volley bug or blob within 5 is faced and heavy-stabbed (one stab in the kept run).
+- **Heals:** B at 45 while infection is under 100 (fills to 100, three times), then A at 25 under the latch (+30, twice).
+- **The knife:** out of grenades, `g84_knife` with `reach` 16.5 from the stop: on the ring in 233 ticks; 9 stabs hit 60, the last 50.
+- **The kept run:** grenades 1,340, the bug stab that struck the double 60, two stray 5s, the knife 590; the double at 0 at combo tick 4,155
+  (6,439 emulated ticks with the status-page heals). The player ends at 20 / 100 with every recovery used. No x5 hit
+  this run.
+
+### 68.2 What failed and why (M)
+
+- s68_a: the walk advanced one tick in two: the "not in control" wait ran before the walk and walking is action 1 / 5
+  (fixed: walking actions pass). 2,321 ticks to the stop, infection latched on the way; dead at 4,253, the double 920.
+- s68_a: a held-stance press 65 ticks after a hit fired at guard 23 and the round arrived inside the guard: 30 only, and
+  its blast threw the player (5, action 0x3E). The next press 12 ticks later fired nothing (the post-shot period).
+  Fixed: the gate uses the arm time actually pressed (2 held, 20 fresh), so held presses wait for guard <= 7.
+- Own blasts still throw the player for 5 when he stands at 15.5..16 (five times in the kept run); harmless to the line.
+
+### 68.3 The take (M)
+
+| Take | Segment | Ticks | Verify | End | hp / inf | Items |
+|---|---|---|---|---|---|---|
+| g79_area21_phase3 | s39d | 6,868 (1:54) | EXACT at vsync 6868 (canonical, shift -1, Metal) | AREA21 on the deck, counter 0x37 = 1, D_0081078F = 1 | 20 / 100 | grenades 0, napalm 5, shells 4, vaccine 1, recovery 0, the knife, tags 15 |
+
+`take --dry --tries 1` reached; the take kept try 1 (its own replay is the verify). Timeline: 3 beats (`_g89_fit`,
+`_g89_fight` FIGHTS 'Final battle: the double', `_g89_ending`), 5 heals; chain 78 takes, 3:06:41. The ending script
+starts in the kill's tick, so this take has no scene event; the ending's SCENES label belongs to the next take.
+
+### 68.4 The x5 rule (X5-READ, build/endgame_plan/x5_rule.md; C, not used, untested)
+
+The six-shot has no lock and no homing: the round flies straight along the gun's +0xC0 from +0xB0 (gun = u32 0x8102D0);
+an x5 hit needs the gun aimed so the flight segment first meets a double record with byte 1 = 0x80 (a replica of
+001A6440 over the live hull is kept in `build/endgame_plan/x5ram/`). After an x5 hurt (216) ctl+0x44 strips x5 for 240
+more. Presses fail while the stance is still raising, on Square's press-edge tick, during throws / 0x3E / the stance
+exit, and in the ~58..60-tick post-shot period. The kept line did not need it; it is the lever if the fight is ever
+re-recorded for margin.
+
+### 68.5 Next (for the orchestrator)
+
+The ending segment from g79's end: script 0x82CBD0 (lines that wait for Cross: Cross every 120 ticks; NEVER START, a
+skip jumps over the credits), the credits (end task, scroller 0022D380), the clear save; end after the credits
+(build/endgame_plan/plan.md section 4). Its first scene gets the SCENES label (the double falls, the ending).
+
+**States:** `build/guided_scout/s66_fit/end.p2s` (+ `end.carry.pkl`) kept as briefed (no longer needed once the ending
+is kept). The s68 scratch is deleted. The old g78 in `_tries/g78_area21_phase2/abandoned` stays (a recording).
