@@ -14947,6 +14947,13 @@ bug actor's `+0x0D`/`+0x03` (to pin which table row gives the connect-10).
 
 ### 4. The beam enemy `func_001E3630` — a real placement-driven projectile
 
+> **CORRECTION 2026-11-18 (port lane GAP-3):** not an enemy beam. 0x258740
+> is record 0x39 of the global effect table at 0x257C90 (001EF9D0, handle
+> 0x80000039); its one spawner is the gun node 00188630 for sub-weapon 4
+> (fuel D_00810CAE, the flamethrower unit). 001E3630 is the flamethrower's
+> burst; its impact effect 0x8000001A (subtype 0x10, handler 001ECE70) has
+> no other spawner. Port WHOLE_GAME_LEDGER.md section 5.2.
+
 A genuine damaging ENEMY BEAM behavior (lifecycle on `+0x04`: init/fly/
 impact/free; flies a radius-6 segment homing on the player; impact FX
 `0x8000001A`). It writes no damage field itself — it is a hazard-list actor

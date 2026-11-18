@@ -475,11 +475,12 @@ not a proof of unreachability.
 - **Functions that never ran** on either route: the gun-light-reactive
   00138900 and the alert-timer family 001418F0 / 0013D850 / 0013D980 /
   0013DD40 (entry 1), the gun-light lamp 00187780 (D_008106C7 stays 0 on the
-  route; port `FIRST_LEVEL_CENSUS.md`), and the beam 001E3630. The beam has no
-  direct static caller; its behaviour pointer is in the kind-0x0D prototype
-  table at 0x00258740. No placement record names it; the runtime spawner is
-  still unidentified (FINDINGS "ENEMY → PLAYER DAMAGE CONTRACT + AREA-11
-  ENEMIES", section 4).
+  route; port `FIRST_LEVEL_CENSUS.md`), and 001E3630, once called an enemy
+  beam. It is not cut content: it is the behaviour of the global effect
+  0x80000039 (record 0x258740 of the effect table at 0x257C90), whose only
+  spawner is the gun node 00188630 for sub-weapon 4 (the flamethrower unit):
+  the flamethrower's burst. No route took the flamethrower (port
+  `WHOLE_GAME_LEDGER.md` section 5.2, 2026-11-18).
 
 ## 24. Four missing level numbers — partial
 
