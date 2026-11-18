@@ -82,6 +82,7 @@ Decomp gate when src/ changed: `tools/decomp/build.py build` (incremental: secon
 ~2 min cold; `--force` rebuilds all; cache build/.unitcache.json) then
 `.venv/bin/python tools/verify_all.py` (~1 min). Long sweeps / full level smoke only at milestones.
 After merging, update HANDOFF.md "Latest" (short) and the area doc.
+Reference counts for lane gates (port main 7495c5fc, 2026-11-18): `watch_takes --check test1` 17212/17212; `guided_chain.py g20` g73 4191/4192, g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28171/28171; `g16` g67 6352/6355, g68 675/2805; `g17 --steer g45` g45 667/1819 (plain g17 gives 248); `g11` g58 5625/5625; chain from the title (`watch_takes --check --root ../Extermination/build/guided_play g01_title_newgame`) segments 0..913 exact but 454's last tick. Main-asset re-exports while lanes run: export with `--out build/<task>/...` then `mv` over the asset (an atomic rename; lanes' links never see a half-written file).
 
 ## 5. Hard rules block (paste into every brief)
 - Never commit, print in full, or paste disc-derived material (ISO, ELF, disassembly,
