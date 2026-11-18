@@ -967,9 +967,10 @@ recorded pad continuously, at the emulator's own speed) or the port's `watch_tak
 
 Both replay exact (g01 73 s, g02 183 s hidden). The port plays the stitched chain to the AREA01
 arrival (`watch_takes.py --check --root ../Extermination/build/guided_play --port
-../extermination-port g01_title_newgame`): every cutscene and load segment exact; the gameplay
-segments leave the recording by heading first (up to 0.39 rad at offset 63, position up to 18
-units, then back), port differences for the port's own lanes. g02 visible took 17.9 ticks/s
+../extermination-port g01_title_newgame`). The gameplay segments once left the recording by a pi/8
+heading: watch_takes fed a guided take's pad one tick early (guided takes replay with `shift: -1`,
+user takes with the -2 rule); fixed in port a846d5c6, after which the chain from the title plays
+144,038 of 144,038 ticks exact, all 318 segments, into AREA19 (user report 2026-11-18). g02 visible took 17.9 ticks/s
 (0.30x real time) on the loaded host. Try 1 (the pickup variant) took the ledge ammunition, the
 map and the tower's item, then 12_crevice_jump could not start from the plateau ladder's foot;
 try 2 (the main line) was kept, so g02 holds none of the optional AREA11 pickups (the battery
