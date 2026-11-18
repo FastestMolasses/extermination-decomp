@@ -1369,3 +1369,75 @@ bone_root_pulse.
   the product in a local, or an assignment in the argument list), a
   saved-register swap (fresh or reused counter; a pointer that is really a
   variable).
+
+## Lane MATCH-5 levers (2026-11-17)
+- **Float register colouring rule (mwcc 2.3.3, scratch FPU registers).**
+  Measured on func_001C3DB0 and then used to match func_0020F950 (one
+  compile), func_0014B7B0 and the float part of func_001F0A60:
+  1. expression temporaries (a load used once, a literal constant) are
+     coloured before every float variable;
+  2. float variables are then coloured in declaration order, each taking the
+     lowest register free over its live range;
+  3. a local assigned from a plain load and used once is propagated away and
+     becomes a temporary again (rule 1); a local assigned from a `volatile`
+     read is not propagated and stays a variable (rule 2), and its load stays
+     where the statement is.
+  So when a copied or loaded value sits in a higher register than the
+  values around it, read it `volatile` into a local and place that local's
+  declaration where its register should fall. func_001C3DB0: six scratchpad
+  words in f5..f0 by load order = locals declared in the reverse of the load
+  order; the middle-row copy (f3) = a local declared after them. Declaration
+  sweeps alone cannot find this while the neighbouring value is a temporary.
+- A value kept in a `volatile`-read local can be reused for a later plain
+  read of the same `base + n` address, even across a call (func_001C3DB0
+  grew two saved FPU registers). Spelling the volatile read
+  `*(volatile float *)((int)base + n)` stops the reuse and changes nothing
+  else.
+- Loads of two operands in the "wrong" order with the right registers:
+  read both into locals first, in the original's load order, then use them
+  (`hy = v[1]; hx = v[0]; out[0] = 0.5f * hx; out[1] = 0.5f * hy;`,
+  func_001F0A60).
+- An int-staged constant also fixes an add's operand order: `a4 + 10.0f`
+  with `a4` a variable gives (constant, value); `int k = 10; ... a4 +
+  (float)k` gives (value, constant) with the sum in the constant's register
+  (func_0014B7B0).
+- **Inline VU0, three scratch pointers (func_001CAAC0, func_001F15F0).** With
+  one operand per asm statement each pointer's register depends on where its
+  last use is, and the source pointer (used first) takes the first register.
+  Listing all three on the LAST statement, in the order the original has
+  them in v0, v1, a0, and using the third
+  (`asm("sqc2 vf2, 0x0(%2)" : : "r"(c), "r"(p), "r"(s));`) keeps them live
+  together and gives that order; still one instruction per statement. The
+  order of the list matters (clip, source, destination); listing them on the
+  first statement or adding an empty asm statement does nothing.
+- A block-local pointer declared at function scope ahead of an int local is
+  coloured before it (func_001D75E0: `ctx` ahead of `bottom` moved the bottom
+  edge from the first scratch register to the next one, 26 rows).
+- **ee-gcc units whose only difference is their own .rodata constants link
+  from C already** (rodata_pin.py pins the pool): func_0010D160 needed only
+  its marker dropped. Check a "relocation spelling only" NEARMISS by
+  dropping the marker and running the gate. func_0011EBA8 is the same case
+  but ee-gcc emits its soft-float libcalls by name (dpadd, dpsub, dpmul,
+  dpdiv, dpcmp, litodp, dptoli), which the link does not define: it needs
+  those names in link.py and in the expected object first.
+- Triage: a register that is two argument registers higher than ours (a2
+  for a0) in a function that calls float_to_int is the MATCH-4 version wall,
+  also when the site is far from the call (func_0022EEF0: four
+  read-modify-write sites before a call-free path into float_to_int;
+  func_002079F0, func_00211310, func_001E0750). Skip on sight.
+- Open, same shape three times: a commutative operation whose operands are
+  in the reverse of evaluation order. func_001F0A60 / func_001CD520 /
+  func_001CE300 (`(blue << 16) | (green << 8)` with green's shift computed
+  first) and func_0014BC30 (`word + 15.0` with the constant set up first).
+  mwcc 2.3.3 emits operands in evaluation order (a literal float constant is
+  evaluated first and moved to the first operand; an int-staged one is
+  evaluated in place). About 430 compiles over both, no form found.
+- Open: func_00206BF0's local is an initialised 4-byte array (the bytes of
+  D_00275850, used only there); the original copies the constant blob
+  through a general register, mwcc 2.3 / 2.3.3 / 2.4 through an FPU
+  register.
+- Scratch tools (build/match_ab/m5/): `tryw.py <func> -r -w` prints the
+  differing words with decoded FPU register fields (objdiff's two sides
+  name FPU registers differently, so its text is misleading there);
+  `batch.py <func> <dir>` compiles a directory of variants in one container
+  run and ranks them.

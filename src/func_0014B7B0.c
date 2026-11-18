@@ -1,18 +1,13 @@
-// NEARMISS func_0014B7B0  (vram 0x0014B7B0, 0x358 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.86% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). Matching wave
-// 2026-10-27 (was 96.50%): each result path stores its speed into out+0x44 itself before the
-// shared "return 1" (not one store after a join); the probe-end lift is a compound
-// `*(0x700038B4) += 40.0f`; the probe-start lift reads 0x700038A4 into a temp before the
-// second-vector copy and adds 10.0f after it.
-// Remaining differences: one FPU register choice in the probe-start lift: the original keeps
-// the reloaded 0x700038A4 value in the copy-temp register and puts the sum in the 10.0f
-// constant's register (sum = value + 10.0f); mwcc 2.3.3 here coalesces the sum with the
-// value (one add operand order and three register numbers differ).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0014B7B0: byte-matched (objdiff 100%), readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.86).
+// Levers in the probe-start lift (the float colouring rule, docs/fanout/MATCHING_GUIDE.md
+// "Lane MATCH-5 levers"): the first word of the second-vector copy goes through a local
+// `bx` read volatile and declared after `a4`, so both are variables coloured in declaration
+// order (as a plain copy its temporary was coloured before `a4`); the 10.0 is an int local
+// converted to float, which gives the add the value as first operand and the sum in the
+// constant's register.
+// Earlier fixes (2026-10-27): each result path stores its speed into out+0x44 itself before
+// the shared "return 1"; the probe-end lift is a compound `*(0x700038B4) += 40.0f`; the
+// probe-start lift reads 0x700038A4 into a local before the second-vector copy.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -73,18 +68,19 @@ int func_0014B7B0(Self *self, char *out) {
         sp30[3] = 1.0f;
         if (!((15.0f + self->posB4) < D_700038D0)) {
             if (e->f1A != 0x46 && ((func_00122BB8() >> 14) & 3)) {
-                float a4;
+                float a4, bx;
+                int k = 10;
                 *(volatile float *)0x700038A0 = self->posB0;
                 *(volatile float *)0x700038A4 = self->posB4;
                 *(volatile float *)0x700038A8 = self->posB8;
                 *(volatile float *)0x700038AC = self->posBC;
                 a4 = *(volatile float *)0x700038A4;
-                *(volatile float *)0x700038B0 = self->posB0;
+                bx = *(volatile float *)&self->posB0;
+                *(volatile float *)0x700038B0 = bx;
                 *(volatile float *)0x700038B4 = self->posB4;
                 *(volatile float *)0x700038B8 = self->posB8;
                 *(volatile float *)0x700038BC = self->posBC;
-                a4 = a4 + 10.0f;
-                *(volatile float *)0x700038A4 = a4;
+                *(volatile float *)0x700038A4 = a4 + (float)k;
                 *(volatile float *)0x700038AC = 1.0f;
                 *(volatile float *)0x700038B4 += 40.0f;
                 *(volatile float *)0x700038BC = 1.0f;

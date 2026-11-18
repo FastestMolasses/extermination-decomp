@@ -1,6 +1,6 @@
 // NEARMISS func_001F0A60  (vram 0x001F0A60, 0x6AC bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 99.67% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4), was 17.97%
+// objdiff 99.95% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4), was 17.97%
 // (98.69% before the float-move round).
 // inline VU0 asm (user-approved 2026-10-28 for the VU0 class, incl. the float-to-GPR
 // move before a VU0 transfer)
@@ -23,8 +23,14 @@
 //  - the two corner offsets are one scratchpad array [2][4] (as separate
 //    externs mwcc reordered the second corner's stores ahead of the first's w);
 //    the second fog-programmer call takes its bias from a local.
-// Remaining differences: the half-offset products load y before x (registers
-// match), and one OR's operand order in the colour repack (as func_001CD520).
+//  - lane MATCH-5 (2026-11-17, was 99.67%): each half-offset pair reads y then x into
+//    float locals before the two products (the original's load order and registers).
+// Remaining differences: one OR's operand order in the colour repack, twice (the
+// inlined fog weighting; as func_001CD520): the original has (blue << 16) first and
+// (green << 8) second with green's shift computed first; mwcc 2.3.3 emits the operands
+// in evaluation order, and writing the blue term first moves blue's product ahead of
+// green's. About 100 forms tried in lane MATCH-5 (statement orders, compound shifts,
+// staged terms).
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -219,12 +225,20 @@ void func_001F0A60(int chain_no, int mode, Vec4 *pos, int inner, int outer,
     func_001026A0(D_70003400[1], D_70003440, D_70003400[1]);
 
     /* half offsets projected at the point's depth: 12.4 screen offsets */
-    off[0][0].f = 0.5f * D_70003400[0][0].f;
-    off[0][1].f = 0.5f * D_70003400[0][1].f;
+    {
+        float hy = D_70003400[0][1].f;
+        float hx = D_70003400[0][0].f;
+        off[0][0].f = 0.5f * hx;
+        off[0][1].f = 0.5f * hy;
+    }
     off[0][2].f = keep_w;
     vu0_project_extent(off[0]);
-    off[1][0].f = 0.5f * D_70003400[1][0].f;
-    off[1][1].f = 0.5f * D_70003400[1][1].f;
+    {
+        float hy = D_70003400[1][1].f;
+        float hx = D_70003400[1][0].f;
+        off[1][0].f = 0.5f * hx;
+        off[1][1].f = 0.5f * hy;
+    }
     off[1][2].f = keep_w;
     vu0_project_extent(off[1]);
 

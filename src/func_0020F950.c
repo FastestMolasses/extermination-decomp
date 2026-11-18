@@ -1,23 +1,14 @@
-// NEARMISS func_0020F950  (vram 0x0020F950, 0x6D8 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.90% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0).
-// 3-state menu/actor tick: `switch (m->mode)` (case 0 init, case 1 selection input,
-// case 2 render-config), every case ends in `break` to one shared epilogue.
-// Fixes (2026-10-27, was 85.91%): switch instead of nested ifs; func_00210F30
-// takes one argument (its definition); the decrement wrap is `if (sel == 0) sel = 10;
-// else sel--;`; the increment wrap is a strict `sel > 10`; the selection loops are plain
-// counted for-loops; D_002821B0/D_002821B4/D_00282240 are volatile (they are stored in
-// source order); the scratchpad vector is the relocated extern D_70003600.
-// Fixes (2026-10-28, was 98.67%): the availability sum zeroes the counter and the total in
-// the for-initialiser (`for (i = 0, total = 0; ...)`); the scratchpad vector differences
-// read both positions into x/z first, then subtract z before x.
-// Remaining differences: FP register colouring of the two row loads and the z position
-// (row[0]/z/row[1] land in f0/f3/f1 instead of f3/f0/f1); declaration order, compound ops,
-// row locals and the later inner block's spelling did not move it.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0020F950: byte-matched (objdiff 100%), readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.90).
+// Lever (the float colouring rule, docs/fanout/MATCHING_GUIDE.md "Lane MATCH-5 levers"): the
+// two row words are volatile reads into locals, so all four values are variables, coloured
+// in declaration order (z, r1, x, r0 = f0..f3 as in the original); as plain expression
+// operands the row words were temporaries, coloured before the variables.
+// Earlier fixes (2026-10-27/28): switch instead of nested ifs; func_00210F30 takes one
+// argument; the decrement wrap is `if (sel == 0) sel = 10; else sel--;`; the increment wrap
+// is a strict `sel > 10`; the selection loops are plain counted for-loops;
+// D_002821B0/D_002821B4/D_00282240 are volatile; the scratchpad vector is the relocated
+// extern D_70003600; the availability sum zeroes the counter and the total in the
+// for-initialiser.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -173,11 +164,13 @@ void func_0020F950(Menu *m) {
                 } else if ((D_008106CD & 0xF) == m->sel) {
                     float *base = (float *)D_00265890[m->sel];
                     float *row = base + m->sub * 3;
-                    float x, z;
+                    float z, r1, x, r0;
                     x = D_00810350;
+                    r0 = *(volatile float *)&row[0];
                     z = D_00810358;
-                    z = z - row[1];
-                    x = x - row[0];
+                    r1 = *(volatile float *)&row[1];
+                    x = x - r0;
+                    z = z - r1;
                     *(float *)0x70003600 = x;
                     *(int *)0x70003604 = 0;
                     *(float *)0x70003608 = z;

@@ -1,17 +1,11 @@
-// NEARMISS func_001F15F0  (vram 0x001F15F0, 0x2D0 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.78% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4); matching wave 2026-10-28.
+// func_001F15F0: byte-matched (objdiff 100%), readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.78).
+// Lever (as func_001CAAC0): the last VU0 statement of each projection lists the three
+// scratch pointers as operands in the order clip, source, destination and uses the third,
+// so all three stay live to the same statement and take the original's registers.
+// Earlier fixes: the history entry is a struct (ten positions, then ten fades at +0xA0);
+// the loop is top-tested with the first pass skipping the wrap test; the pass counter
+// increments right after samp -= 2; -sdatathreshold 4; local order.
 // inline VU0 asm (user-approved 2026-10-28 for the VU0 class), one instruction per statement.
-// Remaining differences:
-// in both projections the vertex-source and clip-temp pointers sit in swapped
-// temporaries (v0/v1), the same three-operand projection residual as func_001CAAC0.
-// Fixes so far: the history entry is a struct (ten positions, then ten fades at
-// +0xA0); the loop is top-tested with the first pass skipping the wrap test; the
-// pass counter increments right after samp -= 2; -sdatathreshold 4; local order.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -117,7 +111,7 @@ void func_001F15F0(char *actor, int node, int samp)
         asm("vminix.w vf2, vf2, vf23x");
         asm("vmaxx.w vf2, vf2, vf0x");
         asm("vftoi4.xyzw vf2, vf2");
-        asm("sqc2 vf2, 0x0(%0)" : : "r"(dst));
+        asm("sqc2 vf2, 0x0(%2)" : : "r"(c), "r"(src), "r"(dst));
         src = &hist->pos[samp + 1];
         dst = blk + 0x30;
         c = &clip1;
@@ -135,7 +129,7 @@ void func_001F15F0(char *actor, int node, int samp)
         asm("vminix.w vf2, vf2, vf23x");
         asm("vmaxx.w vf2, vf2, vf0x");
         asm("vftoi4.xyzw vf2, vf2");
-        asm("sqc2 vf2, 0x0(%0)" : : "r"(dst));
+        asm("sqc2 vf2, 0x0(%2)" : : "r"(c), "r"(src), "r"(dst));
         fade = hist->fade[samp];
         blk += 0x40;
         if (fade > 0.0f) {
