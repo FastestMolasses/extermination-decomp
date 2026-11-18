@@ -1,13 +1,9 @@
-// NEARMISS func_001DA6A0  (vram 0x001DA6A0, 0x5E8 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.97% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). The LOGIC and STRUCTURE are faithful.
+// func_001DA6A0: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a NEARMISS).
+// The node pointer read scales the index before the base is added:
+// `(char *)(i * 4) + (int)self + 0x110` gives the scaled index as the add's first operand.
+// Earlier notes:
 // Matching wave 2026-10-28 (was 84.63%): the three probe clip tests are the original inline VU0 code (camera rows loaded into VU0 24..27 once, then per probe a transform, clip against w and clip-flag read), written as one-instruction asm statements in a static inline helper; 128.0f / scale is one expression; func_001D9EE0 is called as (self, unit) — under the EE ABI the float goes to $f12 whatever its position, and the original sets the pointer argument first.
 // inline VU0 asm (user-approved 2026-10-28 for the VU0 class)
-// Remaining differences: one addu operand order in the bone loop (the original adds the scaled index to self, mwcc emits self + index for every spelling tried: index-first sums, int casts, array-of-pointer indexing, unsigned index).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -186,7 +182,7 @@ void func_001DA6A0(char *self)
     minz_a = *(float *)(*(char **)(self + 0x114) + 0xC8);
     minz_b = minz_a;
     for (i = 2; i < (int)*(u8 *)(self + 9); i++) {
-        char *node = *(char **)(i * 4 + self + 0x110);
+        char *node = *(char **)((char *)(i * 4) + (int)self + 0x110);
         x = *(float *)(node + 0xC0);
         z = *(float *)(node + 0xC8);
 

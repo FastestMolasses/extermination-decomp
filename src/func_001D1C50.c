@@ -1,12 +1,6 @@
-// NEARMISS func_001D1C50  (vram 0x001D1C50, 0x248 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.93% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). Object similarity does not prove semantic equivalence.
-// Remaining differences in this candidate:
-// Residual = register coloring in the D_00275670 struct-write tail, one commutative addu operand order and one delay-slot nop; logic recovered.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001D1C50: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a NEARMISS).
+// The 0x360 slot store scales the slot index before the base is added
+// (`(char *)(idx * 0x30) + (int)b + 0x360`): the scaled index is the add's first operand.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -91,7 +85,7 @@ void func_001D1C50(void) {
     }
     p = D_00275670;
     b = D_00275674;
-    *(long long *)(b + *(int *)(p + 0x9C) * 0x30 + 0x360) = *(long long *)(p + 0xB0);
+    *(long long *)((char *)(*(int *)(p + 0x9C) * 0x30) + (int)b + 0x360) = *(long long *)(p + 0xB0);
     idx = *(int *)(p + 0x9C);
     p = D_00275670;
     b = D_00275674;

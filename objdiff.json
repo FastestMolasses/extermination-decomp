@@ -6886,6 +6886,14 @@
       }
     },
     {
+      "name": "func_00131740",
+      "target_path": "build/expected/func_00131740.o",
+      "base_path": "build/obj/func_00131740.o",
+      "metadata": {
+        "source_path": "src/func_00131740.c"
+      }
+    },
+    {
       "name": "func_00131940",
       "target_path": "build/expected/func_00131940.o",
       "base_path": "build/obj/func_00131940.o",
@@ -7187,6 +7195,14 @@
       "base_path": "build/obj/func_00137E80.o",
       "metadata": {
         "source_path": "src/func_00137E80.c"
+      }
+    },
+    {
+      "name": "func_00137EB0",
+      "target_path": "build/expected/func_00137EB0.o",
+      "base_path": "build/obj/func_00137EB0.o",
+      "metadata": {
+        "source_path": "src/func_00137EB0.c"
       }
     },
     {
@@ -15686,6 +15702,14 @@
       }
     },
     {
+      "name": "func_001D1C50",
+      "target_path": "build/expected/func_001D1C50.o",
+      "base_path": "build/obj/func_001D1C50.o",
+      "metadata": {
+        "source_path": "src/func_001D1C50.c"
+      }
+    },
+    {
       "name": "func_001D1EA0",
       "target_path": "build/expected/func_001D1EA0.o",
       "base_path": "build/obj/func_001D1EA0.o",
@@ -16651,6 +16675,14 @@
       "base_path": "build/obj/func_001DA290.o",
       "metadata": {
         "source_path": "src/func_001DA290.c"
+      }
+    },
+    {
+      "name": "func_001DA6A0",
+      "target_path": "build/expected/func_001DA6A0.o",
+      "base_path": "build/obj/func_001DA6A0.o",
+      "metadata": {
+        "source_path": "src/func_001DA6A0.c"
       }
     },
     {

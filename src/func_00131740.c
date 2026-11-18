@@ -1,17 +1,9 @@
-// NEARMISS func_00131740  (vram 0x00131740, 0x1F4 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.88% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8) (was 93.44%;
+// func_00131740: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a NEARMISS).
+// The anim_clip_init call's second 0.0 is `0.0f / (float)n` with n = 1: the original sets up
+// the second float argument and copies it to the first.
+// Earlier notes:
 // matching wave 2026-10-27: every switch case now ends in `break` instead of `return`,
 // which restored the branch-likely case-0 entry and the shared epilogue).
-// Remaining differences: the random-clip anim_clip_init call (third call) loads its two
-// 0.0f arguments into f12 then copies to f13, where the original loads f13 and copies to
-// f12. The `(z, (z = 0.0f))` device that fixes this on the other two calls gives the right
-// register order here but swaps the arg0 copy with the float copy around the div (99.04%).
-// The 2.3.3 permuter (600 s) plateaued at the same residual.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
@@ -65,7 +57,7 @@ void func_00131740(char *arg0, char *arg1) {
             anim_clip_init(arg0, 0x28, z, (z = 0.0f));
             func_001FBD50(arg0, 0x7D6, 0, 300.0f);
         } else {
-            anim_clip_init(arg0, D_00275390[(func_00122BB8() >> 11) % 3], 0.0f, 0.0f);
+            { int n = 1; float z = 0.0f / (float)n; anim_clip_init(arg0, D_00275390[(func_00122BB8() >> 11) % 3], 0.0f, z); }
         }
         *(short *)(arg0 + 0x36) = 0;
         break;

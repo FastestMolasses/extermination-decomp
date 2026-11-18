@@ -1334,7 +1334,10 @@ bone_root_pulse.
   int arguments keeps them in a saved register and emits moves. 35 of the
   167 boot NEARMISS files call float_to_int: check for this before spending
   attempts on a register or branch-likely residual near such a call. The
-  matching compiler would be mwcc 2.3.1; the project has 2.3.3.
+  matching compiler would be mwcc 2.3.1; the project has 2.3.3. The same
+  holds for the other float runtime helper seen so far, func_00128350
+  (func_0017C580: a byte test before it sits in the third argument
+  register), and for func_001F4A10 (a stack pointer before float_to_int).
 - **An assignment in the argument list loads first.** `f(p, 0, m,
   (age = sub->age), jit, 1.0f, eps, *(volatile float *)K)` loads the age
   before the volatile read; a plain `sub->age` argument loads the volatile
@@ -1355,3 +1358,14 @@ bone_root_pulse.
   func_00195130's last row (two argument constants in the wrong order) fell
   to `int t = 10; float e = (float)t;` in one compile, though its header
   listed int-to-float constants as tried.
+- **Triage by the scorer's symbol size, not its .text column.**
+  build/match_ab/tnm/score.log prints our unpadded .text against the
+  target's 16-byte-aligned one, so "1512 vs 1520" is an equal-size function.
+  Four such rows were one-compile matches this lane. The quick levers, in the
+  order worth trying on a one-to-four-row residual: two argument constants
+  in the wrong order (int-staged constant; for a (0.0, 0.0) pair
+  `0.0f / (float)n`), an add with the scaled index first
+  (`(char *)(i * K) + (int)base + off`), two loads in the wrong order (stage
+  the product in a local, or an assignment in the argument list), a
+  saved-register swap (fresh or reused counter; a pointer that is really a
+  variable).

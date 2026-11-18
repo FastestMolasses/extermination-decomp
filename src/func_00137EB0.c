@@ -1,12 +1,6 @@
-// NEARMISS func_00137EB0  (vram 0x00137EB0, 0x31C bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.94% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4). Object similarity does not prove semantic equivalence.
-// Remaining differences in this candidate:
-// Residual differences have not been classified.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_00137EB0: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a NEARMISS).
+// The D_0081070A arm's func_001B3C30 call takes its 20.0 as an int local converted to float
+// (idiom-24 family), which sets it up before the 200.0 as the original does.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -129,7 +123,7 @@ void func_00137EB0(char *arg0) {
             D_700038B8[0] = 0.8f;
             D_700038BC[0] = 1.0f;
             if (D_0081070A[0]) {
-                func_001B3C30(arg0, D_700036A0, D_700038B0, 200.0f, 20.0f);
+                { int t = 20; float e = (float)t; func_001B3C30(arg0, D_700036A0, D_700038B0, 200.0f, e); }
             } else {
                 func_001B3C30(arg0, D_700036A0, D_700038B0, 200.0f, 15.0f);
             }
