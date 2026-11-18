@@ -5234,6 +5234,9 @@ g76 (`s39a_area21_prep`) from g75's end: add the boxed grenades g[3] first (sect
 phase 1 / 2 aims re-searched on this timeline, then phase 3 with grenades (section 62.4). Vitals are 60 / 41 (the old
 g75 was 55 / 17): infection is 24 higher, so plan the vaccine or a booster before phase 3.
 
+**States.** Deleted as superseded by the kept g70 / g71: `s60_pad`, `s60_straight` (sections 61) and `s61_straight_x`,
+`s61_straight_b2` (62.5). Kept: `s61_mach` and `s61_door44b` (62.5, mid-g70, for a re-search of the strip jump).
+
 **Tool changes.** segments.py: `g74_boom_up` slope tol 2.5; `G77_RECB_GUARDED`, `G77_RECB_USE2`, `g77_take_guarded`,
 `g77_exit` (the guarded take and the (47, 258) leg). scouts.py: `g85_trace`. timeline.py / record_guided_run.py: the
 take name for live labels.
