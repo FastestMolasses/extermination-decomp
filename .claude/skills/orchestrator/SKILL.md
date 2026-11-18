@@ -136,6 +136,8 @@ measure or change something. Rules of thumb already learned:
   boundary and launch nothing new until they say resume.
 
 ## 8. Pitfalls already paid for
+- Promotions: grep `tools/decomp/fill_unmatched.py` GPREL_FORCE_ASM for the function (MATCH-4 found three promoted functions still linking from asm there); `build/match_ab/tnm/score.log`'s size column compares our unpadded .text with the target's 16-aligned one ("1512 vs 1520" = equal size).
+- Float runtime helper calls (0x001281C0 / 0x00128350): the original compiler (MW 2.3.1) keeps the first two argument registers busy across them, mwcc 2.3.3 doesn't; residuals of that shape are a compiler-version wall, not our C (MATCH-4, MATCHING_GUIDE).
 - `g86_search` (GUIDED-64) pre-steps two ticks and resends the pad after each restore: its waits are leads only, confirm with a straight dry run (FULL_RUN_PLAN 64.2); prefer `scout --save-exact` states for searches.
 - Guided verify renders with Metal (17) by default since 2026-11-17, the renderer every live take uses: from AREA21 (g75) a software (13) replay differs in EE RAM/IOP timestamps, nothing shown; g01, g46, g74 re-verified exact under 17. `GUIDED_REPLAY_RENDERER=13` stays for captures.
 - docs/HANDOFF.md's guided-run paragraph is REPLACED each lane, never appended (it had grown to 18 KB).
