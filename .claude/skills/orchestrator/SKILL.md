@@ -145,6 +145,7 @@ measure or change something. Rules of thumb already learned:
 - Constructed starts (edited saves) must be labelled as such (beat prefix k..) with every
   changed byte cited; prefer played routes.
 - Matching scores from build/obj can be stale: rebuild before trusting a near-miss %.
+- `integrate_nearmiss.py` scored without reloc_normalize until 2026-11-17 (array-extern scratchpad units read ~99.85 though the build gave 100); fixed, and `--score-only` re-scores a wave without writing. Older NEARMISS percentages in docs/NEARMISS.md predate the fix.
 - macOS sed needs `-i ''`; the session scratchpad can be wiped between sessions (keep
   reusable scripts in the repo, e.g. tools/worktree_link.py).
 - A file named like a stdlib module (dis.py) in a scratch dir shadows Python's module.

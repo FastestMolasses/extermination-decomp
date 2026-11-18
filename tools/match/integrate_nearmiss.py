@@ -22,9 +22,11 @@ CC = {"mwcc": "tools/mwccps2/mwccmips.exe", "mwcc233": "tools/mwccps2-233/mwccps
       "mwcc24": "tools/mwccps2-24/mwccps2.exe"}
 COMPILER_LONG = {"eegcc": "ee-gcc 2.9-991111-01", "mwcc233": "mwcc 2.3.3 (mwcps2-2.3.3-000906)",
                  "mwcc": "mwcc 2.3 (mwcps2-2.3-991202)"}
-NEARMISS_MIN = float(sys.argv[2]) if len(sys.argv) > 2 else 50.0
+SCORE_ONLY = "--score-only" in sys.argv   # measure only: restore every source, touch no registry
+_pos = [a for a in sys.argv[1:] if not a.startswith("--")]
+NEARMISS_MIN = float(_pos[1]) if len(_pos) > 1 else 50.0
 
-with open(sys.argv[1]) as fp:
+with open(_pos[0]) as fp:
     d = json.load(fp)
 res = d.get("result", d) if isinstance(d, dict) else d
 if isinstance(res, str):
@@ -146,6 +148,19 @@ def text_size(path):
     except Exception: return None
     return None
 
+def prepare_scoring(names_, comps):
+    """Score exactly as tools/decomp/build.py does: inject the compiled object's
+    relocations, respell the expected object's address references to the
+    compiled spelling (reloc_normalize, where both resolve to one address), and
+    give the target the compiled relocation order (rel_order). Without this the
+    array-extern scratchpad units scored ~99.85 although the build gave 100."""
+    from pathlib import Path
+    import inject_relocs
+    for n in names_:
+        if comps[n] != "eegcc" and os.path.exists(f"build/obj/{n}.o"):
+            inject_relocs.inject(Path(f"build/obj/{n}.o"))
+    _b.renormalize_expected(names_)
+
 def pct(f):
     e, o = f"build/expected/{f}.o", f"build/obj/{f}.o"
     if not (os.path.exists(e) and os.path.exists(o)): return None
@@ -209,17 +224,23 @@ def nearmiss_file(f, c_source, p, comp, fl, wall):
 
 kept, near, reverted = [], [], []
 docrows = []
+comps_ = {r["func"]: directives(r["c_source"])[0] for r in cand}
+prepare_scoring(names, comps_)
 try:
     for r in cand:
         f = r["func"]; comp, fl = directives(r["c_source"])
         p = pct(f)
         ts_o, ts_e = text_size(f"build/obj/{f}.o"), text_size(f"build/expected/{f}.o")
         oversize = (ts_o is not None and ts_e is not None and ts_o > ts_e)
+        if SCORE_ONLY:
+            ok = p == 100.0 and ts_o is not None and ts_e is not None and 0 < ts_o <= ts_e
+            print(f"  SCORE {f} {p} text {ts_o} vs {ts_e}{' PROMOTABLE' if ok else ''}")
+            continue
         # GNU as pads the reference .text to its section alignment, while mwcc
         # can end it at the function boundary. Require known sizes and reject
         # overflow, but allow the reference's trailing alignment bytes.
         if p == 100.0 and ts_o is not None and ts_e is not None and 0 < ts_o <= ts_e:
-            if comp != "eegcc":
+            if comp != "eegcc" and not SCORE_ONLY:
                 result = subprocess.run([sys.executable, "tools/decomp/inject_relocs.py", f], capture_output=True)
                 p = pct(f) if result.returncode == 0 else None
             if p == 100.0:
@@ -247,6 +268,12 @@ except (Exception, KeyboardInterrupt):
         restore_source(f)
     print(f"validation failed; restored {len(names)} candidate source(s)")
     raise
+
+if SCORE_ONLY:
+    for f in names:
+        restore_source(f)
+    print("score-only: sources restored, registry untouched")
+    sys.exit(0)
 
 if docrows or kept:
     # Re-measuring an existing candidate must replace its row, not leave

@@ -1272,14 +1272,11 @@ bone_root_pulse.
   low ones. Initialised declarations (`u128 *c0 = A, *c1 = B;`), direct
   casts, one reused pointer and "all pointers first" all colour differently
   (func_001E2800 / func_001CD940, 99.6 -> 100).
-- **integrate_nearmiss.py does not run reloc_normalize.** A file whose C
-  reads scratchpad words through an array extern (`D_70003620[1]`) scores
-  below 100 there (99.84 for func_001E2800) and is filed as NEARMISS, though
-  build.py's renormalised expected object gives 100. For such a file write
-  src/ directly, run build.py build, and take the verdict from verify_all's
-  match stage plus audit_link_provenance. In scratch, run
-  tools/decomp/reloc_normalize.py on a copy of the expected .s first
-  (build/match_ab/m3/try.py -r).
+- **integrate_nearmiss.py scores like the build (fixed 2026-11-17).** It now
+  injects relocations, runs reloc_normalize and rel_order before objdiff, so
+  array-extern scratchpad units (func_001E2800: 99.84 before, 100 now) are no
+  longer under-scored. `--score-only` measures a wave JSON without touching
+  src/ or docs/NEARMISS.md. All 163 NEARMISS units re-scored: none is hidden at 100.
 - **Saved-register permutations: fix the variable set, then sweep the
   declaration order by machine.** func_00209280 (53 register-only rows over
   nine saved registers) was filed as a colouring wall. A hill-climb over
