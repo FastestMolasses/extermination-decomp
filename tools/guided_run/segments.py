@@ -392,6 +392,61 @@ def use_healing38(r, item: int, move: str = 'DOWN') -> tuple:
     return use_healing(r, item, move, mounted=True)
 
 
+LOWER_UNITS = 0x810C64          # C64 0x00..0x04: the lower U.R.S. units held (1 shotgun, 3 six-shot grenade launcher)
+FITTED = 0x810CA6               # D_00810CA6: the fitted lower unit (00218D90 commits the list entry here)
+
+
+def fit_lower_unit(r, unit: int, clips=range(4096)) -> int:
+    """GUIDED-65: fit a lower U.R.S. unit from the status page (C: the hub's right hover enters the SPR4 SCREEN
+    00211970, whose hover 6 (lower left) is LOWER U.R.S. 00218D90: a list of the held units C64 0..4 in index order,
+    the cursor on entry 0; DOWN moves it (0020B210); Cross on an entry other than the fitted one opens the prompt on
+    No, LEFT then Cross commits D_00810CA6). Returns the fitted unit; raises if it did not change."""
+    held = r.s.read(LOWER_UNITS, 5)
+    units = [i for i in range(5) if held[i]]
+    if unit not in units:
+        raise RuntimeError(f'unit {unit} not held: {held.hex()}')
+    if r.s.read(FITTED, 1)[0] == unit:
+        return unit
+    with r.calm():
+        r.set_pad(0)
+        settle_clips(r, 10, clips)
+        rc.a15b_status_open(r)
+        rc.a15b_status_pick(r, 0xFF, 0x7F)            # SPR4 SCREEN (hover 2 = right)
+        r.step(30)
+        for lx, ly in ((0x30, 0xE0), (0x00, 0xFF), (0x50, 0xFF), (0x00, 0xC8)):   # hover 6: LOWER U.R.S.
+            r.set_pad(0, lx, ly)
+            r.step(12)
+            b4, b8 = r.s.u32(0x2821B4), r.s.u32(0x2821B8)
+            if b4 == 1 and b8 == 2:
+                break
+        else:
+            raise RuntimeError(f'LOWER U.R.S. not hovered: {b4} {b8}')
+        r.set_pad(rc.PAD['CROSS'], lx, ly)
+        r.step(2)
+        r.set_pad(0)
+        r.step(90)
+        for _ in range(units.index(unit)):
+            r.press('DOWN', 2)
+            r.step(20)
+        r.press('CROSS', 2)
+        r.step(30)
+        r.press('LEFT', 2)
+        r.step(20)
+        r.press('CROSS', 2)
+        r.step(60)
+        for _ in range(10):
+            if r.rows[-1]['ui'][2:4] == '00' and r.rows[-1]['t130'][2:4] == '00':
+                break
+            r.press('TRIANGLE', 2)
+            r.step(30)
+        r.until(rc.in_control, 900)
+        settle_clips(r, 5, clips)
+    got = r.s.read(FITTED, 1)[0]
+    if got != unit:
+        raise RuntimeError(f'unit {unit} not fitted: D_00810CA6 = {got}')
+    return got
+
+
 def a08_booster(r):
     """S16's first act: booster A (C64 0x21, held since S08) at AREA08's lift arrival, where no
     creature stands: 65 / 70 -> 95 / 40 by 002160B0's kind 3 (BM)."""

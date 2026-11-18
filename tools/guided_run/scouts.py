@@ -10232,3 +10232,200 @@ def g86_search(r, res, args) -> None:
             res['found'] = wait
             if not allt:
                 break
+
+
+# -- GUIDED-65: phase 3 with the six-shot grenade launcher (D_00810CA6 = 3: R1 stance, Square HELD fires, 0017A970)
+G87_GREN = 0x810CAA        # the grenade pool (u16)
+
+
+def g87_gren(r) -> int:
+    import struct
+    return struct.unpack('<H', r.s.read(G87_GREN, 2))[0]
+
+
+def g87_gl(r, n: int, spot=None, tol: float = 1.5, keep: int = 0, pre: int = 20, hold: int = 6, post: int = 40,
+           face_tol: float = 0.2, knife: bool = False, knife_spot=None, blob_r: float = 0.0, heal_at: float = 0.0,
+           stop_c37: bool = True, max_shots: int = 40) -> dict:
+    """Phase 3 on foot, n ticks: walk to `spot` (or stay), face the double, R1 `pre` ticks, R1 + Square `hold`
+    ticks, R1 `post` ticks, release; repeat while grenades > keep. With `knife`, once the grenades are at `keep`
+    (or while the double is in a hurt state after a hit) walk to `knife_spot` and heavy-stab as g84_knife.
+    Logs every shot (grenades spent, the double's hp drops with their tick and state), the double's state changes,
+    player hits with the side, blobs / bugs within blob_r (stabbed first when knife)."""
+    import segments
+    st = dict(shots=[], states=[], player_hits=[], heals=[], stabs=[], sides=0)
+    k = 0
+    php = r.rows[-1]['hp']
+    last = dict(hp=None, sk=None, side=None)
+    cur = None
+
+    def observe():
+        nonlocal php
+        row = r.rows[-1]
+        sc = g79_scan(r)
+        p3 = next((a for a in sc if a[1] == G83_P3), None)
+        ct = g83_ctl(r, 0x7A5640 + p3[0] * 0x2F0) if p3 else None
+        if ct:
+            sk = (ct['st'], ct['mv'], ct['step'])
+            if sk != last['sk']:
+                st['states'].append((k, sk, ct['hp'], ct['side']))
+                last['sk'] = sk
+            if ct['side'] != last['side']:
+                st['sides'] += 1
+                last['side'] = ct['side']
+            if last['hp'] is not None and ct['hp'] != last['hp'] and cur is not None:
+                cur.setdefault('dmg', []).append((k - cur['k'], last['hp'] - ct['hp'], sk))
+            last['hp'] = ct['hp']
+        if row['hp'] < php - 0.5:
+            st['player_hits'].append((k, round(php - row['hp'], 1), row['m1F0'], [round(v, 1) for v in row['pos']],
+                                      ct['side'] if ct else None))
+        php = row['hp']
+        return dict(row=row, sc=sc, p3=p3, ct=ct)
+
+    def tick(buttons=0, lx=0x7F, ly=0x7F):
+        nonlocal k
+        r.set_pad(buttons, lx, ly)
+        r.step(1)
+        k += 1
+        return observe()
+
+    def facing(row, x, z):
+        want = math.atan2(x - row['pos'][0], z - row['pos'][2])
+        return (want - row['yaw'] + math.pi) % (2 * math.pi) - math.pi
+
+    o = observe()
+    with r.calm():
+        while k < n:
+            row = o['row']
+            if row['m1F0'] == 0x3F or row['hp'] <= 0:
+                st['end'] = 'dead'
+                break
+            if stop_c37 and g83_c37(r) == 1:
+                st['end'] = 'c37'
+                break
+            if o['p3'] is None:
+                st['end'] = 'no double'
+                break
+            if row['m1F0'] in (0x3B, 0x3C, 0x3D):
+                o = tick(0, 0x00 if (k // 2) % 2 else 0xFF, 0x7F)
+                continue
+            if not rc.in_control(row):
+                o = tick()
+                continue
+            if heal_at and row['hp'] <= heal_at:
+                cnt = r.s.read(0x810C80, 8)[2:7]
+                item = next((i for i in (0x1E, 0x1F) if cnt[segments.HEAL_KINDS[i]]), None)
+                if item is not None:
+                    try:
+                        st['heals'].append((k, hex(item), segments.use_healing(r, item, clips=range(4096))))
+                    except Exception as exc:  # noqa: BLE001
+                        st['heals'].append((k, hex(item), str(exc)[:120]))
+                        heal_at = 0.0
+                    k += 1
+                    o = observe()
+                    continue
+            gren = g87_gren(r)
+            stab = knife and gren <= keep
+            if len(st['shots']) >= max_shots and not knife:
+                st['end'] = 'max shots'
+                break
+            if not knife and gren <= keep:
+                st['end'] = 'keep'
+                break
+            want = (knife_spot if stab and knife_spot else spot)
+            if want and math.hypot(row['pos'][0] - want[0], row['pos'][2] - want[1]) > tol:
+                bl = st.setdefault('blk', {}).setdefault(tuple(want), [999.0, 0])
+                dd = math.hypot(row['pos'][0] - want[0], row['pos'][2] - want[1])
+                if dd < bl[0] - 0.05:
+                    bl[0], bl[1] = dd, 0
+                else:
+                    bl[1] += 1
+                if bl[1] <= 40:
+                    r.stick_toward(want[0], want[1], 1.0)
+                    o = tick(*r.pad_state)
+                    continue
+            near = [(math.dist(a[3], row['pos']), a) for a in o['sc']
+                    if a[1] in (G81_BLOB, G79_BLOB, G81_BUG) and a[2] > 0]
+            near = [x for x in near if x[0] <= blob_r]
+            if near and knife:
+                tgt, kind = min(near, key=lambda x: x[0])[1][3], 'blob'
+            else:
+                tgt, kind = o['p3'][3], 'double'
+            err = facing(row, tgt[0], tgt[2])
+            if abs(err) > face_tol:
+                r.stick_toward(row['pos'][0] + 100 * math.sin(row['yaw'] + err),
+                               row['pos'][2] + 100 * math.cos(row['yaw'] + err), 0.6)
+                o = tick(*r.pad_state)
+                continue
+            cur = dict(k=k, kind=kind, hp0=o['ct']['hp'], pos=[round(v, 1) for v in row['pos']],
+                       d=round(math.dist(row['pos'], o['p3'][3]), 1), side=o['ct']['side'], g0=gren)
+            if stab or kind == 'blob':
+                o = tick(rc.PAD['SQUARE'])
+                o = tick(rc.PAD['SQUARE'])
+                j = 0
+                while j < 150 and not rc.in_control(o['row']) or j < 3:
+                    o = tick(0, 0x00 if (k // 2) % 2 else 0xFF, 0x7F) if o['row']['m1F0'] in (0x3B, 0x3C, 0x3D) \
+                        else tick()
+                    j += 1
+                cur['back'] = k - cur['k']
+                st['stabs'].append(cur)
+            else:
+                for _ in range(pre):
+                    o = tick(rc.PAD['R1'])
+                for _ in range(hold):
+                    o = tick(rc.PAD['R1'] | rc.PAD['SQUARE'])
+                for _ in range(post):
+                    o = tick(rc.PAD['R1'])
+                o = tick()
+                cur['spent'] = gren - g87_gren(r)
+                cur['back'] = k - cur['k']
+                st['shots'].append(cur)
+            cur = None
+        r.set_pad(0)
+        r.step(1)
+    p3 = next((a for a in g79_scan(r) if a[1] == G83_P3), None)
+    st['hp_end'] = p3[2] if p3 else None
+    st['c37'] = g83_c37(r)
+    st['ticks'] = k
+    st['gren'] = g87_gren(r)
+    return st
+
+
+def g87_steps(r, res, args) -> None:
+    """GUIDED-65 phase 3 with grenades. Ops (';'-separated): 'fit:unit' (segments.fit_lower_unit), 'gl:{json kwargs
+    of g87_gl}' (n required), 'gren' (the pool, the fitted unit); others go to g84_steps."""
+    import segments
+    rc.use_sixteenth_sampler(r)
+    log = res.setdefault('log', [])
+    for st in (args.arg or '').split(';'):
+        if not st:
+            continue
+        op, _, v = st.partition(':')
+        out = None
+        try:
+            if op == 'fit':
+                n0 = len(r.rows)
+                out = dict(unit=segments.fit_lower_unit(r, int(v)), t=len(r.rows) - n0)
+            elif op == 'gren':
+                out = dict(gren=g87_gren(r), fitted=r.s.read(segments.FITTED, 1)[0],
+                           units=r.s.read(segments.LOWER_UNITS, 5).hex())
+            elif op == 'gl':
+                s_ = g87_gl(r, **json.loads(v))
+                res.setdefault('gl', []).append(s_)
+                out = dict(end=s_.get('end'), hp_end=s_['hp_end'], c37=s_['c37'], ticks=s_['ticks'], gren=s_['gren'],
+                           shots=[(x['k'], x['d'], x.get('spent'), x.get('dmg')) for x in s_['shots']],
+                           stabs=len(s_['stabs']), stab_dmg=sum(d[1] for x in s_['stabs'] for d in x.get('dmg', [])),
+                           player_hits=s_['player_hits'][:30], heals=s_['heals'])
+            else:
+                sub_args = type(args)(**vars(args))
+                sub_args.arg = st
+                sub = {}
+                g84_steps(r, sub, sub_args)
+                out = dict(errs=sub.get('errs'), log=sub.get('log'))
+        except Exception as exc:  # noqa: BLE001
+            res.setdefault('errs', []).append((st, str(exc)[:300]))
+            log.append((st, 'ERR', where(r)))
+            continue
+        log.append((st, out, where(r)))
+    res['end'] = where(r)
+    row = r.rows[-1]
+    res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))

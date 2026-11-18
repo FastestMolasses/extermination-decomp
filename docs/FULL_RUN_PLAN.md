@@ -5307,3 +5307,19 @@ Straight scout, dry run and take all reached on try 1. Timeline: 10 beats; vacci
 **Tool changes.** segments.py: `G86_BOX`, `G86_GREN`, `g86_grenades`, `g86_west_in`, `G86_PRE_WAIT` (60),
 `G86_ZIP_WAIT`, `g86_wait`, `g86_prewait`, S39A / S39B updated, `G80_LOOP` + live_mount / heal_at, three OBJECTIVES.
 scouts.py: `g80_track` options `live_mount`, `heal_at`, `heal_items`, `heal_gap`; `g86_search`.
+
+## 65. Lane GUIDED-65 (2026-11-17): S39 (2) phase 1 recorded (g77) on the grenade branch; phase 2 and phase 3
+
+Marks as section 3 (**C** code, **M** measured). Scratch in `build/guided_scout/s65*`.
+
+### 65.1 g77: phase 1 (M)
+
+`take g77_area21_phase1 --segment s39b_area21_phase1 --hidden --tries 2` reached on try 1 with the dry run's exact
+length (64.2, item 4), so no dry-run re-run was needed.
+
+| Take | Segment | Ticks | Verify | End | hp / inf, charge | Items | Grenades, napalm, shells |
+|---|---|---|---|---|---|---|---|
+| g77_area21_phase1 | s39b | 12,864 (3:34) | EXACT at vsync 12864 (canonical, Metal) | AREA21 on the walkway (84.5, 35, 221.0), counter 0x36 = 0x11 | 95 / 0, 48 | recovery A 2, B 3, vaccine 1, the knife, tags 15 | 18, 5, 4 |
+
+Timeline: 7 beats; Dennis's scene 0:11, the fight 1:13..3:08, the second form's scene 3:12 (both SCENES labels show).
+Chain: 76 takes.
