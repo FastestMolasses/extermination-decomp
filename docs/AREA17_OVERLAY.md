@@ -24,9 +24,9 @@ fake splits (no function is called 0x40 into its body) and no jump table.
 ## Status
 
 24 functions: 22 are compiled C that links byte-identical (20 new in this
-lane, plus the earlier init 00823B40 and the script callback 00824240), 1 is
-NEARMISS readable C linked from its splat .s, and the entry pad stays an
-asm body.
+lane, plus the earlier init 00823B40 and the script callback 00824240), 1 was
+NEARMISS readable C (0x825560; byte-identical compiled C since lane MATCH-7,
+2026-11-17, so 23 now), and the entry pad stays an asm body.
 
 | link name | runtime | size | status | reached by (static, area_overview.py --area 17) |
 |---|---|---|---|---|
@@ -50,7 +50,7 @@ asm body.
 | func_overlay_AREA17_008250A0 | 0x8250E0 | 0xCC | C, byte-identical | sub0 place [41] |
 | func_overlay_AREA17_00825170 | 0x8251B0 | 0x2BC | C, byte-identical | group 0x827F40 [4] |
 | func_overlay_AREA17_00825430 | 0x825470 | 0xE4 | C, byte-identical | sub0 place [38] |
-| func_overlay_AREA17_00825520 | 0x825560 | 0x934 | NEARMISS 99.41% | sub0 place [5], [6], [7], [8] |
+| func_overlay_AREA17_00825520 | 0x825560 | 0x934 | C, byte-identical (lane MATCH-7; was NEARMISS 99.41%) | sub0 place [5], [6], [7], [8] |
 | func_overlay_AREA17_00825E60 | 0x825EA0 | 0x214 | C, byte-identical | sub0 place [36] |
 | func_overlay_AREA17_00826080 | 0x8260C0 | 0xA4 | C, byte-identical | sub0 deferred group 0x826280 [4] |
 | func_overlay_AREA17_00826130 | 0x826170 | 0xBC | C, byte-identical | sub0 place [37] |
@@ -117,6 +117,8 @@ Every new file is mwcc 2.3.3 (`// COMPILER: mwcc233`, `-O4,p`,
   (0x8242D0, 0x824CF0).
 
 ### NEARMISS 0x825560 (99.41%, same size)
+**Resolved by lane MATCH-7 (2026-11-17; was 99.41%).** Byte-identical and compiled: the range-test words 0x70003A20 / 0x70003A24 as relocated externs, with the squared range stored and read back for the compare (`D_70003A24[0] = D_70003A24[0] * k; if (!(D_70003A20[0] <= D_70003A24[0]))`); the re-read is the register-to-itself float move. The section below is historical.
+
 
 In state 1 the original loads 0x70003A20 before it stores the squared
 0x70003A24 (50 * 50) and compares with the stored value (a `mov.s` of it);
@@ -178,7 +180,8 @@ is correct apart from the listed block.
 
 ## Known gaps
 
-- One NEARMISS function (above). The entry pad is an asm body.
+- No NEARMISS function is left (0x825560 was resolved by lane MATCH-7). The
+  entry pad is an asm body.
 - The data section (0x2C00 bytes) is linked from splat's data assembly.
 - No AREA17 capture exists; the sequence values are read from the code only.
 - The verification cites git-ignored scratch in build/ovlc (see

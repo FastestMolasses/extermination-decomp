@@ -1,10 +1,7 @@
-// NEARMISS func_overlay_AREA17_00825520 (99.41%, mwcc 2.3.3; linked from its splat .s)
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
 // AREA17 overlay, runtime 0x00825560 (splat/link name 00825520; overlay code
 //  is linked 0x40 below where it runs), 0x934 bytes.
-// NEARMISS: overlay_match.py check AREA17 scores 99.41% (lane OVLC); the
-//  overlay links this function from its splat .s.
 // Role: sub 0 placements [5], [6], [7], [8]: breakable objects (the AREA20
 //  0x823D30 family). State 0 as there. State 1: a shot (+0x36) breaks it
 //  (state 2) and, when func_0019A570 hits along +-4 in y, effect 4
@@ -22,14 +19,18 @@
 //  func_001B0D80, and in area 0x15 below y 5 effect 0x8000005F and
 //  func_001FBD50(self, 0xDB, 0, 800) and state 3. Then func_001C6380,
 //  func_001A2370, func_001B17A0 and the +0x4C method. State 3 func_001AFC10.
-// Divergence: in the state-1 range test the original loads 0x70003A20 before
-//  it stores the squared 0x70003A24 and compares with the stored value (a
-//  mov.s of it); mwcc 2.3.3 stores first and loads 0x70003A20 after, which
-//  also swaps two FPRs. Assignment-in-condition, local, operand-order and 50
-//  * 50 / x * x spellings were tried (best 99.41, same size).
+// Byte-identical and compiled (lane MATCH-7, 2026-11-17; was a NEARMISS at
+//  99.41%). Lever: the two range-test scratchpad words 0x70003A20 /
+//  0x70003A24 are relocated externs and the squared range is stored and then
+//  read back for the compare (`D_70003A24[0] = D_70003A24[0] * k; if
+//  (!(D_70003A20[0] <= D_70003A24[0]))`): the 0x70003A20 load stays ahead of
+//  the store and the re-read is the original's register-to-itself float move.
+//  With either word at a literal address the store came first.
 typedef void (*ActorFn)(unsigned char *);
 #define S16(o) (*(short *)(self + (o)))
 #define F(p, o) (*(float *)((p) + (o)))
+extern float D_70003A20[];
+extern float D_70003A24[];
 extern float D_700036A0[];
 extern float D_700038A0[];
 extern float D_700038B0[];
@@ -104,11 +105,12 @@ void func_overlay_AREA17_00825520(unsigned char *self) {
         (*(ActorFn *)(self + 0x4C))(self);
         func_001028D0(D_700038A0, D_00810350, self + 0xB0);
         *(int *)0x700038AC = 0;
-        *(float *)0x70003A20 = func_00102738(D_700038A0, D_700038A0);
+        D_70003A20[0] = func_00102738(D_700038A0, D_700038A0);
         {
             float k = 50.0f;
-            *(float *)0x70003A24 = k;
-            if (!(*(float *)0x70003A20 <= (*(float *)0x70003A24 = *(float *)0x70003A24 * k))) {
+            D_70003A24[0] = k;
+            D_70003A24[0] = D_70003A24[0] * k;
+            if (!(D_70003A20[0] <= D_70003A24[0])) {
                 func_001B17A0(self);
             } else {
                 self[1] = 1;

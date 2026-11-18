@@ -1571,3 +1571,50 @@ bone_root_pulse.
   (a 2.0 depth argument) in a batch of 17.
 - `batch2.py` in build/match_ab/m7/ sorts size-mismatched variants (printed
   negative) by closeness as well; m6's version listed them first.
+- **Overlay rows, same levers (six promoted).** The store-read-back rule
+  has a mirror image, the TRUE reload: where the original stores a
+  scratchpad word and loads it again from memory, spell the store and the
+  load differently (store through the literal address, load through the
+  extern, or the other way round); mwcc 2.3.3 forwards only between
+  accesses with the same spelling. AREA15 0x825430 / 0x825D10 needed both
+  kinds in one function: 0x70003A24 stored and read back through the same
+  extern (the float self-move), 0x70003A2C stored through the literal
+  address and read through the extern (a real load). `volatile` had been
+  tried there and moves the loads instead.
+- One extern struct over several scratchpad words is not the same as one
+  extern per word: with the struct, a read of another member between the
+  store and the re-read forces a real reload. Use `extern float
+  D_7000xxxx[];` per word when the original has the self-move.
+- A compound assignment whose store sinks into a branch delay slot is a
+  condition expression: `if ((b = *step, b = *phase + b, *phase = b) > K)`
+  with the later tests on `b` (AREA15). `*phase += *step; if (*phase > K)`
+  keeps the store ahead of the compare and adds the self-move.
+- First-web rule again (AREA15): giving the function-scope float `b` that
+  early use changed the register `b` takes in a later block; a block that
+  is "registers only" may be decided by which earlier statement names the
+  same local.
+- Int-staged constants plus a pointer cast (AREA11 0x823FF0): the staged
+  float alone or `(float *)(self + 0x1F0)` alone did not move the argument
+  pair; together they set a1 before a0. Both float arguments staged and no
+  pointer local (AREA21 0x8273C0) built the block pointer last. Combine the
+  lever with the argument spellings before dropping it.
+- Two globals updated from one field (AREA11 0x828050): `extern volatile
+  float` globals read into two block locals before either store, the
+  second global's local declared first.
+- `if (n < K) { return 0; } break;` with the function's final `return 1`
+  shared gives the branch on a set-less-than in the assembler temporary
+  and a separate 1 for the default case; `if (n >= K) return 1; return 0;`
+  selects in the result register (AREA11 0x828050).
+- Overlay gate: `compile_overlay_src.py` in the exterm-permuter container,
+  `link_overlay.py <AREA>` in the exterm-toolchain container (not on the
+  host: a host run of `tools/overlay/build.py` fails in the fill step and
+  leaves the area unlinked until the next container link). The link
+  rewrites config/overlays/<AREA>.lds with the new extern symbols: commit
+  it. `build/match_ab/m7/orank.py` / `oshow.sh` rank overlay variants and
+  print the non-branch differing rows.
+- Not solved this lane: func_0015BF90 (136 variants, no change: the min's
+  register pair and an early scratchpad load), func_001DFF70 (the constant
+  1 rematerialised for a byte store), func_001A4830 (one register pair in
+  each publication block, 100 more variants), func_001A4D10 (FPU colouring
+  of about 17 float locals: derive the declaration order from the target's
+  live ranges, MATCH-6's method).

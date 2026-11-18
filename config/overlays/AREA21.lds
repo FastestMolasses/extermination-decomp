@@ -173,6 +173,7 @@ func_001FB0B0 = 0x001FB0B0;
 func_001FB9F0 = 0x001FB9F0;
 func_001FBC50 = 0x001FBC50;
 func_001FBD50 = 0x001FBD50;
+func_001FC3C0 = 0x001FC3C0;
 func_00207F80 = 0x00207F80;
 func_0021B9A0 = 0x0021B9A0;
 func_1026A0 = 0x001026A0;
@@ -284,6 +285,7 @@ func_overlay_AREA21_008294C0 = 0x008294C0;
 func_overlay_AREA21_00829590 = 0x00829590;
 func_overlay_AREA21_00829F10 = 0x00829F10;
 func_overlay_AREA21_00829F40 = 0x00829F40;
+jtbl_overlay_AREA21_0082DC00 = 0x0082DC00;
 jtbl_overlay_AREA21_0082DC20 = 0x0082DC20;
 jtbl_overlay_AREA21_0082DC40 = 0x0082DC40;
 jtbl_overlay_AREA21_0082DC60 = 0x0082DC60;
@@ -306,6 +308,7 @@ SECTIONS
         "/work/build/overlays/AREA21/filler/_pin/data_section_0__pin01.o" (.data)
         "/work/build/overlays/AREA21/filler/_code_merged.o" (.ovlpin.func_overlay_AREA21_00826E20.0)
         "/work/build/overlays/AREA21/filler/_pin/data_section_0__pin02.o" (.data)
+        "/work/build/overlays/AREA21/filler/_code_merged.o" (.ovlpin.func_overlay_AREA21_00827380.0)
         "/work/build/overlays/AREA21/filler/_code_merged.o" (.ovlpin.func_overlay_AREA21_00827600.0)
         * (.data)
         * (.rodata)

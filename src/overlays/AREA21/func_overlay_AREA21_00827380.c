@@ -1,4 +1,3 @@
-// NEARMISS func_overlay_AREA21_00827380 (96.50%, mwcc 2.3.3; linked from its splat .s)
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
 // AREA21 overlay, runtime 0x008273C0 (splat/link name 00827380; overlay code
@@ -6,12 +5,14 @@
 // Role: sub 0 placements [49], [50]. As 0x827640 (offsets 0.3 / 0.2 /
 //  0.4) plus func_001FC3C0(self, +0x1F8, 0x450, 150.0, 4096.0) and the
 //  *(D_00275B40 + 4) object's +0x78 turning by -0.523 a frame.
-// Divergence: the original builds the func_001FC3C0 block pointer
-// (self + 0x1F0) + 8 last, in the call's slot, and materialises 150.0
-// first (it also fills the jump-table default slot); mwcc 2.3.3 computes
-// the pointer first and puts it in that slot. Pointer locals, casts and
-// int-staged floats were tried. The jump table at 0x82DC40 stays in the
-// data assembly.
+// Byte-identical and compiled (lane MATCH-7, 2026-11-17; was a NEARMISS at
+//  96.50%). Levers: both float arguments of the func_001FC3C0 call are int
+//  locals converted into float locals (`int t = 150; int u = 4096; float e =
+//  (float)t; float g = (float)u;`, MATCH-6's int-staged constant), which sets
+//  150.0 up first; and the block pointer is written in the argument list
+//  ((int *)(self + 0x1F0) + 2) with no function-scope local, which builds it
+//  last. Either one alone left the pointer first. The jump table is placed
+//  by tools/overlay/jt_pin.py at the link.
 typedef void (*ActorFn)(unsigned char *);
 #define F(o) (*(float *)(self + (o)))
 #define REC(o) (*(unsigned char **)(D_00275B40 + (o)))
@@ -23,7 +24,6 @@ extern float func_001B1470(float a);
 extern void func_001AFC10(unsigned char *self);
 
 void func_overlay_AREA21_00827380(unsigned char *self) {
-    int *blk = (int *)(self + 0x1F0);
     switch (self[4]) {
     case 0:
         func_001B0FD0(self);
@@ -68,7 +68,13 @@ void func_overlay_AREA21_00827380(unsigned char *self) {
             F(0xB4) = 0.2f + F(0x1F4);
             break;
         }
-        func_001FC3C0(self, blk + 2, 0x450, 150.0f, 4096.0f);
+        {
+            int t = 150;
+            int u = 4096;
+            float e = (float)t;
+            float g = (float)u;
+            func_001FC3C0(self, (int *)(self + 0x1F0) + 2, 0x450, e, g);
+        }
         *(float *)(REC(4) + 0x78) = func_001B1470(*(float *)(REC(4) + 0x78) - 0.523f);
         func_001C6380(self);
         (*(ActorFn *)(self + 0x4C))(self);

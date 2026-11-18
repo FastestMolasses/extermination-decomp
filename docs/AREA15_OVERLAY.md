@@ -45,8 +45,9 @@ finds none. Fifteen compiled objects absorb one later piece each
 ## Status
 
 30 functions: 26 are compiled C that links byte-identical (25 new in this
-lane, plus the earlier init). 3 are NEARMISS readable C, linked from their
-splat .s. The entry pad stays an asm body (user decision 2026-09-23). The
+lane, plus the earlier init). 3 were NEARMISS readable C; the twins 0x825430 /
+0x825D10 are byte-identical compiled C since lane MATCH-7 (2026-11-17, so 28
+now), and 0x824070 is still linked from its splat .s. The entry pad stays an asm body (user decision 2026-09-23). The
 three hybrid-asm files 008244D0, 00824DC0 and 00825290 were replaced by C.
 
 | link name | runtime | size | status | reached by (static, `area_overview.py --area 15`) |
@@ -77,8 +78,8 @@ three hybrid-asm files 008244D0, 00824DC0 and 00825290 were replaced by C.
 | func_overlay_AREA15_00824FF0 | 0x825030 | 0x294 | C, byte-identical (absorbs 00825030) | call from 0x824E00 |
 | func_overlay_AREA15_00825290 | 0x8252D0 | 0x44 | C, byte-identical (was hybrid asm) | sub1 place x2 |
 | func_overlay_AREA15_008252E0 | 0x825320 | 0x110 | C, byte-identical | sub0 place x3 |
-| func_overlay_AREA15_008253F0 | 0x825430 | 0x8D4 | NEARMISS 96.42% | sub0 place |
-| func_overlay_AREA15_00825CD0 | 0x825D10 | 0x8E4 | NEARMISS 96.45% | sub0 place |
+| func_overlay_AREA15_008253F0 | 0x825430 | 0x8D4 | C, byte-identical (lane MATCH-7; was NEARMISS 96.42%) | sub0 place |
+| func_overlay_AREA15_00825CD0 | 0x825D10 | 0x8E4 | C, byte-identical (lane MATCH-7; was NEARMISS 96.45%) | sub0 place |
 | func_overlay_AREA15_008265C0 | 0x826600 | 0x244 | C, byte-identical | sub1 place |
 | func_overlay_AREA15_00826810 | 0x826850 | 0x120 | C, byte-identical | sub1 place x3 |
 
@@ -151,6 +152,7 @@ Header roles are read from the code, not from placement labels.
   shape (0x8235A0, 0x823850, 0x824560) do keep dead copies in the original,
   and they match. The following were tried: return / goto / break exits, a
   switch local, -O3 / -O4,s, and the other compilers.
+- **0x825430 and its twin 0x825D10, resolved by lane MATCH-7 (2026-11-17).** Byte-identical and compiled: four separate scratchpad externs in place of one struct; the swing product stored to 0x70003A24 and read back (the register-to-itself float move); the clamped angle stored through the literal address and re-read through the extern (a true reload); the phase step as one condition expression; the +0x1F4 compare through self. The entry below is historical.
 - **0x825430 (96.42%) and its twin 0x825D10 (96.45%).** The original stores the
   scratchpad value 0x70003A2C and reloads it twice. It also keeps the
   0x70003A24 product in the register through a float move from a register
@@ -219,7 +221,8 @@ door [3] question in SEVENTH_LEVEL_ROUTE.md needs.
 
 ## Known gaps
 
-- Three NEARMISS functions (above). The entry pad is an asm body.
+- One NEARMISS function is left, 0x824070 (the twins 0x825430 / 0x825D10 were
+  resolved by lane MATCH-7, 2026-11-17). The entry pad is an asm body.
 - The data section (0x3580 bytes: scripts, the placement tables 0x829800
   / 0x829C90, deferred groups 0x826980 / 0x826AC0) is linked from splat's
   data assembly, as in every overlay.

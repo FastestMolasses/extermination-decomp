@@ -29,8 +29,8 @@ Four functions are jump-table dispatchers. Three link from C with
 (`[pin] func_overlay_AREA21_00826B70: .rodata 0x18 bytes at runtime
 0x0082dc00`, `00826E20: 0x0082dc20`, `00827600: 0x20 bytes at 0x0082dc60`);
 `overlay_match.py check` reports them as 99.98 / 99.99 (`rodata-needs-pin`).
-The fourth, 0x8273C0 (table 0x82DC40), is NEARMISS, so its table stays in
-the data assembly.
+The fourth, 0x8273C0 (table 0x82DC40), is byte-identical C since lane
+MATCH-7 (2026-11-17) and is pinned the same way (`[pin] 4 compiled table(s)`).
 
 ## Status
 
@@ -80,7 +80,7 @@ replaced by C.
 | func_overlay_AREA21_00827000 | 0x827040 | 0x210 | C, byte-identical | sub0 place [53] |
 | func_overlay_AREA21_00827210 | 0x827250 | 0x6C | C, byte-identical | script 0x82CBD0 op09 record 0x82CDD0 |
 | func_overlay_AREA21_00827280 | 0x8272C0 | 0xFC | C, byte-identical | sub0 place [47] |
-| func_overlay_AREA21_00827380 | 0x8273C0 | 0x280 | NEARMISS 96.50% | sub0 place [49], [50] |
+| func_overlay_AREA21_00827380 | 0x8273C0 | 0x280 | C, byte-identical (lane MATCH-7; was NEARMISS 96.50%) | sub0 place [49], [50] |
 | func_overlay_AREA21_00827600 | 0x827640 | 0x234 | C, byte-identical at link (jump table pinned) | sub0 place [51] |
 | func_overlay_AREA21_00827840 | 0x827880 | 0x1A8 | C, byte-identical | sub0 place [56] |
 | func_overlay_AREA21_008279F0 | 0x827A30 | 0x294 | C, byte-identical | sub0 place [57] |
@@ -216,6 +216,7 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
   `extern unsigned char *D_700031D0;` keeps the slot empty (the extern /
   literal lever of the AREA14 notes), and the function is now
   byte-identical and compiled.
+- **0x8273C0, resolved by lane MATCH-7 (2026-11-17).** Byte-identical and compiled: both float arguments of the func_001FC3C0 call as int-staged constants in float locals (150.0 and 4096.0), and the block pointer written in the argument list with no function-scope local; the jump table is placed by jt_pin.py. The entry below is historical.
 - **0x8273C0 (96.50%, same size).** The original builds the func_001FC3C0
   block pointer (self + 0x1F0) + 8 last, in the call's slot, and
   materialises 150.0 first (also in the jump-table default slot); mwcc 2.3.3
@@ -228,7 +229,8 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
   (`(*target = ...) > +0xC4`), which keeps the stored value in its register
   as the original does. Byte-identical and compiled. The status table above
   still lists it as NEARMISS; this entry supersedes it (docs/LEVELS_DECOMP.md
-  section 7). Two NEARMISS remain: 0x825B00 and 0x8273C0.
+  section 7). Two NEARMISS remained then: 0x825B00 and 0x8273C0 (both resolved
+  since: lane MATCH-A21 and lane MATCH-7).
 - **0x824FE0, byte-identical (lane MATCH-OVL2, 2026-11-17; was asm
   only).** A child effect of the object at +0x24: it watches up to 12 of
   the parent's child objects through a slot table (0x82B090 with 7 entries
@@ -366,8 +368,8 @@ bodies are correct apart from the listed scheduling or register choice.
 
 - Every function has C. 0x823B40 (no static reference) is NEARMISS C since
   lane MATCH-4; 0x824FE0 is byte-identical C since lane MATCH-OVL2.
-- Three NEARMISS functions: 0x823B40 (99.33%), 0x8243B0 [52] (99.48%) and
-  0x8273C0 (96.50%);
+- Two NEARMISS functions: 0x823B40 (99.33%) and 0x8243B0 [52] (99.48%);
+  0x8273C0 is byte-identical C since lane MATCH-7;
   0x825C70, 0x82A1D0 and 0x825B00 were resolved (above).
   The entry pad is an asm body.
 - The data section (0x3900 bytes) is linked from splat's data assembly.

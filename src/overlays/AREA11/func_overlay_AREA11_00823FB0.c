@@ -1,4 +1,3 @@
-// NEARMISS func_overlay_AREA11_00823FB0 (99.99%, mwcc 2.3.3; linked from its splat .s)
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
 // AREA11 overlay, runtime 0x00823FF0 (splat/link name 00823FB0; overlay code is
@@ -35,14 +34,14 @@
 // +0xB0 + +0x2E0, +0xB4, +0xB8 + +0x2DC. States 1 and 4 copy +0xD0 to
 // *D_00275B40 +0x90 and call func_001B1B70 and the +0x4C method; state 2
 // only the latter two; 3 and other values func_001AFC10.
-// Divergence: one pair of argument moves. In the count & 15 == 0 case of the
-//  state-4 jump table the original sets a1 (self + 0x1F0) before the call and
-//  a0 (self + 0xD0) in the call's delay slot; mwcc 2.3.3 sets a0 first and
-//  puts a1 in the slot. Everything else, the jump table included, is equal
-//  (the checker cannot place the table; the link does, tools/overlay/jt_pin.py).
-//  Tried: casts and locals on either argument (a cast on a1 moves it before
-//  the float constant instead), a staged float, the blk local (drops the
-//  re-materialisation), pointer spellings. Equivalent to the original.
+// Byte-identical and compiled (lane MATCH-7, 2026-11-17; was a NEARMISS at
+//  99.99%, one pair of argument moves). Levers, both needed: in the count &
+//  15 == 0 case the roll angle -0.002 is an int local converted into a float
+//  local (`int t = 1000; float e = -2.0f / (float)t;`, the int-staged
+//  constant), and the source matrix is passed as (float *)(self + 0x1F0);
+//  the call then sets a1 before a0, as in the original. The staged constant
+//  alone changed nothing and the cast alone moved a1 ahead of the constant.
+//  The jump table is placed by tools/overlay/jt_pin.py at the link.
 typedef void (*ActorFn)(unsigned char *);
 extern unsigned char **D_00275B40;
 extern unsigned char D_00810792[8];
@@ -144,7 +143,11 @@ void func_overlay_AREA11_00823FB0(unsigned char *self) {
             } else {
                 switch (*cnt & 0xF) {
                 case 0:
-                    func_00102B08(self + 0xD0, self + 0x1F0, -0.00200000009f);
+                    {
+                        int t = 1000;
+                        float e = -2.0f / (float)t;
+                        func_00102B08(self + 0xD0, (float *)(self + 0x1F0), e);
+                    }
                     F(0xB4) = F(0x2E4) - 0.0399999991f * (float)(*cnt - 1);
                     break;
                 case 1:

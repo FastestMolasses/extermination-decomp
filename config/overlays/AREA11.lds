@@ -5,7 +5,8 @@
 
 INPUT(
     "/work/build/overlays/AREA11/filler/_code_merged.o"
-    "/work/build/overlays/AREA11/filler/data_section_0.o"
+    "/work/build/overlays/AREA11/filler/_pin/data_section_0__pin00.o"
+    "/work/build/overlays/AREA11/filler/_pin/data_section_0__pin01.o"
 )
 
 MEMORY
@@ -26,10 +27,13 @@ D_0028A5B8 = 0x0028A5B8;
 D_0028A5C4 = 0x0028A5C4;
 D_008102B0 = 0x008102B0;
 D_008102B5 = 0x008102B5;
+D_008102BA = 0x008102BA;
 D_00810350 = 0x00810350;
 D_00810354 = 0x00810354;
 D_00810358 = 0x00810358;
 D_00810360 = 0x00810360;
+D_008104C4 = 0x008104C4;
+D_008105E4 = 0x008105E4;
 D_008106B8 = 0x008106B8;
 D_008106C8 = 0x008106C8;
 D_00810700 = 0x00810700;
@@ -54,6 +58,7 @@ D_700031B0 = 0x700031B0;
 D_700031D0 = 0x700031D0;
 D_700031D4 = 0x700031D4;
 D_700031D8 = 0x700031D8;
+D_700031F0 = 0x700031F0;
 D_70003600 = 0x70003600;
 D_70003610 = 0x70003610;
 D_700038A0 = 0x700038A0;
@@ -66,6 +71,7 @@ D_8102B0 = 0x008102B0;
 D_810350 = 0x00810350;
 D_810360 = 0x00810360;
 D_810841 = 0x00810841;
+D_overlay_AREA11_0082AB80 = 0x0082AB80;
 D_overlay_AREA11_0082AD00 = 0x0082AD00;
 fptoui = 0x001281C0;
 func_00000008 = 0x00000008;
@@ -79,6 +85,8 @@ func_00102918 = 0x00102918;
 func_00102948 = 0x00102948;
 func_00102958 = 0x00102958;
 func_001029C0 = 0x001029C0;
+func_00102A60 = 0x00102A60;
+func_00102B08 = 0x00102B08;
 func_00102C58 = 0x00102C58;
 func_001031E0 = 0x001031E0;
 func_0011DBB8 = 0x0011DBB8;
@@ -102,6 +110,7 @@ func_001B11E0 = 0x001B11E0;
 func_001B1470 = 0x001B1470;
 func_001B17A0 = 0x001B17A0;
 func_001B1B70 = 0x001B1B70;
+func_001B1E20 = 0x001B1E20;
 func_001B1EA0 = 0x001B1EA0;
 func_001BA1A0 = 0x001BA1A0;
 func_001BA1C0 = 0x001BA1C0;
@@ -122,6 +131,7 @@ func_001D04B0 = 0x001D04B0;
 func_001D2830 = 0x001D2830;
 func_001DFE40 = 0x001DFE40;
 func_001E2BA0 = 0x001E2BA0;
+func_001EFD20 = 0x001EFD20;
 func_001EFD90 = 0x001EFD90;
 func_001EFE00 = 0x001EFE00;
 func_001FABB0 = 0x001FABB0;
@@ -217,7 +227,9 @@ SECTIONS
     /* ---- DATA ---- */
     .data :
     {
-        "/work/build/overlays/AREA11/filler/data_section_0.o" (.data)
+        "/work/build/overlays/AREA11/filler/_pin/data_section_0__pin00.o" (.data)
+        "/work/build/overlays/AREA11/filler/_code_merged.o" (.ovlpin.func_overlay_AREA11_00823FB0.0)
+        "/work/build/overlays/AREA11/filler/_pin/data_section_0__pin01.o" (.data)
         * (.data)
         * (.rodata)
         * (.sdata)

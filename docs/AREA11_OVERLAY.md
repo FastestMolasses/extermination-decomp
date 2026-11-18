@@ -34,8 +34,9 @@ every slot for code after a return (lane A15C's build/a15c/hidden.py) finds
 no two-function slot.
 
 One jump table: 0x823FF0 (the truck) dispatches `count & 15` through the
-8-entry table at runtime 0x82ABC0. That function is NEARMISS (below), so the
-table is linked from the data section as before; `jt_pin.py` pins nothing.
+8-entry table at runtime 0x82ABC0. That function is byte-identical C since
+lane MATCH-7 (2026-11-17), and `jt_pin.py` places its compiled table at the
+original address (`[pin] 1 compiled table(s)`).
 
 The C keeps splat's names for intra-overlay code references: calls go to
 `func_overlay_AREA11_00823910` etc., and the flame stores the address of the
@@ -48,8 +49,8 @@ so the lane checked with a wrapper that adds that pattern
 ## Status
 
 26 functions: 23 are compiled C that links byte-identical (20 new in this
-lane, plus the earlier init and the two wrappers). 2 are NEARMISS readable C,
-linked from their splat .s. The entry pad stays an asm body (user decision
+lane, plus the earlier init and the two wrappers). 2 were NEARMISS readable C
+(both byte-identical compiled C since lane MATCH-7, 2026-11-17, so 25 now). The entry pad stays an asm body (user decision
 2026-09-23). The hybrid asm body of 00826EF0 was replaced by C.
 
 | link name | runtime | size | status | reached by (static, `area_overview.py --area 11`) |
@@ -64,7 +65,7 @@ linked from their splat .s. The entry pad stays an asm body (user decision
 | func_overlay_AREA11_00823C00 | 0x823C40 | 0xA0 | C, byte-identical (absorbs 00823C40) | call from 0x8237E0 |
 | func_overlay_AREA11_00823CA0 | 0x823CE0 | 0x1A0 | C, byte-identical | sub0 place[11] |
 | func_overlay_AREA11_00823E40 | 0x823E80 | 0x168 | C, byte-identical | sub0 place[10] (opening) |
-| func_overlay_AREA11_00823FB0 | 0x823FF0 | 0x11F0 | NEARMISS 99.99% | sub0 place[16] (truck) |
+| func_overlay_AREA11_00823FB0 | 0x823FF0 | 0x11F0 | C, byte-identical (lane MATCH-7; was NEARMISS 99.99%) | sub0 place[16] (truck) |
 | func_overlay_AREA11_008251A0 | 0x8251E0 | 0x204 | C, byte-identical | sub0 place[17] |
 | func_overlay_AREA11_008253B0 | 0x8253F0 | 0x10C | C, byte-identical | sub0 place[12] |
 | func_overlay_AREA11_008254C0 | 0x825500 | 0xF4 | C, byte-identical (absorbs 00825500) | call from 0x8253F0 |
@@ -79,7 +80,7 @@ linked from their splat .s. The entry pad stays an asm body (user decision
 | func_overlay_AREA11_00827450 | 0x827490 | 0x198 | C, byte-identical | sub0 deferred group 0x828180[8] (cable) |
 | func_overlay_AREA11_008275F0 | 0x827630 | 0x4DC | C, byte-identical | sub0 place[1], place[2] (fan pair) |
 | func_overlay_AREA11_00827AD0 | 0x827B10 | 0x534 | C, byte-identical | sub0 place[19] |
-| func_overlay_AREA11_00828010 | 0x828050 | 0x120 | NEARMISS 94.17% | script 0x82A750 op09 |
+| func_overlay_AREA11_00828010 | 0x828050 | 0x120 | C, byte-identical (lane MATCH-7; was NEARMISS 94.17%) | script 0x82A750 op09 |
 
 Every new file is mwcc 2.3.3 (`// COMPILER: mwcc233`, `-O4,p`,
 `-sdatathreshold 0`). The exceptions are 0x823FF0, 0x825940 and 0x826F30,
@@ -160,6 +161,7 @@ A normalised instruction comparison against every overlay with committed C
 
 ### NEARMISS functions
 
+- **0x823FF0, resolved by lane MATCH-7 (2026-11-17).** Byte-identical and compiled: in the count & 15 == 0 case the roll angle is an int-staged constant in a float local (`int t = 1000; float e = -2.0f / (float)t;`) and the source matrix is passed as `(float *)(self + 0x1F0)`; together they set a1 before a0 (either alone did not). The entry below is historical.
 - **0x823FF0 (99.99%).** One pair of argument moves in the count & 15 == 0
   case: the original sets a1 (self + 0x1F0) before the func_00102B08 call
   and a0 (self + 0xD0) in its delay slot; mwcc 2.3.3 sets a0 first. Casts
@@ -167,6 +169,7 @@ A normalised instruction comparison against every overlay with committed C
   (99.82); locals, staged floats, pointer spellings and the shared block
   local do not reorder it. Everything else, the jump table included, is
   equal.
+- **0x828050, resolved by lane MATCH-7 (2026-11-17).** Byte-identical and compiled: case 1 is `if (n < 150) { return 0; } break;` (sharing the final `return 1`), and the two globals are `extern volatile float` read into two block locals (g declared before f) before either is written. The entry below is historical.
 - **0x828050 (94.17%).** The original loads 1 into v0 again in the default
   case's branch slot (mwcc 2.3.3 reuses the 1 the state compare left there),
   keeps the 150-frame test in $at with a 0 / 1 return pair (mwcc selects
@@ -273,7 +276,9 @@ included) is the ground truth for the port's AREA11 owners.
 
 ## Known gaps
 
-- Two NEARMISS functions (above); the entry pad is an asm body.
+- No NEARMISS function is left (0x823FF0 and 0x828050 were resolved by lane
+  MATCH-7, 2026-11-17; the truck's jump table is placed by jt_pin.py); the
+  entry pad is an asm body.
 - The data section (0x2B80 bytes) is linked from splat's data assembly.
 - The verification cites git-ignored scratch (build/a11c: om.py, var.py,
   sib.py, prov.py, gate.sh, gate.log, decomp_build.log); keep it while this
