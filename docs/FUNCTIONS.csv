@@ -2768,7 +2768,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x0020F170,func_0020F170,304,readable,1,ui_screens
 0x0020F2A0,func_0020F2A0,1708,readable,1,ui_screens
 0x0020F950,func_0020F950,1752,readable,1,ui_screens
-0x00210030,func_00210030,392,nearmiss,1,ui_screens
+0x00210030,func_00210030,392,readable,1,ui_screens
 0x002101C0,func_002101C0,2108,nearmiss,0,ui_screens
 0x00210A00,func_00210A00,508,readable,1,ui_screens
 0x00210C00,func_00210C00,812,readable,1,ui_screens

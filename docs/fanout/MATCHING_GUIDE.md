@@ -1441,3 +1441,13 @@ bone_root_pulse.
   name FPU registers differently, so its text is misleading there);
   `batch.py <func> <dir>` compiles a directory of variants in one container
   run and ranks them.
+- Float constants set up in the "wrong" order with two products swapped
+  (func_00210030): accumulate each sum into the local that holds its
+  constant (`float ax = -60.0f; ... ax += a; a = ax;`) and write the products
+  in the original order. When several small statement choices interact like
+  this, enumerate them (`batch.py`: 192 variants in one container run, about
+  a minute) instead of trying them one by one.
+- Not reached, with leads: func_00144040 (three sites: an int-staged 20.0,
+  a latch block, a float swap), func_00132FB0 / func_001F3340 (float register
+  colouring: try the colouring rule), func_001FB3E0 (the 4-byte aggregate
+  copy of func_00206BF0 again, plus one load pair).

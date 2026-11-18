@@ -1,14 +1,8 @@
-// NEARMISS func_00210030  (vram 0x00210030, 0x188 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.57% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8) (was 87.56%).
-// Remaining differences: in the arg1 != 0 block only, the three float constants
-// (-60, 0, 2) are materialised in reverse order and the two scaling multiplies
-// swap places; no source order of the constants or statements moved them
-// (constant-setup-order residual).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_00210030: byte-matched (objdiff 100%), readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.57).
+// Levers, in the arg1 != 0 block: the a product is written before the b product, and each
+// sum accumulates into the local that holds its constant (`bx += b; b = bx;`), which sets
+// the three float constants up in the original order (-60, 0, 2). Found by a 192-variant
+// batch (build/match_ab/m5/batch.py).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
@@ -60,10 +54,12 @@ void func_00210030(char *arg0, int arg1) {
         b = D_00810158[0];
         a = D_0081015C[0];
         t = D_00810154[0] / 2.0f;
-        b *= t;
         a *= t;
-        b = bx + b;
-        a = ax + a;
+        b *= t;
+        bx += b;
+        b = bx;
+        ax += a;
+        a = ax;
     }
     *(float *)(arg0 + 0xB0) = D_0081061C[0];
     *(float *)(arg0 + 0xB4) = D_0081062C[0];
