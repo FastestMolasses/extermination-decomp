@@ -162,7 +162,9 @@ roles are read from the code, not from placement labels.
   0x824FE0 is the behaviour of the node that [43]/[44]'s deferred spawn
   (func_001B6660 from 0x8262D0) creates, named only in spawn data; the
   guided run reaches it in g77 (port lane PORT-A21-USE, 2026-11-18), and
-  0x824CF0 too (g77 row 3024, port lane PORT-A21-BOSS).
+  0x824CF0 too (g77 row 3024, port lane PORT-A21-BOSS), and 0x825B00, the
+  behaviour of an effect node 0014EC00's func_001EFD90 starts (g77 row 5893,
+  port lane PORT-A21-GATLING).
 
 ## Matching notes (mwcc 2.3.3)
 
