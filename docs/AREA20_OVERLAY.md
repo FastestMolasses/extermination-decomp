@@ -111,8 +111,9 @@ See "Gate" in docs/AREA17_OVERLAY.md.
 
 ## Binding
 
-The native port has no AREA20 module, and this lane edited nothing in the
-port. For a port binding the C above is the ground truth.
+The native port translates these owners in `em_area20_overlay` (port merge e4d97c25, lane
+PORT-A20, 2026-11-17; oracle `make test-area20-overlay-reference`; twins and their tests in the
+port's docs/AREA20_PORT.md). AREA20 does not load live in the port yet (no captures / SUBS row).
 
 ## Known gaps
 
