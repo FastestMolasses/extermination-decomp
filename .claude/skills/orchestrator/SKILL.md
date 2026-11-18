@@ -71,6 +71,7 @@ git -C ../extermination-port merge --no-ff <lane>     # message ends with the Co
 # run the export commands the lane listed (assets are ignored, regenerated in main)
 make -j8 INC=1                                        # zero warnings
 make -s test-newgame-control                          # displacement 9.599849 (quiet wrapper)
+python3 tools/test_sweep.py                           # (port) every reference oracle, quick mode; exits 1 only on NEW failures vs tests/sweep_baseline.json
 make -s test-start-at test-status-models test-level-smoke test-second-half-state-reference
 python3 tools/mid_route_beats.py --single <beats the lane bound>   # plus a19d_00 as regression
 git worktree remove --force ../port-<lane> && git branch -d <lane>
