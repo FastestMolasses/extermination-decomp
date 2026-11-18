@@ -47,6 +47,7 @@ save's done message after the credits (no NG+ recording, user 2026-11-16).
 - **Next:** the YouTube commentary video from the kept chain (user 2026-11-16). The old g78 in
   `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
 This paragraph keeps only the current position, so REPLACE it, never append.
+Whole-game census (2026-11-18, port docs/WHOLE_GAME_CENSUS.md, decomp tools/game_census.py; 81 recordings replayed exact): P 2446, A 18 (executed, not credited), B 49 (~27 KB reachable, never executed, unported: the hidden-gap list), C 527, D 361. Lanes gap1 (A + small B groups) and gap2 (save_memcard, frame_main, lowmem) close it; AREA00 boss chain stop at g33 tick 71 (lane a00boss2); port speed (lane perf).
 Watch it: `record_guided_run.py show gNN --through` (gNN to the end in one window; `--at H:MM:SS` from a `chapters` time; FULL_RUN_PLAN 8.7 "Watching the run").
 
 Standing facts (still true):
@@ -71,8 +72,7 @@ Standing facts (still true):
   (func_001D5370, func_001D5C80); multi-instruction VU0 asm statements (func_001CAAC0,
   func_001F15F0; leak-guard rule [c] rejects them).
 - Every launcher option and pending decision: port `docs/LAUNCHER_OPTIONS.md`.
-- Whole-game census (2026-11-18, lane CENSUS-ALL): `tools/game_census.py` (static reachability of boot + 19 overlays, count-probe coverage of every kept recording, port scan) writes the port's docs/WHOLE_GAME_CENSUS.md (branch `census`); list (B) = reachable, never recorded, unported (69 functions, ~38 KB, before the full dynamic pass); outputs in ignored build/census_all/.
-- Matching (2026-11-17, MATCH-4/9; census docs/fanout/NEARMISS_CENSUS.md): look for the original
+- - Matching (2026-11-17, MATCH-4/9; census docs/fanout/NEARMISS_CENSUS.md): look for the original
   compiler MW 2.3.1? About 17 (up to ~37) NEARMISS units sit behind its float-helper register wall.
   And func_00101CD0 byte-matches only with the SDK's read-then-overwrite spelling (parked under the
   honesty rule): accept it or not.
