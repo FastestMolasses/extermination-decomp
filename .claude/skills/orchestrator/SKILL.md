@@ -136,6 +136,7 @@ measure or change something. Rules of thumb already learned:
   boundary and launch nothing new until they say resume.
 
 ## 8. Pitfalls already paid for
+- `g86_search` (GUIDED-64) pre-steps two ticks and resends the pad after each restore: its waits are leads only, confirm with a straight dry run (FULL_RUN_PLAN 64.2); prefer `scout --save-exact` states for searches.
 - Guided verify renders with Metal (17) by default since 2026-11-17, the renderer every live take uses: from AREA21 (g75) a software (13) replay differs in EE RAM/IOP timestamps, nothing shown; g01, g46, g74 re-verified exact under 17. `GUIDED_REPLAY_RENDERER=13` stays for captures.
 - docs/HANDOFF.md's guided-run paragraph is REPLACED each lane, never appended (it had grown to 18 KB).
 - Small bugs (0012A5D0) are NOT immune: level R1 shots fly over them and the light combo does 3; the unarmed heavy stab (Square, no R1) does 15, two kill one (GUIDED-48, FULL_RUN_PLAN 50). Guard `stab` in threats.py.
