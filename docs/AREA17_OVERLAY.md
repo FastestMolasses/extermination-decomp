@@ -170,7 +170,9 @@ Overlay C is not an objdiff unit, so matched_code does not count this lane.
 
 ## Binding
 
-The native port has no AREA17 module, and this lane edited nothing in the
+The port translates these owners in `em_area17_overlay` (port merge b494313e,
+lane PORT-A17A18, 2026-11-17; oracle `make test-area17-overlay-reference`).
+AREA17 does not load live in the port yet. This lane edited nothing in the
 port. For a port binding the C above is the ground truth; the NEARMISS body
 is correct apart from the listed block.
 

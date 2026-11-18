@@ -230,7 +230,11 @@ files: AREA15 and AREA16 PASS, full files byte-identical.
 
 ## Binding
 
-The port has no AREA16 module, and this lane edited nothing in the port.
+The port translates these owners (port merge 2f33a892, lane PORT-A16; see the
+port's `docs/AREA16_PORT.md`). This lane edited nothing in the port.
+The `D_overlay_AREA16_*` data names are runtime addresses; only function
+names are link addresses, which are the runtime address minus 0x40. The
+PORT-A16 oracle confirmed this.
 The C above (the NEARMISS bodies included) is the ground truth for a
 binding.
 
