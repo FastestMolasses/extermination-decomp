@@ -10122,15 +10122,25 @@ def g85_trace(r, res, args) -> None:
     import segments
     spec, _, rad = (args.arg or '').partition('@')
     names, _, guard = spec.partition('|')
-    rad = float(rad) if rad else 60.0
+    raw = rad.endswith('!')            # '@R!': every live pool record (any behaviour), not only threats.POLICY's
+    rad = float(rad.rstrip('!')) if rad.rstrip('!') else 60.0
     log = res.setdefault('ticks', [])
     orig = r.raw_step
 
     def logged(orig=orig):
+        import struct
         row = orig()
         sn = r.monitor.read()
+        acts = sn.actors
+        if raw:
+            acts = []
+            for i in range(0x100):
+                b = r.s.read(0x7A5640 + i * 0x2F0, 0xBC)
+                if b[0]:
+                    acts.append((i, struct.unpack_from('<I', b, 0x10)[0], struct.unpack_from('<h', b, 0x34)[0],
+                                 struct.unpack_from('<3f', b, 0xB0)))
         near = [(s_, hex(b), h, [round(t, 1) for t in p], round(math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])), 1))
-                for s_, b, h, p in sn.actors if math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < rad]
+                for s_, b, h, p in acts if math.dist((p[0], p[2]), (sn.pos[0], sn.pos[2])) < rad]
         log.append((r.frame_index, [round(t, 2) for t in row['pos']], round(row['yaw'], 3), row['m1F0'], row['clip'],
                     row['spad'][:16], round(row.get('hp', -1)), near))
         return row

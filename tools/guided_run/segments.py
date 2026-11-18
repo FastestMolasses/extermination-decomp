@@ -7644,6 +7644,32 @@ G77_RECB_USE = (55.5, 273.5, 0.28)   # recovery B g[4] (00219550 at (56.7, 90.1,
 G77_QUAD = 0x81080C                  # counter 0x34: 2 once the player stands in [32]'s quad (0x8273B0)
 
 
+G77_RECB_GUARDED = True
+G77_RECB_USE2 = (54.7, 270.4, 0.27)   # where the approach to G77_RECB_USE stops (s63_c); the Use is taken from here
+
+
+def g77_take_guarded(r):
+    """GUIDED-63 (FULL_RUN_PLAN 63): recovery B g[4] as take_item, but from G77_RECB_USE2 (where the approach to
+    G77_RECB_USE stops: it stood there 200 ticks, scout s63_c) and away at once: the item page closed guarded (rock,
+    stab), then only 5 ticks in control (take_item holds 40 calm). From the new g74's end a bug (0x12A5D0) east of the
+    corner spits (0x1E2E80, +12 infection, no damage) at a player standing there, and one came to 5 off and grabbed
+    during take_item's calm hold (-18, infection +40). g77_exit then leaves south-west first, out of the spit's line
+    (along z 271 from the east)."""
+    inv0 = r.s.read(0x810C60, 0x60)
+    with r.calm():
+        rc.a04_use(r, *G77_RECB_USE2, lambda row: not rc.in_control(row))
+    with r.guarded(allow={'rock', 'stab'}):
+        for _ in range(1200):
+            row = r.step(1)
+            if row['ui'][2:4] == '03':
+                r.idle(90)
+                r.press('TRIANGLE', 2)
+            if len(r.rows) > 5 and all(rc.in_control(x) for x in r.rows[-5:]):
+                break
+    if r.s.read(0x810C60, 0x60) == inv0:
+        raise RuntimeError('recovery B g[4] not taken: ' + rc.summary(r.rows[-1]))
+
+
 def g77_exit(r):
     """S38 (3): out of the alcove at once (g74's end; the gunner 00147390 stands on the crates (83, 104, 176), 75 off,
     and comes back to the alcove mouth later): north-east past the crate stack, recovery B g[4] from G77_RECB_USE,
@@ -7653,8 +7679,12 @@ def g77_exit(r):
     rc.use_sixteenth_sampler(r)
     rc.a13_settle(r, 3)
     rc.sixteenth_run(r, [(35, 242), (45, 255), (54, 268)], tol=1.5, limit=400)
-    take_item(r, *G77_RECB_USE, 'recovery B g[4]', require=True)
-    rc.sixteenth_run(r, [(70, 262), (110, 265), (119, 268)], tol=1.5, limit=400)
+    if G77_RECB_GUARDED:
+        g77_take_guarded(r)
+        rc.sixteenth_run(r, [(47, 258), (70, 262), (110, 265), (119, 268)], tol=1.5, limit=400)
+    else:
+        take_item(r, *G77_RECB_USE, 'recovery B g[4]', require=True)
+        rc.sixteenth_run(r, [(70, 262), (110, 265), (119, 268)], tol=1.5, limit=400)
 
 
 def g77_check(r):

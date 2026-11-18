@@ -32,14 +32,14 @@ the credits). Done in the port: the six areas' static exports, overlay state and
 code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-62): forked back at g69 (the old g70..g78 sit in `_tries/<take>/abandoned`, to be deleted once the new
-branch passes them). Chain at g71 (70 takes, 2:48:27, every take verify-exact, canonical blocks), tags 14, grenades 6,
-napalm 5, 80 / 29. Recorded: g70_area04_area19 (s37x, 7,932 ticks, AREA19 entry 0, 80 / 17) and g71_area19_tag11_gl
-(s37b2, 8,297 ticks, AREA13 entry 7, 80 / 29, the launcher, recovery A, napalm, tag 11). **Stopped at g72** (s37c): the
-dry run failed in `_g74_boom_up` (the slope up to the boom: waypoint 3 (660, 972) not reached, stood at (641.4, 177.5,
-971.0), 75 / 29); the old timeline's start differs (more infection). Next: re-search that waypoint on g71's end, then
-g72 (s37c), g73 (s38a), g74 (s38b: its 650 deck wait and 300 box wait were tuned on the old timeline), g75 (s38c), g76
-(s39a with the boxed grenades g[3], FULL_RUN_PLAN 61.4), g77/g78, then phase 3 with grenades (FULL_RUN_PLAN 62.4).
+Guided run (GUIDED-63): the grenade branch (forked at g69) is recorded through g75: chain 74 takes (about 2:55:05),
+every take verify-exact with canonical blocks. g72 (s37c, 9,733 ticks: `_g74_boom_up`'s slope walk at tol 2.5, a beast
+had pushed the player off (660, 972)), g73 (s38a, 4,539), g74 (s38b, 3,764: tag 8, all 15 tags; its 650 / 300 waits
+held) and g75 (s38c, 4,247: `g77_take_guarded`, as a bug's grab and a spit (+12 infection, projectile 0x1E2E80) hit the old
+recovery B take) all kept on try 1. End: AREA21 entry 3 (35.7, 48.0, 210.33), 60 / 41, charge 48, grenades 6, napalm 5,
+shells 4, recovery A 1 / B 2 / vaccine 1, the knife. The old g72..g78 still sit in `_tries/<take>/abandoned` (the tool
+did not remove them). Next: g76 (s39a, add the boxed grenades g[3] first, FULL_RUN_PLAN 61.4), g77 / g78 (re-search the
+phase aims on this timeline), then phase 3 with grenades (FULL_RUN_PLAN 62.4, 63.3).
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.
 

@@ -5177,3 +5177,63 @@ Chain: 70 takes, 2:48:27. **g72 (`s37c_area13_area04`) failed its dry run at 5,2
 to the boom: waypoint 3 (660, 972) not reached", at (641.4, 177.5, 971.0), yaw 1.657, 75 / 29. The dry left no folder; g72
 is not recorded. The beats before it (door 20, the roof, the west jump, the ladders, the stair) passed. g73..g78 are not
 re-recorded.
+
+## 63. Lane GUIDED-63 (2026-11-17): g72..g75 re-recorded on the grenade branch (from g71's end)
+
+Marks as section 3 (**C** code, **M** measured). Scouts: `scouts.g85_trace` (new: every tick's position, yaw, action,
+clip, pad and the actors within R; `@R!` lists every live pool record, not only `threats.POLICY`'s) and `g17_run`
+straight scouts, from g71's / g74's `end.p2s` and save-exact states. All scratch, deleted.
+
+### 63.1 The fixes (M)
+
+- **g72, `_g74_boom_up` (the GUIDED-62 failure).** From g71's end a beast (0x141D20, 300 HP, slot 22) follows the
+  player up the slope from the south yard. The walk to (660, 972) at tol 1.5 stopped 1.9 short at (658.1, 972.0); the
+  beast then stood about 12 off and its body pushed the player west up the slope to (641.4, 177.5, 971.0), facing the
+  waypoint (scout s62_boomt). The beast never hit. Fix: the slope walk's tol is 2.5, so the walk goes on at once.
+  The next waypoint, (650, 990.5), is orbited (the run's turning circle, radius about 4.3) until `a13c_walk`'s limit
+  and is passed within its slack 4; this held in the scout, the dry run and the take. The beast fell behind.
+  - The +12 infection at (661, 160, 1252) in `_g74_button15` came with no listed creature near (section 63.2).
+- **g75, `_g77_exit` (dry run failed: infection 81 > 50).** Two causes, both new on this branch.
+  1. The approach to `G77_RECB_USE` (55.5, 273.5) stops at (54.7, 270.4) and stood there 200 ticks. A bug
+     (0x12A5D0) came from (88, 282) to 5 off and waited. `take_item` is calm, so after the pickup it grabbed (0x3B) and
+     the grab was waited out: 330 ticks, -18, infection +40 (scout s63_c).
+  2. A **spit**: projectile 0x1E2E80 flies along z 271 from the east at y about 96..104, then the impact 0x1EA240,
+     action 0x3E, **+12 infection and no damage** (scout s63_c4, every pool record listed). Its shooter was not
+     identified; the bug (88, 282) east of the corner was the only creature that way. The monitor cannot see the
+     projectile (it reads only `threats.POLICY` behaviours), so the event says `near: []`.
+  - Fix (`g77_take_guarded`, on by `G77_RECB_GUARDED`; `take_item` is unchanged): the Use from where the approach
+    stops (`G77_RECB_USE2` = (54.7, 270.4), yaw 0.27; Use at tick 121), the item page closed guarded (rock, stab),
+    only 5 ticks in control, then away south-west by (47, 258) out of the spit's line, then the old run east.
+  - Tried first and dropped: a guarded clear (step toward any bug within 14, stab it) before the take ended before
+    the bug arrived and the spit bit (+12); a guarded hold after the take was bitten by the spit (+12).
+- **Tool fix: scene labels in live timelines.** A take's `timeline.json` was built in its try folder, so the labels in
+  `timeline.SCENES` / `MOVIES` (keyed by the take's name) never applied live; earlier lanes relabelled with
+  `backfill --force`. `timeline.build` / `take_events` now take the name (`record_guided_run.write_timeline` passes
+  it). g73's two labels were restored with `timeline.refresh` (no re-run); g75 got its labels live.
+
+### 63.2 The takes (M)
+
+Each take: dry run (`--tries 1`), take, `verify` exact (canonical blocks, Metal), `timeline`. All kept on try 1.
+
+| Take | Segment | Ticks | End | hp / inf, charge | Grenades, napalm, shells | Tags | Notes |
+|---|---|---|---|---|---|---|---|
+| g72_area13_area04 | s37c | 9,733 | AREA04 sub 1 entry 7 (570.7, 54.9, 244.6) | 75 / 41, 48 | 6, 5, 4 | 14 | sentry -5 at the ladder's foot as before; +12 infection at (661, 160, 1252) in `_g74_button15`, no listed creature (likely a spit, 63.1) |
+| g73_area04_area20 | s38a | 4,539 | AREA20 entry 0 (94, 190, 104) | 75 / 41, 48 | 6, 5, 4 | 14 | no hit; the radio played with Cross every 120 ticks |
+| g74_area20_tag8 | s38b | 3,764 | AREA20 (29.84, 90.32, 230.07) | 60 / 41, 48 | 6, 5, 4 | **15** | deck wait 650 and box wait 300 held on this timeline (no re-search); pod -5 twice, -5 near the gunner; dog tag 8 at 1:00 |
+| g75_area20_area21 | s38c | 4,247 | AREA21 entry 3 (35.7, 48.0, 210.33) | 60 / 41, 48 | 6, 5, 4 | 15 | no hit; recovery B g[4] taken; knife and 15 tags checked |
+
+Healing items at g75's end (C64 0x1E / 0x1F / 0x20): recovery A 1, recovery B 2, MTS vaccine 1 (at g71's end 1 / 1 / 1;
+the brief's "recovery A x2" reads 1). Chain: 74 takes, ending at g75 (about 2:55:05).
+
+The old g72..g78 still sit in `_tries/<take>/abandoned` after the new g72..g75 passed: the tool did not remove them.
+They were left alone (orchestrator decision).
+
+### 63.3 Next
+
+g76 (`s39a_area21_prep`) from g75's end: add the boxed grenades g[3] first (section 61.4), then g77 / g78 with the
+phase 1 / 2 aims re-searched on this timeline, then phase 3 with grenades (section 62.4). Vitals are 60 / 41 (the old
+g75 was 55 / 17): infection is 24 higher, so plan the vaccine or a booster before phase 3.
+
+**Tool changes.** segments.py: `g74_boom_up` slope tol 2.5; `G77_RECB_GUARDED`, `G77_RECB_USE2`, `g77_take_guarded`,
+`g77_exit` (the guarded take and the (47, 258) leg). scouts.py: `g85_trace`. timeline.py / record_guided_run.py: the
+take name for live labels.

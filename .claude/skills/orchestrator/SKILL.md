@@ -199,6 +199,10 @@ measure or change something. Rules of thumb already learned:
 - Guided run (GUIDED-61): `rc.a13_face` / `a13_settle` shake only grabs 0x3B / 0x3E; a leaper's hold (0x3C) inside a
   calm block is waited out (five bites, death at AREA03's lift in a scout). New beats face with `segments.g84_face`
   (rocks every A19D_GRABS); kept beats stay as recorded.
+- Guided run (GUIDED-63): +12 infection with action 0x3E, no damage and `near: []` is a spit (projectile 0x1E2E80) the
+  monitor cannot see (it reads only `threats.POLICY` behaviours); trace every pool record with `scouts.g85_trace`
+  (`@R!`). A calm `take_item` waits a bug's grab out (-18, +40 infection); near bugs, take guarded and leave at once
+  (`segments.g77_take_guarded`). FULL_RUN_PLAN 63.
 - Lanes overrun "hand back near 200k" (GUIDED-17/18 reached 345-440k): brief them to check their
   context after every kept take or ~10 scouts and stop at ~180k.
 - An Xcode update can uninstall the Metal Toolchain (the fork's shader build then fails in a fresh
