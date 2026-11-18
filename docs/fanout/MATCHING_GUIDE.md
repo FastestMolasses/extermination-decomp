@@ -1297,3 +1297,30 @@ bone_root_pulse.
   inline helpers, named constants, three compilers, all without effect on
   the temporaries. A direct read through the second parameter before the
   first branch reproduces the copy order but adds an instruction.
+
+## Lane MATCH-4 levers (2026-11-17)
+- **Inline VU0 helpers: parameter order is evaluation order.** In AREA21
+  0x823B40 the helper `(dst, gravity, src, scale, matrix)` with each
+  parameter copied to a local in that order reproduced the original set-up
+  (destination address, the 0.0 constant, source address, the scale word,
+  matrix pointer). With the float constant last, the constant was
+  materialised inside the VU0 block. Read the order in which the target
+  builds the helper's inputs and order the parameters to match.
+- **A staged random belongs next to its use.** Three seeded randoms staged
+  first and used afterwards scheduled the constants and the bit extracts in
+  the wrong registers and order; each random followed directly by the
+  statement that uses it (and the unrelated store left where the target has
+  it, between the second use and the third random) matched the whole block.
+  For a random read against a loaded value, stage the random in a local and
+  write the load inside the use (`t = w[0] - 0.5f * r0;`); `t = w[0];
+  t = t - ...` puts the load in the saved register.
+- **fptoui and the first two argument registers (version difference,
+  open).** Where the original calls the float -> unsigned helper, integer
+  temporaries on every call-free path into that call avoid the first two
+  argument registers; mwcc 2.3.3 does not do this. Symptom: a switch value,
+  constants and pointer temporaries two argument registers higher than
+  ours, but only in the regions before the cast (after it, and after any
+  other call, both agree). Evidence and the list of forms tried:
+  docs/AREA21_OVERLAY.md "fptoui and the first two argument registers".
+  Check a "temporaries two registers higher" residual for an
+  `(unsigned int)` float cast downstream before sweeping declarations.

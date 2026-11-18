@@ -41,8 +41,9 @@ NEARMISS readable C, linked from their splat .s; 3 are not decompiled
 (splat assembly, below); the entry pad stays an asm body. Lane MATCH-A21
 (2026-11-17) changed this: 0x825B00 is now byte-identical and compiled, and
 0x8243B0 [52] has NEARMISS C (99.48%). Lane MATCH-OVL2 (2026-11-17) made
-0x824FE0 byte-identical compiled C, so 1 function (0x823B40) is left
-without C; the table below carries the current state. The asm-body files
+0x824FE0 byte-identical compiled C. Lane MATCH-4 (2026-11-17) wrote
+NEARMISS C for the last one, 0x823B40 (99.33%, same size), so every AREA21
+function now has C; the table below carries the current state. The asm-body files
 00826060, 00826290, 00828310, 008283D0, 00829550, 00829ED0 and 00829F00 were
 replaced by C.
 
@@ -56,7 +57,7 @@ replaced by C.
 | func_overlay_AREA21_008239D0 | 0x823A10 | 0x8C | C, byte-identical | group 0x82B500 |
 | func_overlay_AREA21_00823A60 | 0x823AA0 | 0x8 | C, byte-identical (earlier) | group 0x82BA70 |
 | func_overlay_AREA21_00823A70 | 0x823AB0 | 0x8C | C, byte-identical | group 0x82BA70 |
-| func_overlay_AREA21_00823B00 | 0x823B40 | 0x868 | not decompiled (asm) | - (no static reference) |
+| func_overlay_AREA21_00823B00 | 0x823B40 | 0x868 | NEARMISS 99.33% (lane MATCH-4; was asm only) | - (no static reference) |
 | func_overlay_AREA21_00824370 | 0x8243B0 | 0x93C | NEARMISS 99.48% (lane MATCH-A21; was asm only) | sub0 place [52] |
 | func_overlay_AREA21_00824CB0 | 0x824CF0 | 0x2F0 | C, byte-identical | - (no static reference) |
 | func_overlay_AREA21_00824FA0 | 0x824FE0 | 0xB18 | C, byte-identical (lane MATCH-OVL2; was asm only) | - (no static reference) |
@@ -242,6 +243,42 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
   the random as staged float steps before the seed step; (4) the last fog
   call's first zero staged through an int local; (5) the random child slot
   index scaled before the parent pointer is added.
+- **0x823B40, no static reference (99.33%, same size; lane MATCH-4,
+  2026-11-17).** Body-correct C of the three-variant effect owner selected
+  by +0xD (its header describes the variants; variant 1 is a ten-particle
+  loop with two inline VU0 helpers written as one-instruction asm
+  statements). Levers: every scratchpad word as an `extern` (array element
+  or scalar), the first random staged in a float local with the phase load
+  inside the use expression, the three later randoms staged with the seed
+  step after each and the statement that uses each one right after it (the
+  life store sits between the second use and the third random), the VU0
+  helper's parameters in the order (dst, gravity, src, scale, matrix) and
+  copied to locals in that order, the loop counter reused as the packet
+  handle of variants 0 and 2, and the declaration order i, seed, handle,
+  phase pointer for the saved registers. One difference remains, below.
+- **fptoui and the first two argument registers (lane MATCH-4).** In
+  0x823B40 the original keeps integer temporaries out of the first two
+  argument registers at exactly the places from which the float -> unsigned
+  helper call can be reached without another call in between: the entry
+  switch, the +0xD switch, the constant stores, the first random of each
+  iteration and both VU0 helpers (their paths lead round the loop to the
+  helper call). Right after the helper call, where the next thing reached
+  is an ordinary call, the original uses those two registers freely. mwcc
+  2.3.3 uses them everywhere. Reading: the original compiler treated its
+  float -> unsigned helper call as reading the first two argument
+  registers, so they counted as busy on every call-free path into it. This
+  also fits the second difference of 0x8243B0 (its random block follows a
+  call and leads to the helper calls with no call in between; its entry
+  switch, which is separated from them by calls, uses the first argument
+  register in both compilers). Tried on 0x823B40 without effect on the
+  registers (2026-11-17): casts to unsigned short / char (same helper),
+  to 64-bit types and through double (other helpers), a direct call with a
+  variadic prototype, an unused second parameter, a copy of the parameter,
+  mwcc 2.4 and the 991202 build. A direct call with two uninitialised int
+  arguments made the compiler keep them in a saved register and emit the
+  moves. Not tried: nothing that would need an asm statement outside the
+  VU0 class. Until a source form is found this is a compiler-version
+  difference like the loop label padding.
 - **Loop label padding (lane MATCH-A21).** mwcc 2.3.3 pads a forward-branch
   join label inside a loop to an 8-byte boundary, measured on the final
   code: one extra instruction before the loop flips which labels get a nop
@@ -321,15 +358,14 @@ word (513) ran against the original instructions and the five mutants tried
 were caught. The port's data addresses are the C names unshifted (only code
 names sit 0x40 below the runtime address); the packet is at sp - 0x60. AREA21
 does not load live in the port yet. For a port binding the C above is the ground truth; the NEARMISS
-bodies are correct apart from the listed scheduling. The one function
-left in assembly (0x823B40; no static reference) has no C yet.
+bodies are correct apart from the listed scheduling or register choice.
 
 ## Known gaps
 
-- 0x823B40 (0x868; a 10-particle loop with inline VU0 macro code and the
-  float -> unsigned helper) is not decompiled; it stays splat assembly and
-  has no static reference. 0x824FE0 is C since lane MATCH-OVL2.
-- Two NEARMISS functions: 0x8243B0 [52] (99.48%) and 0x8273C0 (96.50%);
+- Every function has C. 0x823B40 (no static reference) is NEARMISS C since
+  lane MATCH-4; 0x824FE0 is byte-identical C since lane MATCH-OVL2.
+- Three NEARMISS functions: 0x823B40 (99.33%), 0x8243B0 [52] (99.48%) and
+  0x8273C0 (96.50%);
   0x825C70, 0x82A1D0 and 0x825B00 were resolved (above).
   The entry pad is an asm body.
 - The data section (0x3900 bytes) is linked from splat's data assembly.
