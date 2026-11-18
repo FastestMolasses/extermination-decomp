@@ -311,8 +311,11 @@ def _ev(tick, tk, kind, label, source, **kw):
 EV_KINDS = ('pickup', 'supply', 'use', 'supply-used', 'heal')     # from the ev table
 
 
-def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep: list | None = None) -> list:
-    """The take's events. `keep`: ev-table events already worked out (refresh)."""
+def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep: list | None = None,
+                name: str | None = None) -> list:
+    """The take's events. `keep`: ev-table events already worked out (refresh). `name`: the take's name when `take` is
+    a try folder (the SCENES / MOVIES labels are keyed by the take's name, not tryNN)."""
+    name = name or take.name
     events = list(keep or [])
     n = len(tk['counter'])
     # locations: every area / sub change that holds LOCATION_HOLD ticks (the title is not a place)
@@ -342,7 +345,7 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
         for i, (a, b) in enumerate(groups):
             t = tick_of_vsync(tk, a)
             beat = next((x for x in beats if x['start_tick'] <= t < x['end_tick']), None)
-            label = MOVIES.get((take.name, i)) or 'Movie' + (f': {beat["objective"]}' if beat else '')
+            label = MOVIES.get((name, i)) or 'Movie' + (f': {beat["objective"]}' if beat else '')
             events.append(dict(tick=t, vsync=a, kind='movie', label=label, source='take',
                                seconds=round((b - a + 1) / TICK_HZ, 1)))
     # scripted scenes: the selector set (not a load) for SCENE_MIN_S or longer
@@ -355,7 +358,7 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
             secs = (tk['vsync'][j - 1] - tk['vsync'][k]) / TICK_HZ
             if secs >= SCENE_MIN_S:
                 beat = next((b for b in beats if b['start_tick'] <= k < b['end_tick']), None)
-                label = SCENES.get((take.name, ns)) or 'Scene' + (f': {beat["objective"]}' if beat else '')
+                label = SCENES.get((name, ns)) or 'Scene' + (f': {beat["objective"]}' if beat else '')
                 ns += 1
                 events.append(_ev(k, tk, 'scene', label, 'take', seconds=round(secs, 1),
                                   beat=beat['beat'] if beat else None))
@@ -407,7 +410,7 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
 
 def build(take: Path, marks: list | None, beats_source: str, ev_path: Path | None = None,
           ev_source: str = 'live', objectives: dict | None = None, extra: dict | None = None,
-          beats: list | None = None) -> dict:
+          beats: list | None = None, name: str | None = None) -> dict:
     """Write take/timeline.json. `marks` [(beat, counter)] or ready `beats`."""
     start = json.loads((take / 'start.json').read_text())
     tk = take_ticks(take)
@@ -417,7 +420,7 @@ def build(take: Path, marks: list | None, beats_source: str, ev_path: Path | Non
     doc = dict(format=FORMAT, take=take.name, segment=start.get('segment'), stretch=start.get('stretch'),
                tick_hz=TICK_HZ, ticks=len(tk['counter']), vsyncs=tk['end_vsync'], beats_source=beats_source,
                events_source=ev_source if ev_rows is not None else 'take only',
-               beats=beats, events=take_events(take, tk, ev_rows, ev_source, beats))
+               beats=beats, events=take_events(take, tk, ev_rows, ev_source, beats, name=name))
     if extra:
         doc.update(extra)
     (take / 'timeline.json').write_text(json.dumps(doc, indent=1) + '\n')

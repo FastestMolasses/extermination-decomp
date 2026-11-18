@@ -425,10 +425,10 @@ def checked_route(threats, s, expected: dict):
     return CheckedRoute(s)
 
 
-def write_timeline(folder: Path, marks: list, source: str) -> None:
+def write_timeline(folder: Path, marks: list, source: str, name: str | None = None) -> None:
     """timeline.json from the try's marks and ev table; a failure here never fails a take."""
     try:
-        doc = tl.build(folder, marks, source, folder / 'ev.tbl', source, segment_module().OBJECTIVES)
+        doc = tl.build(folder, marks, source, folder / 'ev.tbl', source, segment_module().OBJECTIVES, name=name)
         print(f'[{folder.name}] timeline.json: {len(doc["beats"])} beats, {len(doc["events"])} events', flush=True)
     except Exception as exc:  # noqa: BLE001
         print(f'[{folder.name}] timeline.json not written: {type(exc).__name__}: {exc}', flush=True)
@@ -526,7 +526,7 @@ def record_try(name: str, seg, after: str | None, mode: str, folder: Path, chain
           f'hp {p["hp"]} inf {p["inf"]} charge {p["charge"]} area {p["area"]} tags {p["tags"]}', flush=True)
     if result['ok']:
         rop.write_rec(folder, '')
-    write_timeline(folder, info['marks'], 'live')
+    write_timeline(folder, info['marks'], 'live', name)
     result['end'] = end
     return result
 
