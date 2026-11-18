@@ -126,7 +126,7 @@ GPREL_FORCE_ASM = {
     # objdiff 100% (NEARMISS promoted); full build + verify_all byte-identical with
     # the entry removed, audit_link_provenance compiled_object_ordinary_c.
     # Additional 107 discovered in subsequent link (obj/ compiled with GP-relative):
-    "func_00131740",
+    # func_00131740 removed (lane MATCH-4, 2026-11-17): byte-matched from C.
     # func_001469B0 removed (matching wave 2026-10-27): byte-matched from C.
     # func_00153770 removed (matching wave 2026-10-27): byte-matched from C.
     # func_00159B90 removed (matching wave 2026-10-27): byte-matched from C.
@@ -140,12 +140,12 @@ GPREL_FORCE_ASM = {
     # func_001D4440 and func_001E1E60 removed -- byte-matched from C (mwcc 2.3.3,
     # objdiff 100); the compiled objects link (audit_link_provenance).
     "bone_root_pulse",  # was func_001C06E0
-    "func_001D1C50",
+    # func_001D1C50 removed (lane MATCH-4, 2026-11-17): byte-matched from C.
     # func_001D21E0 removed (matching wave 2026-10-27): byte-matched from C.
     # func_001D2300 removed (MATCH-3, 2026-11-17): byte-matched from C.
     # func_001D8690 removed (matching wave 2026-10-27): byte-matched from C.
     # func_001D89D0 removed (INTEG-3, 2026-11-16): byte-matched from C (TU_STATIC func_001D8690).
-    "func_001DA6A0",
+    # func_001DA6A0 removed (lane MATCH-4, 2026-11-17): byte-matched from C.
     # func_001DD7B0 removed (matching wave 2026-10-27): byte-matched from C.
     "func_001DF180",
     # func_001DF600 removed (matching wave 2026-10-27): byte-matched from C.
