@@ -71,6 +71,10 @@ Standing facts (still true):
   (func_001D5370, func_001D5C80); multi-instruction VU0 asm statements (func_001CAAC0,
   func_001F15F0; leak-guard rule [c] rejects them).
 - Every launcher option and pending decision: port `docs/LAUNCHER_OPTIONS.md`.
+- Matching (2026-11-17, MATCH-4/9; census docs/fanout/NEARMISS_CENSUS.md): look for the original
+  compiler MW 2.3.1? About 17 (up to ~37) NEARMISS units sit behind its float-helper register wall.
+  And func_00101CD0 byte-matches only with the SDK's read-then-overwrite spelling (parked under the
+  honesty rule): accept it or not.
 
 ## How to start (toolkit pointers)
 - Decomp gate: `tools/decomp/build.py build` (incremental: seconds after a unit change,
