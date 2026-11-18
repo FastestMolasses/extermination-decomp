@@ -71,6 +71,7 @@ Standing facts (still true):
   (func_001D5370, func_001D5C80); multi-instruction VU0 asm statements (func_001CAAC0,
   func_001F15F0; leak-guard rule [c] rejects them).
 - Every launcher option and pending decision: port `docs/LAUNCHER_OPTIONS.md`.
+- Whole-game census (2026-11-18, lane CENSUS-ALL): `tools/game_census.py` (static reachability of boot + 19 overlays, count-probe coverage of every kept recording, port scan) writes the port's docs/WHOLE_GAME_CENSUS.md (branch `census`); list (B) = reachable, never recorded, unported (69 functions, ~38 KB, before the full dynamic pass); outputs in ignored build/census_all/.
 - Matching (2026-11-17, MATCH-4/9; census docs/fanout/NEARMISS_CENSUS.md): look for the original
   compiler MW 2.3.1? About 17 (up to ~37) NEARMISS units sit behind its float-helper register wall.
   And func_00101CD0 byte-matches only with the SDK's read-then-overwrite spelling (parked under the

@@ -462,6 +462,8 @@ def cmd_dynamic(a) -> None:
 HEX8 = re.compile(r"(?<![0-9A-Fa-fx])(?:(?:0x)?(00[0-9A-Fa-f]{6})|0x([1-8][0-9A-Fa-f]{5}))(?![0-9A-Fa-f])")
 AREA_IN_NAME = re.compile(r"area(\d\d)", re.I)
 DEFINITION = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{", re.S)
+PROTO_NOTE = re.compile(r"^[A-Za-z_][\w\s\*]*?\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*[;{]?\s*"
+                        r"/[*/]\s*(?:0x)?(00[0-9A-Fa-f]{6})\s*(?:\*/)?\s*$")
 # the port's level_readiness.py ALIASES: translations whose names carry no address
 ALIASES = {
     "boot:001FC520": ("src/game/em_sfx_bank.c", "em_sfx_service_release"),
@@ -570,6 +572,20 @@ def cmd_port(a) -> None:
                         mark(f"{mod}:{v:08X}", "defined", rel)
     for k, (f, sym) in ALIASES.items():
         mark(k, "defined", f + ":" + sym)
+    # a prototype or definition annotated with exactly one address on its line
+    # (`int em_player_closure_state0E(...);   /* 00168050 */`)
+    for p in files:
+        rel = str(p.relative_to(port))
+        own = AREA_IN_NAME.findall(p.name)
+        for ln in p.read_text(errors="replace").splitlines():
+            m = PROTO_NOTE.match(ln)
+            if not m:
+                continue
+            v = int(m.group(2), 16)
+            if v < ARENA and v in boot:
+                mark(f"boot:{v:08X}", "defined", rel)
+            elif v in ov_at and own and f"AREA{int(own[-1]):02d}" in ov_at[v]:
+                mark(f"AREA{int(own[-1]):02d}:{v:08X}", "defined", rel)
     # the reviewed census ledgers (level_readiness.py census_ledgers rule): the latest status per key
     ledger = {}
     for level, name in enumerate(("FIRST_LEVEL_CENSUS", "SECOND_LEVEL_CENSUS", "THIRD_LEVEL_CENSUS"), 1):
@@ -873,6 +889,8 @@ def cmd_report(a) -> None:
     prow = port["rows"]
     dyn = dynamic_hits()
     takes = sorted({t for v in dyn.values() for t, _ in v})
+    for k in old_census_hits():      # the per-level route censuses (boot entries; their beats start at boot)
+        dyn.setdefault(k, []).append(["route_census", 0])
     rows = {}
     for k, n in nodes.items():
         lvl = port_level(prow.get(k))

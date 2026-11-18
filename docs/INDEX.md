@@ -49,7 +49,7 @@ Start: HANDOFF.md (current state, ~1k tokens). Sizes: FINDINGS ~260k tokens, PRO
 - 17455-end: decomp C corrections (rounds 7, 8, decomp2), camera aim actions.
 
 ## Port repo ../extermination-port/docs
-- FIRST_LEVEL_AUDIT.md: first-level work items (H, WP) and status. FIRST_LEVEL_CENSUS.md: live-function census.
+- FIRST_LEVEL_AUDIT.md: first-level work items (H, WP) and status. FIRST_LEVEL_CENSUS.md: live-function census. WHOLE_GAME_CENSUS.md (port; tools/game_census.py): every reachable function, recorded or not, and its port status; list (B) = hidden gaps.
 - SECOND_HALF_AREAS.md: plan and state of the later areas.
 - *_LEVEL_ROUTE.md (FIRST..EIGHTEENTH): original route, captures, phases per level.
 - AREA*_PORT.md, AREA*_ASSETS.md: per-area port notes and asset exports.
