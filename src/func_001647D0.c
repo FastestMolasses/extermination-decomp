@@ -1,25 +1,26 @@
-// NEARMISS func_001647D0  (vram 0x001647D0, 0x138C bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.27% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 8). Object similarity does not prove semantic equivalence.
-// Remaining differences in this candidate:
-// Compare spellings from a search on the target. Left: FP scheduling and coloring, several delay-slot fills and an 8-byte size difference (earlier diagnosis).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001647D0: byte-matched (objdiff 100%), readable C (lane MATCH-8, 2026-11-17; was a NEARMISS at 99.27).
+// Levers (lane MATCH-8, four batches, 133 variants):
+//  - case 0: the dz word 0x70003A28 is stored and read back through one relocated extern
+//    (the float self-move), the sum is a statement of its own ahead of the square-root call;
+//    the dx word 0x70003A20 is stored through the literal address and loaded through the
+//    extern (a real reload);
+//  - the three tests of the byte 0x70003B8D that follow a call read a relocated extern
+//    (array form, not gp-relative), which leaves their branch delay slots empty;
+//  - the turn-rate floor is `r = (cur > lim) ? cur : lim` on block locals (cur, lim, r), then
+//    the store: the branch-likely and the two stores come from that form;
+//  - state 0x21, sub 2: only the mirrored-side call takes its 8.0 from an int-staged float
+//    local (`int k = 8; float e = (float)k;`), which sets the constant up before the side
+//    byte is loaded.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 8
+// SPAD: 0x70003B8D
 
 //
 // Decomp lane round 5 (2026-10-20): spelling-only edits from a search against the
 // target (relational spelling such as `x > 1` for `x >= 2`, operand order, compound
 // assignment; MATCHING_GUIDE "Decomp lane round 5"). Meaning unchanged.
 
-// NEARMISS 98.84 (objdiff, mwcc 2.3.3). Body/structure fully recovered; residual
-// is register-coloring + delay-slot-scheduling permutation in case 0x21 and a few
-// branch-likely / store-forwarding artifacts. See docs/NEARMISS.md.
-//
 // Player/entity state machine: dispatches on the state byte at arg0[6], with a
 // sub-state at arg0[7]. Scratchpad addresses 0x7000xxxx are EE SPR temporaries;
 // D_700038A0/B0/C0/D0 are the same SPR block referenced by symbol when its
@@ -71,6 +72,7 @@ extern float D_002485E0[];
 extern float D_002485F0[];
 extern float D_00248600[];
 extern char D_700038A0[];
+extern unsigned char D_70003B8D[];
 extern char D_700038B0[];
 extern char D_700038C0[];
 extern char D_700038D0[];
@@ -97,11 +99,12 @@ void func_001647D0(unsigned char *arg0) {
         func_00182250(arg0);
         arg0[0x316] = 0;
         if (D_00810700[0] == 0x11 && arg0[0xD] == 0) {
+            extern float D_70003A28[];
+            extern float D_70003A20[];
             *(float *)0x70003A20 = *(float *)(arg0 + 0xB0) - 340.0f;
-            t = *(float *)(arg0 + 0xB8) - 270.0f;
-            f = *(float *)0x70003A20;
-            *(float *)0x70003A28 = t;
-            f = func_0011E748(f * f + t * t);
+            D_70003A28[0] = *(float *)(arg0 + 0xB8) - 270.0f;
+            t = D_70003A20[0] * D_70003A20[0] + D_70003A28[0] * D_70003A28[0];
+            f = func_0011E748(t);
             *(float *)0x70003A2C = f;
             if (f <= 115.0f) {
                 arg0[0x316] = 1;
@@ -117,7 +120,7 @@ void func_001647D0(unsigned char *arg0) {
             arg0[0x1F0] = 0x13;
             break;
         }
-        if (*(unsigned char *)0x70003B8D != 0) {
+        if (D_70003B8D[0] != 0) {
             *(int *)(arg0 + 0x24C) = 0;
             arg0[0x23F] = 2;
         } else {
@@ -131,7 +134,7 @@ void func_001647D0(unsigned char *arg0) {
                     arg0[0x1F0] = 0x11;
                     *(float *)(arg0 + 0x26C) = D_00248600[arg0[0x23F]];
                     func_001749A0(arg0, 0x7C, 0, 5.0f);
-                } else if (*(unsigned char *)0x70003B8D != 0) {
+                } else if (D_70003B8D[0] != 0) {
                     arg0[6] = 0xA;
                     arg0[0x1F0] = 0x13;
                 }
@@ -212,21 +215,14 @@ void func_001647D0(unsigned char *arg0) {
             arg0[0x1F0] = 0x13;
             break;
         }
-        if (*(unsigned char *)0x70003B8D != 0) {
+        if (D_70003B8D[0] != 0) {
             *(int *)(arg0 + 0x24C) = 0;
             arg0[0x23F] = 2;
         } else {
             func_00174FD0(arg0);
         }
         if (*(int *)(arg0 + 0x24C) == 0) {
-            f = *(float *)(arg0 + 0x26C);
-            t = D_00248600[arg0[0x23F]];
-            if (f <= t) {
-                f = t;
-                *(float *)(arg0 + 0x26C) = f;
-            } else {
-                *(float *)(arg0 + 0x26C) = f;
-            }
+            { float cur; float lim; float r; cur = *(float *)(arg0 + 0x26C); lim = D_00248600[arg0[0x23F]]; r = (cur > lim) ? cur : lim; *(float *)(arg0 + 0x26C) = r; }
         }
         *(float *)(arg0 + 0x204) = *(float *)(arg0 + 0x26C);
         break;
@@ -394,11 +390,7 @@ void func_001647D0(unsigned char *arg0) {
             } else if (sub == 6) {
                 func_001749A0(arg0, 0x96, 0, 8.0f);
             } else if (sub == 2) {
-                if (arg0[0x315] == 0) {
-                    func_0017E150(arg0, arg0[0x2F1], 8.0f);
-                } else {
-                    func_0017E150(arg0, 1 - arg0[0x2F1], 8.0f);
-                }
+                if (arg0[0x315] == 0) { func_0017E150(arg0, arg0[0x2F1], 8.0f); } else { int k = 8; float e = (float)k; func_0017E150(arg0, 1 - arg0[0x2F1], e); }
             } else if (sub == 5) {
                 arg0[0x315] = 0;
                 func_0017E150(arg0, arg0[0x2F1], 8.0f);

@@ -9254,6 +9254,14 @@
       }
     },
     {
+      "name": "func_001647D0",
+      "target_path": "build/expected/func_001647D0.o",
+      "base_path": "build/obj/func_001647D0.o",
+      "metadata": {
+        "source_path": "src/func_001647D0.c"
+      }
+    },
+    {
       "name": "func_00165B60",
       "target_path": "build/expected/func_00165B60.o",
       "base_path": "build/obj/func_00165B60.o",
