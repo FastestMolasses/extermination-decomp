@@ -29,7 +29,9 @@ of the whole game on the original as one continuous chain (docs/FULL_RUN_PLAN.md
 tools/record_guided_run.py; kept chain build/guided_play/; headless; nothing from the user's
 takes; story scenes play out, never START; the run ends once the clear save is written after
 the credits). Done in the port: the six areas' static exports, overlay state and shared boot
-code; AREA00 sub 2; AREA14 (port 382282c5). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
+code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of AREA16, 17, 18, 20 and 21
+(port merges e4d97c25, b494313e, 2f33a892, 02210b96; oracle tests test-areaNN-overlay-reference), none
+loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
 Guided run (GUIDED-63): the grenade branch (forked at g69) is recorded through g75: chain 74 takes (about 2:55:05),
