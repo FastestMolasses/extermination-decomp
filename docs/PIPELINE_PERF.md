@@ -385,3 +385,32 @@ input.log. So neither changes a replay here; takes stay on 17 (GUIDED-2's low-bi
 nothing was made to match. Still suspect: GUIDED-2's renderer-13 take difference is not reproduced on this segment;
 the three restore-after-failure searches; a pad that lands one vsync off would still show only as equal logs.
 
+## 9. Port game-logic speed (lane PORT-PERF, 2026-11-18; port a2f58c0b on branch perf)
+
+The port's fast-forward and take checks are bound by one core: the game logic. Port
+branch `perf` (docs/PERFORMANCE.md P19 there) profiled three stretches with macOS
+`sample` (the guided chain from the title to AREA13, test1, chain g20) and made
+exact speed-ups: the VU0 lane path forced inline (it was 22-47 % of the main thread,
+not inlined, its form looked up at run time), 001D5370's eight clip corners sharing
+their partial products, the module loader's region lookups bounded by a packed count,
+the AREA01 actor view's begin/commit visiting only touched records (a bitmap), and
+the equipment and world-owner box scans bounded by high-water marks (plus a checked
+per-actor hint). Every check was identical between the old and new binary: the
+title chain to 120,000 ticks (115,599 of 115,599, all 257 segment lines), test1
+17,212 of 17,212, chain g20's per-take lines (g80 28,171 of 28,171), g16, g17
+--steer, g11, and EM_STATE_TRACE digests over newgame-control and beat a19d_00.
+
+| Stretch (no render, uncapped, muted; machine at load 13-25) | Before | After |
+|---|---|---|
+| guided chain from the title, 120,000 ticks | 697 s (172 ticks/s) | 571 s (210 ticks/s) |
+| `watch_takes.py --check test1` | 57.4 s (300 ticks/s) | 47.9 s (359 ticks/s) |
+| `guided_chain.py g20` (AREA20, AREA21 boss, ending; 82,580 frames) | 507 s | 398 s |
+| paced 59.94 Hz with the raster drawn (test1 150-210 s, all threads) | 168 % of a core | 158 % |
+
+Left: the AREA01 composition's memory map (em_area01_live_bytes) is still a chain of
+~60 region tests per guest access (42 % inclusive in AREA01/02, mostly 001E7D20's
+water grid); a cache over it needs every earlier branch's claim set proven disjoint
+at run time. The collision view's begin/commit still read all 256 pool records'
+lifetime words (a lifetime counter would skip it, but tests poke records directly
+to prove that guard).
+
