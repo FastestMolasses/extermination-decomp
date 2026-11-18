@@ -1,25 +1,23 @@
-// NEARMISS func_001CE860  (vram 0x001CE860, 0x678 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 97.79% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (was 90.67%; matching wave 2026-10-28).
-// Remaining differences: the store of the width scale to the scratchpad word 0x7000368C
-// is followed in the original by a float register copy before the two multiplies (a
-// second variable holding the same value); one join of the "i != 0" block carries a
-// label nop the candidate lacks; the 64-bit tex word is stored one slot earlier; and the
-// second projection's address bases (screen slot, point, raw temp) are coloured
-// differently.
+// func_001CE860: byte-matched (objdiff 100%), readable C (lane MATCH-8, 2026-11-17; was a NEARMISS at 97.79).
+// Levers (lane MATCH-8, four batches, 152 variants):
+//  - the width scale is stored to the scratchpad word 0x7000368C and both multiplies re-read
+//    that word in their own expressions (`D_70003630.f[0] *= D_7000368C[0];`): the float
+//    self-move after the store. A local holding the scale forwards it and drops the move;
+//  - the three scratch pointers of the second projection (raw temp, point, screen slot) are
+//    locals listed together on the last VU0 statement, in the order the original colours
+//    them (`asm("sqc2 vf2, 0x0(%2)" : : "r"(rp), "r"(p), "r"(sp));`), with `rp = &raw` first;
+//  - `float w = raw.w; inv_w[side] = 1.0f / w;` sets the constant 1 up ahead of the load;
+//  - the record cursor is assigned from the packet right after the allocation call, before
+//    the header stores (`rec = pkt;` ... `rec += 0x40;`): the texture word then keeps the
+//    original's saved register and its store falls one slot later.
 // Inline VU0 asm (user-approved 2026-10-28 for the VU0 class, incl. the float-to-GPR
 // move before a VU0 transfer), one instruction per statement; mwcc inserts the hazard
 // nop after the move itself (no explicit nop is written).
-// Fixes found: the clip test, the camera projection (xy / w, w - 3, z / (w - 3), fog clamp,
+// Earlier fixes: the clip test, the camera projection (xy / w, w - 3, z / (w - 3), fog clamp,
 // 12.4 conversion) are inline VU0 code; 3.0f is a float moved to t0 for the VU0 transfer;
 // the screen matrix copy is four 128-bit row copies through pointers (source declared
 // first); the normal scratch at 0x70003630 is a float / int union; the width-scale word
-// 0x7000368C is an unsized extern (not gp-relative); the packet record cursor starts at
-// the packet and then steps past the header; the clip test reads the point directly.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// 0x7000368C is an unsized extern (not gp-relative); the clip test reads the point directly.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -66,7 +64,6 @@ void func_001CE860(int chain_no, int mode, Vec4 *points, float *colour, int n,
     UVec4 *sp;
     Vec4 *rp;
     float t;
-    float k;
     float three;
     int flags;
     char *pkt;
@@ -101,6 +98,7 @@ void func_001CE860(int chain_no, int mode, Vec4 *points, float *colour, int n,
     key = func_001CCF70(points);
 
     pkt = func_001CB5F0(D_0028F700 + (chain_no << 15) + 0x4D3EC0, key, qwc + 1);
+    rec = pkt;
     *(u128 *)pkt = 0;
     *(unsigned int *)(pkt + 0xC) = qwc | 0x50000000;
     ((unsigned long long *)pkt)[2] = 0x1000000000000001ULL;
@@ -109,7 +107,6 @@ void func_001CE860(int chain_no, int mode, Vec4 *points, float *colour, int n,
     ((unsigned long long *)pkt)[5] = 6;
     ((unsigned long long *)pkt)[6] = (long long)n | 0x502E400000008000ULL;
     ((unsigned long long *)pkt)[7] = 0x42421;
-    rec = pkt;
     rec += 0x40;
 
     for (i = 0; i < n; i++) {
@@ -131,6 +128,7 @@ void func_001CE860(int chain_no, int mode, Vec4 *points, float *colour, int n,
             adc = 0;
         }
 
+        rp = &raw;
         sp = &scr[side];
         p = &points[i];
         three = 3.0f;
@@ -140,7 +138,7 @@ void func_001CE860(int chain_no, int mode, Vec4 *points, float *colour, int n,
         asm("vmaddaz.xyzw ACC, vf30, vf1z");
         asm("vmaddw.xyzw vf2, vf31, vf0w");
         asm("vdiv Q, vf0w, vf2w");
-        asm("sqc2 vf2, 0x0(%0)" : : "r"(&raw));
+        asm("sqc2 vf2, 0x0(%0)" : : "r"(rp));
         asm("vwaitq");
         asm("vmulq.xy vf2, vf2, Q");
         asm("mfc1 $8, %0" : : "f"(three) : "$8");
@@ -154,8 +152,8 @@ void func_001CE860(int chain_no, int mode, Vec4 *points, float *colour, int n,
         asm("vminix.w vf2, vf2, vf23x");
         asm("vmaxx.w vf2, vf2, vf0x");
         asm("vftoi4.xyzw vf2, vf2");
-        asm("sqc2 vf2, 0x0(%0)" : : "r"(sp));
-        inv_w[side] = 1.0f / raw.w;
+        asm("sqc2 vf2, 0x0(%2)" : : "r"(rp), "r"(p), "r"(sp));
+        { float w = raw.w; inv_w[side] = 1.0f / w; }
 
         ((int *)rec)[0] = float_to_int(colour[0]);
         ((int *)rec)[1] = float_to_int(colour[1]);
@@ -179,11 +177,10 @@ void func_001CE860(int chain_no, int mode, Vec4 *points, float *colour, int n,
         if (i != 0) {
             D_70003630.f[1] = (float)scr[side].x - (float)scr[1 - side].x;
             D_70003630.f[0] = -((float)scr[side].y - (float)scr[1 - side].y);
-            k = width * (1.0f / func_0011E748(D_70003630.f[0] * D_70003630.f[0]
+            D_7000368C[0] = width * (1.0f / func_0011E748(D_70003630.f[0] * D_70003630.f[0]
                                                + D_70003630.f[1] * D_70003630.f[1]));
-            D_7000368C[0] = k;
-            D_70003630.f[0] *= k;
-            D_70003630.f[1] *= k;
+            D_70003630.f[0] *= D_7000368C[0];
+            D_70003630.f[1] *= D_7000368C[0];
             D_70003630.f[2] = inv_w[side];
             D_70003630.f[3] = 1.0f;
             func_001026A0(D_70003630.f, D_70003400.r, D_70003630.f);
