@@ -7865,6 +7865,35 @@ def s39a_done(seg, r, s):
 
 EXTRA_BEATS.update({'_g78_bed': lambda r: g78_bed(r), '_g78_east_out': lambda r: g78_east_out(r),
                     '_g78_west_in': lambda r: g78_west_in(r), '_g78_reca': lambda r: g78_reca(r)})
+G86_BOX = (52.1, 72.9)                 # the box 0x1551B0 over grenades g[3] (slot 11 at g75's timeline)
+G86_GREN = (47.8, 74.4)                # grenades g[3] (00219550, type 0x14, +12)
+
+
+def g86_grenades(r):
+    """GUIDED-64: from entry 2 (129, 209) south-west over the deck; the box 0x1551B0 (52.1, 35, 72.9) stops the walk
+    about 11.5 from its centre (as g[8]'s box), so it is broken with the light melee from its north side
+    (54.5, 85); then grenades g[3] (47.8, 35.1, 74.4) from the floor, facing -z from its north side."""
+    import scouts as sc
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(100, 160), (62, 110), (56, 95)], tol=1.5, limit=400)
+    res: dict = {}
+    sc.break_box(r, res, 'b', *G86_BOX, 54.5, 85.0)
+    r.monitor.log('box', res=str(res['b'][-1])[:80])
+    take_item(r, G86_GREN[0], G86_GREN[1] + 3.5, math.pi, 'grenades g[3]', require=True)
+
+
+def g86_west_in(r):
+    """GUIDED-64: g78_west_in from the grenades (north along x 56 to door [33]); entry 5, counter 0x35 = 3."""
+    rc.use_sixteenth_sampler(r)
+    rc.sixteenth_run(r, [(56, 90), (56, 101)], tol=1.5, limit=400)
+    rc.l18_door(r, 53.0, 101.0, -math.pi / 2, '150005')
+    c, f = g78_c35(r)
+    r.monitor.log('c35', counter=c, flag=f)
+    if c != 3 or f != 0:
+        raise RuntimeError(f'counter 0x35 {c}, flag {f} after entry 5')
+
+
+EXTRA_BEATS.update({'_g86_grenades': lambda r: g86_grenades(r), '_g86_west_in': lambda r: g86_west_in(r)})
 # -- S39 (2) AREA21 the fight (GUIDED-53 scouts; FULL_RUN_PLAN 54.4 / 55): the trigger and the line to the Gatling.
 G79_GUN_USE = (40.0, 213.0, math.pi)     # the Gatling [62]'s mount point (8 along its local +z at yaw 0), facing -z
 
@@ -8051,8 +8080,9 @@ EXTRA_BEATS.update({'_g80_phase1': lambda r: g80_phase1(r), '_g80_phase_end': la
 # door [27] into the east room (entry 1), the bed [40], out by [27] (entry 2), door [33] into the west room (entry 5),
 # recovery A g[4]. The refills [36] / [39] are skipped: the rifle is full (magazine 30, reserve 120 = 4 x 30), and
 # 00157CE0 refuses a full rifle.
+# GUIDED-64 (FULL_RUN_PLAN 64): the boxed grenades g[3] between the east room and the west room (_g86_*).
 S39A = ('_g78_vaccine', '_g78_door30', '_g78_recb', '_g78_recb_take', '_g78_east_in', '_g78_bed', '_g78_east_out',
-        '_g78_west_in', '_g78_reca')
+        '_g86_grenades', '_g86_west_in', '_g78_reca')
 EXTRA_BEATS.update({'_g78_vaccine': lambda r: g78_vaccine(r), '_g78_door30': lambda r: g78_door30(r),
                     '_g78_recb': lambda r: g78_recb(r), '_g78_recb_take': lambda r: g78_recb_take(r),
                     '_g78_east_in': lambda r: g78_east_in(r)})
@@ -8364,6 +8394,8 @@ OBJECTIVES = {
     '_g78_east_in': 'Enter the east room', '_g78_bed': 'Rest in the bed with a vaccine: full health, no infection',
     '_g78_east_out': 'Back out onto the deck', '_g78_west_in': 'Enter the west room',
     '_g78_reca': 'Take the recovery kit and get ready for the fight',
+    '_g86_grenades': 'Break the box on the deck and take the grenades',
+    '_g86_west_in': 'Enter the west room',
     '_g79_trigger': 'Step out onto the deck: the final battle begins', '_g79_tower': 'Climb to the top of the west tower',
     '_g79_zip': 'Ride the zip line down to the gun walkway', '_g79_mount': 'Take the Gatling gun',
     '_g83_roof': 'Climb onto the roof to the zip line', '_g83_zip': 'Ride the zip line south',
