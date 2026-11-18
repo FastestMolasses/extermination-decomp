@@ -143,6 +143,7 @@ measure or change something. Rules of thumb already learned:
   boundary and launch nothing new until they say resume.
 
 ## 8. Pitfalls already paid for
+- Port exporters that read the decomp's `elf/SCUS_971.12.elf` (e.g. `gen_sfx_registry.py` via `export_sfx_registry.py`) fail with "vaddr ... not covered by any LOAD segment" while a decomp build is relinking that file: don't run port exports during a matching lane's gate, or retry after it (seen twice 2026-11-17).
 - Promotions: grep `tools/decomp/fill_unmatched.py` GPREL_FORCE_ASM for the function (MATCH-4 found three promoted functions still linking from asm there); `build/match_ab/tnm/score.log`'s size column compares our unpadded .text with the target's 16-aligned one ("1512 vs 1520" = equal size).
 - Float runtime helper calls (0x001281C0 / 0x00128350): the original compiler (MW 2.3.1) keeps the first two argument registers busy across them, mwcc 2.3.3 doesn't; residuals of that shape are a compiler-version wall, not our C (MATCH-4, MATCHING_GUIDE).
 - `g86_search` (GUIDED-64) pre-steps two ticks and resends the pad after each restore: its waits are leads only, confirm with a straight dry run (FULL_RUN_PLAN 64.2); prefer `scout --save-exact` states for searches.
