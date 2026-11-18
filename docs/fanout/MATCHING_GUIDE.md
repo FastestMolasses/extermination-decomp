@@ -1463,3 +1463,37 @@ bone_root_pulse.
   dtoa) promoted with no source change. objdiff still shows the unit's own
   pinned .rodata as a name difference (as for func_0010D160); the proof is
   the gate plus audit_link_provenance's pinned_local_rodata entry.
+- **Float colouring, the whole expression as variables (func_001F3340, 25
+  register-only rows -> 100).** When a block of float arithmetic has the
+  right instructions and every register is off, make EVERY value a variable:
+  read each input `volatile` into its own local (scratchpad words as
+  `*(volatile float *)0x7000xxxx`, a struct field as `*(volatile float *)(p
+  + n)`), and accumulate in place (`v *= t; b += v;`, `px *= t; ax += px;
+  out[0] = ax;`). In-place accumulation keeps product and sum in the
+  operand's register, and (value += product) puts the sum in the value's
+  register, where `out = a + p * t` puts it in the product's. Then derive
+  the declaration order from the target: write each value's live range and
+  register, and order the declarations so that "lowest register free over
+  its range, in declaration order" reproduces them (a conversion temporary
+  such as the int -> float move is coloured first). For func_001F3340 that
+  gave `b4, az, ay, v, ax, pz, py, px, t` at once; a wrong order was 10 to
+  20 rows off, so the order matters and several orders satisfy it.
+- A copy `*dst = *src` whose temporary must take a HIGHER register than a
+  neighbouring variable: route that one word through a `volatile`-read local
+  declared after the neighbour (func_00132FB0: the lift value keeps the low
+  register, the first copied word of the next vector takes the next one,
+  the later copies reuse the low one).
+- The int-staged constant fixes (value, constant) operand order in adds and
+  in compares too: `vel == (float)k0` with `int k0 = 0` and `vel` a
+  volatile-read local gives the equality compare its operands as (value,
+  zero) with the value in the higher register (func_00144040 state 5); the
+  literal `0.0f` form compares (zero, value).
+- `build/match_ab/m6/batch2.py <func> <dir>` is batch.py with each variant
+  scored against an expected object renormalized to its own relocation
+  spelling (needed as soon as variants spell scratchpad words differently);
+  it prints the diff-row count as well.
+- An extern declared with a made-up leading argument (func_0013F240 passed
+  the state byte to func_001B1470 to fill an argument register) costs an
+  instruction where the original has none: check prototypes against the
+  callee's real signature in other files before treating a size difference
+  as a wall.

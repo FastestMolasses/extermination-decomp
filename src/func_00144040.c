@@ -1,8 +1,8 @@
 // NEARMISS func_00144040  (vram 0x00144040, 0xBD4 bytes) — readable decompilation, NOT byte-identical.
 //
-// objdiff 99.38% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a compiler artifact that the source levers tried so far (matching wave 2026-10-28) do not fix:
-// Remaining differences: in state 1 the 20.0f argument of anim_clip_init(self, 0x10, 5.0f, 20.0f) is set up before the self[6] load in the original, after it here; in the state-2 latch block the original loads D_008102B0 into a0 and hoists the constant 2 for D_008102BF into v1 (here: v1 / a late v0, and the D_008102BF store moves ahead of the argument setup); and in state 5 the two FP registers of the +0x4C zero test and the lift add are swapped. Improved 96.79 -> 99.38 by idiom-32 volatile scratchpad externs (one per address, float stores), by declaring the latch block D_008102B0 / D_008102BF and the grab point D_00810320..2C / D_008104D4 volatile (all accesses in source order), and by declaring the copy temporaries as t3, t2, t1, t0 (first-loaded word gets f3).
+// objdiff 99.69% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
+// diff is a compiler artifact that the source levers tried so far (matching wave 2026-10-28, lane MATCH-6 2026-11-17) do not fix:
+// Remaining differences (7 rows, one site): in the state-2 latch block the original keeps the D_008102B0 byte in a0 and the constant 2 for D_008102BF in v1 (here v1 / a0), and stores D_008102BF after the third argument's address half (here before it). Lane MATCH-6 fixed the other two sites: the 20.0 argument is an int-staged constant (`t20 = 20; e20 = (float)t20`), and in state 5 the +0x4C zero test reads through a volatile local with an int-staged 0.0 and the lift add uses an int-staged 10.0 (float colouring rule). The comma form `D_008102BF = (D_008102B0 = b | 2, 2)` hoists the constant 2 as the original does. Tried on the last site without effect (about 95 compiles): a named local for the 2 in every position and type, declaration orders and scopes, non-volatile and literal-address stores, array / member spellings of the player bytes, the switch value. A store through `*(unsigned char *)&D_008102BF` gives the right registers and order but addresses the byte through a register. Earlier: 96.79 -> 99.38 by idiom-32 volatile scratchpad externs (one per address, float stores), by declaring the latch block D_008102B0 / D_008102BF and the grab point D_00810320..2C / D_008104D4 volatile (all accesses in source order), and by declaring the copy temporaries as t3, t2, t1, t0 (first-loaded word gets f3).
 //
 // Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
 // from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
@@ -96,11 +96,13 @@ void func_00144040(unsigned char *self, unsigned char *arg1) {
         break;
     case 1: {
         float yaw;
+        int t20; float e20;
         if (*(float *)(arg1 + 0x5C) <= 40.0f &&
             func_001B1560(self, &D_00810360, 0.174532935f) != 0) {
             self[6] = self[6] + 1;
             *(int *)(arg1 + 0x40) = 0x40000000; /* 2.0f */
-            anim_clip_init(self, 0x10, 5.0f, 20.0f);
+            t20 = 20; e20 = (float)t20;
+            anim_clip_init(self, 0x10, 5.0f, e20);
             if (self[0xD] & 0x80) {
                 D_700038A0[0] = 0.0f;
                 D_700038A4[0] = 3.0f;
@@ -153,8 +155,7 @@ void func_00144040(unsigned char *self, unsigned char *arg1) {
                     b = D_008102B0;
                     D_700038A8[0] = 1.0f;
                     D_700038AC[0] = 1.0f;
-                    D_008102B0 = b | 2;
-                    D_008102BF = 2;
+                    D_008102BF = (D_008102B0 = b | 2, 2);
                     func_001B2B10(self, D_700038A0, D_700038A0);
                     t0 = D_700038A0[0];
                     t1 = D_700038A4[0];
@@ -260,13 +261,16 @@ void func_00144040(unsigned char *self, unsigned char *arg1) {
         }
         break;
     }
-    case 5:
-        if (!(*(float *)(arg1 + 0x4C) == 0.0f)) {
+    case 5: {
+        int k0 = 0;
+        float vel = *(volatile float *)((int)arg1 + 0x4C);
+        if (!(vel == (float)k0)) {
+            int k10 = 10;
             float lift;
             func_00102948(D_700038A0, self + 0xB0);
             D_700038B0[0] = 0.0f;
             D_700038B4[0] = 0.0f;
-            lift = D_700038A4[0] + 10.0f;
+            lift = D_700038A4[0] + (float)k10;
             D_700038B8[0] = 40.0f;
             D_700038BC[0] = 1.0f;
             D_700038A4[0] = lift;
@@ -303,6 +307,7 @@ void func_00144040(unsigned char *self, unsigned char *arg1) {
             arg1[0x7A] = 1;
         }
         break;
+    }
     case 6:
         if (*(char *)(arg1 + 0x74) & 2) {
             *(int *)(arg1 + 0x4C) = 0;
