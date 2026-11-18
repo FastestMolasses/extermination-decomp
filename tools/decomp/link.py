@@ -291,6 +291,14 @@ def _load_abs_syms() -> str:
     ]:
         syms[name] = addr
 
+    # ee-gcc's soft-float runtime, called by libcall name from C that uses
+    # native doubles (table and rationale: build.py EEGCC_SOFTFLOAT).
+    if str(Path(__file__).resolve().parent) not in sys.path:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import build as _build
+    for name, addr in _build.EEGCC_SOFTFLOAT.items():
+        syms[name] = "0x{:08X}".format(addr)
+
     # Load splat's auto-generated undefined-symbol files.
     for auto_path in (
         BUILD / "undefined_syms_auto.txt",

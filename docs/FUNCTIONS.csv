@@ -780,7 +780,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x0011E878,func_0011E878,188,readable,1,lowmem
 0x0011E938,func_0011E938,88,readable,1,lowmem
 0x0011E990,func_0011E990,532,readable,1,lowmem
-0x0011EBA8,func_0011EBA8,4556,nearmiss,1,lowmem
+0x0011EBA8,func_0011EBA8,4556,readable,1,lowmem
 0x0011FD78,func_0011FD78,12,readable,8,lowmem
 0x0011FD88,func_0011FD88,260,readable,2,lowmem
 0x0011FE90,init_vtable_a0_at_0011FE90,88,readable,1,lowmem

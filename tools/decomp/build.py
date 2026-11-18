@@ -326,6 +326,46 @@ def _symbolize_scratchpad(name: str, src: str) -> str:
     return src
 
 
+# ee-gcc lowers native double arithmetic to its soft-float runtime and emits the
+# calls BY NAME; the symbol map knows the same functions by address. Name ->
+# original address (boot ELF). link.py defines the names absolutely from this
+# table; normalize_asm() spells the expected object's calls the same way for a
+# unit that relies on them.
+EEGCC_SOFTFLOAT = {
+    "dpadd": 0x00126EC8,
+    "dpsub": 0x00126F20,
+    "dpmul": 0x00126F88,
+    "dpdiv": 0x00127230,
+    "dpcmp": 0x001274B0,
+    "litodp": 0x00127500,
+    "dptoli": 0x001275B8,
+}
+
+
+def _symbolize_softfloat(name: str, src: str) -> str:
+    """Spell soft-float runtime calls by libcall name in an ee-gcc unit's expected asm.
+
+    Applies per helper, only when the unit's C is `// COMPILER: eegcc` and its
+    code does NOT name func_<addr> itself (a unit that calls the helper
+    explicitly keeps the address spelling on both sides).
+    """
+    if file_compiler(name) != "eegcc":
+        return src
+    try:
+        c = (SRC / f"{name}.c").read_text(errors="ignore")
+    except OSError:
+        return src
+    code = re.sub(r"//[^\n]*|/\*.*?\*/", " ", c, flags=re.S)
+    if not re.search(r"\bdouble\b", code):
+        return src
+    for lib, addr in EEGCC_SOFTFLOAT.items():
+        sym = f"func_{addr:08X}"
+        if re.search(r"\b" + sym + r"\b", code):
+            continue
+        src = re.sub(r"(\bjal\s+)" + sym + r"\b", r"\g<1>" + lib, src)
+    return src
+
+
 def normalize_asm(name: str) -> None:
     """Write build/.asmnorm/<name>.s: splat's disassembly, fixed up and with the
     function's own jump table appended.
@@ -345,6 +385,7 @@ def normalize_asm(name: str) -> None:
         src = pat.sub(rep, src)
     src = _symbolize_hoisted_hi(src)
     src = _symbolize_scratchpad(name, src)
+    src = _symbolize_softfloat(name, src)
     jtbl = ROOT / "build" / "jtblrodata" / f"{name}.s"
     if jtbl.exists():
         src += "\n" + jtbl.read_text(errors="ignore")

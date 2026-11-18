@@ -1,20 +1,10 @@
-// NEARMISS func_0011EBA8  (vram 0x0011EBA8, 0x11CC bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.68% via ee-gcc 2.9-991111-01 (-O2). The instruction stream is IDENTICAL to the
-// original (same 0x11CC bytes of code, every opcode, register and branch); what remains is
-// relocation spelling only:
-// Remaining differences: (1) the function's own .rodata literal pool ("Infinity", "NaN", "0",
-// the three log10 constants and the mode-switch jump table, laid out exactly as the original
-// 0x0026C760..0x0026C7B8 block: offsets 0/16/24/32/40/48/64) is relocated against the local
-// .rodata section, while the expected object names splat's split symbols D_0026C760..D_0026C790
-// (only the jump table is local, via build/jtblrodata); (2) ee-gcc emits the SCE soft-float
-// libcalls by name (dpadd dpsub dpmul dpdiv dpcmp litodp dptoli), which the symbol map knows as
-// func_00126EC8 / func_00126F20 / func_00126F88 / func_00127230 / func_001274B0 / func_00127500 /
-// func_001275B8.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0011EBA8: byte-matched, readable C (lane MATCH-6, 2026-11-17; was a NEARMISS at 99.68).
+// The instruction stream was already identical. Its own .rodata literal pool ("Infinity",
+// "NaN", "0", the three log10 constants and the mode-switch jump table) is placed at the
+// original 0x0026C760..0x0026C7B8 by tools/decomp/rodata_pin.py, and the soft-float libcalls
+// ee-gcc emits by name (dpadd dpsub dpmul dpdiv dpcmp litodp dptoli) are defined at the
+// original addresses by tools/decomp/link.py (table: build.py EEGCC_SOFTFLOAT), so the unit
+// links from its compiled object.
 //
 // COMPILER: eegcc
 // CFLAGS: -O2

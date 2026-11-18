@@ -5718,6 +5718,14 @@
       }
     },
     {
+      "name": "func_0011EBA8",
+      "target_path": "build/expected/func_0011EBA8.o",
+      "base_path": "build/obj/func_0011EBA8.o",
+      "metadata": {
+        "source_path": "src/func_0011EBA8.c"
+      }
+    },
+    {
       "name": "func_0011FD78",
       "target_path": "build/expected/func_0011FD78.o",
       "base_path": "build/obj/func_0011FD78.o",

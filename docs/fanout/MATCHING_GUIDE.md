@@ -1451,3 +1451,15 @@ bone_root_pulse.
   a latch block, a float swap), func_00132FB0 / func_001F3340 (float register
   colouring: try the colouring rule), func_001FB3E0 (the 4-byte aggregate
   copy of func_00206BF0 again, plus one load pair).
+
+## Lane MATCH-6 levers (2026-11-17)
+- **ee-gcc units with native doubles link from C.** ee-gcc lowers double
+  arithmetic to its soft-float runtime and emits the calls by libcall name
+  (dpadd, dpsub, dpmul, dpdiv, dpcmp, litodp, dptoli). `build.py`
+  EEGCC_SOFTFLOAT maps those names to the boot ELF's addresses; link.py
+  defines them absolutely, and normalize_asm spells the expected object's
+  calls by the same names for an ee-gcc unit whose code uses `double` and
+  does not name the `func_<addr>` helper itself. func_0011EBA8 (newlib
+  dtoa) promoted with no source change. objdiff still shows the unit's own
+  pinned .rodata as a name difference (as for func_0010D160); the proof is
+  the gate plus audit_link_provenance's pinned_local_rodata entry.
