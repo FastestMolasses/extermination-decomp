@@ -38,7 +38,10 @@ the data assembly.
 lane, plus the earlier 00823A60, 00825C20 and the init 00826140, and
 0x825C70, a NEARMISS until lane OVLC found its lever, below); 3 are
 NEARMISS readable C, linked from their splat .s; 3 are not decompiled
-(splat assembly, below); the entry pad stays an asm body. The asm-body files
+(splat assembly, below); the entry pad stays an asm body. Lane MATCH-A21
+(2026-11-17) changed this: 0x825B00 is now byte-identical and compiled, and
+0x8243B0 [52] has NEARMISS C (99.48%), so 2 functions (0x823B40, 0x824FE0)
+are left without C; the table below carries the current state. The asm-body files
 00826060, 00826290, 00828310, 008283D0, 00829550, 00829ED0 and 00829F00 were
 replaced by C.
 
@@ -53,10 +56,10 @@ replaced by C.
 | func_overlay_AREA21_00823A60 | 0x823AA0 | 0x8 | C, byte-identical (earlier) | group 0x82BA70 |
 | func_overlay_AREA21_00823A70 | 0x823AB0 | 0x8C | C, byte-identical | group 0x82BA70 |
 | func_overlay_AREA21_00823B00 | 0x823B40 | 0x868 | not decompiled (asm) | - (no static reference) |
-| func_overlay_AREA21_00824370 | 0x8243B0 | 0x93C | not decompiled (asm) | sub0 place [52] |
+| func_overlay_AREA21_00824370 | 0x8243B0 | 0x93C | NEARMISS 99.48% (lane MATCH-A21; was asm only) | sub0 place [52] |
 | func_overlay_AREA21_00824CB0 | 0x824CF0 | 0x2F0 | C, byte-identical | - (no static reference) |
 | func_overlay_AREA21_00824FA0 | 0x824FE0 | 0xB18 | not decompiled (asm) | - (no static reference) |
-| func_overlay_AREA21_00825AC0 | 0x825B00 | 0x160 | NEARMISS 97.59% | - (no static reference) |
+| func_overlay_AREA21_00825AC0 | 0x825B00 | 0x160 | C, byte-identical (lane MATCH-A21; was NEARMISS 97.59%) | - (no static reference) |
 | func_overlay_AREA21_00825C20 | 0x825C60 | 0x8 | C, byte-identical (earlier) | code pointer in 0x825C70 |
 | func_overlay_AREA21_00825C30 | 0x825C70 | 0x42C | C, byte-identical (lane OVLC; was NEARMISS 99.23%) | - (no static reference) |
 | func_overlay_AREA21_00826060 | 0x8260A0 | 0xD4 | C, byte-identical (was asm body) (absorbs 008260A0) | call from 0x8297C0 |
@@ -179,6 +182,26 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
 
 ### NEARMISS functions
 
+- **0x8243B0, placement [52] (99.48%, 8 bytes larger; lane MATCH-A21,
+  2026-11-17).** Body-correct C of the 14-step owner (its header describes
+  the states, the flag / scale selection by D_008101E4 / D_0081024E, the
+  per-step groups and the phase advances). Two differences remain: the two
+  padding nops of "Loop label padding" below, and the integer temporaries
+  of the random block, which use argument registers two lower than the
+  original's (same instructions and order). Levers that got it there: the
+  `(unsigned int)` casts (the original calls the compiler's float ->
+  unsigned helper, the boot ELF's 0x001281C0, where earlier C wrote
+  func_001281C0), D_008101E4 / D_0081024E / 0x70003A20 / 0x70003A24 as
+  externs (keeps three branch slots empty), the random values staged in
+  float locals with the seed step after each, declaration order for the
+  saved registers, and int-staged constants (idiom-24) for the second fog
+  call and the 0.1 of steps 8 / 9 / 12 / 13.
+- **0x825B00, resolved by lane MATCH-A21 (2026-11-17; was 97.59%).** The
+  0.1 argument written as an int local converted to float
+  (`int t = 10; float e = 1.0f / (float)t;`, idiom-24 family) makes mwcc
+  2.3.3 set 0.1 up before the +0x1F0 load and 1.0 after it, as the
+  original does. Byte-identical and compiled; the entry below is
+  historical.
 - **0x825B00 (97.59%, same size).** The AREA19 0x824A90 C with
   func_001CFAE0(pkt, 0, +0xD0, +0x1F0, +0x1F4, 1.0, 0.1): the original
   materialises 0.1 (f15) first and 1.0 (f14) after the +0x1F0 load; mwcc
@@ -204,6 +227,26 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
   as the original does. Byte-identical and compiled. The status table above
   still lists it as NEARMISS; this entry supersedes it (docs/LEVELS_DECOMP.md
   section 7). Two NEARMISS remain: 0x825B00 and 0x8273C0.
+- **Loop label padding (lane MATCH-A21).** mwcc 2.3.3 pads a forward-branch
+  join label inside a loop to an 8-byte boundary, measured on the final
+  code: one extra instruction before the loop flips which labels get a nop
+  (tested with single-function compiles; no loop, no padding; `for`,
+  `while`, `do` and goto loops all pad; `-O4,s` and
+  `#pragma optimize_for_size` change the code generation, float
+  constants move to .rodata, so they are no lever). The original's two wrap joins in 0x8243B0 sit at function
+  offsets 0x694 (not 8-aligned) and 0x6D0 without padding, and AREA19's
+  0x823780 leaves 0x37C unpadded but pads 0x444. All four cases fit one
+  rule: the original compiler (2.3.1) decided the padding on offsets that
+  do not yet count the coprocessor hazard nops (after a GPR-to-FPR move,
+  between a float compare and its branch); branch delay-slot nops are
+  counted. With h = hazard nops before the label, (offset / 4 - h) is odd
+  for the three unpadded labels (0x694: h 8; 0x6D0: h 11; 0x37C: h 8) and
+  even for the padded one (0x444: h 11). `build/match_ab/a21/hz.py <merged
+  .s> <label address>...` prints these counts. So a function whose loop
+  has a float clamp join at a "wrong" final parity cannot byte-match with
+  2.3.3; this is the "nop at clamp join labels" residual of
+  docs/fanout/MATCHING_GUIDE.md (func_001E2800 / func_001CD940 not
+  re-checked against the rule).
 - **Equivalence.** Each was diffed against the original instruction by
   instruction (`overlay_match.py check AREA21 .. --show`): the differences
   are the constant / pointer scheduling and the reload-versus-forward
@@ -253,20 +296,22 @@ AREA14, build/a21c/gate.log for AREA21) gave the same PASS.
 ## Binding
 
 The port translates these owners (port merge 02210b96, lane PORT-A21; oracle
-`make test-area21-overlay-reference`); [52] 0x8243B0 has no C and is
-untranslated. AREA21 does not load live in the port yet. This lane edited
+`make test-area21-overlay-reference`); [52] 0x8243B0 had no C then and is
+untranslated; since lane MATCH-A21 (2026-11-17) it has NEARMISS C
+(src/overlays/AREA21/func_overlay_AREA21_00824370.c) that the port can
+translate. AREA21 does not load live in the port yet. This lane edited
 nothing in the port. For a port binding the C above is the ground truth; the NEARMISS
-bodies are correct apart from the listed scheduling. The three functions
-left in assembly (0x823B40, 0x8243B0 [52], 0x824FE0) have no C yet.
+bodies are correct apart from the listed scheduling. The two functions
+left in assembly (0x823B40, 0x824FE0; neither has a static reference) have
+no C yet.
 
 ## Known gaps
 
-- 0x823B40 (0x868), 0x8243B0 (0x93C, placement [52]: a 14-step
-  func_001CFB50 packet loop over the tables 0x82AC90 / 0x82AD70 with
-  per-step groups chosen by the step number, and flags from D_008101E4 /
-  D_0081024E)
-  and 0x824FE0 (0xB18) are not decompiled; they stay splat assembly.
-- Three NEARMISS functions (above; 0x825C70 was resolved by lane OVLC).
+- 0x823B40 (0x868; a 10-particle loop with inline VU0 macro code and the
+  float -> unsigned helper) and 0x824FE0 (0xB18) are not decompiled; they
+  stay splat assembly. Neither has a static reference.
+- Two NEARMISS functions: 0x8243B0 [52] (99.48%) and 0x8273C0 (96.50%);
+  0x825C70, 0x82A1D0 and 0x825B00 were resolved (above).
   The entry pad is an asm body.
 - The data section (0x3900 bytes) is linked from splat's data assembly.
 - No AREA21 capture exists; the D_0081080E sequence, the D_008102B0 keys of

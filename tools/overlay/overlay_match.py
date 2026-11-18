@@ -193,6 +193,9 @@ def build_elf(text: bytes, sym: str) -> bytes:
 
 _ADDR_SYM = re.compile(
     r"^(?:D|func|jtbl|L)_(?:overlay_[A-Z0-9]+_)?([0-9A-Fa-f]{6,8})$")
+# CodeWarrior runtime helpers the compiler calls by name (a float -> unsigned
+# cast emits a call to fptoui, the boot ELF's 0x001281C0).
+RUNTIME_SYMS = {"fptoui": 0x001281C0}
 
 
 def resolve_object(obj: Path, func: str, vram: int) -> tuple[bytes, list[str]]:
@@ -234,6 +237,8 @@ def resolve_object(obj: Path, func: str, vram: int) -> tuple[bytes, list[str]]:
 
         def sym_addr(s) -> int | None:
             if s["st_shndx"] == "SHN_UNDEF":
+                if s.name in RUNTIME_SYMS:
+                    return RUNTIME_SYMS[s.name]
                 m = _ADDR_SYM.match(s.name)
                 return int(m.group(1), 16) if m else None
             secname = sec_names.get(s["st_shndx"])

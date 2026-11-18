@@ -1162,3 +1162,29 @@ bone_root_pulse.
 - Caveat (func_00137EB0): it matched only after an earlier function in the same
   file used a 20.0f constant, i.e. unit-order dependence. That is not a
   legitimate match; do not commit it as byte-identical.
+
+## Lane MATCH-A21 levers (2026-11-17)
+- Float -> unsigned casts: `(unsigned int)f` compiles to a call of the
+  compiler's runtime helper `fptoui`, which is the boot ELF's 0x001281C0
+  (FUNCTIONS.csv float_to_int). Where C calls func_001281C0 / float_to_int
+  and the original keeps values in registers across that call, try the cast.
+  tools/overlay resolve the name `fptoui`; a boot-ELF unit would need the
+  same alias at link.
+- The 0.1 packet argument set up before a load (func_001CFAE0 /
+  func_001CFB50 calls): `int t = 10; float e = 1.0f / (float)t;` and pass
+  `e` (the eps lever with 10). Matched AREA21 0x825B00 and one call of
+  0x8243B0. The same shape with `int n = 1; 1000000.0f / (float)n` swaps
+  the set-up order of a 0.0 / 1000000.0 argument pair.
+- Extern versus literal address: a global or scratchpad word read through
+  an `extern` (not `*(T *)0x...`) keeps a branch slot empty where the
+  literal form lets the compiler copy the address half into it (three
+  slots in AREA21 0x8243B0; the AREA14 / 0x825C70 lever again).
+- Saved-register colouring followed declaration order in 0x8243B0 (first
+  declared, lowest free register), for ints and floats; a variable whose
+  range is over frees its register for a later declaration.
+- Loop label padding is a version wall, not a source shape: mwcc 2.3.3 pads
+  a forward-branch join label inside a loop to 8 bytes on final offsets; the
+  original compiler decided it before the coprocessor hazard nops were
+  counted. Rule, evidence and the counting script are in
+  docs/AREA21_OVERLAY.md "Loop label padding". Check a "nop at a clamp
+  join" residual against that rule before spending attempts on it.

@@ -323,7 +323,7 @@ twins (whole-struct volatile 94.94, selective reads 93.38-96.11) or AREA17 0x825
 | func_overlay_AREA19_00823740 | 99.39 | Branch-target padding nop in a different place (sweep only). |
 | func_overlay_AREA19_00823CD0 | 93.11 | List scheduling of the flame / smoke loops (sweep only). |
 | func_overlay_AREA19_008273F0 | 94.91 | The (self + 0x1F0) + 0xF4 store pointer: block-pointer locals of four types and placements (83.83-90.68). Permuter: candidates at 94.91 (no gain). |
-| func_overlay_AREA21_00825AC0 | 97.59 | 0.1 is materialised before 1.0 in the original: argument locals, assignment expressions, volatile reads (97.45-98.43, same 8 differing words). Permuter: no better candidate. |
+| func_overlay_AREA21_00825AC0 | 97.59 | 0.1 is materialised before 1.0 in the original: argument locals, assignment expressions, volatile reads (97.45-98.43, same 8 differing words). Permuter: no better candidate. RESOLVED 2026-11-17 (lane MATCH-A21): 0.1 as an int local converted to float, `1.0f / (float)t` with `int t = 10`; byte-identical and compiled. |
 | func_overlay_AREA21_00827380 | 96.50 | The block pointer built last: removing the `blk` local cuts the differing words from 22 to 9 (objdiff 95.86, not kept); staged floats (96.24). Its jump table would also need pinning. |
 | func_0011C128, func_0011E0A8 | 87.62, 78.21 | ee-gcc libm leaves: the SDK-leaf wall of `docs/FIRST_LEVEL_DECOMP.md` section 9 (sweep only). |
 | func_00123020 | 0 | Hand-written MMI strcmp: no C form. |

@@ -253,6 +253,8 @@ def _build_abs_syms_lds(name: str, extra: dict[str, int] | None = None) -> str:
     # Standard EE syscall/exception vectors.
     syms["func_00000008"] = 0x00000008
     syms["func_0000000C"] = 0x0000000C
+    # CodeWarrior runtime helper called by name for a float -> unsigned cast.
+    syms["fptoui"] = 0x001281C0
 
     # From splat-generated undefined symbol files.
     for auto_name in ("undefined_syms_auto.txt", "undefined_funcs_auto.txt"):
