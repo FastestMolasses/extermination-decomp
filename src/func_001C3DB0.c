@@ -1,12 +1,14 @@
-// NEARMISS func_001C3DB0  (vram 0x001C3DB0, 0x2FC bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.61% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a scheduling/colouring artifact no source change tried here fixes (matching wave 2026-10-27: was 93.46%):
-// Remaining differences: in the 3x3 block copy into D_70003400 the original loads all six scratchpad values in source order into $f5..$f0 before the stores; mwcc 2.3.3 here sinks the load feeding the first store (0x700038A0) to just before that store and colours the six values differently (~9 instructions). The block must read the six values into locals first (the original hoists them above the stores); the |cross|^2 sum reads 0x700038B0 through one pointer. Tried: declaration/load orders, store orders, arrays, Vec3 structs, outer-scope locals, other compilers, 600 s permuter (no honest gain).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001C3DB0: byte-matched (objdiff 100%), readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.61).
+// Levers, all in the 3x3 block copy into D_70003400:
+//  - the six scratchpad words are volatile reads into locals (loads stay in source order,
+//    and a volatile read is not propagated, so the locals stay variables);
+//  - float variables are coloured in declaration order, lowest free register first, so
+//    the locals are declared d2, d1, d0, b2, b1, b0 (the original has them in f0..f5);
+//  - the middle row goes through a local `t` declared after them and read volatile, so it
+//    is a variable coloured last (f3); as a plain expression temporary it is coloured
+//    before every variable and takes f0;
+//  - that read is spelled `(int)arg0 + n`: with `arg0 + n` the compiler reuses the three
+//    values for the later plain reads of arg0 across the call (two more saved registers).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -64,19 +66,24 @@ void func_001C3DB0(char *arg0, char *arg1, float *arg2, float *arg3) {
     func_001029C0(D_70003400);
 
     {
-        float b0 = *(float *)0x700038A0;
-        float d0 = *(float *)0x70003630;
-        float b1 = *(float *)0x700038A4;
-        float d1 = *(float *)0x70003634;
-        float b2 = *(float *)0x700038A8;
-        float d2 = *(float *)0x70003638;
+        float d2, d1, d0, b2, b1, b0, t;
+
+        b0 = *(volatile float *)0x700038A0;
+        b1 = *(volatile float *)0x700038A4;
+        b2 = *(volatile float *)0x700038A8;
+        d0 = *(volatile float *)0x70003630;
+        d1 = *(volatile float *)0x70003634;
+        d2 = *(volatile float *)0x70003638;
 
         *(float *)0x70003400 = b0;
         *(float *)0x70003404 = b1;
         *(float *)0x70003408 = b2;
-        *(float *)0x70003410 = *(float *)(arg0 + 0);
-        *(float *)0x70003414 = *(float *)(arg0 + 4);
-        *(float *)0x70003418 = *(float *)(arg0 + 8);
+        t = *(volatile float *)((int)arg0 + 0);
+        *(float *)0x70003410 = t;
+        t = *(volatile float *)((int)arg0 + 4);
+        *(float *)0x70003414 = t;
+        t = *(volatile float *)((int)arg0 + 8);
+        *(float *)0x70003418 = t;
         *(float *)0x70003420 = d0;
         *(float *)0x70003424 = d1;
         *(float *)0x70003428 = d2;

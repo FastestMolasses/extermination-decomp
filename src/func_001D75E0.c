@@ -1,17 +1,11 @@
-// NEARMISS func_001D75E0  (vram 0x001D75E0, 0x49C bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.53% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4); matching wave 2026-10-28.
+// func_001D75E0: byte-matched (objdiff 100%), readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.53).
+// Lever: the render-context pointer `ctx` is declared at function scope ahead of the edge
+// locals (it was a block local); it is then coloured before `bottom` and takes the lower
+// scratch register, which moves the bottom edge to the next one as in the original.
+// Earlier fixes: scratchpad words are per-word externs (// SPAD:, volatile, unsized arrays);
+// left and top load the screen word before the float_to_int call; 1.0 stores; packet pointer
+// block as in func_001DB480; returns the packet + 0x10 pointer.
 // inline VU0 asm (user-approved 2026-10-28 for the VU0 class), one instruction per statement.
-// Remaining differences:
-// the bottom edge lands in a0 in the original and v1 here (the scissor compare
-// temporaries swap with it). Fixes so far: scratchpad words are per-word externs
-// (// SPAD:, volatile, unsized arrays); left and top load the screen word before
-// the float_to_int call; 1.0 stores; packet pointer block as in func_001DB480;
-// returns the packet + 0x10 pointer; locals declared bottom, left, right, top.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -52,6 +46,7 @@ char *func_001D75E0(int idx, Vec4 *pos, unsigned long long tex0,
 {
     Vec4  ref;
     Vec4  clip;
+    char *ctx;
     int   bottom, left, right, top;
     Vec4 *m;
     volatile int *s;
@@ -137,7 +132,7 @@ char *func_001D75E0(int idx, Vec4 *pos, unsigned long long tex0,
     }
 
     {
-        char *ctx = D_00275670 + idx * 4;
+        ctx = D_00275670 + idx * 4;
         *(char *)(*(char **)(ctx + 0x10) + 3) = 0x10;
         *(int *)(*(char **)(ctx + 0x10) + 4) = 0;
         *(short *)(*(char **)(ctx + 0x10) + 0) = 8;

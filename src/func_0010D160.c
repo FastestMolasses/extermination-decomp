@@ -1,16 +1,7 @@
-// NEARMISS func_0010D160  (vram 0x0010D160, 0x168 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.67% via ee-gcc 2.9-991111-01 (-O2). The instruction stream is byte-identical
-// (same .text size 0x168); the only remaining difference is relocation spelling: the three
-// double constants are this object's own .rodata (0.1, 0.1, 1000000.0, 24 bytes, 8-aligned,
-// identical to the original bytes at 0x0026B868..0x0026B87F), so the loads relocate against
-// .rodata+0/8/16 instead of the splat names D_0026B868/70/78. Pinning this object's .rodata
-// at 0x0026B868 (tools/decomp/rodata_pin.py) should make it link-identical.
-// Remaining differences: local .rodata relocation spelling only (needs a rodata pin).
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0010D160: byte-matched, readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.67).
+// The instruction stream was already identical; the three double constants (0.1, 0.1,
+// 1000000.0) are this object's own .rodata, which tools/decomp/rodata_pin.py places at the
+// original address 0x0026B868, so the unit links from its compiled object.
 //
 // COMPILER: eegcc
 // CFLAGS: -O2

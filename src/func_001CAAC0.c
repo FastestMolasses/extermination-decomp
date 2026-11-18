@@ -1,19 +1,11 @@
-// NEARMISS func_001CAAC0  (vram 0x001CAAC0, 0xDC bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.78% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4); matching wave 2026-10-28.
+// func_001CAAC0: byte-matched (objdiff 100%), readable C (lane MATCH-5, 2026-11-17; was a NEARMISS at 99.78).
+// Lever: the last VU0 statement lists all three scratch pointers (clip, source, screen) as
+// operands and uses the third. All three then stay live to the same statement and take
+// their registers in assignment order (clip, source, screen), as the original has them;
+// with one operand per statement the source pointer died first and took the first register.
+// Earlier fixes: payload is the 64-bit value func_001CB760 takes (callers declare it as a
+// pointer/int); -sdatathreshold 4; stack order position, screen, clip.
 // inline VU0 asm (user-approved 2026-10-28 for the VU0 class), one instruction per statement.
-// Remaining differences:
-// the scratch pointers for the projection come out with the vertex-copy and clip
-// pointers in swapped temporaries (v0 and v1). The original evidently issued the
-// projection as ONE asm statement whose operands are listed clip, source, screen;
-// that form (build/agent_vC/caa_o8.c) is a 100% byte match but holds 14 instructions
-// in one statement, which the leak guard rejects. Fixes so far: payload is the
-// 64-bit value func_001CB760 takes (callers declare it as a pointer/int);
-// -sdatathreshold 4; stack order position, screen, clip.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -71,7 +63,7 @@ int func_001CAAC0(const Vec4 *world_pos, unsigned long long payload)
     asm("vminix.w vf2, vf2, vf23x");
     asm("vmaxx.w vf2, vf2, vf0x");
     asm("vftoi4.xyzw vf2, vf2");
-    asm("sqc2 vf2, 0x0(%0)" : : "r"(s));
+    asm("sqc2 vf2, 0x0(%2)" : : "r"(c), "r"(p), "r"(s));
 
     key = screen.z;
     if (key < 0) {

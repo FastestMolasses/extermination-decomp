@@ -427,7 +427,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x0010CFD0,func_0010CFD0,52,readable,0,lowmem
 0x0010D008,func_0010D008,144,readable,1,lowmem
 0x0010D098,func_0010D098,200,readable,0,lowmem
-0x0010D160,func_0010D160,360,nearmiss,1,lowmem
+0x0010D160,func_0010D160,360,readable,1,lowmem
 0x0010D2C8,func_0010D2C8,1480,nearmiss,2,lowmem
 0x0010D890,func_0010D890,56,readable,3,lowmem
 0x0010D8C8,func_0010D8C8,96,readable,0,lowmem
@@ -1961,7 +1961,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001C39F0,func_001C39F0,488,readable,1,math_vector
 0x001C3BE0,func_001C3BE0,384,readable,3,math_vector
 0x001C3D60,func_001C3D60,68,readable,11,math_vector
-0x001C3DB0,func_001C3DB0,764,nearmiss,3,math_vector
+0x001C3DB0,func_001C3DB0,764,readable,3,math_vector
 0x001C40B0,func_001C40B0,1648,readable,3,math_vector
 0x001C4720,func_001C4720,52,readable,1,math_vector
 0x001C4760,func_001C4760,60,readable,1,math_vector
@@ -2039,7 +2039,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001CA940,func_001CA940,80,readable,3,anim_runtime
 0x001CA990,func_001CA990,112,readable,1,anim_runtime
 0x001CAA00,func_001CAA00,188,readable,1,anim_runtime
-0x001CAAC0,func_001CAAC0,220,nearmiss,13,anim_runtime
+0x001CAAC0,func_001CAAC0,220,readable,13,anim_runtime
 0x001CABA0,func_001CABA0,272,nearmiss,2,anim_runtime
 0x001CACB0,func_001CACB0,8,readable,0,anim_runtime
 0x001CACC0,func_001CACC0,356,readable,1,anim_runtime
@@ -2229,7 +2229,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001D73A0,func_001D73A0,108,readable,1,render_vif
 0x001D7410,gs_readback_queue_drain,256,nearmiss,2,render_vif
 0x001D7510,func_001D7510,208,readable,2,render_vif
-0x001D75E0,func_001D75E0,1180,nearmiss,1,render_vif
+0x001D75E0,func_001D75E0,1180,readable,1,render_vif
 0x001D7A80,func_001D7A80,172,readable,1,render_vif
 0x001D7B30,func_001D7B30,124,readable,2,render_vif
 0x001D7BB0,func_001D7BB0,128,readable,1,render_vif
