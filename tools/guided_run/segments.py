@@ -8243,10 +8243,14 @@ def g90_credits(r):
 
 
 def g90_save(r):
-    """The clear save: port 1, slot EX_DATA.00 (empty), Yes, the write and its done message."""
+    """The clear save: the slot-1 card re-seated on the card screen (FULL_RUN_PLAN 71: the chain's machine history
+    otherwise answers 'same card, unformatted'), then port 1, slot EX_DATA.00 (empty), Yes, the write and its done
+    message."""
     import scouts as sc
     rc.use_sixteenth_sampler(r)
-    sc.g90_save(r, _g90_st(r))
+    st = _g90_st(r)
+    sc.g90_reseat(r, st, idle=120)
+    sc.g90_save(r, st)
 
 
 def g90_after(r):

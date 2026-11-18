@@ -375,6 +375,9 @@ def replay(take: Path, shift: int = SHIFT) -> dict:
             print(f'{take.name}: replay FAILS: it does not start from the take\'s machine', flush=True)
             return report
         c.call('input_timeline', entries=timeline(rows, start['vsync'], shift), index='vsync', mode='replace')
+        reseats = rop.schedule_card_events(c, take, s.server_version)   # the card re-seats the take made (0.5.0)
+        if reseats:
+            mode_used['card_reseats'] = [r.get('scheduled') for r in reseats]
         t0 = time.time()
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
         seconds = time.time() - t0
@@ -706,6 +709,7 @@ def replay_events(take: Path) -> Path:
                        blocks=blocks_of(start)) as s:
         c = s._client
         c.call('input_timeline', entries=timeline(rop.records(take), start['vsync']), index='vsync', mode='replace')
+        rop.schedule_card_events(c, take, s.server_version)
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
         got = rop.machine(c)
         rop.disarm(c, s.root, out)
@@ -780,6 +784,7 @@ def show(args) -> int:
                            limiter=True, blocks=blocks_of(start)) as s:
             s._client.call('input_timeline', entries=timeline(rop.records(t), start['vsync']), index='vsync',
                            mode='replace')
+            rop.schedule_card_events(s._client, t, s.server_version)
             s._client.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']},
                            timeout_s=86400)
     finally:

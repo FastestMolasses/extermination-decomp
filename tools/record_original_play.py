@@ -155,6 +155,30 @@ def records(take):
     return [struct.unpack_from('<IIH4B', data, i) for i in range(0, len(data) - 31, 32)]
 
 
+def card_events(take):
+    """The input log's memory-card re-seats (DebugServer 0.5.0, docs/PCSX2_FORK.md): one dict per record with
+    byte 16 bit 0 set: at_vsync (the record's vsync), port (byte 17), slot (byte 18), frames (u16 at 20)."""
+    data = (take / 'input.log').read_bytes()
+    return [dict(at_vsync=struct.unpack_from('<I', data, i)[0], port=data[i + 17], slot=data[i + 18],
+                 frames=struct.unpack_from('<H', data, i + 20)[0])
+            for i in range(0, len(data) - 31, 32) if data[i + 16] & 1]
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in str(v or '0').split('.')[:3] if x.isdigit())
+
+
+def schedule_card_events(c, take, server_version):
+    """Before an input_timeline replay's `run`: re-schedule every re-seat the take's input log marks (an
+    input_timeline replay does not repeat them by itself). A take with a mark needs DebugServer >= 0.5.0.
+    Returns the replies."""
+    events = card_events(take)
+    if events and version_tuple(server_version) < (0, 5, 0):
+        raise RuntimeError(f'{take.name}: its input log marks {len(events)} card re-seat(s); the server is '
+                           f'{server_version}, card_reseat needs 0.5.0')
+    return [c.call('card_reseat', **e) for e in events]
+
+
 def timeline(rows):
     """The log as a replay's entries. The game reads a host pad one vsync
     before the log's record of it (a timeline's in that record's vsync)."""

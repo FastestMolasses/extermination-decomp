@@ -11070,6 +11070,24 @@ def _g90_edge(r, name: str) -> None:
     r.press(name, 2, after=8)
 
 
+def g90_reseat(r, st: dict, idle: int = 120, frames: int = 60) -> dict:
+    """On the card screen, before the port choice: the slot-1 card pulled and put back (DebugServer 0.5.0
+    `card_reseat`, from the next vsync, out for `frames` vsyncs), as a player re-seats a card, then `idle` ticks
+    with pad 0 (at least about 65: the card back and the game's check past it; FORK-CARD's proof used 120). The
+    game then reads a changed, formatted card and saves (FULL_RUN_PLAN 70 / 71). The input log marks it and every
+    replay re-schedules it (record_original_play.schedule_card_events)."""
+    reply = r.s._client.call('card_reseat', port=0, slot=0, frames=frames, after_vsyncs=1)
+    st['reseat'] = dict(scheduled=reply.get('scheduled'), now_vsync=reply.get('now_vsync'), idle=idle)
+    r.monitor.log('card_reseat', **st['reseat'])
+    r.set_pad(0)
+    with r.calm():
+        r.step(idle)
+    status = r.s._client.call('card_status')
+    st['reseat']['after'] = [{k: c.get(k) for k in ('port', 'slot', 'present', 'out', 'terminator')}
+                             for c in status.get('cards', [])]
+    return reply
+
+
 def g90_save(r, st: dict, limit: int = 6000, fmt: bool = False) -> None:
     """The card screen 00225AC0(1), driven by m = D_00810040 (never Circle or Triangle; START never):
     m[0x15] 1 the port choice 00226070 (m[1] = 2 drawn, port 1 found m[0x28], m[0x48] = 0): Cross;
@@ -11185,8 +11203,10 @@ def g90_after(r, st: dict, observe: int = 0) -> None:
 
 
 def g90_ending(r, res, args) -> None:
-    """--arg 'stop=script|credits|save|after;from=script|credits|save;observe=N;idle=N;format=0|1': the ending from g79's
-    end (see g90_save; idle = ticks before the card check, format = take the format prompt; FULL_RUN_PLAN 70)."""
+    """--arg 'stop=script|credits|save|after;from=script|credits|save;observe=N;idle=N;format=0|1;reseat=0|1;
+    reseat_idle=N': the ending from g79's end (see g90_save; idle = ticks before the card check, format = take the
+    format prompt; FULL_RUN_PLAN 70; reseat (default 1) = g90_reseat before the save, reseat_idle its idle ticks,
+    default 120; FULL_RUN_PLAN 71)."""
     rc.use_sixteenth_sampler(r)
     opts = dict(kv.split('=', 1) for kv in (args.arg or '').split(';') if '=' in kv)
     stop = opts.get('stop', 'after')
@@ -11207,6 +11227,8 @@ def g90_ending(r, res, args) -> None:
             r.set_pad(0)
             with r.calm():
                 r.step(int(opts['idle']))
+        if opts.get('reseat', '1') != '0':
+            g90_reseat(r, st, idle=int(opts.get('reseat_idle', 120)))
         g90_save(r, st, fmt=opts.get('format', '0') == '1')
         if stop == 'save':
             return
