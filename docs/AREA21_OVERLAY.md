@@ -40,8 +40,9 @@ lane, plus the earlier 00823A60, 00825C20 and the init 00826140, and
 NEARMISS readable C, linked from their splat .s; 3 are not decompiled
 (splat assembly, below); the entry pad stays an asm body. Lane MATCH-A21
 (2026-11-17) changed this: 0x825B00 is now byte-identical and compiled, and
-0x8243B0 [52] has NEARMISS C (99.48%), so 2 functions (0x823B40, 0x824FE0)
-are left without C; the table below carries the current state. The asm-body files
+0x8243B0 [52] has NEARMISS C (99.48%). Lane MATCH-OVL2 (2026-11-17) made
+0x824FE0 byte-identical compiled C, so 1 function (0x823B40) is left
+without C; the table below carries the current state. The asm-body files
 00826060, 00826290, 00828310, 008283D0, 00829550, 00829ED0 and 00829F00 were
 replaced by C.
 
@@ -58,7 +59,7 @@ replaced by C.
 | func_overlay_AREA21_00823B00 | 0x823B40 | 0x868 | not decompiled (asm) | - (no static reference) |
 | func_overlay_AREA21_00824370 | 0x8243B0 | 0x93C | NEARMISS 99.48% (lane MATCH-A21; was asm only) | sub0 place [52] |
 | func_overlay_AREA21_00824CB0 | 0x824CF0 | 0x2F0 | C, byte-identical | - (no static reference) |
-| func_overlay_AREA21_00824FA0 | 0x824FE0 | 0xB18 | not decompiled (asm) | - (no static reference) |
+| func_overlay_AREA21_00824FA0 | 0x824FE0 | 0xB18 | C, byte-identical (lane MATCH-OVL2; was asm only) | - (no static reference) |
 | func_overlay_AREA21_00825AC0 | 0x825B00 | 0x160 | C, byte-identical (lane MATCH-A21; was NEARMISS 97.59%) | - (no static reference) |
 | func_overlay_AREA21_00825C20 | 0x825C60 | 0x8 | C, byte-identical (earlier) | code pointer in 0x825C70 |
 | func_overlay_AREA21_00825C30 | 0x825C70 | 0x42C | C, byte-identical (lane OVLC; was NEARMISS 99.23%) | - (no static reference) |
@@ -227,6 +228,20 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
   as the original does. Byte-identical and compiled. The status table above
   still lists it as NEARMISS; this entry supersedes it (docs/LEVELS_DECOMP.md
   section 7). Two NEARMISS remain: 0x825B00 and 0x8273C0.
+- **0x824FE0, byte-identical (lane MATCH-OVL2, 2026-11-17; was asm
+  only).** A child effect of the object at +0x24: it watches up to 12 of
+  the parent's child objects through a slot table (0x82B090 with 7 entries
+  or 0x82B0B0 with 12, by +0xD), spawns func_001EFD20 effects by its mode
+  byte +5 when an object crosses a height, and draws one func_001CFB50
+  packet per object (the file header lists every mode). Levers, in the
+  order they paid: (1) the saved registers needed one counter variable for
+  the clear loop, the mode 1 / 2 loops, the mode 10 outer loop and both
+  closing loops ("first web" rule, docs/fanout/MATCHING_GUIDE.md lane
+  MATCH-OVL2 levers), with the seed declared at function scope before the
+  parent pointer; (2) mode 2 compares +6 with +5 itself, not with 2; (3)
+  the random as staged float steps before the seed step; (4) the last fog
+  call's first zero staged through an int local; (5) the random child slot
+  index scaled before the parent pointer is added.
 - **Loop label padding (lane MATCH-A21).** mwcc 2.3.3 pads a forward-branch
   join label inside a loop to an 8-byte boundary, measured on the final
   code: one extra instruction before the loop flips which labels get a nop
@@ -304,15 +319,14 @@ word (513) ran against the original instructions and the five mutants tried
 were caught. The port's data addresses are the C names unshifted (only code
 names sit 0x40 below the runtime address); the packet is at sp - 0x60. AREA21
 does not load live in the port yet. For a port binding the C above is the ground truth; the NEARMISS
-bodies are correct apart from the listed scheduling. The two functions
-left in assembly (0x823B40, 0x824FE0; neither has a static reference) have
-no C yet.
+bodies are correct apart from the listed scheduling. The one function
+left in assembly (0x823B40; no static reference) has no C yet.
 
 ## Known gaps
 
 - 0x823B40 (0x868; a 10-particle loop with inline VU0 macro code and the
-  float -> unsigned helper) and 0x824FE0 (0xB18) are not decompiled; they
-  stay splat assembly. Neither has a static reference.
+  float -> unsigned helper) is not decompiled; it stays splat assembly and
+  has no static reference. 0x824FE0 is C since lane MATCH-OVL2.
 - Two NEARMISS functions: 0x8243B0 [52] (99.48%) and 0x8273C0 (96.50%);
   0x825C70, 0x82A1D0 and 0x825B00 were resolved (above).
   The entry pad is an asm body.

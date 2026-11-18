@@ -1188,3 +1188,40 @@ bone_root_pulse.
   counted. Rule, evidence and the counting script are in
   docs/AREA21_OVERLAY.md "Loop label padding". Check a "nop at a clamp
   join" residual against that rule before spending attempts on it.
+
+## Lane MATCH-OVL2 levers (2026-11-17)
+- **First web of a variable is coloured early (mwcc 2.3.3 saved
+  registers).** A local with several separate live ranges (one loop counter
+  reused by several loops) is split into one range per loop. The range that
+  comes first in the function is coloured before the compiler's own loop
+  temporaries (strength-reduced row pointers, table offsets) and takes the
+  lowest free saved register; every later range of the same variable is
+  coloured after those temporaries and takes the highest. Symptom: one loop
+  has its counter and its walking pointers in rotated saved registers while
+  a sibling loop with the same shape is right. Fix: give the counter an
+  earlier use (in AREA21 0x824FE0 the clear loop, which runs in argument
+  registers, uses the same counter as the later loops), or split a variable
+  whose first range should stay low. Measured on AREA21 0x824FE0: moving
+  the loop body, the statements before it or the condition did not change
+  the colouring; only which variable had an earlier range did. Also measured
+  there: the seed declared at function scope ahead of the parent pointer
+  took the lowest saved register; declared inside the loop's block it was
+  coloured after the function-scope locals.
+- Comparing a byte with the switch value: inside `case 2:` of
+  `switch (self[5])`, the original compared +6 with the switch value's
+  register. Writing `self[6] != self[5]` (not `!= 2`) reproduced that and
+  also fixed the scratch registers of the whole dispatch chain (the
+  constant's live range was the difference).
+- An assignment whose value is read back: `a = K * (g = expr, g);` loads K
+  before expr, stores g, reloads g and multiplies, where
+  `g = expr; a = K * g;` loads K last (AREA16 0x825310, with g an extern
+  scratchpad float). The idiom-24 int-staged divisor works for non-unit
+  numerators too: `int t = 10; float e = 3.0f / (float)t;` gives 0.3 set up
+  before 1.0.
+- An index scaled before the base is added: `*(T **)((unsigned char *)(h *
+  4) + (int)base + 0x110)` gives the scaled index as the first operand of
+  the add; every `base + h * 4` spelling (ints, arrays, pointer casts) puts
+  the base first.
+- A (0.0, 0.0) float argument pair: `f(1, 0.0f, 0.0f)` sets up the first
+  and copies it to the second; `int n = 1; float z = 0.0f / (float)n;
+  f(1, 0.0f, z);` sets up the second and copies it to the first.
