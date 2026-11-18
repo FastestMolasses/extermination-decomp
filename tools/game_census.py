@@ -589,7 +589,12 @@ def cmd_port(a) -> None:
                 mark(f"AREA{int(own[-1]):02d}:{v:08X}", "defined", rel)
     # the reviewed census ledgers (level_readiness.py census_ledgers rule): the latest status per key
     ledger = {}
-    for level, name in enumerate(("FIRST_LEVEL_CENSUS", "SECOND_LEVEL_CENSUS", "THIRD_LEVEL_CENSUS"), 1):
+    # WHOLE_GAME_LEDGER: the hidden-gap lanes' rows (functions outside the per-level routes), same
+    # columns as the level 2/3 ledgers (address, region, ..., status in the fifth cell)
+    for level, name in enumerate(("FIRST_LEVEL_CENSUS", "SECOND_LEVEL_CENSUS", "THIRD_LEVEL_CENSUS",
+                                  "WHOLE_GAME_LEDGER"), 1):
+        if not (port / "docs" / f"{name}.md").exists():
+            continue
         for ln in (port / "docs" / f"{name}.md").read_text().splitlines():
             cells = [x.strip() for x in ln.strip().strip("|").split("|")]
             if not ln.startswith("|") or len(cells) < 6:
@@ -707,7 +712,7 @@ def cmd_doc(a) -> None:
       "function defined in `src/` whose name ends in the address (the rule of the port's "
       "`tools/level_readiness.py`, overlay area from the symbol or file name, plus its aliases); *bound* = "
       "the address as a constant in code (dispatch cases, entry tables, binding tables); *ledger* = the "
-      "latest status in FIRST/SECOND/THIRD_LEVEL_CENSUS (live, verified-unbound, unverified count as "
+      "latest status in FIRST/SECOND/THIRD_LEVEL_CENSUS and WHOLE_GAME_LEDGER (live, verified-unbound, unverified count as "
       "ported; stand-in and boundary as (C)). An address only cited in comments or strings does not count. "
       "Limits: *translated* does not prove the translation is bound in every area (the port's dispatch is "
       "code, not a table, so it cannot print its bound set); a translation named without its address and "
