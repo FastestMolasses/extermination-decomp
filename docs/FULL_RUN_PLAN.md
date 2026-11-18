@@ -4719,7 +4719,7 @@ seated on the Gatling at 1,799 ticks, 55 / 54, recovery A unused, 4 blobs in the
 
 ## 58. Lane GUIDED-57 (2026-11-17): S39 (3) phase 2 solved from the Gatling (g78)
 
-Marks: **C** code (build/endgame_plan/origin_fixes.md), **M** measured. Scouts from `build/guided_scout/s56_mount`
+Marks: **C** code (the origin read of 001AAA90 / 001A6440; what it found is in this section and 70.5), **M** measured. Scouts from `build/guided_scout/s56_mount`
 (g77's end + GUIDED-56's wait-0 walk, seated at 1,799 ticks, 55 / 54, four blobs in the air): `scouts.g82_steps`
 (ops `mp`, `off`, `use0`, `use`, `hb`, `stk`, `t3:{g81_track kwargs}`, `beat:name`).
 
@@ -4814,7 +4814,7 @@ untested because the gun was never reached). 16 scouts, all scratch (deleted).
 - **The pen (M, new):** from (100, 224) the player cannot leave a pen round the double. Walking stops (action 1, no
   motion) at z = 161.5 for x 73..118 (the floor rises 35 -> 36.9 just before it), at x = 64.5 for z 190..237, at x = 59
   for z 244..261, at z = 260.7 (x 100), at (115, 232) and at (138.7, 175.4). The live grid section at g78's end is open
-  deck (y 35) at all of these, so the faces are other collision. (Corrected by the read in build/endgame_plan/double.md,
+  deck (y 35) at all of these, so the faces are other collision. (Corrected by the read of the double's arena (section 70.5),
   C: the faces are mostly static walls, not wreck pieces: the west building wall x 60 (z 190..237), a static wall x 53
   plus drums (z 244..261), the hull of [53] 0x827040 plus a static player-only wall at z 266.5 (north), the west face
   x 119.4 of a static block (115, 232), the wreck piece of key 0x1B by the east building (138.7, 175.4), and in the
@@ -4865,7 +4865,7 @@ machine equal); timeline.json 6 beats, 5 events. Both SCENES labels now show: "D
 
 ## 60. Lane GUIDED-59 (2026-11-17): S39 (4) phase 3, the knife at the double's feet: 60 a stab, but the beam still hits (no take)
 
-Marks: **C** code, **M** measured, **L** inference. Plan: build/endgame_plan/double.md plan 1 (the heavy stab, class
+Marks: **C** code, **M** measured, **L** inference. Plan: the double read's plan 1 (section 70.5; the heavy stab, class
 0x1000 x 4 = 60, from inside the beam's origin). Five scouts from g78's end, each with recovery B first (`heal:1f`,
 24 -> 58), then `scouts.g84_knife` (new, through `g84_steps` op `knife`: walk to a spot, stop where the walk is
 blocked, face the double, heavy stab, wait for control, repeat; bugs or blobs within `blob_r` first; per-stab damage,
@@ -5453,8 +5453,9 @@ context cap; the s67 scratch is deleted.
 
 ### 67.1 The mechanics (read and measured)
 
-- **The six-shot projectile (C, 0018AF50):** flies at 4 a tick, homing (blend 0.2) on the lock target's point
-  (00183C40: for model 3, the translation of the matrix at +0x118) for 50 ticks, then falls. A direct hit on a class-2
+- **The six-shot projectile (C, 0018AF50):** flies at 4 a tick for 50 ticks, then falls. (Corrected by 68.4: it
+  has no lock and does not home; the round flies straight along the gun's +0xC0. The earlier reading here, a blend
+  of 0.2 toward the lock target's point from 00183C40, was wrong.) A direct hit on a class-2
   entity in state 1 calls 001B41F0 with class 0x2000 and 80, passing the struck hull record's +0x1C as the x5 flag:
   an x5 record gives 0xA050 (400, hurt). Then the blast (effect 0x80000069, kind 6) runs the area pass 001A97B0 ->
   001A9360 -> 001A91C0: kind 6 writes **80 if the blast centre is within 10 of the target's point, else 30**, class
@@ -5563,11 +5564,11 @@ s68_c straight from g78's end), then the take. **Phase 3 is won: s39d is registe
 `_g89_fight` FIGHTS 'Final battle: the double', `_g89_ending`), 5 heals; chain 78 takes, 3:06:41. The ending script
 starts in the kill's tick, so this take has no scene event; the ending's SCENES label belongs to the next take.
 
-### 68.4 The x5 rule (X5-READ, build/endgame_plan/x5_rule.md; C, not used, untested)
+### 68.4 The x5 rule (X5-READ; C, not used, untested; the box and the shot limit in 70.5)
 
 The six-shot has no lock and no homing: the round flies straight along the gun's +0xC0 from +0xB0 (gun = u32 0x8102D0);
 an x5 hit needs the gun aimed so the flight segment first meets a double record with byte 1 = 0x80 (a replica of
-001A6440 over the live hull is kept in `build/endgame_plan/x5ram/`). After an x5 hurt (216) ctl+0x44 strips x5 for 240
+001A6440 over the live hull was a local scratch tool, deleted in GUIDED-70). After an x5 hurt (216) ctl+0x44 strips x5 for 240
 more. Presses fail while the stance is still raising, on Square's press-edge tick, during throws / 0x3E / the stance
 exit, and in the ~58..60-tick post-shot period. The kept line did not need it; it is the lever if the fight is ever
 re-recorded for margin.
@@ -5576,7 +5577,7 @@ re-recorded for margin.
 
 The ending segment from g79's end: script 0x82CBD0 (lines that wait for Cross: Cross every 120 ticks; NEVER START, a
 skip jumps over the credits), the credits (end task, scroller 0022D380), the clear save; end after the credits
-(build/endgame_plan/plan.md section 4). Its first scene gets the SCENES label (the double falls, the ending).
+(sections 69.1-69.2 and 70). Its first scene gets the SCENES label (the double falls, the ending).
 
 **States:** `build/guided_scout/s66_fit/end.p2s` (+ `end.carry.pkl`) kept as briefed (no longer needed once the ending
 is kept). The s68 scratch is deleted. The old g78 in `_tries/g78_area21_phase2/abandoned` stays (a recording).
@@ -5604,7 +5605,7 @@ to the card screen, plus a 700-tick probe. The lane stopped at the context cap b
 120 ticks while the selector is set and the player is in 0x41) would have pressed twice (ticks 119 and 240) on no wait;
 `scouts.g90_script` now presses only on D_00282224 = 1, 120 ticks into the wait.
 
-### 69.2 Corrections to build/endgame_plan/plan.md sections 4-5 (C, M)
+### 69.2 Corrections to the endgame plan's ending and save sections (C, M; the plan's scratch is deleted, 70.5)
 
 - The end task's bytes are the gameplay task slot 0x28A750 (rows.tbl `task0`): +9 the dispatcher mode (1 gameplay, 3
   the end task), +0xA the state, +0xB the sub-state. The scratchpad pointer 0x70003B6C names whichever task ran last
@@ -5649,7 +5650,77 @@ to the card screen, plus a 700-tick probe. The lane stopped at the context cap b
    z 80..200; do not be on the status page when the double dies; the x5 box on bone 2 at (1.88, 1.48, -0.04), about
    1.8 x 1.0 x 1.7, and at most 6 shots per stance (x5_rule.md). 67.1's "the round homes" is wrong (68.4).
    References to build/endgame_plan/ remain at FULL_RUN_PLAN 4722, 4817, 4868, 5566, 5570, 5579, HANDOFF 44 and in
-   segment / scout description strings.
+   segment / scout description strings. (Done in GUIDED-70: these facts are in 70.5, the references point there, the scratch is deleted.)
 
 **States kept:** `build/guided_scout/s69_a/` (the card-screen state for step 1). Deleted: the probe scratch s69_p.
 `build/guided_scout/s66_fit` is still there (delete once g80 is kept).
+
+## 70. Lane GUIDED-70 (2026-11-17): the clear save is blocked: the chain's card reads as unformatted (no g80)
+
+Marks: **C** code, **M** measured, **L** inference. Seven hidden scouts (s70_*), no take. **g80 is not recorded; the
+run is not complete.** In the chain's machine history the game cannot save to the card: its card check reads the
+card as unformatted, and the game's Format then fails in the fork.
+
+### 70.1 What was measured (M)
+
+- **From the card screen** (s69_a's state, g79's card): the port choice takes Cross at tick 5 (port 1 found; port 2
+  answers GetInfo -11, no card there). The slot screen's card check 002280F0 then reads GetInfo result 0 (the same
+  card), type 2, free 0 and **format word 0** (m+0x50..0x63), asks again until the count +0x20 runs out, and at tick 22
+  shows error screen 0 (m[1] = 4, m[2] = 0): the save mode's format prompt. The slot list and its confirmation
+  00227980 are never reached, so **which direction gives Yes there is still not measured.**
+- **Not a timing effect:** 600 idle ticks before the check give the same answer. Straight from g79's end (s70_straight,
+  no input) the ending runs exactly as 69.1 (script 8,245 ticks, the end task 19,601, the card screen at 27,846) and
+  the check fails the same way at 27,868. The g80 take would fail there too.
+- **The format prompt** (s70_fmt, `--arg format=1`; scratch card): Cross on line 0xD, then in 00227DE0 **Left sets
+  m[9] = 1 (Yes)** (the game's bit 0x8000; Right clears it), then Cross: the Format command (0x10 at m+0x50) answers
+  **-2** three ticks later and m[3] = 4 (the failure line). On the card file it wrote 256 bytes (the 128 bytes at +0x80
+  of pages 0 and 8 went from 0xFF to 0) and nothing else. This is the -2 that the fork's fresh cards gave
+  (port SAVE_GAME.md 6.2).
+- **The card's bytes do not matter:** scratch copies with one byte changed (a free page, or the superblock page's
+  padding at +0x1F0 with its ECC redone) get the same answer (result 0, format 0). The chain's cards (g01's
+  card_start, g79's card_end), build/card_test/t1's card_start and a new `ps2_card.write` card are byte-identical.
+- **What differs from t1** (build/save_yes_probe/formatted, the same title state and the same card bytes, one
+  session): its last GetInfo result in the title state is -2 (the title's probe of the fresh card it was made with).
+  At its first card check (vsync 12,424) GetInfo answered **-1 (a changed card, formatted)**, then format word 1, and
+  the save was written.
+
+### 70.2 Reading (L)
+
+The IOP's card manager cached "unformatted" from the title state (made on a fresh card) and re-reads the card only
+when the card reports a change. t1's one session from the title got that change. The guided chain's sessions each
+load a state saved with the same card and never do: GetInfo answers 0 ("same card") with the cached format 0.
+Neither time nor the card's content brings the change. The emulator side is not read (firewall: the fork's source).
+
+### 70.3 Options (for the orchestrator / the user)
+
+1. **A fork feature (recommended):** re-seat the slot-1 card (eject, then reinsert after some vsyncs) through the
+   DebugServer / MCP, in a fork lane (firewall). g80 would re-seat it once on the card screen before the port choice,
+   which is what a player does by pulling the card and putting it back. That is an outside event, so the take must
+   record it in its input log or start.json so that verify can replay it. The game should then read -1 and save
+   (the t1 path). Then: the 69.4 / brief steps (scout from s69_a, take, verify, chapters).
+2. A fork lane finds what the emulator compares on a state load, and whether a card can show as changed that way.
+3. Record g80 to the card screen and end it without the save (the run ends after the credits). The user asked for the
+   clear save on the final take's card, so this needs the user's decision.
+
+### 70.4 Tools (GUIDED-70, scouts.py)
+
+- `g90_save` logs the libmc words (m+0x50..0x63), m[3], m[4] and the retry count +0x20 in its `card` events. Its
+  format-prompt path (Cross, Yes by the d-pad read back from m[9], Cross; a failed format raises) runs only with
+  `fmt` (`--arg format=1`). By default error screen 0 raises before any press.
+- `g90_ending --arg idle=N`: N idle ticks before the card check (for scouts).
+
+### 70.5 Endgame-plan facts (kept from build/endgame_plan before it was deleted; C unless marked)
+
+The clear byte's hard-mode HP 1500 / 3000 / 3000. AREA21 points: [37] (160.4, 43, 233), [38] (153.3, 43, 230.9), [36]
+(173, 35.2, 224.3), [39] (28.3, 47.8, 112.4). Door [30] opens only in frames 1492..2000 of phase 2's scene. The
+double's damage per weapon: shotgun 42 / 35 / 25 by range, flamethrower 10 with a 30-frame guard, light knife
+12 / 12 / 20. The 0x823B40 nodes are visuals only (59.3's lead). Action 0x3F is the infected death. Phase 2 stays in
+x 85..105, z 80..200. Do not be on the status page when the double dies. The x5 box is on bone 2 at (1.88, 1.48,
+-0.04), about 1.8 x 1.0 x 1.7, with at most 6 shots per stance (68.4). The arena faces, the x5 rule and the double
+read's plan 1 are in 58, 60 and 68.4. 67.1's homing claim is corrected there (68.4: no lock, no homing).
+
+### 70.6 States and cleanup
+
+Kept: `build/guided_scout/s69_a/` (the card-screen state with g79's card, for the save scout once the card can be
+re-seated) and `build/guided_scout/s66_fit` (to be deleted once g80 is kept, as 68.5 says). Deleted: the s70_*
+scouts and their scratch cards, and `build/endgame_plan/` (its facts are in 70.5).

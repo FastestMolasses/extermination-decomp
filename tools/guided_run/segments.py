@@ -9124,7 +9124,7 @@ SEGMENTS = {
                                   'down from the seat, every burst windup cancelled by an x5 round; its end and the '
                                   'scene 0x82C5C0 (the player on the deck)',
                                   '00151590 / 00151940 / 00152930 / 00153770 (port em_area21_creature_c*.c), 001AAA90 '
-                                  '(the mount test), 001A6440 (round hits); build/endgame_plan origin_fixes; scouts '
+                                  '(the mount test), 001A6440 (round hits); FULL_RUN_PLAN 70.5; scouts '
                                   's57_fix1 / s57_fix2 / s57_cancel / s57_full (g82_steps, g81_track); FULL_RUN_PLAN 58',
                                   beats(S39C, guard={'rock', 'stab', 'melee', 'shoot', 'heal'}), s39c_done,
                                   floor=(10.0, 100.0)),
@@ -9142,7 +9142,7 @@ SEGMENTS = {
                                   '001AD740 with no input (the credits, the NG+ reset, the two pictures), the clear '
                                   'save on the card screen (port 1, EX_DATA.00, Yes) and the end task\'s teardown',
                                   '001AD740 (the end task) / 00225AC0 / 00225D20 / 00226070 (the card screen, decomp '
-                                  'C); port SAVE_GAME.md section 6 (00227300); build/endgame_plan plan sections 4-5; '
+                                  'C); port SAVE_GAME.md section 6 (00227300); FULL_RUN_PLAN 69.2 / 70; '
                                   'scouts s69_a..b (g90_ending); FULL_RUN_PLAN 69',
                                   beats(S40A), s40a_done, floor=(0.0, 100.0)),
     's31d_area04_area03': Segment('s31d_area04_area03', 'S31 (4) AREA04 sub 1 from entry 0: the hall floor west round '

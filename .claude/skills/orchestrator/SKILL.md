@@ -201,6 +201,10 @@ measure or change something. Rules of thumb already learned:
 - Guided run (GUIDED-69): a line that waits for Cross is op0C sub 1's handshake D_00282224 = 1 (bit 0x8000 = answered);
   gate presses on it, not on "selector set and action 0x41" (the ending script has no wait; that proxy pressed twice
   on nothing). The end task's bytes are the slot 0x28A750 +9/+0xA/+0xB, not the slot behind 0x70003B6C (FULL_RUN_PLAN 69).
+- Guided run (GUIDED-70): the chain cannot save. Its IOP cached the title state's fresh card as unformatted, and
+  sessions that load a state saved with the same card never report a card change, so GetInfo answers "same card,
+  format 0" and the game's Format fails (-2) in the fork. Changing the card's bytes does not help. A save in a
+  guided take needs a card re-seat in the fork first (FULL_RUN_PLAN 70.3).
 - Guided run (GUIDED-58): after phase 2 (counter 0x36 = 0xFF) the player is penned round the double on the AREA21
   deck (faces not in the live grid, no ledge grab); the Gatling is outside. FULL_RUN_PLAN 59.
 - Guided run (GUIDED-61): `rc.a13_face` / `a13_settle` shake only grabs 0x3B / 0x3E; a leaper's hold (0x3C) inside a

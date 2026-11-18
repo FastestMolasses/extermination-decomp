@@ -34,14 +34,17 @@ code; AREA00 sub 2; AREA14 (port 382282c5); 2026-11-17 the overlay owners of ARE
 loading live yet (lane PORT-LIVE2 builds capture sources from guided takes, branch live2). Pipeline: docs/PIPELINE_PERF.md; the orchestrator
 playbook is `.claude/skills/orchestrator/SKILL.md`.
 
-Guided run (GUIDED-69): recorded through g79 (78 takes, every one verify-exact, canonical blocks); the ending is
-scouted to the card screen, segment s40a_area21_ending is registered, g80 is NOT recorded yet.
-- **The ending measured** (FULL_RUN_PLAN 69): script 0x82CBD0 8,245 ticks with no input (no op0C Cross wait in it),
-  credits 11,614, pictures 7,265 + 429, the card screen 27,846 ticks after g79's end. The end task's bytes are the slot
-  0x28A750 (+9 / +0xA / +0xB).
-- **Next:** FULL_RUN_PLAN 69.4: scout the save from `build/guided_scout/s69_a/end.p2s` (`--card` its card_start.ps2,
-  `g90_ending --arg 'from=save;observe=600'`), read the card with `tools/ps2_card.py ls`, then the g80 take; its
-  card_end.ps2 is the user's NG+ card. NEVER START from g79's end on.
+Guided run (GUIDED-70): recorded through g79 (78 takes, every one verify-exact, canonical blocks); g80 (the ending
+and the clear save, segment s40a_area21_ending) is NOT recorded: the save is blocked.
+- **The blocker** (FULL_RUN_PLAN 70): in the chain's machine history the game's card check reads the card as
+  unformatted (GetInfo 0 = same card, format word 0) and shows its format prompt, and the game's Format then fails
+  in the fork (-2). Cause (L): the IOP cached "unformatted" from the title state (made on a fresh card) and the
+  chain's sessions never report a card change. t1's single session got -1 (changed) and saved. Waiting or editing
+  the card's bytes does not help.
+- **Next:** a decision, FULL_RUN_PLAN 70.3. Recommended: a fork lane adds a slot-1 card re-seat (eject and reinsert)
+  to the DebugServer / MCP, then g80 re-seats the card once on the card screen and saves (scout from
+  `build/guided_scout/s69_a/end.p2s` with its card_start.ps2, then the take). NEVER START from g79's end on; never
+  Circle or Triangle on the save screens.
 - **Old take:** the old g78 in `_tries/g78_area21_phase2/abandoned` stays (recordings are never deleted).
 This paragraph keeps only the current position, so REPLACE it, never append.
 Timeline: `record_guided_run.py timeline gNN` / `chapters`.

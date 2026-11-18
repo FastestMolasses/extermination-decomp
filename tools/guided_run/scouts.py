@@ -9861,7 +9861,7 @@ def g83_steps(r, res, args) -> None:
     res['vitals'] = dict(hp=row.get('hp'), inf=row.get('inf'))
 
 
-# -- GUIDED-59 (FULL_RUN_PLAN 60): phase 3 with the knife at the double's feet (build/endgame_plan/double.md plan 1).
+# -- GUIDED-59 (FULL_RUN_PLAN 60): phase 3 with the knife at the double's feet (the double read's plan 1, FULL_RUN_PLAN 60 / 70.5).
 # The heavy stab (Square, no R1) is knife class 0x1000: 15 x 4 = 60 a hit on the double (001381D0). The beam
 # (001B3C30) starts at bone 4's hand ~10 in front of the double; a player close in on its north side is behind it.
 def g84_beam_rel(r, node: int, pos) -> tuple:
@@ -11070,10 +11070,12 @@ def _g90_edge(r, name: str) -> None:
     r.press(name, 2, after=8)
 
 
-def g90_save(r, st: dict, limit: int = 6000) -> None:
+def g90_save(r, st: dict, limit: int = 6000, fmt: bool = False) -> None:
     """The card screen 00225AC0(1), driven by m = D_00810040 (never Circle or Triangle; START never):
     m[0x15] 1 the port choice 00226070 (m[1] = 2 drawn, port 1 found m[0x28], m[0x48] = 0): Cross;
-    m[0x15] 2 the slot screen 00227300: m[1] = 2 m[2] = 0 the cursor (m[0xA] = 0 = EX_DATA.00, presence m[0x6C] = 0):
+    m[0x15] 2 the slot screen 00227300: m[1] = 4 m[2] = 0 (the card answers format word 0) the format prompt, only
+    with `fmt` (scouts, --arg format=1): Cross, Yes, Cross, the game's Format (it fails in the fork: -2, FULL_RUN_PLAN 70);
+    m[1] = 2 m[2] = 0 the cursor (m[0xA] = 0 = EX_DATA.00, presence m[0x6C] = 0):
     Cross; m[2] = 1 the confirmation: m[9] to 1 (Yes) by the d-pad, the direction read back from m[9], then Cross;
     m[2] = 2 the write, 3 the done message: wait. An error screen (m[1] = 4) or a failure (m[2] = 4) fails the beat.
     The pre-question (m[0x15] = 0 with m[0x19] set) comes only after a back-out, which this never presses.
@@ -11089,7 +11091,8 @@ def g90_save(r, st: dict, limit: int = 6000) -> None:
                 break
             m = g90_card(r)
             f = r.rows[-1]['f'] - f0
-            key = (m[0], m[0x15], m[1], m[2], m[9], m[0xA], m[0x48], m[0x19], bytes(m[0x6C:0x71]).hex(), m[3])
+            key = (m[0], m[0x15], m[1], m[2], m[9], m[0xA], m[0x48], m[0x19], bytes(m[0x6C:0x71]).hex(), m[3],
+                   m[4], bytes(m[0x50:0x64]).hex(), m[0x20])
             _g90_mark(r, st, 'card', key)
             if f > limit:
                 raise RuntimeError(f'the save did not finish: {key}')
@@ -11103,6 +11106,32 @@ def g90_save(r, st: dict, limit: int = 6000) -> None:
                     raise RuntimeError(f'port 1 not chosen: {key}')
                 st['inputs'].append((f, 'CROSS', 'port 1'))
                 _g90_edge(r, 'CROSS')
+                continue
+            if fmt and m[0x15] == 2 and m[1] == 4 and m[2] == 0:
+                # error screen 0 (00226E90 -> 00227C60 / 00227DE0): the card answers format word 0, the save
+                # mode's format prompt. m[3] 1 the prompt (m[4] 1 line 0xD: Cross; m[4] 2 line 0x1F: m[9] to 1 =
+                # Yes by the d-pad, read back, then Cross), 2 formatting, 3 done (the save goes to slot 0), 4 failed.
+                if m[3] == 4:
+                    raise RuntimeError(f'the format failed: {key}')
+                if m[3] == 1 and m[4] == 1:
+                    st['inputs'].append((f, 'CROSS', 'format prompt'))
+                    _g90_edge(r, 'CROSS')
+                    continue
+                if m[3] == 1 and m[4] == 2:
+                    if m[9] == 1:
+                        st['inputs'].append((f, 'CROSS', 'format yes'))
+                        _g90_edge(r, 'CROSS')
+                        continue
+                    for d in ('LEFT', 'RIGHT'):
+                        st['inputs'].append((f, d, 'format to yes'))
+                        _g90_edge(r, d)
+                        if g90_card(r)[9] == 1:
+                            st['format_yes_dir'] = d
+                            break
+                    else:
+                        raise RuntimeError(f'the format prompt m[9] did not reach 1: {key}')
+                    continue
+                r.step(1)
                 continue
             if m[0x15] == 2 and m[1] == 4 or m[0x15] == 2 and m[1] == 2 and m[2] == 4:
                 raise RuntimeError(f'a card error: {key}')
@@ -11156,7 +11185,8 @@ def g90_after(r, st: dict, observe: int = 0) -> None:
 
 
 def g90_ending(r, res, args) -> None:
-    """--arg 'stop=script|credits|save|after;observe=N': the ending from g79's end (see g90_save)."""
+    """--arg 'stop=script|credits|save|after;from=script|credits|save;observe=N;idle=N;format=0|1': the ending from g79's
+    end (see g90_save; idle = ticks before the card check, format = take the format prompt; FULL_RUN_PLAN 70)."""
     rc.use_sixteenth_sampler(r)
     opts = dict(kv.split('=', 1) for kv in (args.arg or '').split(';') if '=' in kv)
     stop = opts.get('stop', 'after')
@@ -11171,7 +11201,13 @@ def g90_ending(r, res, args) -> None:
             g90_credits(r, st)
         if stop == 'credits':
             return
-        g90_save(r, st)
+        if int(opts.get('idle', 0)):
+            # idle before the card check (GUIDED-70 tested whether the card's answer changes with time after a
+            # state load: it does not, FULL_RUN_PLAN 70).
+            r.set_pad(0)
+            with r.calm():
+                r.step(int(opts['idle']))
+        g90_save(r, st, fmt=opts.get('format', '0') == '1')
         if stop == 'save':
             return
         g90_after(r, st, int(opts.get('observe', 0)))
