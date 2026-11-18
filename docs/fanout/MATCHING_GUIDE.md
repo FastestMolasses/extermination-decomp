@@ -1314,13 +1314,44 @@ bone_root_pulse.
   For a random read against a loaded value, stage the random in a local and
   write the load inside the use (`t = w[0] - 0.5f * r0;`); `t = w[0];
   t = t - ...` puts the load in the saved register.
-- **fptoui and the first two argument registers (version difference,
-  open).** Where the original calls the float -> unsigned helper, integer
-  temporaries on every call-free path into that call avoid the first two
-  argument registers; mwcc 2.3.3 does not do this. Symptom: a switch value,
-  constants and pointer temporaries two argument registers higher than
-  ours, but only in the regions before the cast (after it, and after any
-  other call, both agree). Evidence and the list of forms tried:
-  docs/AREA21_OVERLAY.md "fptoui and the first two argument registers".
-  Check a "temporaries two registers higher" residual for an
-  `(unsigned int)` float cast downstream before sweeping declarations.
+- **float_to_int / fptoui and the first two argument registers (version
+  difference, open; six sites).** The original compiler counts the first two
+  argument registers as read by a call of the float -> integer runtime helper
+  (boot ELF 0x001281C0: `float_to_int(...)` in boot C, the `(unsigned int)`
+  cast in overlay C). On every path that reaches such a call without another
+  call in between, those two registers are busy; mwcc 2.3.3 treats the helper
+  as an ordinary one-float-argument call. Symptoms, all seen: a switch value
+  or an index temporary in the third argument register where ours uses the
+  first (func_0013BBB0, gs_readback_queue_drain, AREA21 0x823B40); constants
+  and pointer temporaries two argument registers higher (AREA21 0x823B40,
+  0x8243B0); a loop-bottom branch-likely where ours is a plain branch,
+  because the slot's write of the first argument register may not run on the
+  exit path (anim_matrix_multi, twice). After the helper call, and after any
+  other call, both compilers agree. Forms tried without effect (AREA21
+  0x823B40, gs_readback_queue_drain): casts to other unsigned widths, a
+  variadic prototype, an unprototyped declaration (passes a double), extra
+  parameters, mwcc 2.4 and the 991202 build; a call with two uninitialised
+  int arguments keeps them in a saved register and emits moves. 35 of the
+  167 boot NEARMISS files call float_to_int: check for this before spending
+  attempts on a register or branch-likely residual near such a call. The
+  matching compiler would be mwcc 2.3.1; the project has 2.3.3.
+- **An assignment in the argument list loads first.** `f(p, 0, m,
+  (age = sub->age), jit, 1.0f, eps, *(volatile float *)K)` loads the age
+  before the volatile read; a plain `sub->age` argument loads the volatile
+  word first, and `age = sub->age;` as a statement before the call adds a
+  move (func_001E4CE0, 99.96 -> 100; 18 compiles, the comma form
+  `(age = sub->age, age)` is worse).
+- **A "compiler pointer" in a saved register may be a variable.** In
+  func_001A6440 the address of a stack vector sat in a saved register, was
+  copied for one loop and stepped by another; the C indexed the array in
+  both loops and the compiler built the same instructions with the pointer
+  in the highest saved register (a late-coloured temporary). Declaring it
+  (`float *pv;` before the loop counter that should take the higher
+  register), setting it before the first loop and stepping it in the second
+  (`D[9 + i] = *pv; pv++;`) matched at once. The first-web rule again: a
+  saved-register swap between a counter and a strength-reduced pointer means
+  the pointer is the programmer's.
+- **Retry the int-staged constant even when a note says it was tried.**
+  func_00195130's last row (two argument constants in the wrong order) fell
+  to `int t = 10; float e = (float)t;` in one compile, though its header
+  listed int-to-float constants as tried.

@@ -1,15 +1,7 @@
-// NEARMISS func_00195130  (vram 0x00195130, 0x1270 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.99% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). Object similarity does not prove semantic equivalence.
-// Remaining differences in this candidate:
-// One scheduling residual: in the "far" arm of the 6..9 sub-state case the original
-// materialises the 10.0 argument of func_00192010 before the 25.0 one (the identical
-// call in the near arm and case 10 do not). Not moved by argument locals, int-to-float
-// constants, duplicated tails, condition spellings or the 2.3.3 permuter.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_00195130: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a 99.99% NEARMISS).
+// The last residual was the constant order of one func_00192010 call (the first arm of
+// sub-states 6..9 sets 10.0 up before 25.0): its 10.0 is an int local converted to
+// float (idiom-24 family), as the original's order needs; the other calls pass literals.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -245,7 +237,7 @@ void func_00195130(unsigned char *arg0, unsigned char *arg1) {
                         }
                         D_008105D0 = *(float *)(arg0 + 0x10);
                         D_008105D8 = *(float *)(arg0 + 0x18);
-                        func_00192010(arg0, *(float *)(arg0 + 0x8C) + (*(float *)(arg0 + 0x5C) + *(float *)(arg1 + 0xB4)), 25.0f, 10.0f);
+                        { int t = 10; float e = (float)t; func_00192010(arg0, *(float *)(arg0 + 0x8C) + (*(float *)(arg0 + 0x5C) + *(float *)(arg1 + 0xB4)), 25.0f, e); }
                         func_0018D7B0(arg0, 5);
                         func_0018C4B0(&D_008105D0, *(float *)(arg0 + 0x14), 0.8f);
                         var_s0 = 1;

@@ -1,6 +1,4 @@
-// NEARMISS func_001E4CE0  (vram 0x001E4CE0, 0x910 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.96% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4) (was 83.90%, then 98.59%).
+// func_001E4CE0: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a 99.96% NEARMISS).
 // Fixes read from the original: func_001CD2B0 takes four floats (no variant argument); the
 // area check reads D_00810700/1 as non-gp arrays; the variant-6/7 test, the area test and the
 // a[0] choice are switches; the state cases end in break; limit is set after the last
@@ -9,13 +7,10 @@
 // 0x70003A30 is the relocated scratchpad extern D_70003A30 (idiom-32). Matching wave 2026-10-28:
 // the third func_001CFB50 call's 1e-6 is `eps = 1.0f / (float)eps_i` with eps_i = 1000000
 // (as in func_001EC470), which gives the original's constant order.
-// Remaining differences: two loads before that third call are swapped: the original loads
-// sub->age before the fade value at 0x70003A2C, mwcc loads the fade first. An age local (at
-// several positions), a fade local, an int-staged 1.0f, and -sdatathreshold 0 did not help.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// Lane MATCH-4: the third call's age argument is an assignment in the argument list,
+// `(age = sub->age)`; that loads the age before the fade value at 0x70003A2C as the original
+// does (a plain `sub->age` argument loads the fade first; an age local assigned in a
+// statement before the call adds a move).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -327,7 +322,7 @@ void func_001E4CE0(int arg0) {
             jit = (float)((seed >> 16) & 0xFFFF);
             jit /= 65535.0f;
             jit += 0.0001f;
-            func_001CFB50(desc, 0, a + 0xD0, sub->age, jit,
+            func_001CFB50(desc, 0, a + 0xD0, (age = sub->age), jit,
                           1.0f, eps, *(volatile float *)0x70003A2C);
             func_001CFBE0(handle, pass, set + 0x90, desc, 0);
         }

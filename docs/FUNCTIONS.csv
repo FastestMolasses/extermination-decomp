@@ -1570,7 +1570,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001944B0,func_001944B0,2140,readable,1,init_io
 0x00194D10,func_00194D10,148,readable,2,init_io
 0x00194DB0,func_00194DB0,884,readable,1,init_io
-0x00195130,func_00195130,4720,nearmiss,1,init_io
+0x00195130,func_00195130,4720,readable,1,init_io
 0x001963A0,func_001963A0,1476,readable,1,init_io
 0x00196970,func_00196970,880,readable,1,init_io
 0x00196CE0,func_00196CE0,1712,readable,1,init_io
@@ -1646,7 +1646,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001A5760,func_001A5760,332,readable,1,level_world
 0x001A58B0,func_001A58B0,884,readable,1,level_world
 0x001A5C30,func_001A5C30,2056,nearmiss,5,level_world
-0x001A6440,func_001A6440,1680,nearmiss,4,level_world
+0x001A6440,func_001A6440,1680,readable,4,level_world
 0x001A6AD0,func_001A6AD0,1968,readable,1,level_world
 0x001A7280,func_001A7280,1520,readable,4,level_world
 0x001A7870,func_001A7870,780,nearmiss,1,level_world
@@ -2349,7 +2349,7 @@ vram,name,size_bytes,status,callers,subsystem
 0x001E4610,func_001E4610,980,readable,0,weapon_equip
 0x001E49F0,func_001E49F0,8,readable,0,weapon_equip
 0x001E4A00,func_001E4A00,728,nearmiss,1,weapon_equip
-0x001E4CE0,func_001E4CE0,2320,nearmiss,0,weapon_equip
+0x001E4CE0,func_001E4CE0,2320,readable,0,weapon_equip
 0x001E55F0,func_001E55F0,1228,readable,0,weapon_equip
 0x001E5AC0,func_001E5AC0,3328,readable,1,weapon_equip
 0x001E67C0,func_001E67C0,1952,readable,1,weapon_equip

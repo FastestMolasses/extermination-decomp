@@ -278,7 +278,9 @@ The AREA13 / AREA19 notes apply. New or confirmed here:
   arguments made the compiler keep them in a saved register and emit the
   moves. Not tried: nothing that would need an asm statement outside the
   VU0 class. Until a source form is found this is a compiler-version
-  difference like the loop label padding.
+  difference like the loop label padding. The boot ELF shows the same thing
+  at float_to_int calls (func_0013BBB0, gs_readback_queue_drain and
+  anim_matrix_multi; docs/fanout/MATCHING_GUIDE.md "Lane MATCH-4 levers").
 - **Loop label padding (lane MATCH-A21).** mwcc 2.3.3 pads a forward-branch
   join label inside a loop to an 8-byte boundary, measured on the final
   code: one extra instruction before the loop flips which labels get a nop

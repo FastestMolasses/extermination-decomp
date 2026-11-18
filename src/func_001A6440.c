@@ -1,17 +1,11 @@
-// NEARMISS func_001A6440  (vram 0x001A6440, 0x690 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.87% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 4) (was 88.58%; matching wave
-// 2026-10-27 fixed the body: the bounds test passes when the hit lies strictly between the
-// endpoints on ANY axis; the edge test breaks when the dot is ABOVE the epsilon; a hit sets the
-// return value and also stores the transformed first vertex at D_700030B0[9..11]; the surface id is a
-// full word read; the material transform is a 4x4 matrix; spill order from declaration order).
-// Remaining differences: one saved-register swap (the edge-loop counter and the compiler's
-// pointer to the first-vertex scratch exchange $s4/$s5); declaration sweeps, an explicit
-// pointer local and a 540 s 2.3.3 permuter run did not move it.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001A6440: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a 99.87% NEARMISS).
+// Matching wave 2026-10-27 fixed the body: the bounds test passes when the hit lies strictly
+// between the endpoints on ANY axis; the edge test breaks when the dot is ABOVE the epsilon; a
+// hit sets the return value and also stores the transformed first vertex at D_700030B0[9..11];
+// the surface id is a full word read; the material transform is a 4x4 matrix.
+// Lane MATCH-4: the pointer to the first-vertex scratch is a real variable (pv), set before
+// the vertex copy and stepped by the hit loop that copies the vertex out; declared before the
+// edge-loop counter it takes the lower saved register, as in the original.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 4
@@ -76,6 +70,7 @@ int func_001A6440(int arg0) {
     unsigned char *vp;
     unsigned char *np;
     int vcount;
+    float *pv;
     int k;
     int mask;
     float t, d;
@@ -140,8 +135,9 @@ int func_001A6440(int arg0) {
                         }
                         vp = rec + 8;
 
+                        pv = v0;
                         for (i1 = 0; i1 < 3; i1++) {
-                            v0[i1] = *(float *)(vp + i1 * 4);
+                            pv[i1] = *(float *)(vp + i1 * 4);
                         }
                         v0[3] = 0;
                         func_001026A0(v0, mat, v0);
@@ -198,7 +194,8 @@ int func_001A6440(int arg0) {
                                 result = hitThisEntity;
                                 for (i = 0; i < 3; i++) {
                                     D_70003190[8 + i] = hit[i];
-                                    D_700030B0[9 + i] = v0[i];
+                                    D_700030B0[9 + i] = *pv;
+                                    pv++;
                                 }
                                 if (mask & 2) {
                                     *(int *)0x700030CC = (int) (*(unsigned char *)(rec + 1) & *(unsigned char *)(e + 0x5D) & 0xFE);
