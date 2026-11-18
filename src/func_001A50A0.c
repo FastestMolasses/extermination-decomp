@@ -1,12 +1,7 @@
-// NEARMISS func_001A50A0  (vram 0x001A50A0, 0x600 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.61% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a compiler artifact that the source levers tried so far (matching wave 2026-10-28) do not fix:
-// Remaining differences: in each face case the original loads the delta word (0x70003624 / 0x70003620) before the start-point word (0x70003194 / 0x70003190), here the other way round, which swaps f3/f4 for the first cross-axis product. Improved 95.33 -> 99.61 by idiom-32 plain relocated scratchpad externs (one per address; written with plain externs the 0x70003684 / 0x70003688 results are re-read after their stores like in the original, no volatile needed) and by storing *prel before the loop-counter bump.
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_001A50A0: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a 99.61% NEARMISS).
+// In each face case the first cross-axis hit coordinate stages its product in a local
+// (`x = delta * t; hit = start + x;`): that loads the delta word before the start word, as
+// the original does. The second coordinate stays one expression (start loaded first).
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -148,7 +143,8 @@ int func_001A50A0(char *arg0) {
         }
         t = dn / D_70003620[0];
         D_70003680 = t;
-        D_70003684 = D_70003194 + D_70003624 * t;
+        x = D_70003624 * t;
+        D_70003684 = D_70003194 + x;
         D_70003688 = D_70003198 + D_70003628 * t;
         x = D_70003684;
         if (x > D_70003604) {
@@ -187,7 +183,8 @@ int func_001A50A0(char *arg0) {
         }
         t = dn / D_70003624;
         D_70003680 = t;
-        D_70003684 = D_70003190[0] + D_70003620[0] * t;
+        x = D_70003620[0] * t;
+        D_70003684 = D_70003190[0] + x;
         D_70003688 = D_70003198 + D_70003628 * t;
         x = D_70003684;
         if (x > D_70003600[0]) {
@@ -227,7 +224,8 @@ int func_001A50A0(char *arg0) {
         }
         t = dn / D_70003628;
         D_70003680 = t;
-        D_70003684 = D_70003190[0] + D_70003620[0] * t;
+        x = D_70003620[0] * t;
+        D_70003684 = D_70003190[0] + x;
         D_70003688 = D_70003194 + D_70003624 * t;
         x = D_70003684;
         if (x > D_70003600[0]) {

@@ -1,12 +1,7 @@
-// NEARMISS func_0018BC20  (vram 0x0018BC20, 0x4A0 bytes) — readable decompilation, NOT byte-identical.
-//
-// objdiff 99.05% via mwcc 2.3.3 (mwcps2-2.3.3-000906) (-O4,p -sdatathreshold 0). The LOGIC and STRUCTURE are faithful; the residual
-// diff is a genuine compiler artifact that no source change fixes here:
-// 9 of 316 instructions differ, in two independent spots. (1) 2 instr: the jtbl reloc pair of ONE of the two dispatchers -- `lui/addiu %hi/%lo(jtbl_0026D950)` vs mwcc's local `%hi/%lo(@62)`. This is the known TWO-TABLE pairing limit, not a missing build/jtblrodata file: I A/B'd it by rebuilding the...
-//
-// Boot ELF stays byte-identical: the linker fills this function from the splat .s, NOT
-// from this C (// NEARMISS is treated like a stub). Not compiled / not an objdiff unit /
-// excluded from matched_code. Registry: docs/NEARMISS.md.
+// func_0018BC20: byte-matched (objdiff 100%), readable C (lane MATCH-4, 2026-11-17; was a 99.08% NEARMISS).
+// The default arm's func_0018C4B0 call takes its 1.0 as an int local converted to float
+// (idiom-24 family), which sets the 1.0 up before the +0xA4 load and the 15.0 as the
+// original does; the same call in case 0xA passes the literal.
 //
 // COMPILER: mwcc233
 // CFLAGS: -O4,p -sdatathreshold 0
@@ -170,7 +165,7 @@ void func_0018BC20(char *p, char *e) {
                     break;
                 default:
                     func_0018C6A0(e + 0xA0, p + 0x20, 0.8f);
-                    func_0018C4B0(p + 0x20, 15.0f + *(float *)(e + 0xA4), 1.0f);
+                    { int one = 1; float w = (float)one; func_0018C4B0(p + 0x20, 15.0f + *(float *)(e + 0xA4), w); }
                     break;
                 }
                 func_0018C0C0(p);
