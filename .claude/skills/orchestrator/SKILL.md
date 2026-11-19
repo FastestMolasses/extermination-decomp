@@ -97,7 +97,7 @@ Stale assets: the port sweep ends with `tools/asset_freshness.py` (a warning lis
   start; shut yours down. Firewall: an agent that reads the PCSX2 fork's C++ source never
   writes port code or decomp src/.
 - Never delete recordings: decomp build/fork_refs/**, build/human_play/**,
-  build/startup-reference/**, the kept chain in build/guided_play/ (its _tries/ are
+  build/startup-reference/**, build/drive_replay_guided/** (and _takes), the kept chain in build/guided_play/ (its _tries/ are
   deleted once a stretch is kept); port build/drive_replay*, rand_replay*, beat_rands,
   start_saves, boss_fight, takes. Deletions: absolute literal paths only, never wildcards
   or unguarded variables (use a checked Python remover). Scratch in build/<task>/.
