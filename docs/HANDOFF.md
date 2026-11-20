@@ -29,6 +29,11 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    PORT-FINISH). Lanes started 2026-11-19: PORT-FINISH, PORT-BUGS (known faults),
    PORT-GPU-GS (Fable: an exact GS model on the GPU as an experiment/demo, pixel-identical,
    behind an off-by-default switch; port `docs/GS_GPU_DESIGN.md`).
+   The finish line also includes a fresh disc rebuild from source (`python -m tools.repack
+   build-disc --require-original`, docs/REPACK.md "One-command build from source"; last proven
+   SHA-256-equal 2026-10-08): the user's target is building the whole project back into an ISO
+   identical to the original (user 2026-11-19). Port-only optimizations (SIMD, GPU GS) never
+   touch the decomp, so they cannot affect it.
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
