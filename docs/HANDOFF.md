@@ -41,6 +41,10 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    port build/gpugs/, needed by `make test-gs-gpu`). FIN-B merged (port 00709bf3: no faults;
    infection drain/death, blasts, kill plane proven by constructed captures in decomp
    build/fork_refs/finb/). Port 6d4e26b6: one test sweep at a time across worktrees.
+   FIN-A + FIN-A2 merged (port 7974030f): fixes for the slide death after a load and the New Game+
+   clear-save load; death, game over, LOAD GAME, options Load/Quit and NG+ equal to original captures
+   (decomp build/fork_refs/fina2/); open: C03 terminal saves, a one-frame-early player-active flag
+   after LOAD GAME. FIN-B2 merged (port a4b84574): heal no longer re-sets the infected flag.
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
