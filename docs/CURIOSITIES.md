@@ -927,3 +927,15 @@ a13c_01).
 *Kind: engine quirk.* The player's hit path takes surface mode 0xA as a hit everywhere
 except AREA08 sub 2 once D_00810770 (event 0x18) is 0xFF: the byte-matched 0021C3F0
 returns 0 only in that case (port `em_player_stage_workers.c`, lane P1, 2026-10-31).
+
+## 47. The heavy beast's jump aside, behind a difficulty byte that reads 0..2 — note
+
+*Kind: possibly unused behaviour.* The heavy beast (00141D20 / 00142070 family) has a
+behaviour 7, the jump aside (00144C20), that it takes only when D_0081050C == 3. That byte
+is a per-difficulty index elsewhere too (func_001B3F10 and func_001418F0 read
+`D_0081050C & 3` to pick per-difficulty radii and thresholds). Lane FIN-D (port, 2026-11-20,
+port docs/FINISH_LINE.md section 12) ran about 40 headless fights from 18 start cards and
+every other listed beast state ran; 00144C20 never did, and it found nothing in the
+decomp C that writes the byte. Not yet checked: whether a load copies it from the card
+as part of the save block, and what the game's options or New Game+ set it to. Until
+that is traced this is a note, not a decoded entry, and no Enhanced switch.
