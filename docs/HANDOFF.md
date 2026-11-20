@@ -70,9 +70,15 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    0x37's reads, now in the drive table; g80 reference 28169/28169; R13 unreachable), CREATURES
    (flyer death equal 8999 ticks; D_0081050C is the player's gait, decomp 08fd50c5; K17-K19).
    Gate on main (dfc976e1): test1 exact, g20/g16/g18 at reference, sweep 406/406.
-   **Open: the title chain regressed** (stops at segment 1197, AREA06 sub 1, g60 row 340; was
-   exact 2026-11-19): lane TITLEFIX is bisecting. Running: TITLEFIX, CREATURES2 (large
-   creature, kind-0 grab, boss states).
+   TITLEFIX merged (port 202faba8): the title chain regression was fina's AREA11 opening request
+   firing on every return visit (it held START off until g60); the request now hooks the script
+   start worker; stale-opening fail-stop + `make test-area11-return`. Title chain exact again
+   (1464/1464, 674,917 ticks). CREATURES2, BOSSES, HEAVY merged (port 2026-11-20): the large
+   creature's grab/throw/state 9 (throw root fix), Section A states 1/2, Roger's beam/state 3/lunge,
+   Origin's second form state 2, the Gatling overheat: all played and equal; 0012F980 unreachable
+   (CURIOSITIES 53). ISO rebuilt from source 2026-11-20: SHA-256 equal to the original (decomp
+   a7b4b5b3; two repack tool fixes). Left for the user's run: captures K4, K5, K12, K13, K15..K20,
+   K23 (FINISH_LINE section 7); sound/GS residuals (L09/L10) after the runs.
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
