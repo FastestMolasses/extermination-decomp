@@ -161,6 +161,9 @@ platforms and the launcher)". Then the user records a thorough run, both runs go
 port (nothing missing, nothing faults), and only then performance work. The remaining-work
 list is the port's `docs/FINISH_LINE.md`. Exact GS on the GPU (port `docs/GS_GPU_DESIGN.md`)
 is approved as an experiment/demo; it must stay pixel-identical.
+Performance goal (user, 2026-11-19): "optimize the hell out of this game across every metric
+(while still remaining faithful to the original)" — CPU, energy, GPU, RAM, load time, disk,
+latency, so many computers run it at maximum efficiency. Exactness is never traded.
 
 The first level (2026-09-22) and the route to the first boss are done. Now:
 port EVERY area to the original's behaviour (the second half: AREA14, 16, 17, 18,
