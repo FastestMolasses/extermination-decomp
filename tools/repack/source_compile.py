@@ -11,11 +11,17 @@ from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+def run_command(command, cwd):
+    """Run a canonical compile command string through the shell, as build.py does.
+
+    The string may carry a leading NAME=value prefix (ee-gcc 2.96 units) or be a
+    compound ("rm -f x; cc ... && python3 tu_static.py ...", TU_STATIC units).
+    """
+    return subprocess.run(command, cwd=cwd, shell=True).returncode
 
 
 def _module(path, name):
@@ -32,21 +38,47 @@ def checked_parallel(jobs, compile_one, workers):
     return [name for name, status in statuses if status != 0]
 
 
+def stage_tu_callees():
+    """Assemble build/expected/<callee>.o for the callees named by `// TU_STATIC:`.
+
+    tools/decomp/tu_static.py checks each compiled static copy against the
+    original callee. The expected object comes from the same local split of the
+    validated boot ELF that boot-setup just produced; only the callees that
+    selected units name are assembled (same normalisation and assembler flags as
+    tools/decomp/build.py expected).
+    """
+    driver = _module(ROOT / "tools/decomp/build.py", "canonical_boot_build")
+    callees = sorted({callee for name in driver.units() for callee in driver.file_tu_statics(name)})
+    for name in callees:
+        driver.normalize_asm(name)
+    (ROOT / "build/expected").mkdir(parents=True, exist_ok=True)
+    (ROOT / "build/.asmnorm").mkdir(parents=True, exist_ok=True)
+    for name in callees:
+        status = subprocess.run(driver.assemble_cmd(name), cwd=ROOT, shell=True).returncode
+        if status:
+            print(f"[source-compile] tu-callees: assembling {name} failed")
+            return 1
+    print(f"[source-compile] tu-callees: {len(callees)} expected callee objects")
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("kind", choices=("boot", "overlays"))
+    parser.add_argument("kind", choices=("boot", "overlays", "tu-callees"))
     parser.add_argument("--jobs", type=int, default=4)
     args = parser.parse_args(argv)
     if not 1 <= args.jobs <= 8:
         parser.error("--jobs must be between 1 and 8")
+    if args.kind == "tu-callees":
+        return stage_tu_callees()
     if args.kind == "boot":
         driver = _module(ROOT / "tools/decomp/build.py", "canonical_boot_build")
         jobs = driver.units()
         (ROOT / "build/obj").mkdir(parents=True, exist_ok=True)
 
         def compile_one(name):
-            command = shlex.split(driver.compile_cmd(name))
-            return name, subprocess.run(command, cwd=ROOT).returncode
+            command = driver.compile_cmd(name)
+            return name, run_command(command, ROOT)
 
     else:
         driver = _module(ROOT / "tools/overlay/compile_overlay_src.py", "canonical_overlay_compile")

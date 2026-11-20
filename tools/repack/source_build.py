@@ -363,6 +363,11 @@ def build_sources(tree_dir: Path, out_dir: Path, *, toolchain_root: Path = MAIN_
         for area, source in originals.items():
             shutil.copy2(source, workspace / "extract" / "OVERLAY" / f"{area}.BIN")
         run("boot-setup", [str(python), "tools/decomp/build.py", "setup"])
+        run("boot-tu-callees", container(["python3", "tools/repack/source_compile.py", "tu-callees"]))
+        staged = sorted((workspace / "build" / "expected").glob("*.o"))
+        receipt["staged_tu_callee_objects"] = [
+            dict(path=str(path.relative_to(workspace)), sha256=sha256_file(path)) for path in staged]
+        save()
         run("boot-compile", container(["python3", "tools/repack/source_compile.py", "boot", "--jobs", "4"]))
         boot_driver = _module(workspace / "tools/decomp/build.py", "repack_fresh_boot_driver")
         boot_units = boot_driver.units()

@@ -340,6 +340,19 @@ Of the compiled overlay objects, 427 are selected and 16 are bypassed as describ
 above. These counts describe the local snapshot, not a promise about later source
 revisions.
 
+The 2026-11-20 source build (decomp commit 34aff7cd plus the repack fixes below)
+is byte-identical again: the rebuilt 2,060,386,304-byte image has SHA-256
+`b6fdb617d2438d3bf1163553e46760365f056e5428030550943142f9c5cc6efe`, equal to the
+original's. It compiled 2,818 boot units and 454 overlay units (438 selected, 16
+bypassed), and the boot ELF and all 19 overlays were byte-identical; it took about
+6.5 minutes after unpacking. Two repack fixes were needed after the 2026-10-08 build:
+compile commands now run through the shell (they can carry an `EE_AS=2.96` prefix
+or the `rm -f ...; cc ... && tu_static.py` compound), and a `boot-tu-callees` stage
+assembles only the callee objects the `// TU_STATIC:` guard names into the
+workspace's `build/expected/` from the validated boot split, recording each path
+and SHA-256 in `source-build.json` (`staged_tu_callee_objects`). Receipt:
+`build/repack/source-built-20261120d/build-disc.json`.
+
 ## Editable native formats
 
 Each decoder retains a hash-checked native template and layout manifest next to
