@@ -946,17 +946,23 @@ a13c_01).
 except AREA08 sub 2 once D_00810770 (event 0x18) is 0xFF: the byte-matched 0021C3F0
 returns 0 only in that case (port `em_player_stage_workers.c`, lane P1, 2026-10-31).
 
-## 47. The heavy beast's jump aside, behind a difficulty byte that reads 0..2 — note
+## 47. The heavy beast's jump aside: a gait byte, not a difficulty byte — not a curiosity
 
-*Kind: possibly unused behaviour.* The heavy beast (00141D20 / 00142070 family) has a
-behaviour 7, the jump aside (00144C20), that it takes only when D_0081050C == 3. That byte
-is a per-difficulty index elsewhere too (func_001B3F10 and func_001418F0 read
-`D_0081050C & 3` to pick per-difficulty radii and thresholds). Lane FIN-D (port, 2026-11-20,
-port docs/FINISH_LINE.md section 12) ran about 40 headless fights from 18 start cards and
-every other listed beast state ran; 00144C20 never did, and it found nothing in the
-decomp C that writes the byte. Not yet checked: whether a load copies it from the card
-as part of the save block, and what the game's options or New Game+ set it to. Until
-that is traced this is a note, not a decoded entry, and no Enhanced switch.
+*Kind: none (reachable behaviour; kept so the number stays stable).* The heavy beast
+(00141D20 / 00142070 family) has a behaviour 7, the jump aside (00144C20), that 001429D0
+takes only when D_0081050C == 3. Earlier notes called that byte a per-difficulty index
+(the decomp comments of func_001B3F10, func_001418F0, func_0013D980, func_001333F0,
+func_001469B0, func_0014BB10 and AREA02's 00824D10 still do). Lane CREATURES (port,
+2026-11-20, port docs/FINISH_LINE.md section 25) traced it: 0x0081050C is the player
+record 0x008102B0 + 0x25C, the gait step 0..3 of the walk / run blend 0017BC40, written
+by about 75 byte stores in the player code (a scan of the boot ELF and all 19 overlays
+for stores to it by constant base and by the +0x25C offset). On the original a held full
+stick gives 1 / 2 / 3 after 0 / 6 / 15 frames and 0 on release. So behaviour 7 is
+ordinary, reachable behaviour: in behaviour 2, the beast within 15 units, the player in
+its 45-degree front cone, running (gait 3) with his heading within 45 degrees of the
+beast's (running straight away from it), and the landing probe clear. It is hard to meet
+on purpose (the stalking beast is slower than a running player) and has not yet been
+seen on the original (port FINISH_LINE capture K17). No Enhanced switch: nothing is cut.
 
 ## 48. AREA07 sub 1 and AREA08 sub 1: placement tables no door selects — note
 
