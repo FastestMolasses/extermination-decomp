@@ -447,8 +447,10 @@ route capture", port `SECOND_LEVEL_ROUTE.md` section 2):
 - Trying the locked shaft door sets the byte to 0x80. The second
   conversation then sets it to 0x81, which opens the shaft door. This is the
   main path.
-- A third branch (byte 0x81, script 0x82A660) exists and was not played:
-  unverified.
+- A third branch (byte 0x81, script 0x82A660) exists. It was captured on
+  the original (decomp build/fork_refs route_a01/a01_s7_npc_third_talk) and
+  the port's skip of it compared equal (port lane FIN-E, 2026-11-20); a
+  played, unskipped comparison is still open.
 
 ## 23. Content on the disc not reached on the recorded routes — partial
 
@@ -456,7 +458,8 @@ route capture", port `SECOND_LEVEL_ROUTE.md` section 2):
 first-level and AREA01 route censuses (decomp `tools/route_census.py`); it is
 not a proof of unreachability.
 
-- **The fan's second exit (code-proven, not captured).** AREA11 fan record
+- **The fan's second exit (captured: the guided run's take g49 leaves AREA11
+  through it, lane FIN-E 2026-11-20).** AREA11 fan record
   [2] exits directly to AREA01 sub 1, entry 4 only after Roger's departure
   has run once (D_00810758[0] == 0xFF). The first pass leaves through the
   departure to AREA01 sub 0 instead. So one known way into AREA01 sub 1 is
@@ -533,7 +536,7 @@ call order differs between runs.
 
 ---
 
-## 26. The security gun that waits for your return — decoded (first visit); partial (return visit)
+## 26. The security gun that waits for your return — decoded (first visit); return visit played
 
 *Kind: design detail (content for a return visit).* Above the fence door in
 AREA11 hangs a fixed security gun (0x825940, at (387, 231.8, 290.3)) with its
@@ -558,6 +561,10 @@ rounds aimed at the cable from both stances end on the pillar face behind it
 and leave it unhit, but a light melee (Circle) at its foot hits it: the cable
 takes the hit, the gun goes to its disabled lifecycle 2 and taken bit 0x50 is
 set on the first visit (build/aimfire/capture/aim_11_cable_melee).
+Return visit (port lane FIN-E, 2026-11-20): the guided run's takes g48 / g49
+play the return to AREA11 with the flag set, and card g49 is the save made
+after it; the port plays both on the row. The "no capture of the return"
+above predates the guided run.
 Open: the AREA17 path and a save loaded after it were not traced.
 
 ## 27. The truck pit's floor is a death plane the body falls through — decoded
@@ -706,9 +713,15 @@ PCSX2 fork, which log the rise and the first accepting row (K1 lane,
 `make test-cutscene-skip` against them. Not a switch candidate: the port
 reproduces it as the original does.
 
-## 35. AREA02's third population (sub 2) that play never loads — partial
+## 35. AREA02's third population (sub 2) — reachable (earlier "never loads" withdrawn)
 
-*Kind: unused content (placement data).* AREA02 carries a third placement
+**Correction (port lane FIN-E, 2026-11-20):** sub 2 is reachable. AREA15's
+0x823C80 stores 0x82 into D_00810730[2] (bit 7 set, sub 2), and the recorded
+route `a04e_01_door41` entered AREA02 sub 2 (start card a02c_00). The
+bullets below are the earlier, wrong reasoning (they missed that write),
+kept for the record.
+
+*Kind: placement data (a later population).* AREA02 carries a third placement
 table, sub 2 (0x8283D0, 53 records, a later "after" population of the floor),
 next to sub 0 (58 records) and sub 1 (14).
 
@@ -939,3 +952,13 @@ every other listed beast state ran; 00144C20 never did, and it found nothing in 
 decomp C that writes the byte. Not yet checked: whether a load copies it from the card
 as part of the save block, and what the game's options or New Game+ set it to. Until
 that is traced this is a note, not a decoded entry, and no Enhanced switch.
+
+## 48. AREA07 sub 1 and AREA08 sub 1: placement tables no door selects — note
+
+*Kind: possibly unused content (placement data).* AREA07 and AREA08 each carry a sub-1
+placement table (38 and 37 records, the same counts as their sub 0 tables). Lane FIN-E
+(port, 2026-11-20, port docs/FINISH_LINE.md section 18, row L06) swept all 176 door
+destinations of port WORLD_GRAPH section 6 and found no door, lift or area-change request
+that selects either sub 1. What the tables place, and whether they differ from sub 0, is
+not yet written up; a static search for other writers of the sub selector (the kind that
+overturned entry 35) is open. A note, not a decoded entry, and no Enhanced switch.
