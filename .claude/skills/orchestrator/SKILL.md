@@ -44,6 +44,7 @@ Do not reread big docs (FINDINGS.md, route docs) yourself; brief lanes to grep t
 | docs/index upkeep, exporters, reconciliation, integrating matches + running the gate | sonnet |
 | fidelity decisions, oracle design, new reverse engineering, capture/route design | opus |
 | record a guided segment already scouted straight and registered (dry + take + verify + SCENES labels) | sonnet — GUIDED-26 2026-11-17: try 1, ~110k tokens vs opus lanes 270k+; scouting/new beats stay opus |
+| performance research, design and the important optimization decisions (GPU GS, profiling, energy, which levers to pull) | fable — user 2026-11-19: "Since Fable is the most intelligent model, I also want it to handle all the most important performance optimization decisions and research"; implementation of a decided plan may go to opus/sonnet, the decision and its review stay fable; user-policy questions (e.g. NEON L1) still go to the user |
 | byte matching (all near-misses) | fable — trial 2026-11-16: 5 of 7 hardest vs sonnet 1, haiku 0 (PIPELINE_PERF.md section 7); integrate + gate on sonnet |
 
 **Brief template** (every brief is the lane's only context; keep it < ~1.5k words):
