@@ -77,10 +77,18 @@ RTC = '2026-01-01 00:00:00'
 REGIONS = ['ee_ram', 'ee_scratch', 'vu0_data', 'vu1_data', 'iop_ram']
 # Lock_wait: a take started while another job holds the emulator waits its turn.
 LOCK_WAIT = 1800
-# A replay's held key can read as released for one tick, once a run, at a place
-# that differs between runs (seen at ticks 3090, 4611 and 9438). Mostly harmless;
-# when it changes play the machine differs at the end, so a replay gets tries.
+# A replay's held key could read as released for one tick, once a run, at a place
+# that differed between runs (seen at ticks 3090, 4611 and 9438): the source ini binds
+# every [Pad1] input to a keyboard key, and the emulator's host input layer clears
+# those binds on a host event (docs/FULL_RUN_PLAN.md, GUIDED-38), writing the
+# controller between the timeline's vsync and the game's read. The replay therefore
+# runs with [Pad1] bound to nothing and no input source (REPLAY_INPUT_OFF), so the
+# timeline is the controller's only writer. The tries stay for host failures.
 TRIES = 3
+PAD1_BINDS = ('Up', 'Right', 'Down', 'Left', 'Triangle', 'Circle', 'Cross', 'Square', 'Select', 'Start', 'L1', 'L2',
+              'R1', 'R2', 'L3', 'R3', 'LUp', 'LRight', 'LDown', 'LLeft', 'RUp', 'RRight', 'RDown', 'RLeft')
+REPLAY_INPUT_OFF = {'InputSources': {'Keyboard': 'false', 'SDL': 'false', 'Mouse': 'false'},
+                    'Pad1': {k: '' for k in PAD1_BINDS}}
 SPANS = [dict(name='pad', src='ee', addr='0x00810E70', len=32),
          dict(name='pos', src='ee', addr='0x00810350', len=12),
          dict(name='counter', src='ee', addr='0x70003B64', len=4),
@@ -146,7 +154,8 @@ def live_config(take, state, hidden):
 
 def replay_config(state, blocks='upstream'):
     return LaunchConfig(iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=13, unlimited=True, lease_s=86400,
-                        upstream_blocks=blocks == 'upstream')
+                        upstream_blocks=blocks == 'upstream',
+                        ini_overrides={k: dict(v) for k, v in REPLAY_INPUT_OFF.items()})
 
 
 def records(take):
