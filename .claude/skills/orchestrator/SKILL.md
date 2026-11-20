@@ -168,6 +168,7 @@ measure or change something. Rules of thumb already learned:
 - Guided verify renders with Metal (17) by default since 2026-11-17, the renderer every live take uses: from AREA21 (g75) a software (13) replay differs in EE RAM/IOP timestamps, nothing shown; g01, g46, g74 re-verified exact under 17. `GUIDED_REPLAY_RENDERER=13` stays for captures.
 - docs/HANDOFF.md's guided-run paragraph is REPLACED each lane, never appended (it had grown to 18 KB).
 - Small bugs (0012A5D0) are NOT immune: level R1 shots fly over them and the light combo does 3; the unarmed heavy stab (Square, no R1) does 15, two kill one (GUIDED-48, FULL_RUN_PLAN 50). Guard `stab` in threats.py.
+- Worktree removal: `git worktree remove --force` deletes the lane's untracked build/<lane>/ scratch with it. Move the scratch to main's build/ FIRST, as a separate command, and check the move before removing (2026-11-20: FIN-E's and FIN-C's scratch, incl. FIN-C's 152 test cards, were lost this way; regenerable, no recordings). Note `git -C <repo> worktree remove <path>` resolves <path> from <repo>.
 - Never `git add .` / `git add -N .` (even to inspect status): it stages the user's untracked files (GUIDED-30 did it once and reset); stage named paths only.
 - Fork 0.4.0 block modes: takes from g47 on are canonical (`blocks` in start.json), g01..g46 and the user's takes replay with `upstream_blocks`; the drivers pick it from start.json, and `ForkSession` defaults to upstream (docs/PCSX2_FORK.md).
 - Constructed starts (edited saves) must be labelled as such (beat prefix k..) with every
