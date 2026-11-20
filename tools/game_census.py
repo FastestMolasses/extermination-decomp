@@ -768,7 +768,10 @@ def cmd_doc(a) -> None:
       "latest status in FIRST/SECOND/THIRD_LEVEL_CENSUS and WHOLE_GAME_LEDGER (live, verified-unbound, unverified count as "
       "ported; stand-in and boundary as (C); a WHOLE_GAME_LEDGER `missing` row overrides a mechanical *bound* "
       "(a hook's callee address the live host does not serve), and its `unreachable` row (a data word that "
-      "is not a pointer) makes the row (D)). An address only cited in comments or strings does not count. "
+      "is not a pointer) makes the row (D)). An address only cited in comments or strings does not count, "
+      "nor does a call shim (a function named after an address that only forwards a call to it: a hook "
+      "wrapper or a runtime adapter), a bare 00xxxxxx token (a call macro's pasted name), or a source the "
+      "port's Makefile does not build (lane FIN-H: 001C1500 / 001C1570 had read as ported that way). "
       "Limits: *translated* does not prove the translation is bound in every area (the port's dispatch is "
       "code, not a table, so it cannot print its bound set); a translation named without its address and "
       "absent from the ledgers is missed (the row then shows here as unported).\n")
