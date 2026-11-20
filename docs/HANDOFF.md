@@ -56,8 +56,15 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    emitter 001C1500/001C1570 translated + oracle-proved (capture K12 open), AREA13 empty
    contact 0x828F30; game_census no longer counts shims/bare tokens/unbuilt files (new census
    in build/census_all; old kept as build/census_all_pre_finh). The 201 real start cards: no
-   fail-stop. Running 2026-11-20: FIN-C (arsenal, port-finc), FLYER (H1 001399F0 + C10 flyer
-   states, port-flyer), FIN-E (doors/routes, port-fine).
+   fail-stop. Merged later 2026-11-20 (port 7df1fb6f): FIN-E (door sweep of 176 destinations;
+   001F6E80 fixed; 78 rooms unproven = K13; ending handoff 66 frames short = L13), FIN-C (AREA11
+   radar/DELTA, AREA11 grenade round, lock marks), FLYER (001399F0 is the flyer's dodge; two
+   played captures equal), SLOTS (no reachable unfilled slot; tools/unfilled_slots.py), MISSILE
+   (0018B3E0 translated, oracle, two played captures bit-equal). Census list (B) empty (port
+   489903b1), but a constant-only "bound" can still hide a gap (the missile read as ported).
+   Chains drawn (EM_PICTURE_DUMP=1): g11, g16, g18, g20 on the row; g17's card stretch g45 is
+   667/1819 drawn and not. Running: GSSTRIP (C12, src/gs), PAGEWALK (L15 g47 drawn fault + a
+   drawn sweep of all cards), ENDING (L13, R13 door hooks).
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
