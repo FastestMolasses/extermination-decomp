@@ -63,8 +63,16 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    (0018B3E0 translated, oracle, two played captures bit-equal). Census list (B) empty (port
    489903b1), but a constant-only "bound" can still hide a gap (the missile read as ported).
    Chains drawn (EM_PICTURE_DUMP=1): g11, g16, g18, g20 on the row; g17's card stretch g45 is
-   667/1819 drawn and not. Running: GSSTRIP (C12, src/gs), PAGEWALK (L15 g47 drawn fault + a
-   drawn sweep of all cards), ENDING (L13, R13 door hooks).
+   667/1819 drawn and not. Then merged (port 42e28622): GSSTRIP (C12: a barrier inside a GS
+   span breaks it as a chain, pixel-proven), AIMVIEW (L16/L17 were capture-timing artefacts),
+   FIN-G (R04/R06/R07 unreachable), PAGEWALK (L15: AREA17 haze drawn as a pass; headless
+   fail-stops exit; drawn sweep of 201 cards + arsenal cards clean), ENDING (L13: labels + module
+   0x37's reads, now in the drive table; g80 reference 28169/28169; R13 unreachable), CREATURES
+   (flyer death equal 8999 ticks; D_0081050C is the player's gait, decomp 08fd50c5; K17-K19).
+   Gate on main (dfc976e1): test1 exact, g20/g16/g18 at reference, sweep 406/406.
+   **Open: the title chain regressed** (stops at segment 1197, AREA06 sub 1, g60 row 340; was
+   exact 2026-11-19): lane TITLEFIX is bisecting. Running: TITLEFIX, CREATURES2 (large
+   creature, kind-0 grab, boss states).
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
