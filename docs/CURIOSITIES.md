@@ -739,6 +739,11 @@ next to sub 0 (58 records) and sub 1 (14).
   in port `docs/FOURTH_LEVEL_ROUTE.md` section 8 item 7.
 - Open: a dynamic check that the AREA04 record never requests area 2 with
   bit 7, and what sub 2 places, before this could become a switch.
+- **Note (port lane SLOTS, 2026-11-20):** the "AREA04.BIN" op 0x11 record is
+  not a script record: the walk of every script chain of the boot ELF and the
+  19 overlays (decomp `route_census.py` `_wg_scripts`, any data word pointing
+  into a module's data as a candidate entry) finds exactly one op 0x11 record,
+  AREA00's (0x82A600, mode 2). See entry 50.
 
 ## 36. World triangles that take their colour from the frame's first pixel — partial
 
@@ -962,3 +967,44 @@ destinations of port WORLD_GRAPH section 6 and found no door, lift or area-chang
 that selects either sub 1. What the tables place, and whether they differ from sub 0, is
 not yet written up; a static search for other writers of the sub selector (the kind that
 overturned entry 35) is open. A note, not a decoded entry, and no Enhanced switch.
+
+## 49. AREA13's death pan: a camera set piece behind a hit code nothing posts — partial
+
+*Kind: dead code (a camera set piece).* The walking camera 00195130 (byte-matched)
+has a state 4 that only AREA13 enters: outdoors (entry index D_00810702 >= 8), when
+the player's pending hit code +0xF is 0xB, it sets the camera's state byte to 4 and
+plays a two-stage pan toward fixed eyes (669.3, 182.3, 1082.5), then (765.6, 279.1,
+1103.4), holds 120 frames and fades out with 001AEDE0(4, 0). The same hit code 0xB
+is the only way into the damage processor 0021C440's arm for the blast reaction
+0021EF30 (player state 2, sub 0x14), and the death wait 0021D2E0 skips its own
+fade-out when +0xF is 0xB, so the pan was meant to carry that death's fade.
+
+- **Nothing posts 0xB.** Every byte store to a record's +0xF in the boot ELF and all
+  19 overlays (their full disassembly, 3,598 functions; lane SLOTS) stores a constant
+  (1, 2, 4, 6, 7, 8, 9, 0xA, 0xC or 0x63, read back from the byte-matched C) or sets
+  bit 7, or bumps a counter of another record; none stores 0xB or copies a value in. 0021EF30 ran in none of the
+  81 recordings (decomp `game_census.py`).
+- Decoded: the pan's steps, eyes and fade (00195130, byte-matched; port
+  `em_camera_area11_specials`, original-instruction oracle with every branch both
+  ways). Open: a store of +0xF through a wider store (a word at +0xC, a block copy)
+  is not covered by the scan.
+- Evidence: port lane SLOTS (2026-11-20), port `docs/FINISH_LINE.md` section 19;
+  port `docs/CAMERA_AREA11_SPECIALS.md` (area 0xD, state 4).
+
+## 50. The in-place sub reload: script op 0x11 modes 0 and 1, and the bank-set streamer — partial
+
+*Kind: dead code (an engine path no data uses).* Script op 0x11 (001B7700) asks the
+game task for an in-place sub change of the current area: mode 2 stores
+D_008106CE = 2 and the task's state 6 calls 001FF030 (the sub's static-object bank
+through module 0x1D); modes 0 and 1 store D_008106CE = 1 and state 6 calls 001FEFE0
+instead, which keeps the sub in D_00810730[area] and starts the loader task in state
+2: the bank-set streamer 00200360. The only op 0x11 record in the game is AREA00's
+switch (script 0x82A540, record 0x82A600), mode 2. So 001FEFE0 and 00200360 never
+run: no script uses modes 0 or 1, D_008106CE has no other writer, and the loader's
+own steps store only 0x63 to its state byte.
+
+- Decoded: the dispatch (001B7700, 0x1AE040 state 6, 001FEFE0, 001FF080, 001FF0D0;
+  byte-matched). Open: what 00200360 streams (not translated; never run).
+- Evidence: port lane SLOTS (2026-11-20), port `docs/FINISH_LINE.md` section 19 and
+  `docs/WHOLE_GAME_LEDGER.md` section 7; decomp `route_census.py` (the script chains
+  and the stores to D_008106CE / D_008106CF).
