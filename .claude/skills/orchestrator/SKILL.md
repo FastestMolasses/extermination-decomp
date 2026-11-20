@@ -20,6 +20,10 @@ delegate reading, and summarize. Everything learned goes into files, never only 
 Do not reread big docs (FINDINGS.md, route docs) yourself; brief lanes to grep them.
 
 ## 2. Current goals (keep in sync with HANDOFF.md)
+- **Finish line (user 2026-11-19):** everything but other platforms and the launcher; the list is the
+  port's docs/FINISH_LINE.md (PORT-FINISH). Then the user records a thorough run, both runs play through
+  the port (no gap, no fault), then performance. Exact GS on the GPU (Fable lane PORT-GPU-GS) is an
+  approved experiment; notify the user (PushNotification) when that lane finishes.
 - Port every area to the original's behaviour (AREA14/16/17/18/20/21 and the ending were
   the last; per-area state in the port's docs/SECOND_HALF_AREAS.md, AREA*_PORT.md).
 - Claude's guided run of the whole game on the original as ONE continuous chain
