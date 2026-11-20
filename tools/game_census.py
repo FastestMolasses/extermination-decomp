@@ -467,6 +467,11 @@ PROTO_NOTE = re.compile(r"^[A-Za-z_][\w\s\*]*?\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*[
                         r"/[*/]\s*(?:0x)?(00[0-9A-Fa-f]{6})\s*(?:\*/)?\s*$")
 # the port's level_readiness.py ALIASES: translations whose names carry no address
 ALIASES = {
+    # the second half's and AREA07's area inits: em_area01_state's mid_init (the four stores; lane FIN-H)
+    "AREA07:00823970": ("src/game/em_area01_state.c", "mid_init"),
+    "AREA14:00823740": ("src/game/em_area01_state.c", "mid_init"),
+    "AREA16:00824420": ("src/game/em_area01_state.c", "mid_init"),
+    "AREA17:00823B80": ("src/game/em_area01_state.c", "mid_init"),
     "boot:001FC520": ("src/game/em_sfx_bank.c", "em_sfx_service_release"),
     "boot:0017A800": ("src/game/em_aim_fire_control.c", "pitch_to_target"),
     "boot:0017AF70": ("src/game/em_aim_fire_control.c", "track_target"),
@@ -476,6 +481,43 @@ ALIASES = {
     "boot:00184D20": ("src/game/em_item_device.c", "em_item_device_find"),
 }
 AREA_GUARD = re.compile(r"(?:area|d810700)\s*==\s*(0x[0-9A-Fa-f]+|\d+)u?")
+
+
+SHIM_NAME = re.compile(r"([0-9A-Fa-f]{8})$")
+
+
+def _strip_shims(code: str) -> tuple[str, set]:
+    """Blank the call shims out of comment-stripped code: a function named after an address whose body
+    forwards a call TO that address (a hook wrapper `l15f_c_001C1500` calling `o->h->w_001C1500(...)`,
+    a bridge adapter `m15f_w_001C1500` building `.function = 0x001C1500u` for the runtime). A shim is a
+    call site, not a translation, and its address constant is not a binding: counting them made the
+    census list 001C1500 / 001C1570 as ported while no live table served them (lane FIN-H). Returns the
+    code with each shim's text replaced by its newlines, and the shim names."""
+    out, last, names = [], 0, set()
+    for m in DEFINITION.finditer(code):
+        if m.start() < last:
+            continue
+        t = SHIM_NAME.search(m.group(1))
+        if not t:
+            continue
+        depth, j = 0, m.end() - 1
+        while j < len(code):
+            if code[j] == "{":
+                depth += 1
+            elif code[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        body = code[m.end():j]
+        a = t.group(1)
+        if re.search(rf"->\s*w_{a}\s*\(|\{{\s*\.function\s*=\s*0x{a}u?\b", body, re.I):
+            names.add(m.group(1))
+            out.append(code[last:m.start()])
+            out.append("\n" * code.count("\n", m.start(), j + 1))
+            last = j + 1
+    out.append(code[last:])
+    return "".join(out), names
 
 
 def _strip_comments(text: str) -> tuple[str, str]:
@@ -524,16 +566,26 @@ def cmd_port(a) -> None:
         r[kind].add(f)
 
     files = [p for p in (port / "src").rglob("*") if p.suffix in (".c", ".h", ".inc", ".m", ".cpp")]
+    # only the sources the port builds: a translation unit the Makefile never compiles (a dead module such as
+    # em_level5_state.c) binds nothing (lane FIN-H); headers and .inc files count where included
+    mk = (port / "Makefile").read_text(errors="replace") if (port / "Makefile").exists() else None
+    if mk is not None:
+        files = [p for p in files if p.suffix in (".h", ".inc") or str(p.relative_to(port)) in mk]
     for p in files:
         rel = str(p.relative_to(port))
         text = p.read_text(errors="replace")
         code, com = _strip_comments(text)
+        code, _ = _strip_shims(code)
         areas = {int(x) for x in AREA_IN_NAME.findall(p.name)}
         guards = {int(x, 0) for x in AREA_GUARD.findall(code)}
         for kind, body in (("code", code), ("comment", com)):
             for m in HEX8.finditer(body):
                 v = int(m.group(1) or m.group(2), 16)
                 ident = kind == "code" and (m.start() > 0 and (body[m.start() - 1] == "_" or body[m.start() - 1].isalpha()))
+                # a bare 00xxxxxx token in code is no number (C reads it as octal): it is a name pasted by a
+                # call macro (`C(001C1500, ...)` -> l15f_c_001C1500), a call site, not a binding (FIN-H)
+                ident = ident or (kind == "code" and m.group(1) is not None and
+                                  body[m.start():m.start() + 2].lower() != "0x")
                 kk = "ident" if ident else kind
                 if v < ARENA:
                     if v in boot:
@@ -555,7 +607,7 @@ def cmd_port(a) -> None:
     # definitions (the port's tools/level_readiness.py rule): a function DEFINED in src/ whose name
     # ends in the address; an overlay one takes its area from the file name (or the symbol)
     for p in files:
-        code, _ = _strip_comments(p.read_text(errors="replace"))
+        code, _ = _strip_shims(_strip_comments(p.read_text(errors="replace"))[0])
         rel = str(p.relative_to(port))
         for m in DEFINITION.finditer(code):
             sym = m.group(1)
