@@ -1008,3 +1008,26 @@ own steps store only 0x63 to its state byte.
 - Evidence: port lane SLOTS (2026-11-20), port `docs/FINISH_LINE.md` section 19 and
   `docs/WHOLE_GAME_LEDGER.md` section 7; decomp `route_census.py` (the script chains
   and the stores to D_008106CE / D_008106CF).
+
+## 51. AREA17's five owners that nothing spawns — note
+
+*Kind: possibly unused content (behaviour code).* AREA17 holds five owner behaviours that
+no word or code constant in the boot ELF or any overlay names: 0x8235E0 and 0x823860 (two
+matrix-packet owners) and a group of three, 0x823580 / 0x8236F0 / 0x823800 (three effect
+emitters and a ring, 0x2C apart: the size of a deferred record), which look like an orphan
+deferred item that is on no list. All 43 placement and 6 deferred records of AREA17 carry
+other, explicit behaviours, and no script names the five (port lane FIN-G, 2026-11-20,
+port docs/FINISH_LINE.md section 24, `tools/scan_owner_references.py`). Not traced: the
+boot-table consumer that holds the same address words, so "unreachable" is inferred. What
+they draw is not written up. A note, not a decoded entry, and no Enhanced switch. (AREA08's
+0x8235E0, once listed with them, is reachable: an op 9 callback of script 0x825880 started
+from door [6]'s helper 0x823630, and ported.)
+
+## 52. The sound driver's noise voices, used by no sound — note
+
+*Kind: unused engine feature.* The EE sound driver can put a voice in SPU2 noise mode:
+00115850 sets the noise mask when a tone's flags byte has bit 0x02, and nothing else writes
+it. Port lane FIN-G (2026-11-20, port docs/FINISH_LINE.md section 24,
+`tools/scan_sound_tone_flags.py`) scanned all 116 sound banks on the disc (5,771 tones):
+the flag bits used are 0x01, 0x20 and 0x80, and no tone sets 0x02. So no sound in the game
+uses noise. Decoded from the data; nothing to restore.
