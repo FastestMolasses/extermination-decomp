@@ -40,6 +40,7 @@ import argparse
 import bisect
 import csv
 import json
+import os
 import re
 import struct
 import sys
@@ -520,6 +521,37 @@ def _strip_shims(code: str) -> tuple[str, set]:
     return "".join(out), names
 
 
+def _slots_no_host_fills(port: Path) -> set:
+    """Addresses whose worker slots `w_<address>` the port reads but no host fills, in any struct (the
+    port's tools/unfilled_slots.py: clang's AST of every built source, positional and designated
+    initializers and stores). Empty when the port has no such tool."""
+    tool = port / "tools" / "unfilled_slots.py"
+    if not tool.exists():
+        return set()
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("port_unfilled_slots", tool)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    s = mod.scan(os.cpu_count() or 8)
+    filled = {k.split("|w_")[1].upper() for k in s["fills"]}
+    return {k.split("|w_")[1].upper() for k in s["reads"] if k not in s["fills"]} - filled
+
+
+def _strip_slot_calls(code: str, unfilled: set) -> str:
+    """Blank the address constant on every line that names a worker slot `w_<address>` no host fills
+    (a fail-stop `NEED(w_00200360, 0x00200360u)`, a call `SF_CALL(.., 0x1FEFE0u, w_001FEFE0, ..)`).
+    Such a line is the call site of an empty slot, not a binding: counting it made the census list
+    001F6E80 as bound while nothing filled its slot (lane FIN-E; lane SLOTS)."""
+    if not unfilled:
+        return code
+    out = []
+    for ln in code.split("\n"):
+        for a in {m.upper() for m in re.findall(r"\bw_([0-9A-Fa-f]{8})\b", ln)} & unfilled:
+            ln = re.sub(rf"\b0x0*{a.lstrip('0')}u?\b", lambda m: " " * len(m.group(0)), ln, flags=re.I)
+        out.append(ln)
+    return "\n".join(out)
+
+
 def _strip_comments(text: str) -> tuple[str, str]:
     code, com = [], []
     i, n = 0, len(text)
@@ -571,11 +603,15 @@ def cmd_port(a) -> None:
     mk = (port / "Makefile").read_text(errors="replace") if (port / "Makefile").exists() else None
     if mk is not None:
         files = [p for p in files if p.suffix in (".h", ".inc") or str(p.relative_to(port)) in mk]
+    unfilled = _slots_no_host_fills(port)
+    if unfilled:
+        print("worker slots no host fills (their call sites are not bindings):", " ".join(sorted(unfilled)))
     for p in files:
         rel = str(p.relative_to(port))
         text = p.read_text(errors="replace")
         code, com = _strip_comments(text)
         code, _ = _strip_shims(code)
+        code = _strip_slot_calls(code, unfilled)
         areas = {int(x) for x in AREA_IN_NAME.findall(p.name)}
         guards = {int(x, 0) for x in AREA_GUARD.findall(code)}
         for kind, body in (("code", code), ("comment", com)):
@@ -771,7 +807,10 @@ def cmd_doc(a) -> None:
       "is not a pointer) makes the row (D)). An address only cited in comments or strings does not count, "
       "nor does a call shim (a function named after an address that only forwards a call to it: a hook "
       "wrapper or a runtime adapter), a bare 00xxxxxx token (a call macro's pasted name), or a source the "
-      "port's Makefile does not build (lane FIN-H: 001C1500 / 001C1570 had read as ported that way). "
+      "port's Makefile does not build (lane FIN-H: 001C1500 / 001C1570 had read as ported that way), "
+      "nor an address constant on a line that names a worker slot `w_<address>` no host fills (the port's "
+      "`tools/unfilled_slots.py`, clang's AST of the built sources: such a line is the empty slot's call "
+      "site; lane SLOTS, after 001F6E80 had read as bound that way). "
       "Limits: *translated* does not prove the translation is bound in every area (the port's dispatch is "
       "code, not a table, so it cannot print its bound set); a translation named without its address and "
       "absent from the ledgers is missed (the row then shows here as unported).\n")
