@@ -45,6 +45,11 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    clear-save load; death, game over, LOAD GAME, options Load/Quit and NG+ equal to original captures
    (decomp build/fork_refs/fina2/); open: C03 terminal saves, a one-frame-early player-active flag
    after LOAD GAME. FIN-B2 merged (port a4b84574): heal no longer re-sets the infected flag.
+   FIN-D merged (port 87ec6317): no faults; creature grabs kinds 2/3/4 equal to played captures
+   (decomp build/fork_refs/find/); rare boss/enemy states not reached headless (need the user's
+   run or played captures). FIN-A3 merged (port 98e7efb6): saving at all 12 terminals passes;
+   K2 card files byte-identical to the original's (build/fork_refs/fina3/); the +0/+4 one-frame
+   difference fixed (set at 0015C420 like the original).
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
