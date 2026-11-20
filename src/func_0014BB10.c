@@ -10,7 +10,7 @@
 //     +0x38 = 0xF0 and reset +0x3C; else evaluate func_001B3F10(owner, angle,
 //     50.0) where angle = func_001B1470(func_0011E620(ctx+0xB0, ctx+0xB8) -
 //     pi/2) with ctx = arg0+0x13C. On a true result, bump +0x3C and once it
-//     reaches the per-difficulty threshold table D_00275400[D_0081050C & 3],
+//     reaches the per-gait threshold table D_00275400[D_0081050C & 3],
 //     arm +0x38 = 0xF0 and reset +0x3C; otherwise reset +0x3C.
 //
 // Matched with mwcc 2.3.3 (mwcps2-2.3.3-000906), not the pinned 991202: the

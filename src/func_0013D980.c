@@ -7,7 +7,7 @@
 // random table value D_002458E0[(rand>>16)&0xF] via func_00122BB8); zero
 // arg1+0x50/+0x4C, then kick clip 9 via anim_clip_init(self, 9, 10.0f, 0.0f).
 // State 1 (running): run func_001418F0(self, arg1); if the actor flag self[0xA]&1 is set, or
-// (arg1+0x70 nonzero and difficulty D_0081050C >= 2), finish with self[5]=6,
+// (arg1+0x70 nonzero and the player gait D_0081050C >= 2), finish with self[5]=6,
 // self[6]=0. Otherwise, when the self+0x2C flags lack bit 0x8000 and the float at
 // self+0x3C equals one of {77,64,52,19}, fire func_001FBD50(self,0x805,0,300.0f);
 // then if arg1+0x30 has bit 0x1000, decrement the arg1+0x20 counter and either

@@ -15,8 +15,8 @@
 // and the angle from the world reference point (D_00810360,D_00810368) to
 // self+0xB0, wrapped through func_001B1470/fabsf. Picks one of two 4-entry
 // float tables (D_0024D720.. for the "aimed" case, D_0024D730.. for the
-// "not aimed" case) keyed on self's difficulty/type byte (self+3: 1/7/6/5/
-// default), then indexes it by D_0081050C&3 to get a per-difficulty radius
+// "not aimed" case) keyed on self's type byte (self+3: 1/7/6/5/
+// default), then indexes it by D_0081050C&3 (the player gait, +0x25C) to get a per-gait radius
 // passed to func_001B13F0 as a magnitude test against the world reference.
 // On success, copies self's position (0xB0..0xBC) and the world reference
 // D_00810350..0x35C into the EE scratchpad vectors (0x70003600.. /

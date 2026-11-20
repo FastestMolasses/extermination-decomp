@@ -11,7 +11,7 @@
 // (*(D_00275B40+0x3C)) fields +0xB0/+0xB8 via func_0011E620, subtracts pi/2
 // (1.5707964) and feeds func_001B1470, then asks func_001B3F10(entity, yaw,
 // 18.0) whether the turn is done. If done, it bumps the counter and once it
-// reaches the per-difficulty threshold D_002753C8[D_0081050C & 3] it arms the
+// reaches the per-gait threshold D_002753C8[D_0081050C & 3] it arms the
 // timer to 0xF0 and zeroes the counter; if the turn is not done it zeroes the
 // counter.
 //

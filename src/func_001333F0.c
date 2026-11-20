@@ -17,11 +17,11 @@
 //   otherwise it computes the bearing to the linked target at arg0+0x13C
 //     (atan2 via func_0011E620, minus pi/2, through func_001B1470) and feeds it to
 //     the aim/turn test func_001B3F10(self, bearing, 20.0f). On a hit it counts the
-//     retry up and, once it reaches the per-difficulty limit D_00275398[D_0081050C&3],
+//     retry up and, once it reaches the per-gait limit D_00275398[D_0081050C&3],
 //     re-arms the 0x78 timer and returns 1; a miss clears the retry counter.
 //
 // Matched with mwcc 2.3.3 (mwcps2-2.3.3-000906); the pinned 991202 build reaches
-// 91.3%. Two keys: (1) -sdatathreshold 4 keeps the 4-byte difficulty table
+// 91.3%. Two keys: (1) -sdatathreshold 4 keeps the 4-byte gait table
 // D_00275398 gp-relative, while D_00810354/D_00810360/D_00245020/D_0081050C are
 // over-declared as arrays > 4 bytes so they stay %hi/%lo absolute, matching the
 // target's addressing exactly; (2) the func_001B3F10 tail folds its miss branch and
