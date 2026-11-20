@@ -151,6 +151,9 @@ measure or change something. Rules of thumb already learned:
   boundary and launch nothing new until they say resume.
 
 ## 8. Pitfalls already paid for
+- Parallel test sweeps (2026-11-20): two lanes' `test_sweep.py` plus chains pushed the load to ~50 on 10 cores; tests
+  timed out and lanes handed back with incomplete sweeps. Since port 6d4e26b6 the sweep takes a lock in the shared git
+  dir (one sweep at a time across worktrees); keep at most ~3 heavy lanes, and stagger their gates.
 - Exporters form chains: re-running one step alone can undo a later one (2026-11-18 the orchestrator re-ran `export_level_world_textures` for every profile at a merge and dropped the player texture keys `export_player_texture_variants` adds after it). At merges re-export only what the lane listed, in its order, then run `python3 tools/asset_freshness.py` (port): it flags a file last made by an earlier step of its chain.
 - Original per-tick inputs for a port divergence: `tools/guided_take_probe.py <take> <vsyncs> build/<task>/probe --pcs ... --table ...` (hidden fork replay of a kept take with log probes and a table). A port divergence can also be the comparison aid's own frame labelling (g79 row 418 was EM_START_AT's end-of-frame step running before slot 2's loader; fixed by the frame-tail hook, port 048c8a8f). Lanes' wait loops: `pgrep -f "<cmd>"` matches the loop's own command line and never exits; wait on a PID instead (2026-11-18).
 - A port drift that looks like wrong data is usually a missing input: the AREA19 hang's 0.8% step was a scratchpad word (0x700031E4) never stored to the port's copy, so the wrong clip played. Brief lanes to tabulate every word the original reads there (hidden fork replay, per-tick table) before suspecting clips or exporters. The climb oracle's parallel workers can deadlock under heavy load: rerun with `EM_TEST_JOBS=1` (2026-11-18).
