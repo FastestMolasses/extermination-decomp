@@ -90,8 +90,20 @@ Standing facts (still true):
   byte-identical, 19/19 overlays, audit_link_provenance clean. Left: NEARMISS in src/,
   asm bodies with no C form, VU0/MMI/di-ei classes; history in HANDOFF_HISTORY.md and
   MATCHING_GUIDE "Queue batch N".
-- Open bugs: AREA13 east-room VU1 fault (never reproduced); a round on water in AREA11
-  (D_00275C20 0, fail-stop); a replay drops a held key for one tick about once per run.
+- Open bugs (lane PORT-BUGS, 2026-11-19, port branch `bugs`, decomp branch `bugs`): the AREA13
+  east-room VU1 fault (never reproduced; seen 2026-10-31, before EM_NO_RENDER existed, so in a
+  run that drew the picture). Closed: a round on water in AREA11 is unreachable (port
+  `tools/water_surface_census.py`: every 0x5B surface lies in AREA00/01/04/06/19, whose inits set
+  D_00275C20, or AREA16/21, which 001E8B90 skips); the replay's one-tick key release was the
+  host input layer clearing [Pad1]'s keyboard binds (GUIDED-38): record_original_play's replays
+  and the port's capture_*_original.py now run with [Pad1] unbound; the EM_SOUND_DUMP fault in
+  AREA16 was a picture-path fault (a "DUMP" variable refuses EM_NO_RENDER): the AREA16 water
+  chain's render-to-texture environment, now drawn as a pass (port bf3c14a8; the water picture
+  not yet compared with a capture). Comparison runs use EM_NO_RENDER, so they cannot see
+  picture-path faults: run each chain once with drawing on (any EM_ variable naming DUMP, e.g.
+  `guided_chain.py ... --set EM_PICTURE_DUMP=1`); g16 does so on the row, the others not yet.
+  Open from the lane's list: the Enhanced (GPU) renderer still skips AREA21's +0x1E8 / +0x2520
+  lists and now the AREA16 water pass.
 
 ## Open user decisions
 - Streak and kind-2 programs with ERCPR/ERLENG of zero drop one primitive (orchestrator's
