@@ -1037,3 +1037,17 @@ it. Port lane FIN-G (2026-11-20, port docs/FINISH_LINE.md section 24,
 `tools/scan_sound_tone_flags.py`) scanned all 116 sound banks on the disc (5,771 tones):
 the flag bits used are 0x01, 0x20 and 0x80, and no tone sets 0x02. So no sound in the game
 uses noise. Decoded from the data; nothing to restore.
+
+## 53. The large creature's ledge climb (state 3): no placement can take it — note
+
+*Kind: possibly unused content (behaviour code).* The large creature 0012E3A0 (dispatcher
+0012E840) has a climb onto a ledge, state 3 (0012F980, then the fall and landing 0012FA50),
+which only 00132FB0 starts (from its state 2, 0012F100; no other function writes its state 3).
+00132FB0 refuses in areas 7, 8, 0x10, 0x12 and 0x13 (D_00810700) and for a creature whose +0xD
+has bit 1 (value 2). A scan of the boot ELF and all 19 overlays for the behaviour word 0x0012E3A0
+(placement and deferred records) and for a lui/addiu pair building it in code finds 16 records:
+AREA04's one (the first boss, +0xD 3: bit 1 set), AREA07's four and AREA08's four (+0xD 0),
+AREA16's two (+0xD 0x80) and AREA19's five (+0xD 1, 0x41, 0x81): every other one sits in a
+refused area. So no creature the shipped game spawns can climb; 0012FA50 stays reachable by a
+fall (001328D0). Port lane BOSSES, 2026-11-20 (port docs/FINISH_LINE.md section 29). A note,
+not a decoded entry, and no Enhanced switch: what the climb looks like is not recorded.
