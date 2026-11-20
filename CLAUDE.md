@@ -156,6 +156,12 @@ never silently change:
 
 ## Current goal (user, updated 2026-11-16)
 
+**Finish line (user, 2026-11-19):** "take this project to the finish line (besides other
+platforms and the launcher)". Then the user records a thorough run, both runs go through the
+port (nothing missing, nothing faults), and only then performance work. The remaining-work
+list is the port's `docs/FINISH_LINE.md`. Exact GS on the GPU (port `docs/GS_GPU_DESIGN.md`)
+is approved as an experiment/demo; it must stay pixel-identical.
+
 The first level (2026-09-22) and the route to the first boss are done. Now:
 port EVERY area to the original's behaviour (the second half: AREA14, 16, 17, 18,
 20, 21 and the ending; state in the port's `docs/SECOND_HALF_AREAS.md` and

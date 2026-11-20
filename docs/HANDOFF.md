@@ -22,6 +22,13 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    invented: every behavior is a translation of original code, verified by an
    original-instruction oracle or an original capture. Two port profiles (Original is the
    default and the only fidelity measure; Enhanced is switches): port `docs/PORT_PROFILES.md`.
+3. **Finish line (user 2026-11-19):** "take this project to the finish line (besides other
+   platforms and the launcher)". Then the user records a thorough run, both runs (theirs and
+   the guided run) play through the port with nothing missing and no fault, and only then
+   performance work. The remaining-work list is the port's `docs/FINISH_LINE.md` (lane
+   PORT-FINISH). Lanes started 2026-11-19: PORT-FINISH, PORT-BUGS (known faults),
+   PORT-GPU-GS (Fable: an exact GS model on the GPU as an experiment/demo, pixel-identical,
+   behind an off-by-default switch; port `docs/GS_GPU_DESIGN.md`).
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
