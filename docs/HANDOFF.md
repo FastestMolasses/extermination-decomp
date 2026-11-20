@@ -49,7 +49,15 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    (decomp build/fork_refs/find/); rare boss/enemy states not reached headless (need the user's
    run or played captures). FIN-A3 merged (port 98e7efb6): saving at all 12 terminals passes;
    K2 card files byte-identical to the original's (build/fork_refs/fina3/); the +0/+4 one-frame
-   difference fixed (set at 0015C420 like the original).
+   difference fixed (set at 0015C420 like the original). FIN-F merged (port 138f2123): scene
+   skips clean on all cards. PORT-BUGS + FIN-H merged (port d2366e50, decomp 1b399475; gate on
+   merged main: test1 17212/17212, g20/g16/g18 at reference, sweep 404/404, 0 stale): AREA16
+   water chain drawn as a pass (picture-on fault), replays with [Pad1] unbound, the fountain
+   emitter 001C1500/001C1570 translated + oracle-proved (capture K12 open), AREA13 empty
+   contact 0x828F30; game_census no longer counts shims/bare tokens/unbuilt files (new census
+   in build/census_all; old kept as build/census_all_pre_finh). The 201 real start cards: no
+   fail-stop. Running 2026-11-20: FIN-C (arsenal, port-finc), FLYER (H1 001399F0 + C10 flyer
+   states, port-flyer), FIN-E (doors/routes, port-fine).
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
