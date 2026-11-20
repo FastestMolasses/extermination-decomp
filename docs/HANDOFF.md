@@ -34,6 +34,13 @@ Working directory: `/Users/abe/Documents/Extermination.nosync/Extermination` (po
    SHA-256-equal 2026-10-08): the user's target is building the whole project back into an ISO
    identical to the original (user 2026-11-19). Port-only optimizations (SIMD, GPU GS) never
    touch the decomp, so they cannot affect it.
+   Progress 2026-11-20: GPU GS demo merged (port 213fe171, `EM_GS_GPU=1`, off by default):
+   82/82 frames byte-identical to the CPU model, test1 exact with it on, CPU time per frame
+   5-7x lower, GPU busy 7.5-8.8 ms, wall 13-17 ms (slower than 6 CPU workers on the M1 Pro);
+   energy not measured (gate open; port docs/GS_GPU_DESIGN.md section 18; frame dumps in
+   port build/gpugs/, needed by `make test-gs-gpu`). FIN-B merged (port 00709bf3: no faults;
+   infection drain/death, blasts, kill plane proven by constructed captures in decomp
+   build/fork_refs/finb/). Port 6d4e26b6: one test sweep at a time across worktrees.
 
 ## Current state (2026-11-17)
 The user asked (2026-11-02) to port every remaining area and to record Claude's own guided run
