@@ -1,0 +1,98 @@
+{
+ "format": "yt-captions/2",
+ "take": "g75_area20_area21",
+ "stretch": "S38 (3) AREA20 from the alcove (g74's end): recovery B g[4], east over the y-90 floor, the knife and 15 tags checked, the gangway into [32]'s quad: script 0x8270B0, AREA21 entry 3 and its arrival script 0x82B240",
+ "vsyncs": 5799,
+ "objectives": [
+  {
+   "vsync": 0,
+   "until": 443,
+   "text": "Leave the alcove at once, grab the recovery kit and cross the dock floor to the gangway",
+   "source": "timeline.json beat _g77_exit (live)"
+  },
+  {
+   "vsync": 443,
+   "until": 443,
+   "text": "Check the knife and all 15 dog tags before the point of no return",
+   "source": "timeline.json beat _g77_check (live)"
+  },
+  {
+   "vsync": 443,
+   "until": 5799,
+   "text": "Walk the gangway to the hovercraft and ride out to the final battle",
+   "source": "timeline.json beat _g77_area21 (live)"
+  }
+ ],
+ "locations": [
+  {
+   "vsync": 0,
+   "text": "Secret Naval Port",
+   "area": 20,
+   "sub": 0,
+   "source": "timeline.json location"
+  },
+  {
+   "vsync": 3791,
+   "text": "Hovercraft",
+   "area": 21,
+   "sub": 0,
+   "source": "timeline.json location"
+  }
+ ],
+ "events": [
+  {
+   "vsync": 170,
+   "kind": "supply",
+   "text": "Found: {RECOVERY UNIT - TYPE B}",
+   "source": "timeline.json supply (live); name: the item screen of this take (capture, take vsync 230)"
+  },
+  {
+   "vsync": 482,
+   "kind": "scene",
+   "text": "Scene: boarding the hovercraft",
+   "source": "timeline.json scene (take)"
+  },
+  {
+   "vsync": 1880,
+   "kind": "movie",
+   "text": "Movie: the hovercraft",
+   "source": "timeline.json movie (take)"
+  },
+  {
+   "vsync": 3795,
+   "kind": "scene",
+   "text": "Scene: arrival on the hovercraft",
+   "source": "timeline.json scene (take)"
+  }
+ ],
+ "notes": [
+  {
+   "vsync": 0,
+   "until": 1000,
+   "tag": "plan",
+   "text": "The last stretch. A recovery kit by the alcove, then east across the dock to the gangway.",
+   "source": "docs/FULL_RUN_PLAN.md 54.1 ('Recovery B g[4] ... was taken ... on the way out'); timeline.json beat _g77_exit"
+  },
+  {
+   "vsync": 443,
+   "until": 1500,
+   "tag": "plan",
+   "text": "The knife and all 15 dog tags are in the bag. Past the gangway there is no way back.",
+   "source": "timeline.json beat _g77_check; docs/FULL_RUN_PLAN.md 54.5 ('Tag 8 and the knife were held before it')"
+  },
+  {
+   "vsync": 300,
+   "until": 1880,
+   "tag": "scouting",
+   "text": "No door to open here: walking into a zone on the gangway starts the boarding scene.",
+   "source": "docs/FULL_RUN_PLAN.md 54.1 ('[32] ... is not a door to walk up to'; the XZ quad on the gangway)"
+  },
+  {
+   "vsync": 3795,
+   "until": 5799,
+   "tag": "plan",
+   "text": "The arrival scene plays out. I press Cross only when a line waits.",
+   "source": "docs/FULL_RUN_PLAN.md 54.5 ('Script 0x82B240 plays at the arrival with no input from us ... Cross every 120 ticks')"
+  }
+ ]
+}

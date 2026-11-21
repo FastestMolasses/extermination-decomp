@@ -1,0 +1,156 @@
+{
+ "format": "yt-captions/2",
+ "take": "g78_area21_phase2",
+ "stretch": "S39 (3) AREA21 the fight, phase 2: from g77's end (the deck) the walk back (west tower, zip line, Gatling [62]); phase 2 (00151590, 2000) worn down from the seat, every burst windup cancelled by an x5 round; its end and the scene 0x82C5C0 (the player on the deck)",
+ "vsyncs": 15530,
+ "objectives": [
+  {
+   "vsync": 0,
+   "until": 1012,
+   "text": "Climb to the top of the west tower",
+   "source": "timeline.json beat _g79_tower (live)"
+  },
+  {
+   "vsync": 1012,
+   "until": 1339,
+   "text": "Ride the zip line down to the gun walkway",
+   "source": "timeline.json beat _g79_zip (live)"
+  },
+  {
+   "vsync": 1339,
+   "until": 1611,
+   "text": "Take the Gatling gun",
+   "source": "timeline.json beat _g79_mount (live)"
+  },
+  {
+   "vsync": 1611,
+   "until": 12513,
+   "text": "From the Gatling, cancel every burst with a shoulder shot and wear the second form down",
+   "source": "timeline.json beat _g82_fight (live)"
+  },
+  {
+   "vsync": 12513,
+   "until": 15530,
+   "text": "The second form falls: watch the scene",
+   "source": "timeline.json beat _g82_scene (live)"
+  }
+ ],
+ "locations": [
+  {
+   "vsync": 0,
+   "text": "Hovercraft",
+   "area": 21,
+   "sub": 0,
+   "source": "timeline.json location"
+  }
+ ],
+ "events": [
+  {
+   "vsync": 36,
+   "kind": "infected",
+   "text": "Infection rises to 12%",
+   "source": "threats.json t 39 infected"
+  },
+  {
+   "vsync": 1537,
+   "kind": "infected",
+   "text": "Infection rises to 24%",
+   "source": "threats.json t 1540 infected"
+  },
+  {
+   "vsync": 1611,
+   "kind": "fight",
+   "text": "Final battle: the creature, second form",
+   "source": "timeline.json fight (live)"
+  },
+  {
+   "vsync": 1874,
+   "kind": "hit",
+   "text": "Hit by a bug: health 95 to 80",
+   "source": "threats.json t 1877 hit"
+  },
+  {
+   "vsync": 1874,
+   "kind": "infected",
+   "text": "Infection rises to 44%",
+   "source": "threats.json t 1877 infected"
+  },
+  {
+   "vsync": 12512,
+   "kind": "fight",
+   "text": "The second form defeated",
+   "source": "timeline.json fight (live)"
+  },
+  {
+   "vsync": 12680,
+   "kind": "scene",
+   "text": "Scene: the second form falls",
+   "source": "timeline.json scene (take)"
+  }
+ ],
+ "notes": [
+  {
+   "vsync": 0,
+   "until": 1339,
+   "tag": "plan",
+   "text": "Back up the tower to the gun. The second form stays on the deck; its swipe and lunge reach about 100.",
+   "source": "docs/FULL_RUN_PLAN.md 56.7 (Phase 2 notes: 'its swipe and lunge reach a player within 100 / 90'; the walk back)"
+  },
+  {
+   "vsync": 1339,
+   "until": 2700,
+   "tag": "plan",
+   "text": "Its bursts throw six pieces and blobs. One x5 shot during the windup knocks it down: no burst.",
+   "source": "docs/FULL_RUN_PLAN.md 57.1 (the burst windup); 58.1 ('Fix 5, the burst cancel: CONFIRMED')"
+  },
+  {
+   "vsync": 2700,
+   "until": 4300,
+   "tag": "scouting",
+   "text": "I aim at the x5 spot that faces the barrel. Aimed at their centre, rounds stopped on the body in front.",
+   "source": "docs/FULL_RUN_PLAN.md 58.2 (the controller); 58.4 ('x5 aim at the bone centroid: rounds stopped on body records')"
+  },
+  {
+   "vsync": 4300,
+   "until": 6000,
+   "tag": "plan",
+   "text": "Each cancel costs it 50 and puts it down. A cycle takes about 290 ticks and does about 70.",
+   "source": "docs/FULL_RUN_PLAN.md 58.1 ('the cycle is ~290 ticks and does ~70')"
+  },
+  {
+   "vsync": 6000,
+   "until": 7800,
+   "tag": "scouting",
+   "text": "My first try at this form failed: thrown off within 100 ticks of every mount, and no remount worked.",
+   "source": "docs/FULL_RUN_PLAN.md 57.3 ('the remount ... failed every time under phase 2 (0 remounts in 8 fights)')"
+  },
+  {
+   "vsync": 7800,
+   "until": 9600,
+   "tag": "plan",
+   "text": "The fix: remount at the gun's live seat point. Cross there seats me at once, even under fire.",
+   "source": "docs/FULL_RUN_PLAN.md 58.1 ('Fix 1, the live mount point: CONFIRMED')"
+  },
+  {
+   "vsync": 9600,
+   "until": 11300,
+   "tag": "plan",
+   "text": "Infection stays under 100 this time, unlike my first recording of this form.",
+   "source": "docs/FULL_RUN_PLAN.md 65.2 ('Infection stays under the 100 latch, unlike the old g78')"
+  },
+  {
+   "vsync": 11300,
+   "until": 12513,
+   "tag": "plan",
+   "text": "The Gatling fires its own rounds, so the 18 grenades are still saved for the last form.",
+   "source": "docs/FULL_RUN_PLAN.md 65.2 ('The Gatling fires its own rounds, so the 18 grenades are untouched'); 66.1 table (18)"
+  },
+  {
+   "vsync": 12513,
+   "until": 15530,
+   "tag": "plan",
+   "text": "Second form down. Next the double: walls will keep me on the deck, away from the gun.",
+   "source": "docs/FULL_RUN_PLAN.md 59.1 ('The pen ... the Gatling, lie outside it')"
+  }
+ ]
+}

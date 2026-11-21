@@ -29,6 +29,13 @@ JSON plus the stream's SHA-256) and the audio tap (audio.wav, copied). The packe
 stream is decoded again and must hash equal to the fields it was made from. `frames`
 and `meta` accept a NATIVE_DIR wherever they accept a CAPTURE_DIR (ffmpeg only, no
 zstandard), so compose.py renders from either; the capture's store can then go.
+
+    .venv/bin/python tools/youtube_video/fields.py join A B
+
+`join` checks a take boundary for a clip over several takes: A is a whole take captured
+with a tail past its end (capture.py), B the next take. B's field 1 is black (its start
+state was just loaded) and its sound starts a vsync late, so the clip shows A's tail
+field n + 1 there; that is proved by A's field n + 2 and its sound equalling B's field 2.
 """
 from __future__ import annotations
 
@@ -189,16 +196,62 @@ def pack(cap: 'Capture', dest: Path, preset: str) -> dict:
     return dict(fields=hi - lo, video_bytes=mkv.stat().st_size, sha256=want.hexdigest())
 
 
+def _field(folder: Path, v: int) -> bytes:
+    """One raw 512x224 RGB field of take vsync v, from a capture or an archive."""
+    if not is_native(folder):
+        return Capture(folder).rgb(v).tobytes()
+    meta = json.loads((Path(folder) / 'native.json').read_text())
+    i = v - meta['span'][0]
+    return subprocess.run([FFMPEG, '-v', 'error', '-i', str(Path(folder) / 'fields.mkv'), '-vf',
+                           f'trim=start_frame={i}:end_frame={i + 1}', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                          capture_output=True, check=True).stdout
+
+
+def _meta(folder: Path) -> dict:
+    return json.loads((Path(folder) / 'native.json').read_text()) if is_native(folder) else Capture(folder).meta()
+
+
+def _sound(folder: Path, marks: dict, v: int) -> bytes:
+    """The tap's samples of take vsync v .. v + 1."""
+    import wave
+    with wave.open(str(Path(folder) / 'audio.wav'), 'rb') as w:
+        w.setpos(marks[str(v)])
+        return w.readframes(marks[str(v + 1)] - marks[str(v)])
+
+
+def join(a: Path, b: Path) -> dict:
+    """The boundary between take A (captured with a tail past its end) and the next take B: A's tail field and sound
+    at A's vsync n + 2 must equal B's field and sound at its vsync 2. Then A's field n + 1 (and its sound) is the
+    chain's picture for B's vsync 1, whose own field is the black first field after B's start state is loaded."""
+    ma, mb = _meta(a), _meta(b)
+    n = json.loads((Path(a) / 'capture.json').read_text())['take_vsyncs']
+    if ma['span'][1] < n + 3:
+        return dict(ok=False, reason=f'{a} has no tail past its vsync {n}')
+    la, lb = {f[0]: f[1] for f in ma['frames']}, {f[0]: f[1] for f in mb['frames']}
+    fa, fb = _field(a, n + 2), _field(b, 2)
+    sa, sb = _sound(a, ma['marks'], n + 2), _sound(b, mb['marks'], 2)
+    res = dict(a_vsync=n + 2, b_vsync=2, field_equal=fa == fb, half_line=[la[n + 2], lb[2]],
+               sound_equal=sa == sb, sound_samples=[len(sa) // 4, len(sb) // 4],
+               b_field1_black=not any(_field(b, 1)))
+    res['ok'] = res['field_equal'] and res['sound_equal'] and la[n + 2] == lb[2]
+    return res
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('frames', 'meta', 'pack'))
+    ap.add_argument('cmd', choices=('frames', 'meta', 'pack', 'join'))
     ap.add_argument('capture', type=Path)
+    ap.add_argument('next', type=Path, nargs='?', help='join: the next take\'s capture or archive')
     ap.add_argument('--from', dest='v0', type=int)
     ap.add_argument('--count', type=int)
     ap.add_argument('--out', type=Path, help='pack: the archive folder')
     ap.add_argument('--preset', default='veryslow', help='pack: x264 preset (lossless either way)')
     a = ap.parse_args()
     out = sys.stdout.buffer
+    if a.cmd == 'join':
+        res = join(a.capture, a.next)
+        print(json.dumps(res))
+        return 0 if res['ok'] else 1
     if is_native(a.capture):
         if a.cmd == 'meta':
             sys.stdout.write((a.capture / 'native.json').read_text())

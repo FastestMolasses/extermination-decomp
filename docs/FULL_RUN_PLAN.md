@@ -986,8 +986,10 @@ the notes shortened for the narrow bar (about 15 characters a line).
 
 **The full video (3:14:33, 79 takes, 699,691 fields), what it needs on top:**
 - Per take: capture the whole take, pack it, delete the capture (stores are about 150 KB a field, up to
-  4.2 GB a take; packed about 49 KB a field), compose from the archive, then join the segments with
-  ffmpeg's concat demuxer (`-c copy`, same codec settings). Estimates from the sample: capture about
+  4.2 GB a take; packed about 49 KB a field) with its tail (below, "Take boundaries"), check each boundary with
+  `fields.py join`, then compose the takes in one pass with `compose.py --clip` (built and used for the finale
+  clip; a concat of per-take segments would cost a second copy of the master and a vsync of silence and a black
+  field at every boundary). Estimates from the sample: capture about
   1.5 h, pack about 1.8 h, compose about 6.5 h (29 fps); the native archive about 34 GB + 2.2 GB PCM for
   the whole run; the 1440p FFV1 master about 226 GB (323 KB a frame). YouTube takes at most 256 GB, and
   it re-encodes whatever it gets: a near-transparent H.264 upload file (a 20 s test at CRF 14, 4:2:0:
@@ -999,9 +1001,55 @@ the notes shortened for the narrow bar (about 15 characters a line).
 - g46 -> g47 changes block mode (upstream -> canonical): each take is captured in its own session anyway.
 - g75..g80: a software-renderer replay differs from the take in EE RAM (a buffer list's order) and IOP
   timestamps from the AREA21 transition (`GuidedSession.take_renderer` in record_guided_run.py); Metal keeps no pixels in GS memory. Their
-  capture under 13 will not end on end.json; check them by input log and positions instead, or find a
-  capture path that keeps the take's renderer.
-- g80's ticker: the New Game+ bag reset at 5:33 is not play (section 71); the draft folds it into one line.
+  capture under 13 will not end on end.json; capture.py checks them by input log, rows and scenes instead
+  (below, "The finale clip").
+- g80's ticker: the New Game+ bag reset at 5:33 is not play (section 71); the draft folds it into one line
+  (the g80 script drops it, and the ending's health restore, to keep the bars calm).
+
+**Take boundaries (lane VIDEO-FINALE, 2026-11-21; M).** A capture from a take's vsync 0 (its start state just
+loaded) shows a black field 1 (all six g75..g80 captures, every pixel 0), and the audio tap's sample 0 is the vsync
+after it starts, so the chain's first vsync after a boundary has no true picture or sound in the next take's
+capture, and a take's last field has no sound in its own. So a whole-take capture (`--to` the take's end) runs a
+**tail** (`--tail`, default 3 vsyncs) past the end: fields, sound and the draw table go on, the end machine and the
+rows / input-log check are taken at the end first, and the tail plays the next take's first pad entries at their
+chain vsyncs. `fields.py join A B` then proves a boundary: A's tail field n + 2 and its sound (801 or 800 samples)
+equal B's field 2 and sound, byte for byte, and the half lines agree. A clip over several takes shows each take's
+fields 2 .. n + 1 (A's tail field n + 1 stands for B's black field 1) with each part's sound cut at its own marks and
+joined without padding (`compose.py --clip parts.json`, one encoder pass, so no concat copy of the master is needed).
+
+**Capture checks (capture.py `check_play`, recorded in capture.json `play` / `verified_by`).** Besides the end
+machine, the replay's own input log and rows / movie tables are kept beside the capture and compared with the
+take's: every pad record; every game field of rows.tbl on every tick (pad, position, counter, area, the load flag,
+the selector, the task slot, yaw, rand's state, the world clock; the EE cycle a tick stop lands on is emulator
+timing and is reported apart); the movie flag per vsync; and the locations, movies and scenes that timeline.py works
+out from the replay's rows must land on the take's timeline.json ticks (a boss phase ends with its scene).
+
+**The finale clip (2026-11-21).** User: "record the full final boss fight and a few minutes before that fight. I
+just want to see the ending again." Chain 2:53:28 to the credits + 10 s, the current look unchanged:
+
+| Take | Captured (take vsyncs, renderer 13) | Passed | Boss phase end on the take's tick | Join into it |
+|---|---|---|---|---|
+| g75_area20_area21 | 0..5,799 + tail 3 | input log (5,799 records) + rows (4,247 ticks x 11 fields) + 5 events; EE cycle off on 40 ticks from 2,388 (max 1,424), equal at the end | (none) | (clip start) |
+| g76_area21_prep | 0..6,500 + 3 | input log + rows (6,500 x 11) + 1 event; EE cycle off on 84 ticks (max 2,620) | (none) | from g75: field and sound equal |
+| g77_area21_phase1 | 0..12,864 + 3 | input log + rows (12,864 x 11) + 3 events; EE cycle off on 345 ticks (max 3,052) | scene "The creature changes into its second form" at tick 11,515 | from g76: equal |
+| g78_area21_phase2 | 0..15,530 + 3 | input log + rows (15,530 x 11) + 2 events; EE cycle off on 136 ticks (max 2,951) | scene "The second form falls" at tick 12,680 | from g77: equal |
+| g79_area21_phase3 | 0..6,868 + 3 | **end machine exact** (and input log + rows, EE cycle equal on every tick) | the end (the double down; g80's ending scene at its tick 0) | from g78: equal |
+| g80_area21_ending | 0..8,846, run on to 28,268 | input log + rows (28,268 x 11, the whole take) + 5 events (the credits at 8,245, the pictures at 19,972); EE cycle off on 212 ticks from 5,592 (max 3,051); the window ends at 8,846, the run went on for the check | | from g79: equal |
+
+Nothing diverged in play: every compared tick is on the row, and every EE-cycle difference is gone again by the take's last tick. Capture cost: 49..180 s a take (renderer 13, uncapped); packing about 1..4 min a take. Archives (the lossless record):
+`build/youtube_video/native/<take>/` (fields.mkv, native.json, the audio tap, capture.json, and `verify/` with the
+replay's input log, rows, movie table and the join result), 4.0 GiB for 56,422 fields (tails included). Captions:
+`tools/youtube_video/scripts/g75..g80.json` (events in the item screen's names: RECOVERY UNIT - TYPE A / B, MTS
+VACCINE, GRENADE CARTRIDGE x12; notes from sections 54..69, each with its source; the g79 hits drop the monitor's
+"by a bug", since the beam, the bugs and his own blasts all hit there, 68.1). Output `build/youtube_video/clip_finale.mkv`
+(`compose.py --clip build/youtube_video/clip_finale_parts.json`): chain 2:53:28 to 3:09:09, 2560x1440, FFV1 + PCM,
+56,404 frames, 941.007 s of video and of sound (45,168,323 samples; the joined tap was 45 samples longer and is
+trimmed at the end), 19,202,234,736 bytes (2.45 GB per 2 min), composed in 1,809 s (31 fps). Every field on its
+half line (none whole-line). Sound against picture: 0 samples at g75's start, then +5, +10, +21, +33, +38 at the
+next five joins (the tap runs at about 800.80079 samples a vsync against the video's 800.8: under 1 ms over the
+clip). A decoded frame (g78 take vsync 8,000) equals its still PNG bit for bit. Stills (`build/youtube_video/
+stills_finale/`): the arrival (g75 1:10.07), Dennis (g77 0:40.04), the first form (g77 1:56.78), the second form
+(g78 2:13.47), the double's last stab (g79 1:54.28), the ending (g80 1:40.10).
 
 ## 9. What the recording lane does first
 

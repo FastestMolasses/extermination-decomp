@@ -6,6 +6,13 @@ composed into the YouTube layout, one mathematically lossless .mkv master.
         --start 3:43 --seconds 120 --out build/youtube_video/clip_g09_storage_boss.mkv \
         --stills 3:47,4:33,5:03,5:27
 
+A clip over several takes (--clip parts.json, the takes in chain order) is one file: each
+part's fields from its own capture or archive, each part's sound cut at its own marks and
+joined with no padding at a join (only the clip's end is padded or trimmed to the video's
+length); compose.json gives every part's sound offset against the picture. A whole take
+captured with a tail (capture.py) is composed from its vsync 2 to n + 1: its tail field
+n + 1 stands for the next take's black field 1 (fields.py join proves it).
+
 Layout (2560x1440, 59.94 fps; docs/FULL_RUN_PLAN.md 8.9): the game picture fills the
 height at 4:3 (1920x1440) in the middle: the Original profile's 512x448 picture
 (fields.py: each field line-doubled at its own interlaced height), nearest
@@ -188,30 +195,49 @@ class Chrome:
 
 
 def audio_slice(capture: Path, marks: dict, v0: int, n: int) -> tuple[bytes, dict]:
-    """The tap's samples of take vsyncs v0 .. v0 + n (per-vsync marks), padded / trimmed to the video's
-    exact length (n frames at 60000/1001 fps)."""
+    """The tap's samples of take vsyncs v0 .. v0 + n, cut at the per-vsync marks (the end of the tap when the
+    mark after the window is missing)."""
     with wave.open(str(capture / 'audio.wav'), 'rb') as w:
         assert w.getframerate() == RATE and w.getnchannels() == 2 and w.getsampwidth() == 2
         pcm = w.readframes(w.getnframes())
     s0, s1 = marks[str(v0)], marks.get(str(v0 + n))
     if s1 is None:
         s1 = len(pcm) // 4
-    want = round(n * RATE * FPS_DEN / FPS_NUM)
     data = pcm[s0 * 4:s1 * 4]
-    got = len(data) // 4
-    data = data[:want * 4] + b'\0' * (4 * max(0, want - got))
-    return data, dict(first_sample=s0, tap_samples=got, video_samples=want, adjusted=want - got)
+    return data, dict(first_sample=s0, tap_samples=len(data) // 4, mark_after=str(v0 + n) in marks)
+
+
+def video_samples(frames: int) -> int:
+    return round(frames * RATE * FPS_DEN / FPS_NUM)
+
+
+def parts_of(a) -> list:
+    """The clip's parts: one take window (the arguments), or --clip's list (several takes in chain order)."""
+    if a.clip:
+        spec = json.loads(a.clip.read_text())
+        return [dict(take=x['take'], capture=Path(x['capture']), script=Path(x['script']) if x.get('script') else None,
+                     start=x.get('start'), from_vsync=x.get('from_vsync'), seconds=x.get('seconds'),
+                     frames=x.get('frames'), stills=x.get('stills', '')) for x in spec['parts']]
+    if not a.take or not a.capture:
+        sys.exit('give a take and --capture, or --clip')
+    return [dict(take=a.take, capture=a.capture, script=a.script, start=a.start, from_vsync=a.from_vsync,
+                 seconds=a.seconds, frames=a.frames, stills=a.stills)]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('take')
-    ap.add_argument('--capture', type=Path, required=True)
+    ap.add_argument('take', nargs='?')
+    ap.add_argument('--capture', type=Path)
+    ap.add_argument('--clip', type=Path, help='a JSON {"parts": [{take, capture, from_vsync | start, frames | seconds, '
+                    'stills}]}: several takes in chain order into one file')
     ap.add_argument('--script', type=Path, help='default tools/youtube_video/scripts/<take>.json')
-    ap.add_argument('--start', required=True, help='take time M:SS (rounded up to a whole vsync)')
-    ap.add_argument('--seconds', type=float, required=True)
+    ap.add_argument('--start', help='take time M:SS (rounded up to a whole vsync), or --from-vsync')
+    ap.add_argument('--from-vsync', type=int, help='the first take vsync (a whole take\'s capture starts at 1)')
+    ap.add_argument('--seconds', type=float, help='the window\'s length (or --frames)')
+    ap.add_argument('--frames', type=int, help='the window\'s length in vsyncs')
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--stills', default='', help='take times M:SS[.s], comma separated: PNGs of the composed frame')
+    ap.add_argument('--stills-dir', type=Path, help='default: stills/ beside --out')
     ap.add_argument('--codec', choices=('ffv1', 'x264rgb'), default='ffv1')
     ap.add_argument('--preset', default='veryfast', help='x264 preset (lossless either way; slower = smaller)')
     ap.add_argument('--threads', type=int, default=4)
@@ -219,67 +245,101 @@ def main() -> int:
     ap.add_argument('--assets', type=Path, default=gamelook.ASSETS, help="the port's exported assets/ (ignored)")
     a = ap.parse_args()
 
-    script = json.loads((a.script or HERE / 'scripts' / f'{a.take}.json').read_text())
-    meta = json.loads(subprocess.run([str(VENV_PY), str(HERE / 'fields.py'), 'meta', str(a.capture)],
-                                     check=True, capture_output=True).stdout)
-    frames = {f[0]: f for f in meta['frames']}
-    v0 = int(-(-parse_time(a.start) * TICK_HZ // 1))
-    n = int(round(a.seconds * TICK_HZ))
-    if v0 not in frames or v0 + n - 1 not in frames:
-        sys.exit(f'window {v0}..{v0 + n} not inside the capture {meta["span"]}')
-    stills = {int(round(parse_time(t) * TICK_HZ)): t for t in a.stills.split(',') if t}
-    offset = chain_offset(a.take)
     H = a.height
     W = (H * 16 // 9 + 3) // 4 * 4
     PIC_W = H * 4 // 3 // 4 * 4
     PIC_X = (W - PIC_W) // 2
-    chrome = Chrome(script, gamelook.Look(a.assets), W, H, PIC_X)
+    look = gamelook.Look(a.assets)
+    parts = parts_of(a)
+    for pt in parts:
+        pt['meta'] = json.loads(subprocess.run([str(VENV_PY), str(HERE / 'fields.py'), 'meta', str(pt['capture'])],
+                                               check=True, capture_output=True).stdout)
+        frames = {f[0]: f for f in pt['meta']['frames']}
+        if (pt['start'] is None) == (pt['from_vsync'] is None):
+            sys.exit(f'{pt["take"]}: give a start or a first vsync')
+        v0 = pt['from_vsync'] if pt['from_vsync'] is not None else int(-(-parse_time(pt['start']) * TICK_HZ // 1))
+        if (pt['seconds'] is None) == (pt['frames'] is None):
+            sys.exit(f'{pt["take"]}: give seconds or frames')
+        n = pt['frames'] if pt['frames'] is not None else int(round(pt['seconds'] * TICK_HZ))
+        if v0 not in frames or v0 + n - 1 not in frames:
+            sys.exit(f'{pt["take"]}: window {v0}..{v0 + n} not inside the capture {pt["meta"]["span"]}')
+        pt.update(v0=v0, n=n, lines=frames,
+                  still_at={int(round(parse_time(t) * TICK_HZ)): t for t in pt['stills'].split(',') if t},
+                  chrome=Chrome(json.loads((pt['script'] or HERE / 'scripts' / f'{pt["take"]}.json').read_text()),
+                                look, W, H, PIC_X))
+    total = sum(pt['n'] for pt in parts)
 
     out = a.out.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     work = out.parent / (out.stem + '_work')
     work.mkdir(exist_ok=True)
-    pcm, ainfo = audio_slice(a.capture, meta['marks'], v0, n)
+    # Sound: each part's tap cut at its own marks, joined as they are (no padding at a join); only the end is
+    # padded / trimmed so the sound is exactly as long as the video.
+    pcm, ainfo, at = b'', [], 0
+    for pt in parts:
+        data, info = audio_slice(pt['capture'], pt['meta']['marks'], pt['v0'], pt['n'])
+        info.update(take=pt['take'], clip_sample=len(pcm) // 4, video_sample=video_samples(at))
+        info['offset_samples'] = info['clip_sample'] - info['video_sample']   # sound minus picture at the part's start
+        pcm += data
+        at += pt['n']
+        ainfo.append(info)
+    want = video_samples(total)
+    end_adjust = want - len(pcm) // 4
+    pcm = pcm[:want * 4] + b'\0' * (4 * max(0, end_adjust))
     wav = work / 'audio.wav'
     with wave.open(str(wav), 'wb') as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(RATE)
         w.writeframes(pcm)
+    title = a.take or ' to '.join(dict.fromkeys(pt['take'] for pt in parts))
     vcodec = (['-c:v', 'libx264rgb', '-qp', '0', '-preset', a.preset] if a.codec == 'x264rgb'
               else ['-c:v', 'ffv1', '-level', '3', '-pix_fmt', 'bgr0', '-g', '1', '-slices', '16', '-slicecrc', '1'])
     enc = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
                             '-framerate', f'{FPS_NUM}/{FPS_DEN}', '-i', '-', '-i', str(wav), '-map', '0:v', '-map', '1:a',
                             *vcodec, '-threads', str(a.threads), '-c:a', 'pcm_s16le',
-                            '-metadata', f'title=Claude plays Extermination (PS2): {a.take}', str(out)],
+                            '-metadata', f'title=Claude plays Extermination (PS2): {title}', str(out)],
                            stdin=subprocess.PIPE)
-    src = subprocess.Popen([str(VENV_PY), str(HERE / 'fields.py'), 'frames', str(a.capture), '--from', str(v0),
-                            '--count', str(n)], stdout=subprocess.PIPE)
     cols = ((np.arange(PIC_W) + 0.5) * 512 / PIC_W).astype(np.intp)      # nearest neighbour both ways
     rows = ((np.arange(H) + 0.5) * 448 / H).astype(np.intp)
-    stills_dir = out.parent / 'stills'
+    stills_dir = a.stills_dir.resolve() if a.stills_dir else out.parent / 'stills'
     t0 = time.monotonic()
-    for i in range(n):
-        v = v0 + i
-        raw = src.stdout.read(512 * 448 * 3)
-        if len(raw) != 512 * 448 * 3:
-            sys.exit(f'fields.py ended at frame {i}')
-        pic = np.frombuffer(raw, np.uint8).reshape(448, 512, 3)
-        canvas = chrome.render(v).copy()
-        canvas[:, PIC_X:PIC_X + PIC_W] = pic[rows][:, cols]
-        enc.stdin.write(canvas.tobytes())
-        if v in stills:
-            stills_dir.mkdir(exist_ok=True)
-            Image.fromarray(canvas).save(stills_dir / f'{out.stem}_{stills[v].replace(":", "m")}.png')
-        if i % 600 == 0:
-            print(f'{i}/{n} frames, {i / max(time.monotonic() - t0, 1e-6):.1f} fps', flush=True)
-    src.wait()
+    done = 0
+    reps = []
+    for pt in parts:
+        v0, n, chrome = pt['v0'], pt['n'], pt['chrome']
+        src = subprocess.Popen([str(VENV_PY), str(HERE / 'fields.py'), 'frames', str(pt['capture']), '--from', str(v0),
+                                '--count', str(n)], stdout=subprocess.PIPE)
+        for i in range(n):
+            v = v0 + i
+            raw = src.stdout.read(512 * 448 * 3)
+            if len(raw) != 512 * 448 * 3:
+                sys.exit(f'{pt["take"]}: fields.py ended at frame {i}')
+            pic = np.frombuffer(raw, np.uint8).reshape(448, 512, 3)
+            canvas = chrome.render(v).copy()
+            canvas[:, PIC_X:PIC_X + PIC_W] = pic[rows][:, cols]
+            enc.stdin.write(canvas.tobytes())
+            if v in pt['still_at']:
+                stills_dir.mkdir(parents=True, exist_ok=True)
+                stem = out.stem + (f'_{pt["take"]}' if a.clip else '')
+                Image.fromarray(canvas).save(stills_dir / f'{stem}_{pt["still_at"][v].replace(":", "m")}.png')
+            if (done + i) % 600 == 0:
+                print(f'{done + i}/{total} frames, {(done + i) / max(time.monotonic() - t0, 1e-6):.1f} fps', flush=True)
+        src.wait()
+        done += n
+        lines = pt['lines']
+        reps.append(dict(take=pt['take'], take_vsyncs=[v0, v0 + n], frames=n,
+                         chain_start=clock((chain_offset(pt['take']) + v0) / TICK_HZ),
+                         half_lines={str(k): sum(1 for i in range(n) if lines[v0 + i][1] == k) for k in (0, 1, None)}))
     enc.stdin.close()
     if enc.wait() != 0:
         sys.exit('ffmpeg failed')
-    rep = dict(take=a.take, size=[W, H], picture=[PIC_X, 0, PIC_W, H], take_vsyncs=[v0, v0 + n], frames=n, chain_start=clock((offset + v0) / TICK_HZ),
-               audio=ainfo, codec=a.codec, seconds=round(time.monotonic() - t0, 1), bytes=out.stat().st_size,
-               half_lines={str(k): sum(1 for i in range(n) if frames[v0 + i][1] == k) for k in (0, 1, None)})
+    rep = dict(size=[W, H], picture=[PIC_X, 0, PIC_W, H], frames=total, parts=reps, audio=ainfo,
+               audio_end_adjust=end_adjust, video_samples=want, codec=a.codec,
+               seconds=round(time.monotonic() - t0, 1), bytes=out.stat().st_size)
+    if not a.clip:
+        rep.update(take=a.take, take_vsyncs=reps[0]['take_vsyncs'], chain_start=reps[0]['chain_start'],
+                   half_lines=reps[0]['half_lines'])
     (work / 'compose.json').write_text(json.dumps(rep, indent=1) + '\n')
     print(json.dumps(rep))
     return 0

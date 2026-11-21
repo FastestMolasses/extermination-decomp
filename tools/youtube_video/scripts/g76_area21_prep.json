@@ -1,0 +1,159 @@
+{
+ "format": "yt-captions/2",
+ "take": "g76_area21_prep",
+ "stretch": "S39 (1) AREA21 from entry 3 (g75's end): the vaccine g[6], door [30], recovery B g[8] on the east roof (box broken), door [27] into the east room (entry 1: counter 0x35 bit 1), the bed [40], out by [27] (entry 2: no trigger), door [33] into the west room (entry 5: counter 0x35 = 3), recovery A g[4]; the fight not started",
+ "vsyncs": 6500,
+ "objectives": [
+  {
+   "vsync": 0,
+   "until": 535,
+   "text": "Take the vaccine in the arrival room",
+   "source": "timeline.json beat _g78_vaccine (live)"
+  },
+  {
+   "vsync": 535,
+   "until": 1235,
+   "text": "Go down the stairs and out onto the deck",
+   "source": "timeline.json beat _g78_door30 (live)"
+  },
+  {
+   "vsync": 1235,
+   "until": 1715,
+   "text": "Climb the ladder onto the east roof",
+   "source": "timeline.json beat _g78_recb (live)"
+  },
+  {
+   "vsync": 1715,
+   "until": 2623,
+   "text": "Break the box and take the recovery kit",
+   "source": "timeline.json beat _g78_recb_take (live)"
+  },
+  {
+   "vsync": 2623,
+   "until": 3331,
+   "text": "Enter the east room",
+   "source": "timeline.json beat _g78_east_in (live)"
+  },
+  {
+   "vsync": 3331,
+   "until": 4057,
+   "text": "Rest in the bed with a vaccine: full health, no infection",
+   "source": "timeline.json beat _g78_bed (live)"
+  },
+  {
+   "vsync": 4057,
+   "until": 4769,
+   "text": "Back out onto the deck",
+   "source": "timeline.json beat _g78_east_out (live)"
+  },
+  {
+   "vsync": 4769,
+   "until": 5517,
+   "text": "Break the box on the deck and take the grenades",
+   "source": "timeline.json beat _g86_grenades (live)"
+  },
+  {
+   "vsync": 5517,
+   "until": 6218,
+   "text": "Enter the west room",
+   "source": "timeline.json beat _g86_west_in (live)"
+  },
+  {
+   "vsync": 6218,
+   "until": 6500,
+   "text": "Take the recovery kit and get ready for the fight",
+   "source": "timeline.json beat _g78_reca (live)"
+  }
+ ],
+ "locations": [
+  {
+   "vsync": 0,
+   "text": "Hovercraft",
+   "area": 21,
+   "sub": 0,
+   "source": "timeline.json location"
+  }
+ ],
+ "events": [
+  {
+   "vsync": 386,
+   "kind": "supply",
+   "text": "Found: {MTS VACCINE}",
+   "source": "timeline.json supply (live); name: the item screen of this take (capture, take vsync 446)"
+  },
+  {
+   "vsync": 1985,
+   "kind": "supply",
+   "text": "Found: {RECOVERY UNIT - TYPE B}",
+   "source": "timeline.json supply (live); name: the item screen's HEALING ITEMS list (g75 capture, take vsync 230)"
+  },
+  {
+   "vsync": 3724,
+   "kind": "heal",
+   "text": "Used: {MTS VACCINE}",
+   "source": "timeline.json heal (live)"
+  },
+  {
+   "vsync": 3969,
+   "kind": "heal",
+   "text": "Health 60 to 100",
+   "source": "timeline.json heal (live)"
+  },
+  {
+   "vsync": 5368,
+   "kind": "supply",
+   "text": "Found: {GRENADE CARTRIDGE x12}",
+   "source": "timeline.json supply (live); name: the item screen of this take (capture, take vsync 5428)"
+  },
+  {
+   "vsync": 6350,
+   "kind": "supply",
+   "text": "Found: {RECOVERY UNIT - TYPE A}",
+   "source": "timeline.json supply (live); name: the item screen's HEALING ITEMS list (g75 capture, take vsync 230)"
+  }
+ ],
+ "notes": [
+  {
+   "vsync": 0,
+   "until": 1235,
+   "tag": "plan",
+   "text": "Stocking up before the final battle: a vaccine, two recovery kits, grenades and a bed.",
+   "source": "docs/FULL_RUN_PLAN.md 54.7 (S39 (1) the prep, items 1-4); 64.1 (the boxed grenades)"
+  },
+  {
+   "vsync": 1235,
+   "until": 2623,
+   "tag": "scouting",
+   "text": "The kit on the east roof sits inside a box. The box blocks the walk, so I break it first.",
+   "source": "docs/FULL_RUN_PLAN.md 55.1 ('Recovery B g[8] stands inside the box'); 55.8 ('The first roof walk stopped at x 161')"
+  },
+  {
+   "vsync": 2623,
+   "until": 3724,
+   "tag": "plan",
+   "text": "The bed in the east room, with the vaccine: full health and no infection.",
+   "source": "docs/FULL_RUN_PLAN.md 55.1 (the bed [40], the HEALING prompt); 63.3 ('plan the vaccine ... before phase 3')"
+  },
+  {
+   "vsync": 3724,
+   "until": 4769,
+   "tag": "plan",
+   "text": "Once the fight starts, infection only goes up: the vaccine works only at a bed.",
+   "source": "docs/FULL_RUN_PLAN.md 56.2 ('The MTS vaccine does nothing away from a bed ... Infection only goes up in the fight')"
+  },
+  {
+   "vsync": 4769,
+   "until": 5517,
+   "tag": "plan",
+   "text": "Grenades under a box on the deck: 12 more, 18 in all. They are for the last form.",
+   "source": "docs/FULL_RUN_PLAN.md 64.1 (grenades g[3], 18 held); 64.3 ('Phase 3: ... with 18 grenades')"
+  },
+  {
+   "vsync": 5517,
+   "until": 6500,
+   "tag": "plan",
+   "text": "Doors in order: the east room, then the west room. The next step outside starts the fight.",
+   "source": "docs/FULL_RUN_PLAN.md 54.7 items 2-5 (counter 0x35); 55.1 ('The door-visit rule of the endgame plan is confirmed')"
+  }
+ ]
+}

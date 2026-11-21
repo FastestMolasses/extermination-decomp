@@ -1,0 +1,342 @@
+{
+ "format": "yt-captions/2",
+ "take": "g79_area21_phase3",
+ "stretch": "S39 (4) AREA21 the fight, phase 3: from g78's end (the deck) the six-shot grenade launcher fitted; the double (00137830, 2000): 18 grenades from the west stop timed off its guard, then the knife on the 14.8 ring; counter 0x37 = 1 and the ending script 0x82CBD0 starting",
+ "vsyncs": 6868,
+ "objectives": [
+  {
+   "vsync": 0,
+   "until": 428,
+   "text": "Fit the six-shot grenade launcher on the status page",
+   "source": "timeline.json beat _g89_fit (live)"
+  },
+  {
+   "vsync": 428,
+   "until": 6867,
+   "text": "Circle west of the double, grenade it each time its guard drops, then finish it with the knife",
+   "source": "timeline.json beat _g89_fight (live)"
+  },
+  {
+   "vsync": 6867,
+   "until": 6868,
+   "text": "The double falls: wait for the ending to begin",
+   "source": "timeline.json beat _g89_ending (live)"
+  }
+ ],
+ "locations": [
+  {
+   "vsync": 0,
+   "text": "Hovercraft",
+   "area": 21,
+   "sub": 0,
+   "source": "timeline.json location"
+  }
+ ],
+ "events": [
+  {
+   "vsync": 428,
+   "kind": "fight",
+   "text": "Final battle: the double",
+   "source": "timeline.json fight (live)"
+  },
+  {
+   "vsync": 518,
+   "kind": "hit",
+   "text": "Hit: health 80 to 65",
+   "source": "threats.json t 521 hit"
+  },
+  {
+   "vsync": 672,
+   "kind": "hit",
+   "text": "Hit: health 65 to 60",
+   "source": "threats.json t 675 hit"
+  },
+  {
+   "vsync": 781,
+   "kind": "hit",
+   "text": "Hit: health 60 to 45",
+   "source": "threats.json t 784 hit"
+  },
+  {
+   "vsync": 1093,
+   "kind": "heal",
+   "text": "Used: {RECOVERY UNIT - TYPE B}",
+   "source": "timeline.json heal (live); name: the item screen's HEALING ITEMS list (g75 capture, take vsync 230)"
+  },
+  {
+   "vsync": 1246,
+   "kind": "heal",
+   "text": "Health 45 to 100",
+   "source": "timeline.json heal (live)"
+  },
+  {
+   "vsync": 1480,
+   "kind": "hit",
+   "text": "Hit: health 100 to 85",
+   "source": "threats.json t 1483 hit"
+  },
+  {
+   "vsync": 1879,
+   "kind": "infected",
+   "text": "Infection rises to 56%",
+   "source": "threats.json t 1882 infected"
+  },
+  {
+   "vsync": 2136,
+   "kind": "hit",
+   "text": "Hit: health 85 to 70",
+   "source": "threats.json t 2139 hit"
+  },
+  {
+   "vsync": 2253,
+   "kind": "hit",
+   "text": "Hit: health 70 to 55",
+   "source": "threats.json t 2256 hit"
+  },
+  {
+   "vsync": 2385,
+   "kind": "hit",
+   "text": "Hit: health 55 to 40",
+   "source": "threats.json t 2388 hit"
+  },
+  {
+   "vsync": 2697,
+   "kind": "heal",
+   "text": "Used: {RECOVERY UNIT - TYPE B}",
+   "source": "timeline.json heal (live); name: the item screen's HEALING ITEMS list (g75 capture, take vsync 230)"
+  },
+  {
+   "vsync": 2850,
+   "kind": "heal",
+   "text": "Health 40 to 100",
+   "source": "timeline.json heal (live)"
+  },
+  {
+   "vsync": 2937,
+   "kind": "infected",
+   "text": "Infection rises to 68%",
+   "source": "threats.json t 2940 infected"
+  },
+  {
+   "vsync": 3049,
+   "kind": "hit",
+   "text": "Hit: health 100 to 85",
+   "source": "threats.json t 3052 hit"
+  },
+  {
+   "vsync": 3049,
+   "kind": "infected",
+   "text": "Infection rises to 88%",
+   "source": "threats.json t 3052 infected"
+  },
+  {
+   "vsync": 3146,
+   "kind": "hit",
+   "text": "Hit: health 85 to 80",
+   "source": "threats.json t 3149 hit"
+  },
+  {
+   "vsync": 3258,
+   "kind": "hit",
+   "text": "Hit: health 80 to 75",
+   "source": "threats.json t 3261 hit"
+  },
+  {
+   "vsync": 3370,
+   "kind": "hit",
+   "text": "Hit: health 75 to 70",
+   "source": "threats.json t 3373 hit"
+  },
+  {
+   "vsync": 3482,
+   "kind": "hit",
+   "text": "Hit: health 70 to 65",
+   "source": "threats.json t 3485 hit"
+  },
+  {
+   "vsync": 3594,
+   "kind": "hit",
+   "text": "Hit: health 65 to 60",
+   "source": "threats.json t 3597 hit"
+  },
+  {
+   "vsync": 3721,
+   "kind": "hit",
+   "text": "Hit: health 60 to 45",
+   "source": "threats.json t 3724 hit"
+  },
+  {
+   "vsync": 4033,
+   "kind": "heal",
+   "text": "Used: {RECOVERY UNIT - TYPE B}",
+   "source": "timeline.json heal (live); name: the item screen's HEALING ITEMS list (g75 capture, take vsync 230)"
+  },
+  {
+   "vsync": 4186,
+   "kind": "heal",
+   "text": "Health 45 to 100",
+   "source": "timeline.json heal (live)"
+  },
+  {
+   "vsync": 4310,
+   "kind": "hit",
+   "text": "Hit: health 100 to 95",
+   "source": "threats.json t 4313 hit"
+  },
+  {
+   "vsync": 4411,
+   "kind": "hit",
+   "text": "Hit: health 95 to 80",
+   "source": "threats.json t 4414 hit"
+  },
+  {
+   "vsync": 4536,
+   "kind": "hit",
+   "text": "Hit: health 80 to 65",
+   "source": "threats.json t 4539 hit"
+  },
+  {
+   "vsync": 4644,
+   "kind": "hit",
+   "text": "Hit: health 65 to 50",
+   "source": "threats.json t 4647 hit"
+  },
+  {
+   "vsync": 4644,
+   "kind": "infected",
+   "text": "Infection rises to 100%",
+   "source": "threats.json t 4647 infected"
+  },
+  {
+   "vsync": 4880,
+   "kind": "hit",
+   "text": "Hit: health 50 to 35",
+   "source": "threats.json t 4883 hit"
+  },
+  {
+   "vsync": 5063,
+   "kind": "hit",
+   "text": "Hit: health 35 to 20",
+   "source": "threats.json t 5066 hit"
+  },
+  {
+   "vsync": 5393,
+   "kind": "heal",
+   "text": "Used: {RECOVERY UNIT - TYPE A}",
+   "source": "timeline.json heal (live); name: the item screen's HEALING ITEMS list (g75 capture, take vsync 230)"
+  },
+  {
+   "vsync": 5484,
+   "kind": "heal",
+   "text": "Health 20 to 50",
+   "source": "timeline.json heal (live)"
+  },
+  {
+   "vsync": 5621,
+   "kind": "hit",
+   "text": "Hit: health 50 to 35",
+   "source": "threats.json t 5624 hit"
+  },
+  {
+   "vsync": 5805,
+   "kind": "hit",
+   "text": "Hit: health 35 to 20",
+   "source": "threats.json t 5808 hit"
+  },
+  {
+   "vsync": 6135,
+   "kind": "heal",
+   "text": "Used: {RECOVERY UNIT - TYPE A}",
+   "source": "timeline.json heal (live); name: the item screen's HEALING ITEMS list (g75 capture, take vsync 230)"
+  },
+  {
+   "vsync": 6226,
+   "kind": "heal",
+   "text": "Health 20 to 50",
+   "source": "timeline.json heal (live)"
+  },
+  {
+   "vsync": 6409,
+   "kind": "hit",
+   "text": "Hit: health 50 to 35",
+   "source": "threats.json t 6412 hit"
+  },
+  {
+   "vsync": 6565,
+   "kind": "hit",
+   "text": "Hit: health 35 to 20",
+   "source": "threats.json t 6568 hit"
+  },
+  {
+   "vsync": 6866,
+   "kind": "fight",
+   "text": "The double defeated",
+   "source": "timeline.json fight (live)"
+  }
+ ],
+ "notes": [
+  {
+   "vsync": 0,
+   "until": 428,
+   "tag": "plan",
+   "text": "Fitting the six-shot grenade launcher on the status screen's lower unit page.",
+   "source": "docs/FULL_RUN_PLAN.md 65.3 (Fitting the launcher); 66.2 ('fit:3 reaches the commit in 429 ticks')"
+  },
+  {
+   "vsync": 428,
+   "until": 1093,
+   "tag": "scouting",
+   "text": "The double: 2000 HP. Walls pen me in on the deck, and its beam reaches everywhere there.",
+   "source": "docs/FULL_RUN_PLAN.md 59.1 ('The beam reaches the deck everywhere tried'; the pen)"
+  },
+  {
+   "vsync": 1093,
+   "until": 1800,
+   "tag": "plan",
+   "text": "Recovery B while infection is under 100: it fills health to 100.",
+   "source": "docs/FULL_RUN_PLAN.md 67.1 (Healing: 'recovery B fills to 100 while infection is below 100'); 68.1 (Heals)"
+  },
+  {
+   "vsync": 1800,
+   "until": 2700,
+   "tag": "scouting",
+   "text": "The knife alone does 60 a stab, but the beam killed me in every try. So I went back for this launcher.",
+   "source": "docs/FULL_RUN_PLAN.md 60.1-60.3 (plan 1 fails on the beam; 'a fork back for the six-shot grenade launcher'); 61; 63"
+  },
+  {
+   "vsync": 2700,
+   "until": 3400,
+   "tag": "scouting",
+   "text": "Each grenade hit raises a 60-frame guard. Fire too early and only the blast lands: 30, or nothing.",
+   "source": "docs/FULL_RUN_PLAN.md 66.2 (c) (the 60-frame guard); 67.1 ('Why 30')"
+  },
+  {
+   "vsync": 3400,
+   "until": 4373,
+   "tag": "plan",
+   "text": "So I read the guard and fire just before it drops: each grenade lands for 80.",
+   "source": "docs/FULL_RUN_PLAN.md 68.1 (the presses: 'it reads the guard directly'; '16 hit 80, two hit 30')"
+  },
+  {
+   "vsync": 4373,
+   "until": 5000,
+   "tag": "plan",
+   "text": "Out of grenades. Now the knife, from the edge of the double, 14.8 from its centre: 60 a stab.",
+   "source": "docs/FULL_RUN_PLAN.md 60.1 ('the walk ends ~14.8 from its centre'); 68.1 (The knife)"
+  },
+  {
+   "vsync": 5000,
+   "until": 5900,
+   "tag": "plan",
+   "text": "Infection is at 100: recovery B would only fill to 60 now. Recovery A at 25 health instead, +30.",
+   "source": "docs/FULL_RUN_PLAN.md 67.1 (Healing, 'only to 60 once infection latches'); 68.1 ('then A at 25 under the latch (+30, twice)')"
+  },
+  {
+   "vsync": 5900,
+   "until": 6868,
+   "tag": "plan",
+   "text": "Thrown back by the beam? Walk back to the double and stab again.",
+   "source": "docs/FULL_RUN_PLAN.md 67.4 (g84_knife 'walk in again when thrown out'); 68.1 (The knife: 'reach' 16.5)"
+  }
+ ]
+}

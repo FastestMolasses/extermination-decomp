@@ -1,0 +1,90 @@
+{
+ "format": "yt-captions/2",
+ "take": "g80_area21_ending",
+ "stretch": "S40 the ending: from g79's end (script 0x82CBD0 started) the script in full (Cross every 120 ticks on a held line, never START), the end task 001AD740 with no input (the credits, the NG+ reset, the two pictures), the clear save on the card screen (port 1, EX_DATA.00, Yes) and the end task's teardown",
+ "vsyncs": 28268,
+ "objectives": [
+  {
+   "vsync": 0,
+   "until": 8244,
+   "text": "The ending: let the story play in full, reading every line",
+   "source": "timeline.json beat _g90_script (live)"
+  },
+  {
+   "vsync": 8244,
+   "until": 27845,
+   "text": "The credits and the ending pictures: watch them to the end",
+   "source": "timeline.json beat _g90_credits (live)"
+  },
+  {
+   "vsync": 27845,
+   "until": 28266,
+   "text": "Save the cleared game to the memory card for New Game+",
+   "source": "timeline.json beat _g90_save (live)"
+  },
+  {
+   "vsync": 28266,
+   "until": 28268,
+   "text": "The save is done: the run ends here",
+   "source": "timeline.json beat _g90_after (live)"
+  }
+ ],
+ "locations": [
+  {
+   "vsync": 0,
+   "text": "Hovercraft",
+   "area": 21,
+   "sub": 0,
+   "source": "timeline.json location"
+  },
+  {
+   "vsync": 28267,
+   "text": "Rear of Compound",
+   "area": 11,
+   "sub": 0,
+   "source": "timeline.json location"
+  }
+ ],
+ "events": [
+  {
+   "vsync": 0,
+   "kind": "scene",
+   "text": "Scene: the ending",
+   "source": "timeline.json scene (take)"
+  },
+  {
+   "vsync": 8245,
+   "kind": "scene",
+   "text": "The end: the credits",
+   "source": "timeline.json scene (take)"
+  },
+  {
+   "vsync": 19972,
+   "kind": "scene",
+   "text": "The ending pictures",
+   "source": "timeline.json scene (take)"
+  },
+  {
+   "vsync": 28268,
+   "kind": "save",
+   "text": "Game saved",
+   "source": "timeline.json save (derived)"
+  }
+ ],
+ "notes": [
+  {
+   "vsync": 0,
+   "until": 900,
+   "tag": "plan",
+   "text": "The double is down. I have 20 health left and every recovery kit is used.",
+   "source": "docs/FULL_RUN_PLAN.md 68.1 ('The player ends at 20 / 100 with every recovery used'); 68.3"
+  },
+  {
+   "vsync": 900,
+   "until": 3000,
+   "tag": "plan",
+   "text": "The ending plays by itself: no line waits for Cross. START would skip the credits, so no START.",
+   "source": "docs/FULL_RUN_PLAN.md 69.1 ('No Cross is needed in this script'); 68.5 ('NEVER START, a skip jumps over the credits')"
+  }
+ ]
+}

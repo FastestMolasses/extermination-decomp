@@ -1,0 +1,163 @@
+{
+ "format": "yt-captions/2",
+ "take": "g77_area21_phase1",
+ "stretch": "S39 (2) AREA21 the fight, phase 1: out by door [33] (entry 6: script 0x82B5E0, Dennis's line; phase 1 spawns, every door locks), the west tower, the zip line, the Gatling [62]; phase 1 (0014EC00, 1000) shot down from the seat; its end leap and [45]'s scene 0x82BEC0 (phase 2 spawned)",
+ "vsyncs": 12864,
+ "objectives": [
+  {
+   "vsync": 0,
+   "until": 59,
+   "text": "Wait a moment in the west room",
+   "source": "timeline.json beat _g86_prewait (live)"
+  },
+  {
+   "vsync": 59,
+   "until": 2898,
+   "text": "Step out onto the deck: the final battle begins",
+   "source": "timeline.json beat _g79_trigger (live)"
+  },
+  {
+   "vsync": 2898,
+   "until": 3779,
+   "text": "Climb to the top of the west tower",
+   "source": "timeline.json beat _g79_tower (live)"
+  },
+  {
+   "vsync": 3779,
+   "until": 4106,
+   "text": "Ride the zip line down to the gun walkway",
+   "source": "timeline.json beat _g79_zip (live)"
+  },
+  {
+   "vsync": 4106,
+   "until": 4384,
+   "text": "Take the Gatling gun",
+   "source": "timeline.json beat _g79_mount (live)"
+  },
+  {
+   "vsync": 4384,
+   "until": 11318,
+   "text": "Shoot the creature as it rises, knocking it under before each leap tops out (no blob spray)",
+   "source": "timeline.json beat _g80_phase1 (live)"
+  },
+  {
+   "vsync": 11318,
+   "until": 12864,
+   "text": "The creature falls: watch it change into its second form",
+   "source": "timeline.json beat _g80_phase_end (live)"
+  }
+ ],
+ "locations": [
+  {
+   "vsync": 0,
+   "text": "Hovercraft",
+   "area": 21,
+   "sub": 0,
+   "source": "timeline.json location"
+  }
+ ],
+ "events": [
+  {
+   "vsync": 680,
+   "kind": "scene",
+   "text": "Scene: Dennis, father and son",
+   "source": "timeline.json scene (take)"
+  },
+  {
+   "vsync": 3532,
+   "kind": "hit",
+   "text": "Hit: health 100 to 95",
+   "source": "threats.json t 3535 hit"
+  },
+  {
+   "vsync": 4384,
+   "kind": "fight",
+   "text": "Final battle: the creature, first form",
+   "source": "timeline.json fight (live)"
+  },
+  {
+   "vsync": 11317,
+   "kind": "fight",
+   "text": "The first form defeated",
+   "source": "timeline.json fight (live)"
+  },
+  {
+   "vsync": 11515,
+   "kind": "scene",
+   "text": "Scene: the creature changes",
+   "source": "timeline.json scene (take)"
+  }
+ ],
+ "notes": [
+  {
+   "vsync": 0,
+   "until": 680,
+   "tag": "scouting",
+   "text": "A one-second wait first. Without it, a blob spray hit me on the zip line in a dry run.",
+   "source": "docs/FULL_RUN_PLAN.md 64.2 items 1-2 (G86_PRE_WAIT 60: 'dry run 1 failed there')"
+  },
+  {
+   "vsync": 680,
+   "until": 2898,
+   "tag": "plan",
+   "text": "Dennis's scene. After it every door locks and the first form surfaces.",
+   "source": "docs/FULL_RUN_PLAN.md 55.3 ('Phase 1 is alive at once'); take stretch g77 ('phase 1 spawns, every door locks')"
+  },
+  {
+   "vsync": 2898,
+   "until": 3779,
+   "tag": "plan",
+   "text": "The plan: fight from the Gatling. Its walkway is reached only by the zip line from the west tower.",
+   "source": "docs/FULL_RUN_PLAN.md 54.5 ('The walkway is reached only by the zip line, from the west tower's pad'); 55.6 item 2"
+  },
+  {
+   "vsync": 3779,
+   "until": 4384,
+   "tag": "scouting",
+   "text": "On the cable only stick down starts the ride. Neutral and up do nothing.",
+   "source": "docs/FULL_RUN_PLAN.md 54.6 ('At the cable, stick up and neutral (about 700 ticks) do nothing')"
+  },
+  {
+   "vsync": 4384,
+   "until": 5600,
+   "tag": "plan",
+   "text": "I aim at its body, leading it by its speed and acceleration over the rounds' flight.",
+   "source": "docs/FULL_RUN_PLAN.md 56.3 ('Lead: the node's per-tick velocity and acceleration ... over the flight'); 56.4"
+  },
+  {
+   "vsync": 5600,
+   "until": 7200,
+   "tag": "plan",
+   "text": "Three hits inside 25 frames knock it under. Knocked under before a leap tops out, it never sprays blobs.",
+   "source": "docs/FULL_RUN_PLAN.md 56.1 (the hit tally; 'A creature knocked under before its top never sprays')"
+  },
+  {
+   "vsync": 7200,
+   "until": 8800,
+   "tag": "scouting",
+   "text": "The blobs are the danger: -15 health, more infection, thrown off the gun. My rounds never killed one.",
+   "source": "docs/FULL_RUN_PLAN.md 55.5 (Blobs); 56.2 ('The Gatling never killed a blob')"
+  },
+  {
+   "vsync": 8800,
+   "until": 10200,
+   "tag": "scouting",
+   "text": "Stepping off the gun to dodge failed in scouting: the blobs home in, and the walkway ends in a drop.",
+   "source": "docs/FULL_RUN_PLAN.md 56.2 ('Dodging on the walkway failed'); 56.5"
+  },
+  {
+   "vsync": 10200,
+   "until": 11318,
+   "tag": "plan",
+   "text": "If thrown off: straight back to the seat and Cross. A slow remount got me killed in a rehearsal.",
+   "source": "docs/FULL_RUN_PLAN.md 64.2 items 3-4 (live_mount; dry run 2 dead after a04_use's slow walk back)"
+  },
+  {
+   "vsync": 11318,
+   "until": 12864,
+   "tag": "plan",
+   "text": "First form down, at 95 health and no infection. The second form has 2000 HP.",
+   "source": "docs/FULL_RUN_PLAN.md 64.2 item 4 ('End 95 / 0'); 56.7 ('Phase 2 (00151590, 2000)')"
+  }
+ ]
+}
