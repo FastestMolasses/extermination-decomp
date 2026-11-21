@@ -8,7 +8,7 @@ Start: HANDOFF.md (current state, ~1k tokens). Sizes: FINDINGS ~260k tokens, PRO
 - HANDOFF.md: goal, current state, open user decisions, toolkit pointers.
 - HANDOFF_HISTORY.md: older status logs (2026-09..11), verification-toolkit detail.
 - PROGRESS.md: dated history and roadmap, newest first; grep by function or date.
-- FULL_RUN_PLAN.md: Claude's guided full run of the original (segments, scouting, threats).
+- FULL_RUN_PLAN.md: Claude's guided full run of the original (segments, scouting, threats); 8.9 the YouTube video (tools/youtube_video/).
 - PIPELINE_PERF.md: measured build/emulator/token costs and the plan to cut them.
 - FINDINGS.md: reverse-engineered formats and engine behavior (sections below).
 - CURIOSITIES.md: cut/hidden/unused content and engine quirks (source of Enhanced switches).

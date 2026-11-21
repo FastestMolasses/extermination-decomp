@@ -881,6 +881,64 @@ changes), and its events come from an exact replay of the kept pad log. The chai
 
 Guided takes now serve as port capture sources: the port's tools/capture_from_take.py turns kept takes into route sets under build/fork_refs/guided-20261117/ (AREA17: g44–g48).
 
+### 8.9 The video (lane VIDEO-CLIP, 2026-11-20)
+
+"Claude plays Extermination (PS2)" is made from the kept chain alone: each take's own pad replayed from
+its start state, nothing re-recorded. Tools in `tools/youtube_video/` (the outputs are disc-derived:
+`build/youtube_video/` only, never committed):
+
+1. **Capture** (`.venv/bin/python tools/youtube_video/capture.py gNN --from V0 --to V1`, take vsyncs): the
+   take's pad as an input_timeline from its start state, its own block mode and a scratch copy of its start
+   card, hidden and uncapped, software renderer 13 (only it keeps pixels in GS memory). Between V0 and V1:
+   the fork's frame store with `fields: true` (every displayed field, one per vsync; hash-only gs_priv, no
+   state keyframes, which the fork's DETERMINISM.md measures identical to a capture-free run), the
+   emulated-time audio tap (48 kHz s16 with per-vsync sample marks) and a loop-top table `draw` (both frame
+   lists' context-1 FRAME_1 / XYOFFSET_1, and the player's health and infection). The run then goes on to
+   the take's end and the machine (region hashes + EE cycle) is compared with end.json.
+2. **Picture** (`fields.py`): each 512x224 field line-doubled at its own interlaced height (the port's
+   Original rule, FIDELITY_FEATURES.md: the field drawn on the half line one line lower; the half line is
+   the OFY of the draw environment whose FRAME_1 FBP equals the field's DISPFB2 FBP), nearest neighbour.
+3. **Captions** (`script.py draft gNN` -> `tools/youtube_video/scripts/gNN.json`, format `yt-captions/1`,
+   editable): objectives (timeline.json beats), locations, the event ticker (timeline.json pickups, heals,
+   scenes, fights; threats.json hits, infections, melee swings, first sightings of non-bug threats; five or
+   more item events on one tick become one "the game rewrites the bag" line, g80's New Game+ reset), and
+   `notes`: what Claude was thinking or trying, each with its `tag` (PLAN, LEARNED IN SCOUTING, THREAT
+   MONITOR) and its `source` (a section of this file, a beat docstring in segments.py, a threats.json
+   event). Notes are written by hand or by an agent from those sources; nothing without a recorded source.
+4. **Compose** (`python3 tools/youtube_video/compose.py gNN --capture DIR --start M:SS --seconds S --out
+   X.mkv [--stills ...]`; the system python3 for Pillow, the field decoding streams from the .venv):
+   1920x1080 at 60000/1001 fps. The picture 1194x896 in the centre (4:3; rows exactly 2x the 448, columns
+   nearest), nothing drawn over it; left panel objective, place, health / infection, event ticker; right
+   panel Claude's notes (newest first); top the title and the run clock (chain time); bottom one line on how
+   the run was played (route scripts and controllers Claude wrote and tuned between takes, not live
+   per-frame AI). Fonts: Avenir Next and Menlo (macOS). Audio: the tap cut at the same vsyncs by its marks,
+   PCM. Video: libx264rgb -qp 0 (or `--codec ffv1`), one lossless .mkv master.
+
+**The sample clip** (2026-11-20, for the user's look): g09 take time 3:43..5:43 = chain 0:35:43..0:37:43
+(the shotgun unit, the zoom scope and shells, door 45, the card reader, the storage boss with the recovery A
+at its start, dog tag 1, the lift). The capture of take vsyncs 13300..20620 (renderer 13) ended on g09's
+end.json machine exactly; 7,320 fields, 3,660 on each half line, every one placed by its draw environment.
+Output `build/youtube_video/clip_g09_storage_boss.mkv`: 7,193 frames, 120.004 s of video and of audio
+(the tap's 5,760,160 samples trimmed by 6 to the video's length), 1.67 GB; a decoded frame equals its still
+PNG bit for bit. Sync: the six shotgun presses' sound rises 3 fields after the pad record (the game reads
+the pad two fields later), the same in every press. Costs: capture 167 s for the 6:04 take; compose 160 s
+(45 fps, x264 medium; FFV1 encodes about twice as fast and is about 6 % larger).
+
+**The full video (3:14:33, 79 takes, 699,691 fields), what it needs on top:**
+- Per take: capture the whole take, compose, delete the capture (fields are about 150 KB each: a whole
+  take is up to 4.2 GB, g80 at 7.9 min; the whole chain would be about 105 GB), then join the segments
+  with ffmpeg's concat demuxer (`-c copy`, same codec settings). Estimated about 1.5 h of capture and
+  2.5 to 4.5 h of compose; the master is about 14 to 15 MB/s, so about 165 to 180 GB.
+- Captions: a script for every take (`script.py draft` for all 79, then notes for each beat, about 181
+  chapters, from this file's per-segment sections and the beat docstrings). The chapter list for the
+  description is `record_guided_run.py chapters`.
+- g46 -> g47 changes block mode (upstream -> canonical): each take is captured in its own session anyway.
+- g75..g80: a software-renderer replay differs from the take in EE RAM (a buffer list's order) and IOP
+  timestamps from the AREA21 transition (`GuidedSession.take_renderer` in record_guided_run.py); Metal keeps no pixels in GS memory. Their
+  capture under 13 will not end on end.json; check them by input log and positions instead, or find a
+  capture path that keeps the take's renderer.
+- g80's ticker: the New Game+ bag reset at 5:33 is not play (section 71); the draft folds it into one line.
+
 ## 9. What the recording lane does first
 
 1. **Probe (hidden, 2 minutes of play):** from the title state, inputs OFF in the config, drive
