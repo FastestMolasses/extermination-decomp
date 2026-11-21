@@ -1,5 +1,5 @@
 {
- "format": "yt-captions/1",
+ "format": "yt-captions/2",
  "take": "g09_storage_boss",
  "stretch": "S09 AREA01 -> AREA22 -> AREA04 storage boss -> AREA13",
  "vsyncs": 21855,
@@ -115,195 +115,148 @@
  ],
  "events": [
   {
-   "vsync": 528,
-   "kind": "near",
-   "text": "Hive mate within 19 units",
-   "source": "threats.json t 531 near"
-  },
-  {
-   "vsync": 528,
-   "kind": "near",
-   "text": "Hive mound within 19 units",
-   "source": "threats.json t 531 near"
-  },
-  {
    "vsync": 552,
    "kind": "melee",
-   "text": "Melee swing at a bug",
+   "text": "Melee attack on a bug",
    "source": "threats.json t 555 melee"
-  },
-  {
-   "vsync": 3659,
-   "kind": "near",
-   "text": "Generator pad within 16 units",
-   "source": "threats.json t 3662 near"
   },
   {
    "vsync": 4003,
    "kind": "infected",
-   "text": "Infection up to 70",
+   "text": "Infection rises to 70%",
    "source": "threats.json t 4006 infected"
-  },
-  {
-   "vsync": 4371,
-   "kind": "near",
-   "text": "Generator pad within 16 units",
-   "source": "threats.json t 4374 near"
   },
   {
    "vsync": 4853,
    "kind": "scene",
-   "text": "Scene: Talk to the survivor",
+   "text": "Scene: the survivor",
    "source": "timeline.json scene (take)"
   },
   {
    "vsync": 13206,
    "kind": "pickup",
-   "text": "Got Alpha card",
-   "source": "timeline.json pickup (rerun)"
+   "text": "Found: {CARD KEY - ALPHA}",
+   "source": "timeline.json pickup (rerun); name: the item screen of this take (capture, take vsync 19720)"
   },
   {
    "vsync": 13482,
    "kind": "pickup",
-   "text": "Got shotgun unit",
-   "source": "timeline.json pickup (rerun)"
-  },
-  {
-   "vsync": 13482,
-   "kind": "supply",
-   "text": "Got shells +6",
-   "source": "timeline.json supply (rerun)"
+   "text": "Found: {SHOTGUN UNIT}",
+   "source": "timeline.json pickup (rerun); name: the item screen of this take (capture, take vsync 13520)"
   },
   {
    "vsync": 13932,
    "kind": "pickup",
-   "text": "Got zoom scope",
-   "source": "timeline.json pickup (rerun)"
+   "text": "Found: {ZOOM SCOPE}",
+   "source": "timeline.json pickup (rerun); name: the item screen of this take (capture, take vsync 13990)"
   },
   {
    "vsync": 14280,
    "kind": "supply",
-   "text": "Got shells +6",
-   "source": "timeline.json supply (rerun)"
-  },
-  {
-   "vsync": 15715,
-   "kind": "near",
-   "text": "Generator pad within 16 units",
-   "source": "threats.json t 15718 near"
+   "text": "Found: {SHOTGUN SHELLS x6}",
+   "source": "timeline.json supply (rerun); name: the item screen of this take (capture, take vsync 14340)"
   },
   {
    "vsync": 16287,
    "kind": "scene",
-   "text": "Scene: Use the card reader",
+   "text": "Scene: the card reader",
    "source": "timeline.json scene (take)"
   },
   {
    "vsync": 17609,
    "kind": "near",
-   "text": "Large creature within 22 units",
+   "text": "A large creature appears",
    "source": "threats.json t 17612 near"
   },
   {
    "vsync": 17628,
    "kind": "melee",
-   "text": "Melee swing at a bug",
+   "text": "Melee attack on a bug",
    "source": "threats.json t 17631 melee"
   },
   {
    "vsync": 17661,
    "kind": "hit",
-   "text": "Hit: -20 health (70 left), bug closest",
+   "text": "Bitten by a bug: health 90 to 70",
    "source": "threats.json t 17664 hit"
   },
   {
    "vsync": 17827,
    "kind": "fight",
-   "text": "Storage boss fight",
+   "text": "The fight begins",
    "source": "timeline.json fight (rerun)"
   },
   {
    "vsync": 18035,
    "kind": "heal",
-   "text": "Used recovery A",
-   "source": "timeline.json heal (rerun)"
+   "text": "Used: {RECOVERY UNIT - TYPE A}",
+   "source": "timeline.json heal (rerun); name: the item screen of this take (capture, take vsync 18080)"
   },
   {
    "vsync": 18126,
    "kind": "heal",
-   "text": "Health 70 -> 100",
+   "text": "Health 70 to 100",
    "source": "timeline.json heal (rerun)"
   },
   {
    "vsync": 19517,
    "kind": "fight",
-   "text": "Storage boss defeated",
+   "text": "The creature is down",
    "source": "timeline.json fight (rerun)"
   },
   {
    "vsync": 19656,
    "kind": "pickup",
-   "text": "Got dog tag 1",
-   "source": "timeline.json pickup (rerun)"
-  },
-  {
-   "vsync": 19944,
-   "kind": "near",
-   "text": "Generator pad within 16 units",
-   "source": "threats.json t 19947 near"
+   "text": "Found: {DOGTAG 1}",
+   "source": "timeline.json pickup (rerun); name: the item screen of this take (capture, take vsync 19720)"
   },
   {
    "vsync": 20262,
    "kind": "infected",
-   "text": "Infection up to 80",
+   "text": "Infection rises to 80%",
    "source": "threats.json t 20265 infected"
   },
   {
    "vsync": 20303,
    "kind": "scene",
-   "text": "Scene: Take dog tag 1, ride the lift",
+   "text": "Scene: the lift",
    "source": "timeline.json scene (take)"
   }
  ],
- "tags": {
-  "plan": "PLAN",
-  "scouting": "LEARNED IN SCOUTING",
-  "monitor": "THREAT MONITOR"
- },
  "notes": [
   {
    "vsync": 13367,
    "until": 13940,
    "tag": "plan",
-   "text": "The survivor gave me the Alpha card. Before the boss, the room behind door 45 has a shotgun unit, a zoom scope and shells: take them and fit them first.",
+   "text": "The survivor gave me the Alpha card key. Before the boss: the room behind door 45 has a shotgun unit, a zoom scope and shells.",
    "source": "docs/FULL_RUN_PLAN.md section 2 (S09: 'fit them before the fight') and section 4 table (zoom scope, shotgun unit, shells: 'yes, before the boss')"
   },
   {
    "vsync": 13440,
    "until": 14100,
    "tag": "plan",
-   "text": "Taking and fitting the shotgun reuses the steps from our own earlier recording of this fight.",
+   "text": "Fitting the shotgun repeats the steps of my earlier recording of this fight.",
    "source": "tools/guided_run/segments.py a04b_shotgun docstring (capture_boss_fight.beat_shotgun); FULL_RUN_PLAN section 2 S09 (boss_fight_20261030)"
   },
   {
    "vsync": 13729,
    "until": 14469,
    "tag": "scouting",
-   "text": "The zoom scope sits in a pocket that is blocked from the south. Scouting found the way in: from the east side, facing west.",
+   "text": "The zoom scope sits in a pocket that is blocked from the south. The way in: from the east, facing west.",
    "source": "segments.py a04b_room_items docstring; FULL_RUN_PLAN section 12, S09 scouting ('the pocket is blocked from the south')"
   },
   {
    "vsync": 14080,
    "until": 14700,
    "tag": "plan",
-   "text": "Next, the shells on a box, approached facing east: 6 shells become 12.",
+   "text": "Next the shells on a box, taken facing east: 6 shells become 12.",
    "source": "segments.py a04b_room_items docstring ('taken from (461.6, 56) facing +x: 6 -> 12')"
   },
   {
    "vsync": 14469,
    "until": 15200,
    "tag": "scouting",
-   "text": "Standing still for 10 seconds on purpose: in scouting, door 45 refused my Use five times right after these pickups and accepted it after a wait. No creatures in this room.",
+   "text": "Now I stand still for 10 seconds on purpose. In scouting, door 45 refused to open right after these pickups.",
    "source": "FULL_RUN_PLAN section 12 'A take's Use right after a pickup'; segments.py a04b_room_items (r.idle(600))"
   },
   {
@@ -317,56 +270,56 @@
    "vsync": 15715,
    "until": 17000,
    "tag": "scouting",
-   "text": "A generator pad stands 6 units from the reader. In a scout a bite knocked me north and my Use picked up a document instead of the reader.",
+   "text": "A generator pad stands close to the reader. In a scout a bite pushed me aside and I picked up a document instead.",
    "source": "FULL_RUN_PLAN section 12, S09 scouting (the reader [50]); segments.py a04b_reader docstring"
   },
   {
    "vsync": 15900,
    "until": 17609,
    "tag": "plan",
-   "text": "Standing still near a pad is the worst thing I can do here. So: a short melee only if a bug is in reach, then the Use from the reader's south side, retried from a fixed spot.",
+   "text": "Standing still near a pad is dangerous. A short melee only if a bug is in reach, then the reader from its south side.",
    "source": "FULL_RUN_PLAN section 12 'Crates and generator pads'; segments.py a04b_reader docstring"
   },
   {
    "vsync": 17609,
    "until": 18126,
    "tag": "monitor",
-   "text": "The storage creature arrives 22 units away, with a bug at my back. The monitor swings a melee at the bug, but the bite lands first: health 90 to 70.",
+   "text": "The storage creature arrives with a bug at my back. I swing at the bug, but its bite lands first: health 90 to 70.",
    "source": "threats.json near 'large creature' t 17612, melee t 17631, hit t 17664 (hp 70, lost 20)"
   },
   {
    "vsync": 17827,
    "until": 18400,
    "tag": "plan",
-   "text": "My rule: enter a boss fight at full health. A bite left me at 70, so a recovery A goes first.",
+   "text": "My rule: start a boss fight at full health. So a recovery unit goes first.",
    "source": "FULL_RUN_PLAN 3.1 rule 6 ('Enter a boss stretch at 100'); segments.py a04b_fight (monitor.heal under 80); threats.json hit t 17664, heal t 17828"
   },
   {
    "vsync": 18126,
    "until": 18950,
    "tag": "plan",
-   "text": "It can only be hurt once I'm on the upper floor's edge. Tactic from our earlier recording: hold R1 to lock on, fire the shotgun every 50 ticks.",
+   "text": "It can only be hurt once I stand on the upper floor's edge. Hold R1 to lock on, fire the shotgun in a steady rhythm.",
    "source": "FULL_RUN_PLAN 3.3 'Storage creature (S09)'; segments.py a04b_fight docstring ('R1 held and Square (the shotgun) every 50 ticks')"
   },
   {
    "vsync": 18600,
    "until": 19517,
    "tag": "scouting",
-   "text": "One scout died right here, waiting: in this playthrough the creature lives at a different memory address than in the old route. The controller now finds it among the live actors.",
+   "text": "One scout died right here, waiting: the creature was not where my script looked for it. Now the script finds it among the live actors.",
    "source": "segments.py a04b_fight docstring ('a scout read [3]'s +0x240 as 0 and died waiting'); FULL_RUN_PLAN section 12 S09 scouting"
   },
   {
    "vsync": 19517,
    "until": 20100,
    "tag": "plan",
-   "text": "Down. The older route rode the lift past it alive, but dog tag 1 only appears once it is dead.",
+   "text": "Down. My older route rode the lift past it alive, but dog tag 1 only appears once it is dead.",
    "source": "FULL_RUN_PLAN section 2 S09 ('Change from the recording: kill the creature ... dog tag 1 appears only after flag 0x12 = 0xFF'); timeline.json fight end"
   },
   {
    "vsync": 19700,
    "until": 20600,
    "tag": "scouting",
-   "text": "Now the lift. In a dry run the button did nothing for 3000 ticks right after the tag pickup, so it is retried until the ride starts.",
+   "text": "Now the lift. In a dry run the button did nothing right after the tag pickup, so I retry until the ride starts.",
    "source": "segments.py a04b_drop docstring; FULL_RUN_PLAN section 12 S09 scouting ('one dry run's lift Use right after the tag's take did not start the ride')"
   }
  ]

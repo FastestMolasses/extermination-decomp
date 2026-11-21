@@ -19,23 +19,35 @@ movie, a load) is shown on the whole line.
 `meta` prints JSON: the take vsync base, per frame [take vsync, half line, health,
 infection], and the audio marks' sample index per take vsync. Run with the decomp
 .venv python (zstandard).
+
+    .venv/bin/python tools/youtube_video/fields.py pack CAPTURE_DIR --out NATIVE_DIR
+
+`pack` turns a capture into the small exact archive of the same window (FULL_RUN_PLAN
+8.9 "Sizes"): NATIVE_DIR/fields.mkv, the raw 512x224 fields, one per vsync, as
+lossless H.264 RGB (libx264rgb -qp 0, veryslow), next to native.json (the `meta`
+JSON plus the stream's SHA-256) and the audio tap (audio.wav, copied). The packed
+stream is decoded again and must hash equal to the fields it was made from. `frames`
+and `meta` accept a NATIVE_DIR wherever they accept a CAPTURE_DIR (ffmpeg only, no
+zstandard), so compose.py renders from either; the capture's store can then go.
 """
 from __future__ import annotations
 
 import argparse
 import bisect
+import hashlib
 import json
+import shutil
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT.parent / 'pcsx2-fork/extermination/python'))
-from pcsx2dbg.pxfs import Store  # noqa: E402
-from pcsx2dbg.tables import Table  # noqa: E402
-
 W, H = 512, 224
+FFMPEG = shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg'
+FPS = '60000/1001'
 
 
 def env(blob: bytes) -> tuple[int, int | None]:
@@ -48,6 +60,8 @@ def env(blob: bytes) -> tuple[int, int | None]:
 
 class Capture:
     def __init__(self, folder: Path):
+        from pcsx2dbg.pxfs import Store
+        from pcsx2dbg.tables import Table
         self.dir = Path(folder)
         self.info = json.loads((self.dir / 'capture.json').read_text())
         self.base = self.info['end']['vsync'] - self.info['take_vsyncs']    # agent vsync - take vsync
@@ -95,33 +109,112 @@ class Capture:
 
     def picture(self, v: int):
         """The 512x448 Original-profile picture of take vsync v."""
-        import numpy as np
-        fld = self.rgb(v)
-        out = np.zeros((2 * fld.shape[0], fld.shape[1], 3), np.uint8)
-        if self.line(v) == 1:
-            out[1::2] = fld
-            out[2::2] = fld[:-1]
-        else:
-            out[0::2] = fld
-            out[1::2] = fld
-        return out
+        return doubled(self.rgb(v), self.line(v))
+
+    def meta(self) -> dict:
+        lo, hi = self.span()
+        frames = [[v, self.line(v), *[round(x, 2) for x in self.vitals(v)]] for v in range(lo, hi)]
+        return dict(base=self.base, span=[lo, hi], frames=frames,
+                    marks={str(k): s for k, s in sorted(self.marks.items())})
+
+
+def doubled(fld, line):
+    """A field line-doubled at its interlaced height (half line 1: one line lower)."""
+    import numpy as np
+    out = np.zeros((2 * fld.shape[0], fld.shape[1], 3), np.uint8)
+    if line == 1:
+        out[1::2] = fld
+        out[2::2] = fld[:-1]
+    else:
+        out[0::2] = fld
+        out[1::2] = fld
+    return out
+
+
+def is_native(folder: Path) -> bool:
+    return (Path(folder) / 'native.json').exists()
+
+
+def native_frames(folder: Path, v0: int, count: int, out) -> None:
+    """The pictures of take vsyncs v0 .. v0 + count from a packed archive."""
+    import numpy as np
+    meta = json.loads((Path(folder) / 'native.json').read_text())
+    first = v0 - meta['span'][0]
+    lines = {f[0]: f[1] for f in meta['frames']}
+    dec = subprocess.Popen([FFMPEG, '-v', 'error', '-i', str(Path(folder) / 'fields.mkv'), '-vf',
+                            f'trim=start_frame={first}:end_frame={first + count}', '-f', 'rawvideo',
+                            '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    for v in range(v0, v0 + count):
+        raw = dec.stdout.read(W * H * 3)
+        if len(raw) != W * H * 3:
+            sys.exit(f'{folder}/fields.mkv ended at take vsync {v}')
+        out.write(doubled(np.frombuffer(raw, np.uint8).reshape(H, W, 3), lines[v]).tobytes())
+    dec.stdout.close()
+    dec.wait()
+
+
+def pack(cap: 'Capture', dest: Path, preset: str) -> dict:
+    """The capture's fields as one lossless 512x224 stream, verified by decoding it again."""
+    dest.mkdir(parents=True, exist_ok=True)
+    lo, hi = cap.span()
+    mkv = dest / 'fields.mkv'
+    enc = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
+                            '-framerate', FPS, '-i', '-', '-c:v', 'libx264rgb', '-qp', '0', '-preset', preset,
+                            str(mkv)], stdin=subprocess.PIPE)
+    want = hashlib.sha256()
+    for v in range(lo, hi):
+        fld = cap.rgb(v)
+        if fld.shape != (H, W, 3):
+            sys.exit(f'take vsync {v}: a {fld.shape[1]}x{fld.shape[0]} field; pack needs {W}x{H} throughout')
+        raw = fld.tobytes()
+        want.update(raw)
+        enc.stdin.write(raw)
+    enc.stdin.close()
+    if enc.wait() != 0:
+        sys.exit('ffmpeg failed')
+    got = hashlib.sha256()
+    dec = subprocess.Popen([FFMPEG, '-v', 'error', '-i', str(mkv), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+                           stdout=subprocess.PIPE)
+    for block in iter(lambda: dec.stdout.read(1 << 22), b''):
+        got.update(block)
+    dec.wait()
+    if got.hexdigest() != want.hexdigest():
+        sys.exit('the packed stream does not decode to the captured fields')
+    meta = cap.meta()
+    meta.update(take=cap.info['take'], window=cap.info['window'], fields=hi - lo, fields_sha256=want.hexdigest(),
+                codec=f'libx264rgb -qp 0 -preset {preset}')
+    (dest / 'native.json').write_text(json.dumps(meta) + '\n')
+    for name in ('audio.wav', 'audio.wav.marks', 'capture.json'):
+        shutil.copyfile(cap.dir / name, dest / name)
+    return dict(fields=hi - lo, video_bytes=mkv.stat().st_size, sha256=want.hexdigest())
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('cmd', choices=('frames', 'meta'))
+    ap.add_argument('cmd', choices=('frames', 'meta', 'pack'))
     ap.add_argument('capture', type=Path)
     ap.add_argument('--from', dest='v0', type=int)
     ap.add_argument('--count', type=int)
+    ap.add_argument('--out', type=Path, help='pack: the archive folder')
+    ap.add_argument('--preset', default='veryslow', help='pack: x264 preset (lossless either way)')
     a = ap.parse_args()
-    cap = Capture(a.capture)
-    if a.cmd == 'meta':
-        lo, hi = cap.span()
-        frames = [[v, cap.line(v), *[round(x, 2) for x in cap.vitals(v)]] for v in range(lo, hi)]
-        json.dump(dict(base=cap.base, span=[lo, hi], frames=frames,
-                       marks={str(k): s for k, s in sorted(cap.marks.items())}), sys.stdout)
-        return 0
     out = sys.stdout.buffer
+    if is_native(a.capture):
+        if a.cmd == 'meta':
+            sys.stdout.write((a.capture / 'native.json').read_text())
+        elif a.cmd == 'frames':
+            native_frames(a.capture, a.v0, a.count, out)
+            out.flush()
+        else:
+            sys.exit('already packed')
+        return 0
+    cap = Capture(a.capture)
+    if a.cmd == 'pack':
+        print(json.dumps(pack(cap, a.out, a.preset)))
+        return 0
+    if a.cmd == 'meta':
+        json.dump(cap.meta(), sys.stdout)
+        return 0
     for v in range(a.v0, a.v0 + a.count):
         out.write(cap.picture(v).tobytes())
     out.flush()

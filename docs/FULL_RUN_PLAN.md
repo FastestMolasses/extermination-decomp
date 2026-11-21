@@ -881,7 +881,7 @@ changes), and its events come from an exact replay of the kept pad log. The chai
 
 Guided takes now serve as port capture sources: the port's tools/capture_from_take.py turns kept takes into route sets under build/fork_refs/guided-20261117/ (AREA17: g44–g48).
 
-### 8.9 The video (lane VIDEO-CLIP, 2026-11-20)
+### 8.9 The video (lanes VIDEO-CLIP and VIDEO-LOOK, 2026-11-20)
 
 "Claude plays Extermination (PS2)" is made from the kept chain alone: each take's own pad replayed from
 its start state, nothing re-recorded. Tools in `tools/youtube_video/` (the outputs are disc-derived:
@@ -898,37 +898,101 @@ its start state, nothing re-recorded. Tools in `tools/youtube_video/` (the outpu
 2. **Picture** (`fields.py`): each 512x224 field line-doubled at its own interlaced height (the port's
    Original rule, FIDELITY_FEATURES.md: the field drawn on the half line one line lower; the half line is
    the OFY of the draw environment whose FRAME_1 FBP equals the field's DISPFB2 FBP), nearest neighbour.
-3. **Captions** (`script.py draft gNN` -> `tools/youtube_video/scripts/gNN.json`, format `yt-captions/1`,
-   editable): objectives (timeline.json beats), locations, the event ticker (timeline.json pickups, heals,
-   scenes, fights; threats.json hits, infections, melee swings, first sightings of non-bug threats; five or
+3. **Captions** (`script.py draft gNN` -> `tools/youtube_video/scripts/gNN.json`, format `yt-captions/2`,
+   editable): objectives (timeline.json beats), locations, the events (timeline.json pickups, heals,
+   scenes, fights; threats.json hits, infections, melee attacks, first sightings of non-bug threats; five or
    more item events on one tick become one "the game rewrites the bag" line, g80's New Game+ reset), and
-   `notes`: what Claude was thinking or trying, each with its `tag` (PLAN, LEARNED IN SCOUTING, THREAT
-   MONITOR) and its `source` (a section of this file, a beat docstring in segments.py, a threats.json
-   event). Notes are written by hand or by an agent from those sources; nothing without a recorded source.
+   `notes`, the plan: what Claude was thinking or trying, each with its `source` (a section of this file, a
+   beat docstring in segments.py, a threats.json event). Notes are written by hand or by an agent from those
+   sources; nothing without a recorded source. Events read like the game's own messages, not like tool
+   output: "Found: {SHOTGUN UNIT}" (`{...}` is drawn in the game's item-name colour), with the item's name
+   as the item screen shows it in the capture; distance read-outs ("... within 16 units") are dropped or
+   reworded. The draft is a first pass and keeps the events and notes already in the file (`--events` drafts
+   the events again).
 4. **Compose** (`python3 tools/youtube_video/compose.py gNN --capture DIR --start M:SS --seconds S --out
-   X.mkv [--stills ...]`; the system python3 for Pillow, the field decoding streams from the .venv):
-   1920x1080 at 60000/1001 fps. The picture 1194x896 in the centre (4:3; rows exactly 2x the 448, columns
-   nearest), nothing drawn over it; left panel objective, place, health / infection, event ticker; right
-   panel Claude's notes (newest first); top the title and the run clock (chain time); bottom one line on how
-   the run was played (route scripts and controllers Claude wrote and tuned between takes, not live
-   per-frame AI). Fonts: Avenir Next and Menlo (macOS). Audio: the tap cut at the same vsyncs by its marks,
-   PCM. Video: libx264rgb -qp 0 (or `--codec ffv1`), one lossless .mkv master.
+   X.mkv [--stills ...]`; the system python3 for Pillow, the field decoding streams from the .venv). The
+   layout is the user's (2026-11-20): the picture fills the height at 4:3, nothing is drawn over it, there
+   is no title, clock, meter or footer, and the captions live only in the two side bars. Left bar, top to
+   bottom: the location's name (no header), the objective, the events (newest first, a new one bright for
+   5 s). Right bar: the plan (the notes active at that moment, newest first, no header and no tags). Notes
+   or events that do not fit whole are left out, oldest first; nothing is clipped. (The sentence "played by
+   route scripts and controllers, not live per-frame AI" is no longer in the picture: it belongs in the
+   video's description.)
+   - **Canvas: 2560x1440 at 60000/1001 fps, the picture 1920x1440, each bar 320 wide.** 448 lines divide
+     none of YouTube's heights (1080, 1440, 2160), so "fill the height" and "whole-number rows" cannot both
+     hold on a standard canvas. An exact 3x (1344 lines) would need a 2389x1344 upload, which YouTube may
+     class under 1440p and rescale. Chosen: the standard 1440p canvas (YouTube serves it as uploaded, in
+     its better codec tier), nearest neighbour both ways: every source row is shown 3 or 4 times and every
+     column 3 or 4 times, nothing blended, so the 512x448 picture can be read back from any frame bit for
+     bit (checked on the clip). 1080p was rejected (rows 2 or 3 lines, bars 240 wide: too narrow for text);
+     2160p (`--height 2160`) has 2.25x the pixels for the same picture (not rendered).
+   - **In-game look** (`gamelook.py`): the bars are drawn with the game's own font and menu art, read at
+     render time from the port's ignored `assets/` (exported from the user's disc by the port's exporters;
+     nothing is copied into this repository): `font.emfn` (the tall 12x20 message font with its 001CBE10
+     advances for all text; the small 16x16 status-screen font for the location and the two labels),
+     `scene_snow/panel/status_hub_atlas.emha` sprite 0 (the status screen's backdrop, behind both bars;
+     still and darkened here, the game moves it), `scene_snow/panel/item_root.emir` sprite 2 (the grey
+     rounded box of the item screen's "Found:" message, its corners kept and its edges stretched) and
+     `message/message_data.emmd` (the message colours D_0026EC10: the body grey and the item-name cyan).
+     Text is drawn as 001CC3B0 draws it: four outline passes in its outline colour, then the fill. One font
+     pixel is 2x2 video pixels, nearest neighbour. The tall font covers ASCII and Latin-1; compose.py stops
+     on a character it lacks or on a word wider than a bar (g09 needed neither).
+   - Audio: the tap cut at the same vsyncs by its marks, PCM. Video: FFV1 (`--codec x264rgb` for H.264 RGB
+     `-qp 0`), one lossless .mkv master.
 
-**The sample clip** (2026-11-20, for the user's look): g09 take time 3:43..5:43 = chain 0:35:43..0:37:43
-(the shotgun unit, the zoom scope and shells, door 45, the card reader, the storage boss with the recovery A
+**Sizes, measured on the sample window** (7,193 frames, 120 s; the user's question "the original renders
+at a low resolution: should a native capture not be much smaller than 2 GB?"):
+
+| What | Codec (all lossless RGB) | Bytes | Per 2 min |
+|---|---|---|---|
+| The capture's field store (7,320 fields, zstd) | fork frame store | | 1.0 GB |
+| Native fields 512x224 | FFV1 | 528,863,827 | 0.53 GB |
+| Native fields 512x224 | x264rgb -qp 0 veryfast | 633,934,749 | 0.63 GB |
+| Native fields 512x224 | x264rgb -qp 0 veryslow | 355,928,710 | 0.36 GB |
+| Line-doubled 512x448 | FFV1 / x264rgb veryfast / veryslow | 564,551,843 / 1,114,533,176 / 607,629,244 | 0.56 / 1.11 / 0.61 GB |
+| Old layout, 1920x1080 (picture 1194x896) | x264rgb veryfast | | 1.67 GB |
+| New layout, 2560x1440 (picture 1920x1440) | x264rgb veryfast | 4,355,612,204 | 4.36 GB |
+| New layout, 2560x1440 | FFV1 | 2,347,222,783 (with PCM) | 2.35 GB |
+
+So: native is smaller, but not small. The game's picture is 24-bit colour with fine texture detail and
+filtering noise in every pixel and it moves all the time; the best lossless coder still needs 3.4 bits per
+pixel (49 KB per field, 24 Mbit/s). The rest of a composed master is the upscale: nearest-neighbour copies
+add no information, but a lossless coder still pays for them (FFV1 about 4.4x the native stream for 24x
+the pixels; x264 at a fast preset about 7x: its lossless mode predicts copied pixels badly, which is why
+the first clip was 1.67 GB). The side bars cost almost nothing.
+
+**The smaller exact pipeline** (built): `fields.py pack CAPTURE --out build/youtube_video/native/<name>`
+turns a capture into `fields.mkv` (the raw 512x224 fields, x264rgb `-qp 0` veryslow) + `native.json` (the
+half line per field, the audio marks, the stream's SHA-256) + the audio tap; the packed stream is decoded
+again and must hash equal to the captured fields. compose.py renders from the archive exactly as from the
+capture (the sample clip was rendered from it), so the capture store can be deleted after packing. The
+sample window: 1.0 GB -> 383 MB (360 MB video + 23 MB PCM). This archive is the lossless record of the
+run; the 1440p master is a render of it and can be rebuilt at any time.
+
+**The sample clip** (2026-11-20, second look): g09 take time 3:43..5:43 = chain 0:35:43..0:37:43 (the
+shotgun unit, the zoom scope and shells, door 45, the card reader, the storage boss with the recovery unit
 at its start, dog tag 1, the lift). The capture of take vsyncs 13300..20620 (renderer 13) ended on g09's
 end.json machine exactly; 7,320 fields, 3,660 on each half line, every one placed by its draw environment.
-Output `build/youtube_video/clip_g09_storage_boss.mkv`: 7,193 frames, 120.004 s of video and of audio
-(the tap's 5,760,160 samples trimmed by 6 to the video's length), 1.67 GB; a decoded frame equals its still
-PNG bit for bit. Sync: the six shotgun presses' sound rises 3 fields after the pad record (the game reads
-the pad two fields later), the same in every press. Costs: capture 167 s for the 6:04 take; compose 160 s
-(45 fps, x264 medium; FFV1 encodes about twice as fast and is about 6 % larger).
+Output `build/youtube_video/clip_g09_storage_boss.mkv`: 2560x1440, FFV1 + PCM, 7,193 frames, 120.004 s of
+video and of audio (the tap's 5,760,160 samples trimmed by 6 to the video's length), 2.35 GB; stills in
+`build/youtube_video/stills/`. A decoded frame equals its still PNG bit for bit, and the 512x448 picture
+read back from that frame equals the archive's. Sync (measured on the first clip, same cut): the six
+shotgun presses' sound rises 3 fields after the pad record (the game reads the pad two fields later), the
+same in every press. Costs: capture 167 s for the 6:04 take; pack about 65 s; compose 250 s (29 fps).
+Caption changes for the game's wording: item names as the item screen shows them (CARD KEY - ALPHA,
+SHOTGUN UNIT, ZOOM SCOPE, SHOTGUN SHELLS x6, RECOVERY UNIT - TYPE A, DOGTAG 1), the "within N units"
+lines dropped (one kept as "A large creature appears"), the unit's own 6 shells folded into its pickup,
+the notes shortened for the narrow bar (about 15 characters a line).
 
 **The full video (3:14:33, 79 takes, 699,691 fields), what it needs on top:**
-- Per take: capture the whole take, compose, delete the capture (fields are about 150 KB each: a whole
-  take is up to 4.2 GB, g80 at 7.9 min; the whole chain would be about 105 GB), then join the segments
-  with ffmpeg's concat demuxer (`-c copy`, same codec settings). Estimated about 1.5 h of capture and
-  2.5 to 4.5 h of compose; the master is about 14 to 15 MB/s, so about 165 to 180 GB.
+- Per take: capture the whole take, pack it, delete the capture (stores are about 150 KB a field, up to
+  4.2 GB a take; packed about 49 KB a field), compose from the archive, then join the segments with
+  ffmpeg's concat demuxer (`-c copy`, same codec settings). Estimates from the sample: capture about
+  1.5 h, pack about 1.8 h, compose about 6.5 h (29 fps); the native archive about 34 GB + 2.2 GB PCM for
+  the whole run; the 1440p FFV1 master about 226 GB (323 KB a frame). YouTube takes at most 256 GB, and
+  it re-encodes whatever it gets: a near-transparent H.264 upload file (a 20 s test at CRF 14, 4:2:0:
+  26 Mbit/s) would be about 38 GB for the run. The user's rule stands (one lossless master, no compressed
+  copies), so that file is only a suggestion for the upload step and is not made.
 - Captions: a script for every take (`script.py draft` for all 79, then notes for each beat, about 181
   chapters, from this file's per-segment sections and the beat docstrings). The chapter list for the
   description is `record_guided_run.py chapters`.
