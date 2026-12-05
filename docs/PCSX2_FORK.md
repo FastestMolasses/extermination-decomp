@@ -32,7 +32,8 @@ behaviour only, so port-side agents may read them.
 
 The fork was generalized for public release as a separate checkout,
 `~/Developer/pcsx2-agent` (project name `pcsx2-agent`; no game and no personal data in it;
-to be published on GitHub by the user). **This project still runs on `../pcsx2-fork`**
+published 2026-12-05 at https://github.com/FastestMolasses/pcsx2-agent, a GitHub fork of
+upstream PCSX2). **This project still runs on `../pcsx2-fork`**
 (branch `extermination-mcp`), and every recording, state and tool here is tied to it until
 the steps below are done. Do not start the migration while another session is recording or
 holds the run lock.

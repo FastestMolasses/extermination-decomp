@@ -80,8 +80,9 @@ from HANDOFF.md on 2026-12-05".
   it for the current step). The old g78 in `_tries/g78_area21_phase2/abandoned` stays.
 
 ## Next steps and open items
-- **Emulator: move the tools to the general fork `~/Developer/pcsx2-agent`** (prepared
-  2026-12-05, to be published by the user; this project still runs on `../pcsx2-fork`). Use
+- **Emulator: move the tools to the general fork `~/Developer/pcsx2-agent`** (published
+  2026-12-05: https://github.com/FastestMolasses/pcsx2-agent; this project still runs on
+  `../pcsx2-fork`). Use
   its branch `base/v2.9.114`: its main branch is on a newer PCSX2 whose save-state version
   differs, so this project's states and takes do not load there (the user deferred that
   problem). Rename map and steps: `docs/PCSX2_FORK.md` "Moving to the general fork"; the

@@ -46,7 +46,8 @@ can pick up cleanly. Treat keeping `docs/` current as part of finishing any task
 
 ## The PS2 recomp library (user, 2026-12-05)
 
-`~/Developer/PS2RecompLibrary` is my reusable library for future PS2 decomps, recomps and
+`~/Developer/PS2RecompLibrary` (published: https://github.com/FastestMolasses/PS2RecompLibrary)
+is my reusable library for future PS2 decomps, recomps and
 their agents: the lessons, tools, runtime code and templates distilled from this project
 ("so we dont waste time on duplicated work"). It is the one sanctioned bridge between
 this project and later ones: it holds nothing disc-derived, and later projects copy from
@@ -275,13 +276,14 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   the port). Details: `docs/PCSX2_FORK.md` "Retiring the 2.6.3 app".
 - Never move, mount, restore or "recover" the emulator install or its backups
   (user instruction).
-- **The general fork (user, 2026-12-05):** the fork was generalized for public release at
-  `~/Developer/pcsx2-agent` (no game, no personal data; docs for agents in its `AGENTS.md`
-  and `agent/docs/`). This project still runs on `../pcsx2-fork` until the migration in
-  `docs/PCSX2_FORK.md` "Moving to the general fork" is done; the game's profile for the new
-  fork is `config/pcsx2-agent-profile.json`. Only that fork's branch `base/v2.9.114` loads
-  this project's states: its main branch follows newer PCSX2, whose save-state version
-  differs (cross-version loading is deferred, user 2026-12-05).
+- **The general fork (user, 2026-12-05):** the fork was generalized and published as
+  `pcsx2-agent` (https://github.com/FastestMolasses/pcsx2-agent; local checkout
+  `~/Developer/pcsx2-agent`): no game and no personal data in it, docs for agents in its
+  `AGENTS.md` and `agent/docs/`. This project still runs on `../pcsx2-fork` until the
+  migration in `docs/PCSX2_FORK.md` "Moving to the general fork" is done; the game's profile
+  for the new fork is `config/pcsx2-agent-profile.json`. Only that fork's branch
+  `base/v2.9.114` loads this project's states: its main branch follows newer PCSX2, whose
+  save-state version differs (cross-version loading is deferred, user 2026-12-05).
 - **The debugging fork** (user, 2026-10-09): `../pcsx2-fork` (upstream PCSX2
   v2.9.114, x86_64, branch `extermination-mcp`): DebugServer protocol v2 with a
   frame store, watch tables, logging probes, divergence finder, an emulated-time
