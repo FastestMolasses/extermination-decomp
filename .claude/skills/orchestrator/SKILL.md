@@ -151,6 +151,13 @@ measure or change something. Rules of thumb already learned:
 - Tests: headless, short by default; long runs only at milestones.
 - Pause on request: when the user says the CPU is busy, finish running lanes at a clean
   boundary and launch nothing new until they say resume.
+- PS2 recomp library (user 2026-12-05): `~/Developer/PS2RecompLibrary` is kept current from
+  this project. Brief every lane: a lesson that would help a *different* game gets one line
+  in decomp `docs/LIBRARY_INBOX.md` (no library reading needed). At checkpoints, or when the
+  user gives commit hashes, run the library's sync (its `UPDATING.md`, skill
+  `ps2-library-sync`: `python3 tools/sync_sources.py report --all` from the library root),
+  transfer what generalizes, `mark` the commits, then clear the absorbed inbox lines. The
+  library takes nothing disc-derived, no disassembly, no third-party code, no fork source.
 
 ## 8. Pitfalls already paid for
 - Parallel test sweeps (2026-11-20): two lanes' `test_sweep.py` plus chains pushed the load to ~50 on 10 cores; tests

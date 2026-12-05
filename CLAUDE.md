@@ -44,6 +44,30 @@ Whenever you reach a milestone, learn or revise a finding, or change the
 roadmap, update these files **in the same session** so the next person or agent
 can pick up cleanly. Treat keeping `docs/` current as part of finishing any task.
 
+## The PS2 recomp library (user, 2026-12-05)
+
+`~/Developer/PS2RecompLibrary` is my reusable library for future PS2 decomps, recomps and
+their agents: the lessons, tools, runtime code and templates distilled from this project
+("so we dont waste time on duplicated work"). It is the one sanctioned bridge between
+this project and later ones: it holds nothing disc-derived, and later projects copy from
+it, never from this repo. Start at its `INDEX.md`; its rules are `AUTHORING_RULES.md`.
+
+- **Keep it current while this project finishes** (launcher, more platforms,
+  optimizations, fixes): "I will be including this project in the Extermination recomp
+  so that we can keep it up to date".
+- **Cheap path for any lane:** when work here teaches something that would help a
+  *different* game (a compiler or tool behaviour, a PS2 rule, a pipeline bug and how it
+  hid, a process pitfall, a generic tool or module), append one line to
+  `docs/LIBRARY_INBOX.md` (what, where the evidence is). No library reading needed.
+- **Transfer:** whoever syncs (the orchestrator at a checkpoint, or when I give commit
+  hashes) follows the library's `UPDATING.md` / skill `ps2-library-sync`:
+  `python3 tools/sync_sources.py report --all` there lists the library copies and docs
+  the new commits touch plus the inbox lines; transfer, `mark`, log, then clear the
+  absorbed inbox lines here.
+- A lane that already has the library open may write to it directly (skill
+  `ps2-library-contribute`), under its rules: nothing disc-derived, no disassembly, no
+  third-party code, game-specific facts only as labelled examples.
+
 ## Hard rules (non-negotiable — these protect the project legally)
 
 I own a legal copy of the game. These rules are absolute; do not relax them even if I
@@ -84,6 +108,8 @@ seem to ask you to in a moment of convenience.
   CodeWarrior / MWCC via wibo) is best run in **x86_64 Linux, not natively on arm64.**
   Prefer a Docker `linux/amd64` container or a Linux VM for the compiler/build/match step.
   Only fall back to Windows if something genuinely requires it — and say so explicitly.
+  (What was built: an arm64 Linux container image that runs the x86 compilers under qemu
+  user mode + wibo; see "Toolchain & tooling conventions".)
 - **For every tool you recommend, state where it runs:** native arm64 macOS, needs Rosetta,
   or needs the x86_64 Linux environment. When a step has both a macOS-native and a
   Linux/Docker path, show both and recommend one.
@@ -94,10 +120,13 @@ seem to ask you to in a moment of convenience.
   arm64 binaries — run it locally on the M1.
 - **splat** is the disassembler/splitter that produces target objects for objdiff (Python,
   runs fine on arm64). Use its full-disassembly mode for objdiff target objects.
-- **Compilers (established):** game code is Metrowerks CodeWarrior `mwccps2` (point
-  releases 2.3.3/2.4/3.0 selected per file via `// COMPILER:`), SDK/low-memory code is
-  ee-gcc 2.9-991111 (`// COMPILER: eegcc`). Both run via wibo/qemu inside the Apple
-  `container` image `exterm-permuter` (x86_64 Linux); `tools/decomp/build.py` drives it.
+- **Compilers (established):** game code is Metrowerks CodeWarrior `mwccps2`: the default
+  is the 2.3-991202 build, and 2.3.3 (most files) or 2.4 (two files) is selected per file
+  via `// COMPILER:` (3.0 / 3.0.1 were tried and are not installed; no file uses them).
+  SDK/low-memory code is ee-gcc 2.9-991111 (`// COMPILER: eegcc`; its 2.96 assembler is a
+  per-file option). Both run via wibo/qemu inside the Apple `container` image
+  `exterm-permuter`, which is an **arm64** Linux image running the x86 tools under qemu
+  user mode (not an x86_64 image; corrected 2026-12-05); `tools/decomp/build.py` drives it.
 - **PCSX2** (the debugging fork `../pcsx2-fork`, x86_64 under Rosetta) runs the original for
   captures and lockstep comparisons (see "Verification toolkit").
 - **Ghidra** runs on arm64 macOS with an arm64 JDK.
@@ -114,7 +143,10 @@ never silently change:
 - Boot ELF SHA256: `ee052236783e7d3e865754d3ff9fee71290addeb7d146c86caa7ff2724d1e17a`
 - Boot ELF size: `1532624` bytes — ELF32 LSB MIPS, statically linked
 - Original compiler: `Metrowerks CodeWarrior` — `MW MIPS C Compiler (2.3.1.01)`, PlayStation2
-  (from `.comment`). NOT ee-gcc → matching compiler is `mwccps2`, run via wibo on x86_64 Linux.
+  (from `.comment`). NOT ee-gcc → matching compiler is `mwccps2`, run via wibo in the
+  toolchain container. The exact shipped build was never obtained: the builds on hand
+  (2.3-991202 and 2.3.3) reproduce almost everything between them, and the remaining
+  near-misses include a compiler-version class (docs/fanout/NEARMISS_CENSUS.md).
 - DWARF debug symbols present? `No` — `.shstrtab` is exactly 0x2d bytes, accounting only for
   `.shstrtab/.strtab/.symtab/.comment/.reginfo`; no `.debug_*`/`.mdebug`. `.symtab` has zero
   entries (effectively stripped). → Hardest tier: fully blind matching (like Sly1/ICO).
@@ -199,8 +231,15 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   overlays, matched_code floor, glTF, anim self-test, GS offset). Its `match`
   stage measures whatever is already in `build/obj` + `build/expected`: run
   `tools/decomp/build.py build` first (incremental since 2026-11-16: ~2 min cold, seconds when little changed; `--force` rebuilds all; run the gate with `.venv/bin/python tools/verify_all.py`, ~1 min) before quoting counts or judging
-  a build-config change (fresh baseline 2026-09-23: 2149/2210 units, 98.60%; jump-table
-  dispatchers link from C since local .rodata pinning, tools/decomp/rodata_pin.py).
+  a build-config change (last fresh count recorded: 2762/2764 units, matched_code 99.97%,
+  2026-10-28, docs/HANDOFF.md; the 2026-09-23 baseline was 2149/2210, 98.60%. These are
+  ratios over COMPILED units: NEARMISS and stub units are outside the denominator, so
+  neither is a share of the whole game; the per-function status is docs/FUNCTIONS.csv.
+  Jump-table dispatchers link from C since local .rodata pinning,
+  tools/decomp/rodata_pin.py).
+  `--strict` (opt-in since 2026-12-05) turns any skipped stage into a failure and requires
+  both objects of every unit first; the link check fails a short link, or a longer one
+  whose extra bytes are not zero.
 - Promotions go through `tools/match/integrate_nearmiss.py` (guards) and
   `tools/decomp/audit_link_provenance.py` (the linked object must really be the
   compiled C, not an assembly fallback).
@@ -229,14 +268,15 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
 
 ## Tests
 
-- Tests exist to prove the first level (and the path into it) matches the
-  original. Port tests follow the port's CLAUDE.md "Tests" section (first-level
-  scope, ~10 s default runs with exhaustive sweeps behind `EM_TEST_FULL=1`,
+- Tests exist to prove the port matches the original: the whole game since the
+  goal moved past the first level (2026-11; the first-level-only scope below was
+  the rule until then). Port tests follow the port's CLAUDE.md "Tests" section
+  (~10 s default runs with exhaustive sweeps behind `EM_TEST_FULL=1`,
   headless — no windows — and the retirement rules). Decomp-side proof is the
   six-stage gate plus per-function objdiff; don't add long bespoke suites where
   a byte-matched function already proves the behavior.
-- **Retire a test** when the user asks; when it covers content outside the first
-  level or a mechanism no longer on the live path; when it encodes non-original
+- **Retire a test** when the user asks; when it covers a mechanism no longer on
+  the live path; when it encodes non-original
   behavior; when a stricter test supersedes it; or when its module is certified
   (byte-matched original function + a passed full oracle sweep + exercised by the
   level smoke) — then shrink it to a smoke sample and keep the exhaustive
