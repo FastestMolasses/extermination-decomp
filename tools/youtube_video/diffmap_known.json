@@ -1,0 +1,257 @@
+{
+ "format": "diffmap-known/1",
+ "note": "Project facts: the port's documented residuals (extermination-port docs/FINISH_LINE.md rows L09, L10, section 32) as places in the run. where.type: exact (take + original vsync range; row == vsync where the take's ticks equal its vsyncs, true for g42 and g73), area (every stretch of the guided run where that area / sub is the location, from build/guided_play/<take>/timeline.json; approximate: the effect is on screen only part of it), takes (whole named takes), gpu_pages (the port's GPU-drawn frame runs, from native.json), global (no single place). size is as measured by the evidence doc, null when unmeasured. Nothing here is derived from the disc.",
+ "spots": [
+  {
+   "id": "L10-g73-3500",
+   "kind": "picture",
+   "what": "a few pixels differ from the original's GS frame",
+   "size": "17 px",
+   "evidence": "port FINISH_LINE.md L10 (compare_gs_frame)",
+   "where": {
+    "type": "exact",
+    "take": "g73_area04_area20",
+    "vsync": [
+     3490,
+     3510
+    ]
+   },
+   "approx": false
+  },
+  {
+   "id": "L10-g42-1500",
+   "kind": "picture",
+   "what": "a small patch of pixels differs",
+   "size": "one patch, max channel difference 55",
+   "evidence": "port FINISH_LINE.md L10",
+   "where": {
+    "type": "exact",
+    "take": "g42_area18_area14",
+    "vsync": [
+     1490,
+     1510
+    ]
+   },
+   "approx": false
+  },
+  {
+   "id": "L10-g73-2700",
+   "kind": "picture",
+   "what": "a shadow edge differs",
+   "size": "18 px",
+   "evidence": "port FINISH_LINE.md L10",
+   "where": {
+    "type": "exact",
+    "take": "g73_area04_area20",
+    "vsync": [
+     2690,
+     2710
+    ]
+   },
+   "approx": false
+  },
+  {
+   "id": "L10-area18-pages",
+   "kind": "picture",
+   "what": "AREA18 GS pages 0x1CC..0x1E3 are zero in the port's GS model and were never sampled against the original: any pixel they feed is unchecked",
+   "size": "unmeasured",
+   "evidence": "port FINISH_LINE.md L10",
+   "where": {
+    "type": "area",
+    "areas": [
+     18
+    ]
+   },
+   "approx": true
+  },
+  {
+   "id": "L10-area15-sub1",
+   "kind": "picture",
+   "what": "AREA15 sub 1's class-6 draw and its snow were never compared pixel by pixel",
+   "size": "unmeasured",
+   "evidence": "port FINISH_LINE.md L10",
+   "where": {
+    "type": "area",
+    "areas": [
+     15
+    ],
+    "sub": 1
+   },
+   "approx": true
+  },
+  {
+   "id": "L10-tendrils",
+   "kind": "picture",
+   "what": "the tendrils (draw 001546C0) in AREA03 / AREA04 were never compared pixel by pixel",
+   "size": "unmeasured",
+   "evidence": "port FINISH_LINE.md L10",
+   "where": {
+    "type": "area",
+    "areas": [
+     3,
+     4
+    ]
+   },
+   "approx": true,
+   "wide": true
+  },
+  {
+   "id": "L10-area08-boxes",
+   "kind": "picture",
+   "what": "AREA08's breakable boxes were never compared pixel by pixel",
+   "size": "unmeasured",
+   "evidence": "port FINISH_LINE.md L10",
+   "where": {
+    "type": "area",
+    "areas": [
+     8
+    ]
+   },
+   "approx": true
+  },
+  {
+   "id": "L10-area16-water",
+   "kind": "picture",
+   "what": "AREA16's water packets (001DB480) were never compared pixel by pixel",
+   "size": "unmeasured",
+   "evidence": "port FINISH_LINE.md L10",
+   "where": {
+    "type": "area",
+    "areas": [
+     16
+    ],
+    "sub": 0
+   },
+   "approx": true
+  },
+  {
+   "id": "L10-held-face",
+   "kind": "picture",
+   "what": "the held face (card a04c_00, AREA04 sub 1 with infection 100) was never compared in pixels; it is an infection-100 event, so the guided run probably does not show it",
+   "size": "unmeasured",
+   "evidence": "port AREA03X_PORT.md; FINISH_LINE.md L10",
+   "where": {
+    "type": "none"
+   },
+   "approx": true
+  },
+  {
+   "id": "MEASURED-g01-movie",
+   "kind": "picture",
+   "what": "the opening movie and title (g01): in one frame pair looked at by eye (port frame 7000 against the original at vsync 6982, which may not be the same movie instant) the port draws the movie smaller (about 85% of the width, letterboxed, subtitle line below) than the PCSX2 capture, which fills the 512 width; measured frame by frame, no constant offset aligns the movie (best match 10..18 mean levels, sound correlation about 0.1..0.2). Needs a side-by-side check before it is called a difference",
+   "size": "best-match mean absolute difference 10..18 levels",
+   "evidence": "lane DIFFMAP g01 measurement (this tool); FULL_RUN_PLAN 8.9 (GPU-drawn frames are the movies, the title and the pages)",
+   "where": {
+    "type": "takes",
+    "takes": [
+     "g01_title_newgame"
+    ]
+   },
+   "approx": true
+  },
+  {
+   "id": "GPU-pages",
+   "kind": "picture",
+   "what": "a frame the port draws with the GPU (a status / item page, a map page, the title and the movies) where the original draws it through its GS page: crisp text and art against the GS page's softer one; on the item page 92% of the pixels differ (mean 6.3 levels)",
+   "size": "92% of pixels on the item page (g75)",
+   "evidence": "FULL_RUN_PLAN 8.9 window proof g74 -> g75; port FINISH_LINE.md L10",
+   "where": {
+    "type": "gpu_pages"
+   },
+   "approx": false
+  },
+  {
+   "id": "L09-area18-sound",
+   "kind": "sound",
+   "what": "the sound reset 0x7E6 comes late and two key-on voices are refused",
+   "size": "the 0x7E6 reset a tick late; two key-on voices refused (section 3 / item 8: not the phase)",
+   "evidence": "port SOUND_SECOND_HALF.md 5.1 / 5.8; FINISH_LINE.md L09",
+   "where": {
+    "type": "area",
+    "areas": [
+     18
+    ]
+   },
+   "approx": true
+  },
+  {
+   "id": "L09-area17-sound",
+   "kind": "sound",
+   "what": "sound 0x411 plays on track 0",
+   "size": "unmeasured",
+   "evidence": "port SOUND_SECOND_HALF.md; FINISH_LINE.md L09",
+   "where": {
+    "type": "area",
+    "areas": [
+     17
+    ]
+   },
+   "approx": true
+  },
+  {
+   "id": "L09-unmeasured-sound",
+   "kind": "sound",
+   "what": "the AREA16, AREA21 and credits sound windows were never measured against the original",
+   "size": "unmeasured",
+   "evidence": "port FINISH_LINE.md L09",
+   "where": {
+    "type": "area",
+    "areas": [
+     16,
+     21
+    ]
+   },
+   "approx": true,
+   "wide": true
+  },
+  {
+   "id": "L09-music-refill",
+   "kind": "sound",
+   "what": "the music lanes' refill read phase (bytes D_00282157 / 58) is a few ticks off the original's in the music-stream windows (4 ticks in g40, 8 in g42, 12 in g77); a state difference, not known to be audible",
+   "size": "4..12 ticks of lane state",
+   "evidence": "port SOUND_SECOND_HALF.md 5.2",
+   "where": {
+    "type": "takes",
+    "takes": [
+     "g40_area14_booster",
+     "g42_area18_area14",
+     "g77_area21_phase1"
+    ]
+   },
+   "approx": true
+  },
+  {
+   "id": "L09-stale-slot",
+   "kind": "sound",
+   "what": "the inactive delayed-cue record D_00281F30 slot 1 holds gains 3499 / 2782 where the original holds 3498 / 2781, from AREA15 on; an inactive record that never plays (not audible)",
+   "size": "1 unit in a stored gain",
+   "evidence": "port SOUND_SECOND_HALF.md 5.3",
+   "where": {
+    "type": "global"
+   },
+   "approx": true
+  },
+  {
+   "id": "L09-bank-handle",
+   "kind": "sound",
+   "what": "the never-keyed voice records hold bank handle 0xFFFF where the original holds 0; harmless on the route measured (not audible)",
+   "size": "state only",
+   "evidence": "port SOUND_SECOND_HALF.md 5.4",
+   "where": {
+    "type": "global"
+   },
+   "approx": true
+  },
+  {
+   "id": "SFX-mix",
+   "kind": "sound",
+   "what": "the sound effects' level and detail differ a little: against the original on g75 the port's per-second correlation is 0.61..0.93 and its RMS 80..97% of the original's",
+   "size": "corr 0.61..0.93, RMS 80..97%",
+   "evidence": "FULL_RUN_PLAN 8.9 window proof g74 -> g75",
+   "where": {
+    "type": "global"
+   },
+   "approx": false
+  }
+ ]
+}

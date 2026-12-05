@@ -1162,6 +1162,17 @@ ffmpeg (H.264 decoding, the FFV1 encoder). Then:
 master.mkv` (`--missing-scripts blank` while takes have no caption script yet: only g09 and g75..g80 have one;
 `--window H:MM:SS SECONDS` for a test). The master is 2560x1440 FFV1 + PCM, about 226 GB for the run.
 
+**Where the port differs from the original, in video time (lane DIFFMAP, 2026-12-05).** The user wants to see every
+place the video's port differs from the original: `tools/youtube_video/diffmap.py` (data: `diffmap_known.json`, the
+FINISH_LINE L09 / L10 residuals as areas / exact take rows / GPU-drawn page runs). `known` places them by the kept
+timelines' location events and the port archives' caption vsyncs; `measured TAKE` compares a port take with its PCSX2
+archive (the constant field offset, the share of differing pixels per frame, correlation and level per second; writes
+`build/youtube_video/diffmap/measured/<take>.json`, ~13 min for g01); `report` writes
+`build/youtube_video/diffmap/DIFFERENCES.md` + `differences.json` (the video time of each stretch; a take the port has
+not finished is placed by the original's vsync count and marked estimated). **After the recording finishes, one command**
+(`.venv`-less system python3 is enough): `python3 tools/youtube_video/diffmap.py all` (port_run.py manifest, measured for
+every take that has both archives: g01, g75..g79, g80 once complete, then the report). Nothing is committed from its output.
+
 ## 9. What the recording lane does first
 
 1. **Probe (hidden, 2 minutes of play):** from the title state, inputs OFF in the config, drive
