@@ -53,6 +53,17 @@ holds the run lock.
 So the migration below targets `base/v2.9.114`. Moving on to `agent-debug` is a separate,
 later decision.
 
+**Timing model (general fork 0.8.0, 2026-12-05).** From engine 0.8.0 the general fork's
+main branch no longer lets an armed tick probe change timing ("whole probe blocks"). Every
+tick-stepped recording of this project was made with the earlier behaviour (canonical
+blocks with split probe blocks: the fork calls it timing model 2; takes before g47 used
+upstream blocks, model 1). If this project's recordings are ever replayed on an engine of
+0.8.0 or later, select the model that made them: `"timing": {"probe_blocks": "split"}` in
+`config/pcsx2-agent-profile.json` (not added yet: the `base/v2.9.114` branch's older client
+does not know the key), or launch with `split_probe_blocks`. The fork's own replay tools
+read the model from a recording's metadata; this project's drivers send pads themselves and
+carry no such metadata.
+
 What a client must change (no old names were kept as aliases):
 
 | Old (`../pcsx2-fork`) | New (`pcsx2-agent`) |
