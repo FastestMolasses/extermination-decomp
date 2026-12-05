@@ -53,6 +53,33 @@ holds the run lock.
 So the migration below targets `base/v2.9.114`. Moving on to `agent-debug` is a separate,
 later decision.
 
+**Measured since (general fork 0.10.0, 2026-12-05): a route from power-on survives the
+base change.** The general fork can now record a run rooted at power-on (inputs for every
+pad slot, card images, identity, a per-vsync and per-tick table of what the game computed)
+and `regenerate` it on another build: it replays from boot, re-saves each state at its
+instant in the new format, and reports the first vsync or tick that differs (its
+`agent/docs/UPSTREAM_SYNC.md` "What survives an upstream update, measured"). This game,
+recorded on the old base and replayed on v2.9.217 under timing model 2: boot, intro
+skipped, menus and 146 s of play (8,749 vsyncs, 8,197 ticks) were identical per vsync and
+per tick, and every old state was re-saved with equal cycle counts. Limits: one stretch,
+the software renderer, nothing later in the game; the comparison sees RAM regions and
+cycle counters, not GS memory or device internals. What it means here: a take chain that
+is reachable from power-on by recorded inputs (the guided run is one continuous chain from
+New Game) can probably be regenerated on `agent-debug` without the old build; a state
+with no recorded path from boot (older `fork-states/`) still needs `base/v2.9.114`. This
+project's takes are per-tick pad scripts, and no converter into the fork's recording
+format exists yet. The target of the migration below is unchanged until someone runs the
+whole chain through `regenerate` and it comes out identical.
+
+**The emulator's settings are part of the machine (general fork 0.10.0).** The fork's
+exactness audit (`agent/docs/EXACTNESS.md`) measured on this game that PCSX2's default
+speed hacks (wait-loop detection, INTC stat, instant VU1) and fast CDVD change what the
+game computes per vsync, while the renderer, MTVU, the frame limiter and host load do
+not. From 0.10.0 every store, state and input log records the effective configuration
+and a fingerprint, and a load or replay under another configuration is reported. This
+project's recordings predate that: at migration, launch with the same base ini they were
+made with and record its fingerprint once, so later runs can be checked against it.
+
 **Timing model (general fork 0.8.0, 2026-12-05).** From engine 0.8.0 the general fork's
 main branch no longer lets an armed tick probe change timing ("whole probe blocks"). Every
 tick-stepped recording of this project was made with the earlier behaviour (canonical
