@@ -138,7 +138,8 @@ def capture(take_name: str, v0: int, v1: int, renderer: int, tail: int = 3) -> P
             rep['tail_vsyncs'] = tail
         for name in ('audio.wav', 'audio.wav.marks', 'draw.tbl', 'draw.tbl.json'):
             shutil.copyfile(s.root / name, out / name)
-        shutil.copytree(s.root / 'store', out / 'store')
+        # moved, not copied: the scratch folder is removed on close, and a copy would hold the store twice on disk
+        shutil.move(str(s.root / 'store'), str(out / 'store'))
     rep['seconds'] = round(time.monotonic() - t0, 1)
     rep['play'] = check_play(t, out)
     rep['verified_by'] = ('end machine' if rep['end_machine_exact'] else

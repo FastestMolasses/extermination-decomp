@@ -1055,6 +1055,21 @@ clip). A decoded frame (g78 take vsync 8,000) equals its still PNG bit for bit. 
 stills_finale/`): the arrival (g75 1:10.07), Dennis (g77 0:40.04), the first form (g77 1:56.78), the second form
 (g78 2:13.47), the double's last stab (g79 1:54.28), the ending (g80 1:40.10).
 
+**The base video from the original (lane VIDEO-BASE, 2026-12-05; stopped).** `base_run.py run` captures every kept take
+whole (capture.py, tail 3), packs it beside the next take's capture (fields.py pack, nice'd, decode-verified), copies the
+replay tables to the archive's `verify/`, deletes the capture store (a checked remover that refuses paths outside
+`build/youtube_video/`), joins it with its neighbours and stops on any failure; a take that diverges in play is not packed.
+`base_run.py manifest` writes `native/MANIFEST.json` (chain order; fields, seconds, bytes, chain start, check, join with
+the next take; totals). capture.py now moves the store out of the session scratch instead of copying it (one copy on
+disk). compose.py `--manifest native/MANIFEST.json` renders the whole run in one pass (each take from vsync 2 to n + 1,
+the last to n; master frame f = chain vsync f + 2), `--window H:MM:SS SECONDS` cuts a stretch of it,
+`--missing-scripts blank` draws empty bars for takes without a caption script; the sound is written part by part (the
+whole run's PCM is 2.2 GB); ffmpeg and python are found on PATH when the .venv is absent. Tested on 4 s across the
+g79 -> g80 join: video and sound hash equal to the old `--clip` render of the same window.
+The run was stopped after g01 (user 2026-12-05: the run video is to be recorded from the port, as part of showing off
+the recomp; a port-side lane takes it over). g01 is archived (end machine exact); the existing g75..g79 whole archives and
+g80's window 0..8,846 stay as the original-game reference for a later comparison with the port's recording.
+
 ## 9. What the recording lane does first
 
 1. **Probe (hidden, 2 minutes of play):** from the title state, inputs OFF in the config, drive

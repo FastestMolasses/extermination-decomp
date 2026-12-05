@@ -26,6 +26,14 @@ Nothing else: no title, no clock, no bars over or under the picture.
 
 --capture is a capture folder (capture.py) or its packed archive (fields.py pack).
 
+The whole run (--manifest native/MANIFEST.json, written by base_run.py): every take's
+archive in chain order, each shown from its vsync 2 to n + 1 (the last take, which has
+no tail, to n), one encoder pass, so the master's frame f is chain vsync f + 2 (g01's
+field 2); --window H:MM:SS SECONDS cuts a stretch of the master's time out of it (a test
+across a join). Only the archives, the caption scripts and the port's
+assets are read (no build/guided_play), so it runs on another computer
+(FULL_RUN_PLAN 8.9 "Composing on another computer").
+
 Sound: the capture's audio tap (the original's SPU2 output, 48 kHz s16 stereo),
 cut at the same vsyncs as the picture with the tap's per-vsync marks, stored as
 PCM. Video: FFV1 (or --codec x264rgb, about twice the size at this resolution), RGB, lossless.
@@ -38,6 +46,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -53,8 +62,8 @@ sys.path.insert(0, str(HERE))
 import gamelook  # noqa: E402
 
 GP = ROOT / 'build/guided_play'
-VENV_PY = ROOT / '.venv/bin/python'
-FFMPEG = '/opt/homebrew/bin/ffmpeg'
+VENV_PY = ROOT / '.venv/bin/python' if (ROOT / '.venv/bin/python').exists() else Path(sys.executable)
+FFMPEG = shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg'
 FPS_NUM, FPS_DEN = 60000, 1001
 TICK_HZ = 59.94
 RATE = 48000
@@ -211,8 +220,36 @@ def video_samples(frames: int) -> int:
     return round(frames * RATE * FPS_DEN / FPS_NUM)
 
 
+def manifest_parts(a) -> list:
+    """The whole run from MANIFEST.json: every take's archive from its vsync 2 to n + 1 (the last to n), or the parts
+    of it inside --window (chain time)."""
+    doc = json.loads(a.manifest.read_text())
+    if doc['totals']['missing'] or doc['totals'].get('partial'):
+        sys.exit(f'the manifest misses takes: {doc["totals"]["missing"]} {doc["totals"].get("partial", [])}')
+    parts, at = [], 0
+    for t in doc['takes']:
+        n = t['take_vsyncs'] if t.get('tail') else t['take_vsyncs'] - 1
+        parts.append(dict(take=t['take'], capture=a.manifest.parent / t['folder'], script=None, start=None,
+                          from_vsync=2, seconds=None, frames=n, stills='', chain_frame=at))
+        at += n
+    if a.window:
+        f0 = int(-(-parse_time(a.window[0]) * TICK_HZ // 1))
+        f1 = f0 + int(round(float(a.window[1]) * TICK_HZ))
+        cut = []
+        for pt in parts:
+            lo, hi = max(f0, pt['chain_frame']), min(f1, pt['chain_frame'] + pt['frames'])
+            if lo < hi:
+                cut.append(dict(pt, from_vsync=2 + lo - pt['chain_frame'], frames=hi - lo, chain_frame=lo))
+        if not cut:
+            sys.exit(f'--window {a.window} is outside the run ({at} frames)')
+        parts = cut
+    return parts
+
+
 def parts_of(a) -> list:
     """The clip's parts: one take window (the arguments), or --clip's list (several takes in chain order)."""
+    if a.manifest:
+        return manifest_parts(a)
     if a.clip:
         spec = json.loads(a.clip.read_text())
         return [dict(take=x['take'], capture=Path(x['capture']), script=Path(x['script']) if x.get('script') else None,
@@ -230,6 +267,12 @@ def main() -> int:
     ap.add_argument('--capture', type=Path)
     ap.add_argument('--clip', type=Path, help='a JSON {"parts": [{take, capture, from_vsync | start, frames | seconds, '
                     'stills}]}: several takes in chain order into one file')
+    ap.add_argument('--manifest', type=Path, help='native/MANIFEST.json (base_run.py): the whole run, every take '
+                    'in chain order')
+    ap.add_argument('--window', nargs=2, metavar=('CHAIN_START', 'SECONDS'),
+                    help="with --manifest: only this stretch of the master's time (H:MM:SS[.s] and a length)")
+    ap.add_argument('--missing-scripts', choices=('stop', 'blank'), default='stop',
+                    help='a take without a caption script: stop (default), or draw its bars empty (tests)')
     ap.add_argument('--script', type=Path, help='default tools/youtube_video/scripts/<take>.json')
     ap.add_argument('--start', help='take time M:SS (rounded up to a whole vsync), or --from-vsync')
     ap.add_argument('--from-vsync', type=int, help='the first take vsync (a whole take\'s capture starts at 1)')
@@ -265,8 +308,15 @@ def main() -> int:
             sys.exit(f'{pt["take"]}: window {v0}..{v0 + n} not inside the capture {pt["meta"]["span"]}')
         pt.update(v0=v0, n=n, lines=frames,
                   still_at={int(round(parse_time(t) * TICK_HZ)): t for t in pt['stills'].split(',') if t},
-                  chrome=Chrome(json.loads((pt['script'] or HERE / 'scripts' / f'{pt["take"]}.json').read_text()),
-                                look, W, H, PIC_X))
+                  script_path=pt['script'] or HERE / 'scripts' / f'{pt["take"]}.json')
+    missing = [pt['take'] for pt in parts if not pt['script_path'].exists()]
+    if missing and a.missing_scripts == 'stop':
+        sys.exit(f'no caption script (tools/youtube_video/scripts/<take>.json) for: {" ".join(missing)}')
+    blank = dict(objectives=[], locations=[], events=[], notes=[])
+    for pt in parts:
+        # the bars are built one part at a time (each Chrome caches up to 25 whole canvases)
+        pt['chrome'] = lambda pt=pt: Chrome(json.loads(pt['script_path'].read_text()) if pt['script_path'].exists()
+                                            else blank, look, W, H, PIC_X)
     total = sum(pt['n'] for pt in parts)
 
     out = a.out.resolve()
@@ -274,25 +324,29 @@ def main() -> int:
     work = out.parent / (out.stem + '_work')
     work.mkdir(exist_ok=True)
     # Sound: each part's tap cut at its own marks, joined as they are (no padding at a join); only the end is
-    # padded / trimmed so the sound is exactly as long as the video.
-    pcm, ainfo, at = b'', [], 0
-    for pt in parts:
-        data, info = audio_slice(pt['capture'], pt['meta']['marks'], pt['v0'], pt['n'])
-        info.update(take=pt['take'], clip_sample=len(pcm) // 4, video_sample=video_samples(at))
-        info['offset_samples'] = info['clip_sample'] - info['video_sample']   # sound minus picture at the part's start
-        pcm += data
-        at += pt['n']
-        ainfo.append(info)
+    # padded / trimmed so the sound is exactly as long as the video. Written part by part (the whole run's PCM is
+    # 2.2 GB).
+    ainfo, at, joined = [], 0, 0
     want = video_samples(total)
-    end_adjust = want - len(pcm) // 4
-    pcm = pcm[:want * 4] + b'\0' * (4 * max(0, end_adjust))
     wav = work / 'audio.wav'
     with wave.open(str(wav), 'wb') as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(RATE)
-        w.writeframes(pcm)
-    title = a.take or ' to '.join(dict.fromkeys(pt['take'] for pt in parts))
+        for pt in parts:
+            data, info = audio_slice(pt['capture'], pt['meta']['marks'], pt['v0'], pt['n'])
+            info.update(take=pt['take'], clip_sample=joined, video_sample=video_samples(at))
+            info['offset_samples'] = info['clip_sample'] - info['video_sample']   # sound minus picture at its start
+            keep = max(0, min(len(data) // 4, want - joined))
+            w.writeframes(data[:keep * 4])
+            joined += len(data) // 4
+            at += pt['n']
+            ainfo.append(info)
+        end_adjust = want - joined
+        if end_adjust > 0:
+            w.writeframes(b'\0' * (4 * end_adjust))
+    title = (a.take or ('the whole run' if a.manifest and not a.window else
+                        ' to '.join(dict.fromkeys(pt['take'] for pt in parts))))
     vcodec = (['-c:v', 'libx264rgb', '-qp', '0', '-preset', a.preset] if a.codec == 'x264rgb'
               else ['-c:v', 'ffv1', '-level', '3', '-pix_fmt', 'bgr0', '-g', '1', '-slices', '16', '-slicecrc', '1'])
     enc = subprocess.Popen([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
@@ -307,7 +361,7 @@ def main() -> int:
     done = 0
     reps = []
     for pt in parts:
-        v0, n, chrome = pt['v0'], pt['n'], pt['chrome']
+        v0, n, chrome = pt['v0'], pt['n'], pt['chrome']()
         src = subprocess.Popen([str(VENV_PY), str(HERE / 'fields.py'), 'frames', str(pt['capture']), '--from', str(v0),
                                 '--count', str(n)], stdout=subprocess.PIPE)
         for i in range(n):
@@ -321,15 +375,17 @@ def main() -> int:
             enc.stdin.write(canvas.tobytes())
             if v in pt['still_at']:
                 stills_dir.mkdir(parents=True, exist_ok=True)
-                stem = out.stem + (f'_{pt["take"]}' if a.clip else '')
+                stem = out.stem + (f'_{pt["take"]}' if a.clip or a.manifest else '')
                 Image.fromarray(canvas).save(stills_dir / f'{stem}_{pt["still_at"][v].replace(":", "m")}.png')
             if (done + i) % 600 == 0:
                 print(f'{done + i}/{total} frames, {(done + i) / max(time.monotonic() - t0, 1e-6):.1f} fps', flush=True)
         src.wait()
         done += n
         lines = pt['lines']
+        # the chain vsync of the part's first frame (in the whole run, the master's frame f is chain vsync f + 2)
+        start = pt['chain_frame'] + 2 if 'chain_frame' in pt else chain_offset(pt['take']) + v0
         reps.append(dict(take=pt['take'], take_vsyncs=[v0, v0 + n], frames=n,
-                         chain_start=clock((chain_offset(pt['take']) + v0) / TICK_HZ),
+                         chain_start=clock(start / TICK_HZ),
                          half_lines={str(k): sum(1 for i in range(n) if lines[v0 + i][1] == k) for k in (0, 1, None)}))
     enc.stdin.close()
     if enc.wait() != 0:
@@ -337,7 +393,7 @@ def main() -> int:
     rep = dict(size=[W, H], picture=[PIC_X, 0, PIC_W, H], frames=total, parts=reps, audio=ainfo,
                audio_end_adjust=end_adjust, video_samples=want, codec=a.codec,
                seconds=round(time.monotonic() - t0, 1), bytes=out.stat().st_size)
-    if not a.clip:
+    if not a.clip and not a.manifest:
         rep.update(take=a.take, take_vsyncs=reps[0]['take_vsyncs'], chain_start=reps[0]['chain_start'],
                    half_lines=reps[0]['half_lines'])
     (work / 'compose.json').write_text(json.dumps(rep, indent=1) + '\n')
