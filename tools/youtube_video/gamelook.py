@@ -37,6 +37,7 @@ BULLET_BLUE = (0, 96, 206)       # the status screen's label squares
 LABEL = (240, 240, 240)          # the status screen's labels
 LINE = 22                        # tall-font line pitch, units
 BACKDROP_INK = 0.5              # the still backdrop's brightness
+BACKDROP_LAYERS = ((4.0, 0, 0), (2.5, 37, 91))   # (units per texel, x shift, y shift) per layer (user 2026-12-05: zoomed out like the menus)
 PANEL_INK = 0.62                 # the box's weight over the backdrop
 
 
@@ -98,17 +99,27 @@ class Look:
         self.box_rgb = tuple(int(c) for c in box[box.shape[0] // 2, box.shape[1] // 2, :3])
 
     # ---- drawing --------------------------------------------------------------------------
+    def _tiled(self, texel: float, h: int, w: int, ox: int, oy: int) -> np.ndarray:
+        """The backdrop texture repeated over h x w units at `texel` units per texel (bilinear, wrapping
+        at the tile edges), shifted by (ox, oy)."""
+        th, tw = round(64 * texel), round(128 * texel)
+        big = np.tile(np.asarray(self.backdrop_tex), (3, 3, 1))
+        tile = np.asarray(Image.fromarray(big).resize((3 * tw, 3 * th), Image.BILINEAR),
+                          np.float32)[th:2 * th, tw:2 * tw]
+        reps = (-(-(h + oy) // th) + 1, -(-(w + ox) // tw) + 1, 1)
+        return np.tile(tile, reps)[oy:oy + h, ox:ox + w]
+
     def backdrop(self, w: int, h: int, bar: int) -> np.ndarray:
-        """The status screen's backdrop for a w x h canvas with two side bars of `bar` units: the texture
-        stretched over a 4:3 screen of the canvas's height, as the game stretches it over its own; the left
-        bar shows that screen's left edge and the right bar its right edge (the middle is the picture's). The game draws this texture in moving layers
-        (0020A7A0); here it is still, and darkened so the text boxes stand as they do in the menus."""
-        sw = h * 4 // 3
-        screen = np.asarray(self.backdrop_tex.resize((sw, h), Image.BILINEAR), np.float32)
-        screen = (screen * BACKDROP_INK + 0.5).astype(np.uint8)
+        """The status screen's backdrop for a w x h canvas with two side bars of `bar` units. The game
+        draws this 128x64 texture as overlapping, scrolling layers (0020A7A0), so its menus show many
+        small streaks rather than one stretched picture. Here it is still: BACKDROP_LAYERS tiles of the
+        texture at menu scale, averaged, laid over the whole canvas width (so the two bars differ), and
+        darkened so the text boxes stand as they do in the menus."""
+        acc = sum(self._tiled(t, h, w, ox, oy) for t, ox, oy in BACKDROP_LAYERS) / len(BACKDROP_LAYERS)
+        screen = (acc * BACKDROP_INK + 0.5).astype(np.uint8)
         out = np.zeros((h, w, 3), np.uint8)
         out[:, :bar] = screen[:, :bar]
-        out[:, w - bar:] = screen[:, sw - bar:]
+        out[:, w - bar:] = screen[:, w - bar:]
         return out
 
     def panel(self, canvas: np.ndarray, x: int, y: int, w: int, h: int, weight: float = PANEL_INK) -> None:

@@ -78,7 +78,7 @@
   {
    "vsync": 1879,
    "kind": "infected",
-   "text": "Infection rises to 56%",
+   "text": "Infection passes 50%",
    "source": "threats.json t 1882 infected"
   },
   {
@@ -112,12 +112,6 @@
    "source": "timeline.json heal (live)"
   },
   {
-   "vsync": 2937,
-   "kind": "infected",
-   "text": "Infection rises to 68%",
-   "source": "threats.json t 2940 infected"
-  },
-  {
    "vsync": 3049,
    "kind": "hit",
    "text": "Hit: health 100 to 85",
@@ -126,7 +120,7 @@
   {
    "vsync": 3049,
    "kind": "infected",
-   "text": "Infection rises to 88%",
+   "text": "Infection passes 75%",
    "source": "threats.json t 3052 infected"
   },
   {
@@ -204,7 +198,7 @@
   {
    "vsync": 4644,
    "kind": "infected",
-   "text": "Infection rises to 100%",
+   "text": "Infection reaches 100%",
    "source": "threats.json t 4647 infected"
   },
   {

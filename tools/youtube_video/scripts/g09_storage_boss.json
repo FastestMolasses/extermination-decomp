@@ -121,12 +121,6 @@
    "source": "threats.json t 555 melee"
   },
   {
-   "vsync": 4003,
-   "kind": "infected",
-   "text": "Infection rises to 70%",
-   "source": "threats.json t 4006 infected"
-  },
-  {
    "vsync": 4853,
    "kind": "scene",
    "text": "Scene: the survivor",
@@ -213,7 +207,7 @@
   {
    "vsync": 20262,
    "kind": "infected",
-   "text": "Infection rises to 80%",
+   "text": "Infection passes 75%",
    "source": "threats.json t 20265 infected"
   },
   {

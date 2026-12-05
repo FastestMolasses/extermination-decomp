@@ -930,13 +930,17 @@ its start state, nothing re-recorded. Tools in `tools/youtube_video/` (the outpu
      render time from the port's ignored `assets/` (exported from the user's disc by the port's exporters;
      nothing is copied into this repository): `font.emfn` (the tall 12x20 message font with its 001CBE10
      advances for all text; the small 16x16 status-screen font for the location and the two labels),
-     `scene_snow/panel/status_hub_atlas.emha` sprite 0 (the status screen's backdrop, behind both bars;
-     still and darkened here, the game moves it), `scene_snow/panel/item_root.emir` sprite 2 (the grey
+     `scene_snow/panel/status_hub_atlas.emha` sprite 0 (the status screen's backdrop, behind both bars:
+     user 2026-12-05 "zoom out the texture more so its just like the in game menus", so it is no longer one
+     stretched copy but two still tiled layers at 4 and 2.5 units per texel, averaged, as the menus' scrolling
+     layers look; darkened; `gamelook.BACKDROP_LAYERS`), `scene_snow/panel/item_root.emir` sprite 2 (the grey
      rounded box of the item screen's "Found:" message, its corners kept and its edges stretched) and
      `message/message_data.emmd` (the message colours D_0026EC10: the body grey and the item-name cyan).
      Text is drawn as 001CC3B0 draws it: four outline passes in its outline colour, then the fill. One font
      pixel is 2x2 video pixels, nearest neighbour. The tall font covers ASCII and Latin-1; compose.py stops
      on a character it lacks or on a word wider than a bar (g09 needed neither).
+   - Infection in the events (user 2026-12-05): a line only when infection passes 50%, 75% or 100%
+     (`script.INFECTION_MARKS`; the start is the previous kept take's end checkpoint), not every rise.
    - Audio: the tap cut at the same vsyncs by its marks, PCM. Video: FFV1 (`--codec x264rgb` for H.264 RGB
      `-qp 0`), one lossless .mkv master.
 

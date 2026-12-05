@@ -46,18 +46,6 @@
  ],
  "events": [
   {
-   "vsync": 36,
-   "kind": "infected",
-   "text": "Infection rises to 12%",
-   "source": "threats.json t 39 infected"
-  },
-  {
-   "vsync": 1537,
-   "kind": "infected",
-   "text": "Infection rises to 24%",
-   "source": "threats.json t 1540 infected"
-  },
-  {
    "vsync": 1611,
    "kind": "fight",
    "text": "Final battle: the creature, second form",
@@ -68,12 +56,6 @@
    "kind": "hit",
    "text": "Hit by a bug: health 95 to 80",
    "source": "threats.json t 1877 hit"
-  },
-  {
-   "vsync": 1874,
-   "kind": "infected",
-   "text": "Infection rises to 44%",
-   "source": "threats.json t 1877 infected"
   },
   {
    "vsync": 12512,

@@ -44,6 +44,28 @@ from pcsx2dbg.tables import Table  # noqa: E402
 TICKER_KINDS = ('pickup', 'supply', 'heal', 'use', 'movie', 'scene', 'fight', 'save')
 NEAR_GAP = 600
 BAG_REWRITE = 5          # item events on one tick from which they are the game's own bag rewrite
+INFECTION_MARKS = (50, 75, 100)   # infection is shown only when it passes one of these (user 2026-12-05)
+
+
+def start_infection(take: Path) -> float:
+    """The infection the take starts with: the previous kept take's end checkpoint in the chain
+    (build/guided_play/chain.json, the vitals `record_guided_run.py list` prints)."""
+    chain = take.parent / 'chain.json'
+    if not chain.exists():
+        return 0.0
+    names = [t['name'] for t in json.loads(chain.read_text())['takes']]
+    takes = json.loads(chain.read_text())['takes']
+    i = names.index(take.name) if take.name in names else 0
+    return float(takes[i - 1]['checkpoint']['inf']) if i > 0 else 0.0
+
+
+def infection_text(prev: float, now: float) -> str | None:
+    """A ticker line only when infection passes a mark: 'Infection passes 50%', 'Infection reaches 100%'."""
+    passed = [m for m in INFECTION_MARKS if prev < m <= now]
+    if not passed:
+        return None
+    m = passed[-1]
+    return f'Infection reaches {m}%' if m == 100 else f'Infection passes {m}%'
 
 
 def threat_events(take: Path) -> list:
@@ -56,6 +78,7 @@ def threat_events(take: Path) -> list:
     def vsync(t: int) -> int:                # threats.json's t is the take's tick + 3 (FULL_RUN_PLAN 8.8)
         return vs[min(max(t - 3, 0), len(vs) - 1)] - vs[0]
     out, seen = [], {}
+    inf = start_infection(take)
     for e in json.loads(path.read_text())['events']:
         k, v = e['kind'], vsync(e['t'])
         src = f"threats.json t {e['t']} {k}"
@@ -64,7 +87,10 @@ def threat_events(take: Path) -> list:
             out.append(dict(vsync=v, kind='hit', text=(f'Hit by a {near}' if near else 'Hit')
                             + f": health {e['hp'] + e['lost']:g} to {e['hp']:g}", source=src))
         elif k == 'infected':
-            out.append(dict(vsync=v, kind='infected', text=f"Infection rises to {e['inf']:g}%", source=src))
+            text = infection_text(inf, e['inf'])
+            inf = e['inf']
+            if text:
+                out.append(dict(vsync=v, kind='infected', text=text, source=src))
         elif k == 'melee':
             out.append(dict(vsync=v, kind='melee', text=f"Melee attack on a {e['what']}", source=src))
         elif k == 'near' and e['what'] != 'bug':
