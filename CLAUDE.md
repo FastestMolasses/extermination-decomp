@@ -279,7 +279,9 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   `~/Developer/pcsx2-agent` (no game, no personal data; docs for agents in its `AGENTS.md`
   and `agent/docs/`). This project still runs on `../pcsx2-fork` until the migration in
   `docs/PCSX2_FORK.md` "Moving to the general fork" is done; the game's profile for the new
-  fork is `config/pcsx2-agent-profile.json`.
+  fork is `config/pcsx2-agent-profile.json`. Only that fork's branch `base/v2.9.114` loads
+  this project's states: its main branch follows newer PCSX2, whose save-state version
+  differs (cross-version loading is deferred, user 2026-12-05).
 - **The debugging fork** (user, 2026-10-09): `../pcsx2-fork` (upstream PCSX2
   v2.9.114, x86_64, branch `extermination-mcp`): DebugServer protocol v2 with a
   frame store, watch tables, logging probes, divergence finder, an emulated-time

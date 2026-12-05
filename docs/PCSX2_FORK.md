@@ -31,12 +31,26 @@ behaviour only, so port-side agents may read them.
 ## Moving to the general fork: `pcsx2-agent` (prepared 2026-12-05; NOT switched yet)
 
 The fork was generalized for public release as a separate checkout,
-`~/Developer/pcsx2-agent` (branch `agent-debug`: upstream PCSX2 plus six commits; no game
-and no personal data in it; to be published on GitHub by the user). It was built from that
-checkout and its BIOS-only suite (97/97) and MCP suite (22/22) pass there. **This project
-still runs on `../pcsx2-fork`** (branch `extermination-mcp`), and every recording, state
-and tool here is tied to it until the steps below are done. Do not start the migration
-while another session is recording or holds the run lock.
+`~/Developer/pcsx2-agent` (project name `pcsx2-agent`; no game and no personal data in it;
+to be published on GitHub by the user). **This project still runs on `../pcsx2-fork`**
+(branch `extermination-mcp`), and every recording, state and tool here is tied to it until
+the steps below are done. Do not start the migration while another session is recording or
+holds the run lock.
+
+**Which branch of it this project can use (2026-12-05).** The general fork has two:
+- `base/v2.9.114` (`049384aa2`): the generalized layer on the SAME upstream base as
+  `../pcsx2-fork`. This is the one this project's states and recordings load in. A build of
+  it is kept in that checkout (`build-x64-base-v2.9.114/`); its BIOS-only suite (97/97) and
+  MCP suite (22/22) passed.
+- `agent-debug` (`b19e85225`): the layer on upstream **v2.9.217** (206 upstream commits
+  later). Upstream raised the save-state version four times in between, so **none of this
+  project's fork states, checkpoints or takes load in it**, and upstream also changed
+  emulation code, so even a cold-boot replay is not guaranteed tick-exact there. Moving
+  this project to it means re-recording, or a cross-version loader the fork does not have
+  yet (on its roadmap; the user deferred it, "don't worry about the state migration issue").
+
+So the migration below targets `base/v2.9.114`. Moving on to `agent-debug` is a separate,
+later decision.
 
 What a client must change (no old names were kept as aliases):
 
@@ -59,6 +73,8 @@ Unchanged on the emulator side: `PCSX2_MCP_PORT`, `PCSX2_AGENTDBG_*`, `PCSX2_NO_
 `PCSX2_SESSIONS_REGISTRY`, the `-agentdbg-*` flags, and the protocol's commands and replies.
 
 Migration steps (one lane, emulator lock held for the checks):
+0. Build branch `base/v2.9.114` of the general fork (or use its kept build folder) and
+   point everything below at THAT build, never at the `agent-debug` build.
 1. Point `tools/pcsx2_session.py` and the recorders at the new checkout (paths, the
    `PCSX2_AGENT_*` names, the explicit lock, BIOS, ini and profile); re-register the MCP server.
 2. Prove nothing moved: `tools/test_pcsx2_session_fork.py`, then replay kept takes with
