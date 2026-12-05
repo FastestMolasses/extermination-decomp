@@ -76,8 +76,11 @@ from HANDOFF.md on 2026-12-05".
   HANDOFF_HISTORY.md and MATCHING_GUIDE "Queue batch N").
 - **Run video** (user 2026-11-16, "Claude plays Extermination"): tools in
   `tools/youtube_video/`; layout, sizes, the sample clips and, since 2026-12-05, the recording
-  made from the native port are in FULL_RUN_PLAN 8.9 (another session is working there; read
-  it for the current step). The old g78 in `_tries/g78_area21_phase2/abandoned` stays.
+  made from the native port are in FULL_RUN_PLAN 8.9. DONE 2026-12-05: the whole run recorded
+  from the port, 79 takes, 3:14:07, 38.6 GB in `build/youtube_video/port_native/` (MANIFEST.json,
+  joins proven), with the movie framing fix (port merge of opening-frame). Where it differs from
+  the original, in video time: `tools/youtube_video/diffmap.py all` ->
+  `build/youtube_video/diffmap/DIFFERENCES.md`. The old g78 in `_tries/g78_area21_phase2/abandoned` stays.
 
 ## Next steps and open items
 - **Emulator: move the tools to the general fork `~/Developer/pcsx2-agent`** (published

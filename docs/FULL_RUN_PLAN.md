@@ -1142,14 +1142,23 @@ and EM_TEST_CARD_FRESH; rand() and the world clock follow the recording), and ke
     difference) one field earlier (3,225 samples); second 8, where the scene starts, is silent in the original and
     not in the port (RMS 1,334). L09 sound residuals (port FINISH_LINE.md), recorded here as measured.
 
-- **The whole run** (started 2026-12-05 05:57, `port_run.py run --port ../port-video`; log
-  `build/youtube_video/port_log/20261205-055743/`, archives `build/youtube_video/port_native/`): g01..g03 done by
-  06:13 (56,183 frames, 3.06 GB, every tick on the recording; g01 and g02's 512x448 pictures hash equal to the
-  separate 40,000-tick run's: the recording is repeatable); 63..73 frames a second, so about 3 h for the run.
-  Projected size from g01..g03: 0.20 GB a minute, about 38 GB for 3:14 (disk free about 54 GB at g04). When it
-  ends: `python3 tools/youtube_video/port_run.py manifest` (MANIFEST.json with the joins), and if it stopped for
-  disk space, move the finished takes away and go on with `port_run.py run --port ../port-video --resume-from
-  TAKE` (the take its END line names). The port-video build must not be rebuilt or removed while it runs.
+- **The whole run: DONE 2026-12-05.** `build/youtube_video/port_native/` holds all 79 takes and MANIFEST.json:
+  698,138 frames, **3:14:07**, 38.6 GB, no take missing, every take contiguous, every join proven, every tick on the
+  recording (674,917/674,917). How it was made: part 1 (`--port ../port-video`, 05:57..09:21, log
+  `port_log/20261205-055743/`) recorded g01..g74 (600,641/600,641 ticks) and stopped cleanly at g75 for disk space; part 2
+  (`--port ../port-opening-frame --resume-from g75_area20_area21`, the movie fix in, log `port_log/finale_part.out`)
+  recorded g75..g80 to the end of the recording. The takes with movies recorded before the fix (g01, g02, g04, g05, g11,
+  g13) were re-recorded with the fixed build and swapped in after a picture-by-picture check (framemd5 per v): only the
+  movie frames differ, every other frame and the whole audio.wav are byte-identical to the run's copy. Real size rate:
+  0.20 GB a minute overall (the projection held; the disk dipped to 12.6 GB free). The port branches were merged into
+  port main (gates: zero warnings, test-newgame-control, test-start-at, test-norender-equal, test-movie-field,
+  test_sweep 407/407, `watch_takes --check test1` 17212/17212).
+  Pitfalls paid for: (1) a window that stops exactly on a take's last frame loses that frame's last sound samples (FINISH
+  FAILED "the sound ends at sample ..."): give `--steps` two frames more; the stop then overruns by several hundred frames
+  into the next take, whose folder is written unflagged (`partial` false), so delete it before resuming that take. (2) A
+  `--resume-from` whose fast-forward ends at a segment's first tick (g05: EM_FAST_UNTIL=99:1) shows two cold fields at the
+  take's start (the screen holds no earlier frame); resume from the take before and keep only the later take (g04 -> g05
+  was exact).
 
 **Composing on another computer.** Copy, with the decomp checkout's `tools/youtube_video/` (compose.py, fields.py,
 gamelook.py, the caption scripts in `scripts/`): the whole `build/youtube_video/port_native/` folder (every take's
@@ -1172,6 +1181,15 @@ archive (the constant field offset, the share of differing pixels per frame, cor
 not finished is placed by the original's vsync count and marked estimated). **After the recording finishes, one command**
 (`.venv`-less system python3 is enough): `python3 tools/youtube_video/diffmap.py all` (port_run.py manifest, measured for
 every take that has both archives: g01, g75..g79, g80 once complete, then the report). Nothing is committed from its output.
+Since 2026-12-05 `all` re-measures a take whose archive is newer than its measurement (a cached g01 had outlived the movie
+re-record), and an `align` pass searches the original field offset (-12..+40) for every stretch where most pixels differ,
+plus each such stretch's sound lag with a +-1 s window; the report says "the same pictures shown N vsyncs earlier", "a
+GPU-drawn page" (item / status / title: same text and layout, the GS page's softer drawing and backdrop) or "the pictures
+themselves differ". Seconds where both sides are under -60 dBFS are silence, not a difference. Result on the finished
+recording: the movies are the same pictures (mean difference 0.15..1.7 of 255, decoder rounding) shown early (22 vsyncs
+in g01, 11 in g75), with the picture 5.3 vsyncs ahead of its sound relative to the original in both. PROVISIONAL (user
+2026-12-05): the improved fork `~/Developer/pcsx2-agent` fixes emulator timing, the recordings will be regenerated with it,
+and the small timing differences are not to be chased until then.
 
 **The movies' framing (lane OPENING-FRAME, 2026-12-05).** The opening movie's "smaller picture" in the port's g01 was a
 real port bug, not the capture switch: the port fitted the whole 640x480 movie picture to the 512x448 display (its
@@ -1188,9 +1206,8 @@ same PCM (correlation 1.0000) at a constant lag, which the tools' per-second sea
 alignment) could not reach. One residual stays open: measured against the capture, the port's sound lags its own picture
 by about 9.4 vsyncs in the movie (the port's frame shows the capture's vsync v + 24 and plays its v + 14.6) and by
 about 4.1 in play after it (v + 23 and v + 18.9): whether that is the fork audio tap's own
-latency or a real A/V offset (the movie's IOP stream start, which the port does not translate) is not measured. **Every take whose recording has a movie** (so far g01, g02, g04, g05, g11, g13: port.json `movie_steps`) keeps the
-old framing until re-recorded with the fixed build: `diffmap.py measured TAKE --port-dir DIR --out-dir DIR2` measures
-such a scratch re-record without touching the run's files.
+latency or a real A/V offset (the movie's IOP stream start, which the port does not translate) is not measured. Every
+take with a movie now has the fixed framing in `port_native/` (merged to port main; see "The whole run" above).
 
 ## 9. What the recording lane does first
 

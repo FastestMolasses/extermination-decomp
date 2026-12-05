@@ -50,6 +50,10 @@ PIC_MAJOR = 0.01     # 1% of the pixels: a clearly visible difference
 SND_CORR = 0.5       # a second of sound differs when its best-lag correlation is under this (baseline 0.61..0.93)
 SND_DB = 6.0         # ... or the port's level is off by more than this many dB
 MERGE_GAP = 30       # frames (pictures) / seconds (sound): stretches closer than this merge
+SND_FLOOR = 32.0     # rms under this on both sides (-60 dBFS) is silence: not a difference
+ALIGN_SHARE = 0.3    # a stretch whose frames differ this much gets a time-shift search (align())
+ALIGN_RANGE = range(-12, 41)   # original field offsets searched (the take's own offset is +3)
+VSYNC_SAMPLES = 48000 / 59.94
 CHUNK = 300
 
 
@@ -312,9 +316,7 @@ def measure(take: str, sound: bool = True) -> Path:
     return outp
 
 
-def stretches_of(res: dict, clock: Clock) -> dict:
-    take = res['take']
-    sh = res['differ']
+def picture_rows(sh: list) -> list:
     rows, cur = [], None
     for i, s in enumerate(sh):
         if s is not None and s >= PIC_MIN:
@@ -324,6 +326,114 @@ def stretches_of(res: dict, clock: Clock) -> dict:
             else:
                 cur = [i, i, [i]]
                 rows.append(cur)
+    return rows
+
+
+def align(take: str) -> None:
+    """For every stretch where most pixels differ (a movie decoded by the port never matches the PS2's decoder bit for
+    bit, and a picture shown at another time differs everywhere), find the original field offset that matches it best:
+    three sample frames, offsets ALIGN_RANGE, a 0..1 line shift for the field parity. Stored as res['align']."""
+    path = OUT / 'measured' / f'{take}.json'
+    res = json.loads(path.read_text())
+    pm, om = json.loads((PORT / take / 'native.json').read_text()), json.loads((ORIG / take / 'native.json').read_text())
+    lo, hi = om['span']
+    fr = pm['frames']
+    out = []
+    for a, b, idx in picture_rows(res['differ']):
+        big = [i for i in idx if res['differ'][i] >= ALIGN_SHARE]
+        if len(big) < 30:
+            continue
+        samples = []
+        for q in (0.25, 0.5, 0.75):
+            i = big[int(len(big) * q)]
+            c = fr[i][2]
+            o0, o1 = max(lo, c + ALIGN_RANGE.start), min(hi - 1, c + ALIGN_RANGE.stop - 1)
+            if o1 <= o0:
+                continue
+            p = decode(PORT / take, fr[i][0], 1)[0].astype(np.int16)[40:400]
+            o = decode(ORIG / take, o0, o1 - o0 + 1).astype(np.int16)
+            mads = {}
+            for k in range(len(o)):
+                mads[o0 + k - c] = min(float(np.abs(p - o[k, 40 + dy:400 + dy]).mean()) for dy in (-1, 0, 1))
+            best = min(mads, key=mads.get)
+            samples.append(dict(i=i, shift=best, mad=round(mads[best], 2), mad_at_offset=round(mads.get(res['delay'], -1), 2)))
+            print(f'{take}: align {a}..{b} frame {i}: offset {best:+d} mean diff {mads[best]:.2f}', file=sys.stderr, flush=True)
+        if samples:
+            out.append(dict(i0=a, i1=b, samples=samples))
+    res['align'] = out
+    sound_lags(take, res)
+    path.write_text(json.dumps(res))
+
+
+def sound_lags(take: str, res: dict) -> None:
+    """The sound's lag inside each aligned stretch and outside them all (the take's game sound), with a +-1 s search:
+    a movie's sound can sit further from the caption alignment than measure()'s +-0.1 s. Samples per lag, + = the
+    port's sound is found later in the original's (plays earlier in the port)."""
+    pm, om = json.loads((PORT / take / 'native.json').read_text()), json.loads((ORIG / take / 'native.json').read_text())
+    if not (PORT / take / 'audio.wav').exists() or not (ORIG / take / 'audio.wav').exists():
+        return
+    P = wav_samples(PORT / take / 'audio.wav').astype(np.float32).mean(axis=1)
+    O = wav_samples(ORIG / take / 'audio.wav').astype(np.float32).mean(axis=1)
+    pmk = {int(k): v for k, v in pm['marks'].items()}
+    omk = {int(k): v for k, v in om['marks'].items()}
+    fr = pm['frames']
+
+    def lag_at(i: int):
+        v = fr[i][0]
+        cap = fr[i][2] + res['delay']
+        if v not in pmk or cap not in omk:
+            return None
+        s0, os0 = pmk[v], omk[cap]
+        x = P[s0:s0 + 48000]
+        ylo = max(0, os0 - 48000)
+        y = O[ylo:os0 + 96000]
+        if len(x) < 48000 or len(y) <= len(x) or float(np.sqrt((x ** 2).mean())) < SND_FLOOR:
+            return None
+        k, c = best_lag(x, y)
+        return ylo + k - os0 if c >= 0.9 else None
+
+    inside = set()
+    for al in res['align']:
+        lags = [lag_at(i) for i in (al['i0'] + (al['i1'] - al['i0']) * q // 4 for q in (1, 2, 3))]
+        lags = [x for x in lags if x is not None]
+        al['sound_lag'] = float(np.median(lags)) if lags else None
+        inside.update(range(al['i0'], al['i1'] + 1))
+    outside = [i for i in range(0, len(fr), 600) if i not in inside][:12]
+    base = [x for x in (lag_at(i) for i in outside) if x is not None]
+    res['sound_lag_base'] = float(np.median(base)) if base else None
+    (OUT / 'measured' / f'{take}.json').write_text(json.dumps(res))
+
+
+def align_note(res: dict, a: int, b: int) -> str:
+    for al in res.get('align', []):
+        if al['i0'] == a and al['i1'] == b:
+            sh = sorted(s['shift'] for s in al['samples'])[len(al['samples']) // 2]
+            mad = max(s['mad'] for s in al['samples'])
+            if mad > 4.0 and all(res['line'][x['i']] == 'full' for x in al['samples']):
+                return ('a GPU-drawn page (item / status page, title): the same text and layout, drawn crisper than the '
+                        'original\'s GS page and over a different backdrop (known row GPU-pages); no time shift lines it up')
+            if mad > 4.0:
+                return (f'no time shift lines it up (best mean difference {mad:.1f} of 255 at offset {sh:+d}): '
+                        'the pictures themselves differ')
+            n = sh - res['delay']
+            if n == 0:
+                return f'the same pictures at the same time; only small value differences (mean {mad:.1f} of 255)'
+            when = f'{abs(n)} vsyncs ({abs(n) / 59.94:.2f} s) {"earlier" if n > 0 else "later"} than the original'
+            note = f'the same pictures (mean difference {mad:.1f} of 255 once aligned), shown {when}'
+            lag, base = al.get('sound_lag'), res.get('sound_lag_base')
+            if lag is not None and base is not None:
+                m = (lag - base) / VSYNC_SAMPLES
+                note += (f'; its sound plays {abs(m):.1f} vsyncs {"earlier" if m > 0 else "later"}, so the picture leads '
+                         f'the sound by {n - m:.1f} vsyncs more than in the original' if abs(m) >= 0.5 else
+                         '; its sound is on time, so the picture leads the sound by that much')
+            return note
+    return ''
+
+
+def stretches_of(res: dict, clock: Clock) -> dict:
+    take = res['take']
+    sh = res['differ']
+    rows = picture_rows(sh)
     pics = []
     for a, b, idx in rows:
         vals = [sh[i] for i in idx]
@@ -334,12 +444,11 @@ def stretches_of(res: dict, clock: Clock) -> dict:
                          frames_differing=len(idx), peak_share=max(vals), mean_share=round(float(np.mean(vals)), 5),
                          peak_max_level=max(res['max'][i] for i in idx), gpu_frames=gpu,
                          vsync=[res['caption'][a], res['caption'][b]], major=max(vals) >= PIC_MAJOR,
-                         note=('GPU-drawn run (movie / title / page): one constant offset cannot align a movie, '
-                               'so this is not a measure of its pictures' if gpu >= 0.9 * len(idx) and len(idx) > 300 else '')))
+                         note=align_note(res, a, b)))
     snd, cur = [], None
     for blk in res['blocks']:
         bad = blk['corr'] < SND_CORR or abs(blk['db']) > SND_DB
-        if not bad:
+        if not bad or max(blk['port_rms'], blk['orig_rms']) < SND_FLOOR:
             continue
         f0, ex = clock.frame_of_v(take, blk['v'])
         f1 = f0 + 47
@@ -353,8 +462,9 @@ def stretches_of(res: dict, clock: Clock) -> dict:
                        min_corr=blk['corr'], max_db=abs(blk['db']))
             snd.append(cur)
     for r in snd:
-        if any(p['note'] and p['frame_start'] <= r['frame_end'] and r['frame_start'] <= p['frame_end'] for p in pics):
-            r['note'] = 'inside a GPU-drawn movie run: the movie\'s sound is not aligned at one offset either'
+        if any('earlier' in p['note'] or 'later' in p['note'] for p in pics
+               if p['frame_start'] <= r['frame_end'] and r['frame_start'] <= p['frame_end']):
+            r['note'] = 'overlaps a picture shown at another time (row above): its sound is shifted too'
     base = [b['corr'] for b in res['blocks']]
     ds = [s for s in sh if s is not None]
     return dict(take=take, delay=res['delay'], frames=res['frames'],
@@ -460,8 +570,17 @@ def run_all() -> None:
     subprocess.run([sys.executable, str(HERE / 'port_run.py'), 'manifest'], check=True)
     for t in chain():
         if (ORIG / t / 'native.json').exists() and (PORT / t / 'port.json').exists() and port_meta(t):
-            if not (OUT / 'measured' / f'{t}.json').exists():
+            m = OUT / 'measured' / f'{t}.json'
+            # re-measure when either archive was re-recorded after the measurement (a cached result
+            # outlived the opening movie's re-record on 2026-12-05)
+            newest = max((d / t / 'native.json').stat().st_mtime for d in (PORT, ORIG))
+            if not m.exists() or m.stat().st_mtime < newest:
                 measure(t)
+            r = json.loads(m.read_text())
+            if 'align' not in r:
+                align(t)
+            elif 'sound_lag_base' not in r:
+                sound_lags(t, r)
     report()
 
 

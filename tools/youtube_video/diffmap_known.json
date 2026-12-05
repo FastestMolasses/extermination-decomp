@@ -136,15 +136,19 @@
    "approx": true
   },
   {
-   "id": "MEASURED-g01-movie",
-   "kind": "picture",
-   "what": "the movies (g01's opening movie measured; every movie goes through the same port code): the port fitted the whole 640x480 movie picture to the 512x448 display, where the original shows each field's half of the picture's central 512x384 (columns 64..575 one to one, lines 48..431 stretched to 448), about 1.25 times larger with the edges off screen. A real port bug, not the capture: the port's normal 1920x1440 output had it too. Fixed on port branch opening-frame (lane OPENING-FRAME, 2026-12-05); the run's recordings made before the fix keep it until their movie takes are re-recorded. The sound is the same PCM (correlation 1.0 at its own offset): the low per-second correlation was the tool's alignment, the movie's sound sitting about 15 vsyncs from the caption alignment, outside its +-0.1 s search",
-   "size": "before the fix: mean absolute difference median 36 levels, 59% of pixels off by more than 8; after (re-recorded g01): 1.3..1.6 levels, 3..4%",
-   "evidence": "lane OPENING-FRAME: port GS_EXACT.md section 11 \"The movie picture inside the field\", FIDELITY_FEATURES.md \"Movies framed as the original's display shows them\"; FULL_RUN_PLAN 8.9",
+   "id": "MEASURED-movie-timing",
+   "kind": "picture + sound",
+   "what": "the movies: their framing is fixed in every take (the port had fitted the whole 640x480 picture to the display; the original shows each field's half of the central 512x384; port GS_EXACT.md section 11, re-recorded takes g01, g02, g04, g05, g11, g13). What remains is timing: the port shows the same movie pictures (mean difference 0.15..1.7 of 255 once aligned: decoder rounding) earlier than the original (22 vsyncs in g01, 11 in g75), and the movie sound earlier too, so the picture leads the sound by about 5.3 vsyncs (90 ms) more than in the original in both. PROVISIONAL (user 2026-12-05): the original side is the current fork's recording, and the improved fork (~/Developer/pcsx2-agent) fixes emulator timing; re-measure once the recordings are regenerated with it. Measured on g01 and g75; section 2 gives the exact time of each measured movie, the takes listed here have a movie somewhere in them and were not measured",
+   "size": "every pixel off while the picture is shifted; picture 0.18..0.37 s early, A/V 5.3 vsyncs",
+   "evidence": "diffmap.py align (g75 frames 2268, 2652, 3036: best original offset +14, take offset +3; sound lag +1344 vs the take's -3227 samples); FULL_RUN_PLAN 8.9",
    "where": {
     "type": "takes",
     "takes": [
-     "g01_title_newgame"
+     "g02_area11",
+     "g04_area00",
+     "g05_area02",
+     "g11_area19",
+     "g13_area15"
     ]
    },
    "approx": true
@@ -152,7 +156,7 @@
   {
    "id": "GPU-pages",
    "kind": "picture",
-   "what": "a frame the port draws with the GPU (a status / item page, a map page, the title and the movies) where the original draws it through its GS page: crisp text and art against the GS page's softer one; on the item page 92% of the pixels differ (mean 6.3 levels)",
+   "what": "a frame the port draws with the GPU (a status / item page, a map page, the title; since the movie fix the movies are field frames, not GPU-drawn) where the original draws it through its GS page: crisp text and art against the GS page's softer one; on the item page 92% of the pixels differ (mean 6.3 levels); the text and layout match, the difference is the GS page's softer drawing and the scrolling backdrop behind it",
    "size": "92% of pixels on the item page (g75)",
    "evidence": "FULL_RUN_PLAN 8.9 window proof g74 -> g75; port FINISH_LINE.md L10",
    "where": {
