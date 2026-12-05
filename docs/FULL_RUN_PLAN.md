@@ -1142,6 +1142,15 @@ and EM_TEST_CARD_FRESH; rand() and the world clock follow the recording), and ke
     difference) one field earlier (3,225 samples); second 8, where the scene starts, is silent in the original and
     not in the port (RMS 1,334). L09 sound residuals (port FINISH_LINE.md), recorded here as measured.
 
+- **The whole run** (started 2026-12-05 05:57, `port_run.py run --port ../port-video`; log
+  `build/youtube_video/port_log/20261205-055743/`, archives `build/youtube_video/port_native/`): g01..g03 done by
+  06:13 (56,183 frames, 3.06 GB, every tick on the recording; g01 and g02's 512x448 pictures hash equal to the
+  separate 40,000-tick run's: the recording is repeatable); 63..73 frames a second, so about 3 h for the run.
+  Projected size from g01..g03: 0.20 GB a minute, about 38 GB for 3:14 (disk free about 54 GB at g04). When it
+  ends: `python3 tools/youtube_video/port_run.py manifest` (MANIFEST.json with the joins), and if it stopped for
+  disk space, move the finished takes away and go on with `port_run.py run --port ../port-video --resume-from
+  TAKE` (the take its END line names). The port-video build must not be rebuilt or removed while it runs.
+
 **Composing on another computer.** Copy, with the decomp checkout's `tools/youtube_video/` (compose.py, fields.py,
 gamelook.py, the caption scripts in `scripts/`): the whole `build/youtube_video/port_native/` folder (every take's
 archive and MANIFEST.json). The bars' font and menu art are read from the port's `assets/` (font.emfn,
