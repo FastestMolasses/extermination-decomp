@@ -80,6 +80,12 @@ from HANDOFF.md on 2026-12-05".
   it for the current step). The old g78 in `_tries/g78_area21_phase2/abandoned` stays.
 
 ## Next steps and open items
+- **Sound: restore the SPU2 core stage (user 2026-12-05; port `docs/FINISH_LINE.md` section
+  33, row S01).** The Original output has no reverb, effect return, core master volumes or
+  core routing. The first version, removed 2026-10-21 under a source rule the user has
+  withdrawn, is on the port's branches `archive/codex2-spu2-core-stage` /
+  `archive/codex2-spu2-removal`. Sony's SDK manuals are permitted sources now (CLAUDE.md
+  "Sources").
 - Left for the user's run: captures K4, K5, K12, K13, K15..K20, K23 (port
   `docs/FINISH_LINE.md` section 7; 78 rooms behind doors unproven = K13); sound / GS residuals
   (L09 / L10) after the runs. Then both runs through the port, then performance work.

@@ -341,7 +341,8 @@ the card-section stuck spots the user saw, where still relevant.
   removed (~6 GB); original captures and cited folders kept.
   Branches resolved (2026-10-29, user request): `codex2` deleted, its content
   already on main as the squash 6c04534 (only its history, including the
-  commit that used a leaked SDK manual, is gone); `platforms` merged as
+  commit that used a Sony SDK manual, is gone; 2026-12-05: that rule is withdrawn and the
+  commit is kept on the port's branch `archive/codex2-spu2-core-stage`); `platforms` merged as
   04e3aa9 (Linux headless CPU backend adapted to main's GS raster; Linux
   runtime and amd64 untested; GCC gives 154 warnings in shared code;
   export_movie_cache.py calls the system FFmpeg at export time only) plus

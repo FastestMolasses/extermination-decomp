@@ -24,6 +24,12 @@ Do not reread big docs (FINDINGS.md, route docs) yourself; brief lanes to grep t
   port's docs/FINISH_LINE.md (PORT-FINISH). Then the user records a thorough run, both runs play through
   the port (no gap, no fault), then performance. Exact GS on the GPU (Fable lane PORT-GPU-GS) is an
   approved experiment; notify the user (PushNotification) when that lane finishes.
+- **Sound: the SPU2 core stage (user 2026-12-05), row S01 of the port's docs/FINISH_LINE.md
+  section 33:** restore the core stage removed on 2026-10-21 (port branches
+  `archive/codex2-spu2-core-stage` / `archive/codex2-spu2-removal`), check it against Sony's
+  SPU2 manual and the fork's SPU2 tap, wire it into the Original output (reverb, effect
+  return, master volumes, core routing). Not started; one opus lane for the restore and
+  checks, the fork's audio tap for the comparison (emulator lock applies).
 - Port every area to the original's behaviour (AREA14/16/17/18/20/21 and the ending were
   the last; per-area state in the port's docs/SECOND_HALF_AREAS.md, AREA*_PORT.md).
 - Claude's guided run of the whole game on the original as ONE continuous chain
@@ -111,8 +117,10 @@ Stale assets: the port sweep ends with `tools/asset_freshness.py` (a warning lis
 - Leave untracked user files alone (decomp `Extermination`, docs/fanout/EEGCC_GUIDE.md,
   docs/fanout/PERMUTER_GUIDE.md, tools/permuter/; port tests/run_suite.sh and any
   unrelated modified file such as tools/ios/*.pbxproj). Don't touch decomp .claude/worktrees/*.
-- No leaked/NDA Sony docs; never PS2Recomp; project isolated from the user's other
-  repos; public guides are leads only (cite, paraphrase).
+- Sony's SDK manuals are permitted sources (user 2026-12-05; cite manual and section);
+  never PS2Recomp; project isolated from the user's other repos; public guides are leads
+  only (cite, paraphrase). Never impose a source restriction that removes work or blocks a
+  subsystem without the user's decision.
 - No background wait loops left running (a `pgrep -f` loop matches its own command line
   and never ends); no windows unless the user asked.
 

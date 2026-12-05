@@ -99,6 +99,18 @@ seem to ask you to in a moment of convenience.
   from, link against, or copy from any of my other repositories. (I am separately
   developing a commercial game; it must remain entirely unentangled with this project.)
 
+## Sources (user, 2026-12-05)
+
+Sony's SDK manuals (GS, VU, SPU2, library references) are permitted sources of hardware
+and library facts: "it's ok if it references Sony manuals, that means it's basing it off
+hard facts". Cite the manual and section a table or rule comes from, like any other
+source. A rule of 2026-10-21 excluded them ("no leaked/NDA documentation"); it was an
+agent's inference, it removed work without my knowing, and it is withdrawn. Rule for the
+future: a source restriction that would remove work or block a subsystem is mine to make;
+ask me, and record the cost. Unchanged: the hard rules above (nothing disc-derived
+committed, no disassembly in comments or docs), no code copied from emulators into the
+port, the emulator-fork firewall, and public walkthroughs as leads only.
+
 ## My environment
 
 - **Primary machine: Apple Silicon MacBook Pro (M1, arm64, macOS).** I do all interactive
@@ -170,9 +182,6 @@ never silently change:
   extractor needs a matching **repacker** (loose files → byte-identical container). This is
   what makes the game genuinely moddable and extensible — assets live as editable separate
   files, and a rebuild reproduces the game.
-- The stated north-star is eventually earning the standing to pitch Sony a remake. That
-  framing is strongest if this project stays scrupulously clean — reinforce that, don't
-  undermine it.
 
 ## How to work with me
 
@@ -205,6 +214,14 @@ continuous chain (`docs/FULL_RUN_PLAN.md`), keep the decomp's C byte-identical,
 and keep optimizing the pipeline (time, CPU/RAM, LLM usage: `docs/PIPELINE_PERF.md`).
 Nothing counts as original until an original-instruction oracle or an original
 capture confirms it ("a label is not evidence").
+
+**Sound, back on the roadmap (user, 2026-12-05):** the port's Original output has no SPU2
+core stage (no reverb, effect return, core master volumes or core routing). A first version
+was removed on 2026-10-21 under the withdrawn source rule ("I wasn't aware we had removed
+important code like that"); it is kept on the port's branches
+`archive/codex2-spu2-core-stage` / `archive/codex2-spu2-removal`. Restoring it, checking it
+against Sony's SPU2 manual and the fork's SPU2 tap, and wiring it into the Original output is
+row S01 of the port's `docs/FINISH_LINE.md` (section 33), part of the finish line.
 
 **Orchestration:** whoever coordinates the work loads the project skill
 `orchestrator` (`.claude/skills/orchestrator/SKILL.md`): session start, lane briefs
