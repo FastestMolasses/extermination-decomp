@@ -7,8 +7,26 @@ Extract matched {func,c_source} -> write src -> build.py --single-file (+ensure 
 -> objdiff must be 100% (else restore stub) -> trim prelude -> recompile -> re-verify 100%
 -> classify NEW (stub at HEAD) vs upgrade -> update FUNCTIONS.csv -> regenerate objdiff.json.
 Prints the accepted ledger. Caller then runs verify_all + git commit.
+
+RETIRED (kept as history; running it exits with a pointer to the supported path).
+It cannot have worked as written: container_build() runs the HOST's
+`.venv/bin/python` inside the Linux container, and the expected objects came from
+integrate.py's ensure_expected() (raw splat .s behind an only-if-missing guard,
+the source of false near-misses). Use instead:
+  tools/match/integrate_nearmiss.py <workflow_output.json>   integrate + re-measure
+  tools/match/integrate_nearmiss.py <...> --score-only       measure only
+  tools/match/verify_batch.py <listfile>                     re-check a list
 """
 import json, os, subprocess, sys
+
+RETIRED = ("tools/match/process_wave.py is retired: it ran the host .venv python inside "
+           "the container and used integrate.py's un-normalized expected objects.\n"
+           "Use tools/match/integrate_nearmiss.py <workflow_output.json> "
+           "(--score-only to measure only); tools/match/verify_batch.py <listfile> "
+           "re-checks a list.")
+if __name__ == "__main__":
+    sys.exit(RETIRED)
+
 sys.path.insert(0, "tools/match")
 from integrate import ensure_expected, objdiff_pct
 from trim_prelude import trim

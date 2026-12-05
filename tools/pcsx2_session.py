@@ -502,8 +502,10 @@ class OriginalSession:
         and, hidden, blocks on that prompt).  The session fills it from
         read-only copies of portable-data/bios and inis/PCSX2.ini (every
         [Folders] entry pointed inside it, PINE on slot 28011, no hotkeys,
-        [EmuCore/GS] Renderer = `renderer`, 13 = software: the fork build has
-        no Metal renderer), copies the state and the ELF into it, APFS-clones
+        [EmuCore/GS] Renderer = `renderer`, 13 = software, the default here. The
+        fork build does have a Metal renderer (17): both recorders,
+        record_guided_run.py and record_original_play.py, launch it with
+        Metal), copies the state and the ELF into it, APFS-clones
         the ISO into it (removed again on close) and launches with -datapath.
         Snapshots then go through <data_dir>/PCSX2/sstates; the emulator's
         log is <data_dir>/emulator.log (launch.log stays in log_dir).  The folder keeps

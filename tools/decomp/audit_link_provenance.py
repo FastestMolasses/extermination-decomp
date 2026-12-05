@@ -106,6 +106,8 @@ def source_kind(path: Path) -> str:
     if not path.exists():
         return "missing"
     source = path.read_text(errors="replace")
+    # Stub markers: first non-empty line, the same test as build.py
+    # is_asm_stub() (which lists the other copies).
     first = next((line.strip() for line in source.splitlines() if line.strip()), "")
     if first.startswith("// INCLUDE_ASM"):
         return "include_asm"

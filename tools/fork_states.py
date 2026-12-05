@@ -86,6 +86,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import shutil
 import struct
 import subprocess
@@ -783,7 +784,10 @@ def cmd_manifest(_a) -> None:
         aliases.setdefault(name, "route/" + name)
     m = {"what": "fork-saved (0x9A59) replacements for the v2.6.3 states the project's tools use; "
                  "written by tools/fork_states.py (docs/PCSX2_FORK.md)",
-         "generated": time.strftime("%Y-%m-%d %H:%M:%S"), "fork_repo": str(FORK_REPO),
+         # relative to this repo (the fork is its sibling): no absolute user path in the
+         # manifest; nothing reads this field, the build is identified by fork_head
+         "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
+         "fork_repo": os.path.relpath(FORK_REPO, ROOT),
          "fork_head": fork_head(),
          "generations": {"base": "keys without a prefix: same game points as the v2.6.3 states, phase "
                                  "as the fork's boot gave it (decomp 640fac0); route/<beat> = the first "

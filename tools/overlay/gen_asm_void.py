@@ -24,8 +24,8 @@ available directly without container-launch overhead per candidate):
     container run --rm -v "$PWD:/work" -w /work exterm-toolchain sh -c \\
         "python3 tools/overlay/gen_asm_void.py --area AREA00"
 
-objdiff-cli is an arm64-macOS host binary — when running inside the linux/amd64
-container we cannot call it. Instead this script compares the .text bytes of
+objdiff-cli is an arm64-macOS host binary — when running inside the Linux
+container (an arm64 image, not linux/amd64) we cannot call it. Instead this script compares the .text bytes of
 the assembled-from-asm reference .o and the mwcc-compiled candidate .o
 directly (extracted via mipsel-linux-gnu-objcopy / elf parsing).
 

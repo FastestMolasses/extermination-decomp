@@ -78,6 +78,29 @@ class CurrentUnitsTest(unittest.TestCase):
         self.assertIn("functions 2/2", stage.detail)
         self.assertEqual((self.root / "objdiff.json").read_text(), self.cached)
 
+    def test_strict_gate_fails_on_a_unit_without_its_expected_object(self):
+        cli = self.root / "fixture-cli"
+        cli.touch()
+        (self.root / "build/expected/new.o").unlink()
+        def run(command, **_kwargs):
+            self.fail("strict coverage check must fail before objdiff runs")
+        stage = verify_all.Stage("match", False)
+        with patch.object(verify_all, "ROOT", self.root), patch.object(verify_all, "OBJDIFF_CLI", cli), \
+                patch.object(verify_all.subprocess, "run", run):
+            verify_all.run_match(stage, 95.0, strict=True)
+        self.assertIs(stage.ok, False)
+        self.assertIn("1 of 2 unit(s)", stage.detail)
+        self.assertIn("new", stage.detail)
+
+    def test_strict_turns_a_skipped_stage_into_a_failure(self):
+        missing_cli = self.root / "no-such-cli"
+        for argv, expected in ((["--only", "match"], 0), (["--only", "match", "--strict"], 1)):
+            with patch.object(verify_all, "ROOT", self.root), \
+                    patch.object(verify_all, "OBJDIFF_CLI", missing_cli), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(verify_all.main(argv), expected)
+            self.assertIn("SKIP", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

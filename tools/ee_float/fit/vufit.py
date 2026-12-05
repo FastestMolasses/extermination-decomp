@@ -15,7 +15,7 @@ def sse_add(x, y):
     if inf(x) and inf(y): return INDEF if (x ^ y) & m.SIGN else x
     if inf(x): return x
     if inf(y): return y
-    return m._sum(x, y, False)
+    return m._exact_sum(x, y)
 def sse_sub(x, y):
     x2, y2 = m._daz(x), m._daz(y)
     if nan(x2): return q(x2)
@@ -29,7 +29,7 @@ def sse_mul(x, y):
     if inf(x) or inf(y):
         if m._is_zero(x) or m._is_zero(y): return INDEF
         return s | 0x7F800000
-    return m._product(x, y)
+    return m._exact_product(x, y)
 def c_none(x): return x
 def c_minmax(x):
     if nan(x): return m.MAX
@@ -57,7 +57,7 @@ def mac_variants(sub):
             return CL[rc](r)
         yield (oc, pc, ac, rc), f
 
-I = lambda op: m._inst(op)
+I = lambda op: m._instance(op)
 def lanes(rec):
     """(s, t, acc, measured) per written lane."""
     op = rec['op']; i = I(op); out = []

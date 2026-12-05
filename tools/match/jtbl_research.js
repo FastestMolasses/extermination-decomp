@@ -6,6 +6,12 @@ export const meta = {
     { title: 'Verify', detail: 'adversarially reproduce any claimed crack to true objdiff 100.0' },
   ],
 }
+// HISTORY (s84). This research workflow asked how to make mwcc reference an EXTERNAL jump table.
+// Its premise was false and its negative result ("jr-table dispatch PROVEN unmatchable") was
+// overturned in s85/s87: a switch jump table is .rodata of the function's own object (the expected
+// object had been assembled without it), and with local .rodata pinned at the original addresses
+// (tools/decomp/rodata_pin.py) the dispatchers link from C. Do not reuse this prompt; see
+// jtbl_nearmiss_wave.js and tools/match/gen_jtbl_rodata.py.
 const RES_SCHEMA = {
   type: 'object', additionalProperties: false,
   properties: {

@@ -77,6 +77,14 @@ class IntegratorTests(unittest.TestCase):
             source = source.replace('"/tmp/' + name + '"', repr(str(self.root / name)))
         build = types.ModuleType("build")
         build.normalize_asm = lambda name: None
+        # The integrator's scoring preparation (prepare_scoring) calls these.
+        build.renormalize_expected = lambda names: None
+        inject = types.ModuleType("inject_relocs")
+
+        def fake_inject(path):
+            if mode == "prepare_failure":
+                raise RuntimeError("synthetic prepare failure")
+        inject.inject = fake_inject
 
         def fake_run(command, **kwargs):
             self.calls.append(command)
@@ -110,7 +118,7 @@ class IntegratorTests(unittest.TestCase):
         old_cwd, old_path = os.getcwd(), sys.path[:]
         try:
             with patch.object(sys, "argv", [str(SCRIPT), str(wave)]), \
-                 patch.dict(sys.modules, {"build": build}), \
+                 patch.dict(sys.modules, {"build": build, "inject_relocs": inject}), \
                  patch("subprocess.run", side_effect=fake_run), \
                  contextlib.redirect_stdout(self.output):
                 exec(compile(source, str(SCRIPT), "exec"),
@@ -208,6 +216,12 @@ class IntegratorTests(unittest.TestCase):
                 self.assertFalse((self.root / "build" / directory / (name + ".o")).exists())
         self.assertIn("validation failed; restored 2", self.output.getvalue())
         self.assertFalse((self.root / "wave_pass.txt").exists())
+
+    def test_failed_scoring_preparation_restores_original(self):
+        with self.assertRaisesRegex(RuntimeError, "synthetic prepare failure"):
+            self.execute(mode="prepare_failure", percent=100.0)
+        self.assert_restored()
+        self.assertIn("validation failed; restored 1", self.output.getvalue())
 
     def test_failed_injector_cannot_report_match(self):
         self.execute(mode="inject_failure", percent=100.0)

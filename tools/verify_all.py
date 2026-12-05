@@ -32,6 +32,18 @@ Usage:
     .venv/bin/python tools/verify_all.py --no-container      # host checks only
     .venv/bin/python tools/verify_all.py --only match,selftest
     .venv/bin/python tools/verify_all.py --match-floor 96.0
+    .venv/bin/python tools/verify_all.py --strict                 # a skip fails
+    .venv/bin/python tools/verify_all.py --strict --only boot-elf,overlays,match
+
+--strict (opt-in; the default behaviour is unchanged): a SKIP is an untested
+claim, so every stage that would be skipped counts as a FAILURE (missing
+objdiff-cli, build/expected or build/obj absent or stale against the current
+unit list, missing sample assets or save states). The match stage also checks
+expected-object coverage first: every unit build.py would list must have both
+build/expected/<unit>.o and build/obj/<unit>.o (`as` deletes its output on an
+error, so a unit that fails to assemble silently loses its target object).
+Stages left out with --only / --no-container are not run and not counted. Use
+it for any run whose result is quoted as "the gate passed".
 
 This script reads only project files plus the user-supplied, git-ignored boot
 ELF / extracted assets. It writes nothing to the repo (build artifacts only).
@@ -141,8 +153,11 @@ def run_overlays(st: Stage) -> None:
 
 # ---------------------------------------------------------------- match
 
-def run_match(st: Stage, floor: float) -> None:
-    """objdiff report; assert matched_code_percent >= floor."""
+def run_match(st: Stage, floor: float, strict: bool = False) -> None:
+    """objdiff report; assert matched_code_percent >= floor.
+
+    strict: before the report, fail when any unit lacks its expected or compiled
+    object (without it that case is a skip, reported by objdiff's own error)."""
     if not OBJDIFF_CLI.exists():
         st.ok = None
         st.detail = "skipped (objdiff-cli not in tools/bin/)"
@@ -158,8 +173,17 @@ def run_match(st: Stage, floor: float) -> None:
     out_json.parent.mkdir(exist_ok=True)
     report_project = ROOT / "build" / "verify_objdiff"
     report_project.mkdir(parents=True, exist_ok=True)
+    cfg = objdiff_config(absolute_paths=True)
+    if strict:
+        missing = [u["name"] for u in cfg["units"]
+                   if not (Path(u["target_path"]).is_file() and Path(u["base_path"]).is_file())]
+        if missing:
+            st.ok = False
+            st.detail = (f"{len(missing)} of {len(cfg['units'])} unit(s) lack an expected or "
+                         f"compiled object, e.g. {missing[0]} — run build.py build")
+            return
     (report_project / "objdiff.json").write_text(
-        json.dumps(objdiff_config(absolute_paths=True), indent=2)+"\n")
+        json.dumps(cfg, indent=2)+"\n")
     r = subprocess.run(
         [str(OBJDIFF_CLI), "report", "generate", "-p", str(report_project),
          "-o", str(out_json)],
@@ -362,6 +386,9 @@ def main(argv: list[str]) -> int:
     p.add_argument("--only", help="comma-separated stage list to run")
     p.add_argument("--match-floor", type=float, default=95.0,
                    help="fail if matched_code_percent drops below this (default 95.0)")
+    p.add_argument("--strict", action="store_true",
+                   help="a skipped stage counts as a failure, and the match stage "
+                        "requires both objects of every unit (default: off)")
     args = p.parse_args(argv)
 
     order = ["boot-elf", "overlays", "match", "gltf", "selftest", "gs-offset"]
@@ -381,7 +408,7 @@ def main(argv: list[str]) -> int:
         print(DIM(f"[run] {st.name} ..."), flush=True)
         try:
             if st.name == "match":
-                run_match(st, args.match_floor)
+                run_match(st, args.match_floor, strict=args.strict)
             else:
                 STAGE_FNS[st.name][1](st)
         except Exception as e:  # noqa: BLE001
@@ -391,14 +418,15 @@ def main(argv: list[str]) -> int:
 
     print()
     print("=" * 72)
-    print("  verify_all summary")
+    print("  verify_all summary" + ("  (strict: a skip fails)" if args.strict else ""))
     print("=" * 72)
     any_fail = False
     for st in stages:
         if st.ok is True:
             tag = GREEN("PASS")
         elif st.ok is None:
-            tag = DIM("SKIP")
+            tag = RED("SKIP") if args.strict else DIM("SKIP")
+            any_fail = any_fail or args.strict
         else:
             tag = RED("FAIL")
             any_fail = True

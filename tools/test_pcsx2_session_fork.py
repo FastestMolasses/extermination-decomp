@@ -41,6 +41,7 @@ def fake_session(start_cycle: int, stops: list[dict]) -> tuple[ps.ForkSession, F
     s._client = FakeClient(stops)
     s._ee_cycle = start_cycle
     s.boundary_timeout = 30.0
+    s.step_ticks = False                 # the `run {ticks: 1}` path (FakeClient has no step_ticks)
     return s, s._client
 
 
@@ -65,13 +66,13 @@ def unit() -> list[tuple[str, bool]]:
         out.append(("two zero-advance stops raise", False))
     except RuntimeError:
         out.append(("two zero-advance stops raise", c.runs == 2))
-    # a stop that is not the tick (timeout, movie probe) still raises
+    # a stop that is not the tick (the host's timeout) is a transport failure, not a frame
     s, c = fake_session(5000, [{"reason": "timeout", "ee_cycle": 7000}])
     try:
         s._resume_to_boundary()
-        out.append(("non-tick stop raises", False))
-    except TimeoutError:
-        out.append(("non-tick stop raises", True))
+        out.append(("non-tick stop raises TransportError", False))
+    except ps.TransportError:
+        out.append(("non-tick stop raises TransportError", True))
     return out
 
 

@@ -12,6 +12,10 @@ Agents should provide audited readable candidates, not just 100% matches. Object
 similarity alone cannot establish correct logic or classify a compiler artifact.
 
 Usage: integrate_nearmiss.py <workflow_output.json> [NEARMISS_MIN(default 50)]
+       integrate_nearmiss.py <workflow_output.json> --score-only
+           measure only: every source is restored, no registry is touched
+A failure at any step (compile, scoring preparation, measurement) restores every
+candidate's prior source.
 """
 import json, os, re, subprocess, sys
 
@@ -225,8 +229,10 @@ def nearmiss_file(f, c_source, p, comp, fl, wall):
 kept, near, reverted = [], [], []
 docrows = []
 comps_ = {r["func"]: directives(r["c_source"])[0] for r in cand}
-prepare_scoring(names, comps_)
 try:
+    # Inside the rollback block: a failure while preparing the score (a missing
+    # module, a broken object) must restore the candidate sources too.
+    prepare_scoring(names, comps_)
     for r in cand:
         f = r["func"]; comp, fl = directives(r["c_source"])
         p = pct(f)

@@ -5,8 +5,26 @@ Input: a JSON file [{"func": "func_XXXX", "c_source": "..."}, ...] (matched cand
 For each: write src/<func>.c, compile via build.py --single-file, objdiff vs build/expected.
 ACCEPT only at exactly 100.0 (leave real C in src/). REJECT otherwise -> git checkout restores
 the original committed stub. Prints an ACCEPT/REJECT ledger. Run verify_all + commit afterwards.
+
+RETIRED (kept as history; running it exits with a pointer to the supported path).
+Superseded by tools/match/integrate_nearmiss.py, because this version:
+  - assembles the RAW splat .s for the expected object, and only when the object
+    is missing (ensure_expected): it skips build.py's normalization (VU0 and
+    invented-symbol fixups, the function's own jump-table rodata) and trusts a
+    stale object, the pattern identified as the source of false near-misses;
+  - has no .text size guard (objdiff reads 100% on an oversized compile);
+  - throws a reject away instead of keeping it as a documented near-miss.
 """
 import json, os, subprocess, sys
+
+RETIRED = ("tools/match/integrate.py is retired: its expected objects are assembled from "
+           "the raw disassembly behind an only-if-missing guard (false near-misses) and it "
+           "has no .text size guard.\n"
+           "Use tools/match/integrate_nearmiss.py <workflow_output.json> "
+           "(--score-only to measure only); tools/match/verify_batch.py <listfile> "
+           "re-checks a list.")
+if __name__ == "__main__":
+    sys.exit(RETIRED)
 
 ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
 os.chdir(ROOT)

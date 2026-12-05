@@ -1,5 +1,16 @@
 #!/bin/bash
-# ee-compile.sh <input.c> <output.o> [opt flags e.g. -O2]  — runs ee-gcc 2.96 cc1+as via qemu-i386
+# UNUSED AND STALE (kept as history; nothing in the repo calls it). The build,
+# the integrators and the permuter wrappers all use tools/eegcc/ee-compile.sh.
+# This is an early copy of that wrapper; its old header said it "runs ee-gcc
+# 2.96", but it runs the same ee-gcc 2.9-991111-01 cc1 + as as ee-compile.sh.
+# Differences from ee-compile.sh (do not use this one for matching):
+#   - the assembler is called WITHOUT -G0, so a float constant is loaded from a
+#     gp-relative literal pool instead of being built in a register (the target
+#     builds it): float-constant functions cannot match;
+#   - it predefines __GNUC_MINOR__=96 / __GNUC_PATCHLEVEL__=0 (wrong for 2.9) and
+#     the extra _mips, __ee__ and bare __mips macros that ee-compile.sh dropped;
+#   - no EE_AS=2.96 switch (the per-file `// EEGCC_AS: 2.96` alternative assembler).
+# ee-compile-29.sh <input.c> <output.o> [opt flags e.g. -O2]  — ee-gcc 2.9-991111-01 cc1+as via qemu-i386
 set -e
 IN="$1"; OUT="$2"; shift 2 || true; EXTRA="$*"; [ -z "$EXTRA" ] && EXTRA="-O2"
 export QEMU_LD_PREFIX=/

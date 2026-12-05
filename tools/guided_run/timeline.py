@@ -401,18 +401,18 @@ def take_events(take: Path, tk: dict, ev_rows, ev_source: str, beats: list, keep
                 for item in range(0x40):
                     a, b = prev[item], inv[item]
                     if b > a:
-                        name = item_name(item)
+                        got = item_name(item)      # not `name`: that is the take's name (labels above)
                         kind = 'supply' if item in SUPPLIES else 'pickup'
-                        label = f'Got {name}' + (f' x{b - a}' if b - a > 1 else '')
+                        label = f'Got {got}' + (f' x{b - a}' if b - a > 1 else '')
                         events.append(_ev(t, tk, kind, label, ev_source, item=item, count=b))
                     elif b < a:
                         kind = 'heal' if item in HEALS else 'use' if item not in SUPPLIES else 'supply-used'
                         events.append(_ev(t, tk, kind, f'Used {item_name(item)}', ev_source, item=item, count=b))
                 pools = struct.unpack('<5H', inv[0x44:0x4E])
                 old = struct.unpack('<5H', prev[0x44:0x4E])
-                for name, a, b in zip(('shells', 'grenades', 'napalm', None, 'missiles'), old, pools):
-                    if name and b > a:
-                        events.append(_ev(t, tk, 'supply', f'Got {name} +{b - a}', ev_source, count=b))
+                for pool, a, b in zip(('shells', 'grenades', 'napalm', None, 'missiles'), old, pools):
+                    if pool and b > a:
+                        events.append(_ev(t, tk, 'supply', f'Got {pool} +{b - a}', ev_source, count=b))
             if hp_prev is not None and hp - hp_prev >= 20 and not tk['title'][t]:
                 events.append(_ev(t, tk, 'heal', f'Health {hp_prev:.0f} -> {hp:.0f}', ev_source,
                                   infection=round(inf, 1)))

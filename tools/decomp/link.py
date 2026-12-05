@@ -8,10 +8,12 @@ This script:
   3. Generates build/link_objects.txt with the path to each .o file
      (mwldmips accepts @file to read a list of objects).
   4. Invokes mwldmips.exe via qemu-i386 + wibo32 inside the container.
-  5. Compares the loadable region of the output ELF against the original.
+  5. Compares the loadable region of the output ELF against the original
+     (a short link, or a longer one whose extra bytes are not zero, fails).
 
-Run this INSIDE the exterm-toolchain container (repo at /work), or via:
-    container run --rm -v "$PWD:/work" -w /work exterm-toolchain \\
+Run this INSIDE the toolchain container (repo at /work; exterm-permuter is the
+image the build and the gate use, the base image exterm-toolchain also works), or via:
+    container run --rm -v "$PWD:/work" -w /work exterm-permuter \\
         python3 tools/decomp/link.py [--no-fill] [--dry-run]
 
 Flags:
@@ -504,9 +506,22 @@ def compare_elf(linked: Path, original: Path) -> bool:
     link_data = linked.read_bytes()
     orig_data = original.read_bytes()
 
+    # A SHORT link is a failure: comparing only the bytes both files have would
+    # pass a link that lost its tail. A LONG link passes only when every extra
+    # byte is zero: the original loads zeros there (its memsz covers them), so
+    # the load image is the same. mwld pads the segment's end to its alignment,
+    # which is why the linked filesz is normally a little larger.
+    if link_filesz < orig_filesz:
+        print(f"[verify] FAIL — linked LOAD is short: filesz 0x{link_filesz:x} "
+              f"vs orig 0x{orig_filesz:x}")
+        return False
     compare_size = min(link_filesz, orig_filesz)
     link_content = link_data[link_off: link_off + compare_size]
     orig_content = orig_data[orig_off: orig_off + compare_size]
+    if any(link_data[link_off + compare_size: link_off + link_filesz]):
+        print(f"[verify] FAIL — linked LOAD has non-zero bytes past the original's "
+              f"filesz (linked 0x{link_filesz:x} vs orig 0x{orig_filesz:x})")
+        return False
 
     if link_content == orig_content:
         print(f"[verify] PASS — 0x{compare_size:x} loadable bytes are identical")

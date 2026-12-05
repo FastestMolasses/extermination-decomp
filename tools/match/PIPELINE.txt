@@ -1,34 +1,99 @@
-m2c -> idiom -> mwcc matching pipeline (s83)
-============================================
-Scales the conversion of byte-exact INCLUDE_ASM stubs / asm-void units into true
-objdiff-100% readable C, using m2c to auto-generate base C and the documented idioms
-(docs/fanout/MATCHING_GUIDE.md) to hand-finish. Scratch lives in build/match/
-(git-ignored). Compiler: CodeWarrior mwccmips via container exterm-toolchain;
-objdiff-cli on the host. m2c pinned at tools/m2c/ (+ tools/m2c/exterm_prelude.h).
+Matching-wave pipeline (decode -> idiom -> compile -> measure -> integrate)
+===========================================================================
+Rewritten 2026-12-05. The first version of this file (s83) predated
+integrate_nearmiss.py and described integrate.py / process_wave.py as the
+integration step; both are retired (they exit with a pointer here).
 
-SCRIPTS (run from repo root, .venv/bin/python3):
-  m2c_clean.py     - post-process m2c --valid-syntax so it compiles under mwcc
-                     (void*->s8*, *(void*)->*(s32*)).  Used as a library + CLI.
-  baseline.py F... - m2c each F, compile (mwcc) + assemble target, objdiff; prints
-                     the m2c-only match% distribution. Writes build/match/{src,obj,exp}.
-  classify.py LIST - bucket near-miss deltas by wall type (regalloc/schedule/idiom-13...).
-  next_wave.py [N] - emit the next N fan-out candidates (fresh hybrids, then stubs by
-                     baseline), excluding build/match/attempted.txt; appends to it.
-  integrate.py J   - J = [{func,c_source}]; write src/<f>.c, build.py --single-file,
-                     assemble expected on demand, accept only at canonical objdiff 100%
-                     (else git-checkout restores the stub).
-  process_wave.py O - O = a fan-out workflow's JSON output; extracts matched funcs and
-                     runs the full integrate -> trim_prelude -> re-verify -> FUNCTIONS.csv
-                     -> build.py objdiff. RETRIES rejects once (transient container races).
-  trim_prelude.py  - trim the inlined exterm prelude in a matched src to used symbols.
-  permute.py F...  - drive the decomp-permuter (tools/permuter) on near-misses.
+Scales the conversion of byte-exact stubs (INCLUDE_ASM placeholders, asm-bodied
+units, // NEARMISS files) into true objdiff-100% readable C: m2c auto-generates
+base C, agents hand-finish it with the documented idioms
+(docs/fanout/MATCHING_GUIDE.md and the other guides in docs/fanout/), and an
+integrator that trusts nothing re-measures every result. Scratch lives in
+build/match/ and build/agent_<id>/ (git-ignored).
 
-CAMPAIGN LOOP (orchestrator):
-  1. baseline.py over a candidate set -> rank by match%.
-  2. Launch a fan-out workflow: subagents get m2c base + MATCHING_GUIDE idioms, hand-finish
-     to true 100% in isolated build/agent_<id>/, return matching c_source. (See the s83
-     workflow scripts; the re-wave variant inlines the 11 wall-class idioms.)
-  3. process_wave.py <workflow output> -> integrate matches.
-  4. verify_all (boot-elf byte-identical gate) -> git commit.
-  5. next_wave.py -> repeat. Periodically RE new wall classes (controlled mwcc
-     compile+objdump experiments) -> add idioms to MATCHING_GUIDE -> re-wave.
+WHERE THINGS RUN
+  Compilers and the MIPS assembler run in the Apple `container` image
+  `exterm-permuter` (the image tools/decomp/build.py and tools/verify_all.py use:
+  the base image `exterm-toolchain` plus the i386 libraries ee-gcc needs and the
+  decomp-permuter dependencies). The image is arm64; the x86 compilers run under
+  qemu user mode (CodeWarrior through the 32-bit wibo, tools/bin/wibo32).
+  Both images must exist: integrate_nearmiss.py still starts its CodeWarrior
+  compiles in `exterm-toolchain` (the assembler and ee-gcc in `exterm-permuter`),
+  and baseline.py and the older wave prompts name `exterm-toolchain`.
+  Compilers: mwccps2 2.3 (991202), 2.3.3 and 2.4, chosen per file with
+  `// COMPILER:`; SDK code is ee-gcc 2.9-991111 (`// COMPILER: eegcc`).
+  objdiff-cli, m2c (tools/m2c/, with tools/m2c/exterm_prelude.h) and every script
+  below run on the host (macOS arm64, .venv/bin/python3, from the repo root).
+
+SCRIPTS
+  m2c_clean.py      post-process m2c --valid-syntax so it compiles under mwcc
+                    (library + CLI).
+  baseline.py F...  m2c each F, compile + assemble the target, objdiff; prints the
+                    m2c-only match% distribution. Ranking only; scratch objects.
+  classify.py LIST  bucket baseline deltas by the technique likely to close them.
+  next_wave.py [N]  emit the next N candidates, excluding build/match/attempted.txt;
+                    appends to it.
+  jtbl_prep.py F    make a jump-table dispatcher decodable by m2c (m2c input only).
+  gen_jtbl_rodata.py  write each function's own jump table(s) for the TARGET
+                    object (build.py appends them when it normalizes the .s).
+  integrate_nearmiss.py W [MIN]   THE integrator. W = a wave's JSON rows
+                    {func, c_source, wall}. Rebuilds the expected object from
+                    build.py's normalized .s (never an existing one), compiles in
+                    one container batch, scores as the build does (relocation
+                    injection, reloc_normalize, rel_order). 100% and .text not
+                    larger than the target -> KEEP; MIN (default 50) <= % < 100
+                    -> // NEARMISS file + docs/NEARMISS.md row (the linker fills
+                    the bytes from the splat .s); else the prior source is
+                    restored. Any failure restores every candidate.
+                    --score-only measures and restores, writing nothing.
+  verify_batch.py LIST      objdiff over a list of functions in one process
+                    (measures what is in build/obj and build/expected: build first).
+  clean_registry.py [--check]  drop stale / duplicate docs/NEARMISS.md rows.
+  audit_protos.py   find wrong callee prototypes in parked files (the matched
+                    corpus is the authority).
+  cluster_residuals.py      group near-misses by residual kind to find families.
+  spad_symbolize.py, spad_sweep.py   scratchpad literal -> relocated extern
+                    (idiom 32): convert, and measure per file without writing src/.
+  permute.py, permuter/     drive decomp-permuter (tools/permuter) on near-misses.
+                    Its score is not objdiff's: re-measure every output.
+  trim_prelude.py   trim the inlined m2c prelude in a matched file to used symbols.
+  harvest_nearmiss.py       recover near-miss C from agent scratch after a lost wave.
+  *_wave.js, jtbl_research.js   fan-out workflow prompts, one per campaign. They are
+                    dated: check a prompt's wall statements against
+                    docs/fanout/MATCHING_GUIDE.md before reusing it.
+  test_integrate_nearmiss.py   the integrator's guards on synthetic objects
+                    (python3 -m unittest tools/match/test_integrate_nearmiss.py; < 1 s).
+  integrate_wave.py         earlier integrator (superseded; see its docstring).
+  integrate.py, process_wave.py   retired; they exit with a message.
+
+CAMPAIGN LOOP (orchestrator; see .claude/skills/orchestrator/SKILL.md "Matching loop")
+  0. tools/decomp/build.py build, then the gate. Rank only from fresh objects.
+  1. Pick the wave: verify_batch.py / baseline.py over the candidate pool,
+     next_wave.py for the list.
+  2. Launch ONE fan-out wave. Each agent gets its functions, the measurement
+     command, the idiom guides and the hard rules; works only in build/agent_<id>/
+     (never src/ or the canonical build/obj, build/expected); returns
+     {func, c_source, wall, pct}.
+  3. Diff the input list against the returned rows; requeue the gap.
+  4. integrate_nearmiss.py <workflow output>: KEEP / NEARMISS / REVERT, re-measured.
+  5. tools/decomp/build.py build -> tools/verify_all.py (boot ELF byte-identical)
+     -> tools/decomp/audit_link_provenance.py (the linked object is the compiled C;
+     also grep fill_unmatched.py GPREL_FORCE_ASM for each promoted function)
+     -> tools/decomp/reconcile_functions_csv.py -> tools/check_no_disassembly.py
+     --staged -> git commit (named paths only).
+  6. Repeat. Between waves: cluster the residuals, audit prototypes, run controlled
+     compile experiments on a new residual class, add the lever to
+     docs/fanout/MATCHING_GUIDE.md, re-wave the class. Re-test parked classes.
+
+RULES THAT COST DAYS WHEN BROKEN
+  - One container invocation per batch; one container workflow at a time.
+  - An agent's percentage is not evidence. Re-measure.
+  - 100% needs the .text size check as well (objdiff ignores extra trailing code).
+  - One definition of the target object: build.py's normalized .s. No
+    "only if missing" guard on it; a stale or raw-assembled target is how genuine
+    matches were filed as near-misses.
+  - Stub markers (INCLUDE_ASM, // NEARMISS) are line 1 of the file.
+  - A recorded wall is a hypothesis with preconditions. Grep the matched corpus
+    before believing one: jump-table dispatchers, forward branch-likely under
+    ee-gcc and FPU multiply-accumulate were each recorded as walls and each
+    matches today.

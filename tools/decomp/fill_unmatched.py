@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Assemble all 3149 boot-ELF functions into build/filler/*.o for linking.
+"""Assemble every boot-ELF link unit into build/filler/*.o for linking.
+
+(One unit per splat .s in build/asm/matchings/main/code: about 3,000 functions
+and data blocks. An earlier count, 3149, stood here long after re-segmenting.)
 
 For each function that is NOT covered by a compiled build/obj/*.o:
   • Assemble its splat-generated .s file (build/asm/matchings/main/code/<name>.s)
@@ -12,13 +15,14 @@ C, or an asm-matched .c wrapper):
     so the linker can pull everything from one flat directory.
 
 The result is a build/filler/ directory containing one .o per function,
-covering all 3149 boot-ELF functions, ready for mwldmips.
+covering every unit of the boot ELF, ready for mwldmips.
 
-Usage (run INSIDE the exterm-toolchain container, repo at /work):
+Usage (run INSIDE the toolchain container, repo at /work; the gate uses the
+image exterm-permuter, the base image exterm-toolchain also works):
     python3 tools/decomp/fill_unmatched.py [--jobs N] [--clean]
 
 Outside the container (via Apple `container` CLI):
-    container run --rm -v "$PWD:/work" -w /work exterm-toolchain \\
+    container run --rm -v "$PWD:/work" -w /work exterm-permuter \\
         python3 tools/decomp/fill_unmatched.py
 
 The script is idempotent — re-running only rebuilds stale or missing objects.
@@ -480,6 +484,9 @@ def assemble_one(name: str, slot_size: int = 0) -> tuple[str, str, Exception | N
     # INCLUDE_ASM = undecompiled placeholder; NEARMISS = readable-but-not-byte-
     # identical decompilation (compiler artifact). Both: link from .s, never the
     # compiled obj — linking a non-matching obj silently breaks byte-identity.
+    # Same marker test (first non-empty line) as _is_stub_source() below,
+    # build.py is_asm_stub(), audit_link_provenance.py source_kind() and
+    # tools/overlay/compile_overlay_src.py is_nearmiss(): keep them in step.
     src_c = ROOT / "src" / f"{name}.c"
     is_stub = False
     if src_c.exists():
@@ -625,6 +632,8 @@ def _strip(obj: Path, expected_size: int = 0) -> None:
 
 
 def _is_stub_source(name: str) -> bool:
+    # First non-empty line, as build.py is_asm_stub() (see the list of the
+    # other copies there).
     src_c = ROOT / "src" / f"{name}.c"
     try:
         for line in src_c.open():

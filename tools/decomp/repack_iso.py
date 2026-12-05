@@ -114,6 +114,10 @@ def swap_overlays(iso_path: Path, overlay_dir: Path) -> int:
     for rebuilt in sorted(overlay_dir.glob("AREA*/AREA*.BIN")):
         area = rebuilt.parent.name  # "AREA00", etc.
         iso_name = f"{area}.BIN;1"
+        # locate_iso_file() prepends "/" as well, so the lookup path starts with
+        # two slashes. That resolves: pycdlib's normpath collapses a doubled
+        # leading slash (checked 2026-12-05 on pycdlib 1.16.0 with a synthetic
+        # image; both spellings return the same record).
         iso_path_str = f"/OVERLAY/{iso_name}"
 
         try:

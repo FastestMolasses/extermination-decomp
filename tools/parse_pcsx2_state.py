@@ -282,7 +282,7 @@ def main() -> None:
         print("\nScanning EE RAM for column-major bone-matrix runs...")
         runs = find_bone_matrix_runs(written["ee.bin"])
         nontrivial = [r for r in runs if r[2]]
-        print(f"  total affine runs (>=8): {len(runs)}; with non-identity: "
+        print(f"  total affine runs (>=4): {len(runs)}; with non-identity: "   # find_bone_matrix_runs' default min_len
               f"{len(nontrivial)}")
         for ee_addr, length, _ in nontrivial:
             with open(written["ee.bin"], "rb") as f:

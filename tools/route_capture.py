@@ -396,7 +396,10 @@ class Route:
 
 
 # Stick-right world direction relative to the camera forward (fx, fz):
-# right = RIGHT_SIGN * (fz, -fx).  Measured by `calibrate` below.
+# right = RIGHT_SIGN * (fz, -fx).  A measured value: the `calibrate` routine this
+# comment used to point at was never committed (no such function exists here), so
+# re-measure on the original (hold the stick right, read the position change against
+# the camera forward) before changing the sign.
 RIGHT_SIGN = -1.0
 
 

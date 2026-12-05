@@ -11,9 +11,10 @@ Commands:
 
 The period-correct compiler (Metrowerks mwccmips, a 32-bit Windows PE) cannot
 run under Rosetta on Apple Silicon, so the toolchain steps run inside the
-`exterm-toolchain` container (Apple `container` CLI): a 32-bit wibo executes
-mwccmips under qemu-i386 emulation, while the MIPS assembler is arm64-native.
-See docker/Dockerfile. Run setup with the project venv's Python (for splat):
+`exterm-permuter` container (IMAGE below; Apple `container` CLI; an arm64 image
+built on the base image `exterm-toolchain` of docker/Dockerfile): a 32-bit wibo
+executes mwccmips under qemu-i386 emulation, while the MIPS assembler is
+arm64-native. Run setup with the project venv's Python (for splat):
     .venv/bin/python tools/decomp/build.py setup
 """
 from __future__ import annotations
@@ -57,6 +58,13 @@ def is_asm_stub(path: Path) -> bool:
         Each NEARMISS file documents its objdiff % and the precise divergence; the
         global registry is docs/NEARMISS.md.
     Both are skipped by compile/expected/objdiff; the linker assembles their .s.
+
+    The marker test exists in four places that must agree: here,
+    tools/decomp/fill_unmatched.py (twice), tools/decomp/audit_link_provenance.py
+    source_kind() and tools/overlay/compile_overlay_src.py is_nearmiss(). All
+    read the FIRST NON-EMPTY line. The rule for authors is stricter (the marker
+    is line 1, nothing above it): a comment above the marker makes the file
+    compile as C and breaks the link.
     """
     try:
         with path.open() as f:
@@ -431,7 +439,8 @@ def file_compiler(name: str) -> str:
     """Per-file compiler from a '// COMPILER: ...' comment in the leading block.
 
     Returns 'eegcc' for Sony-SDK/crt0 functions built with the period EE GNU
-    compiler (ee-gcc 2.96), or 'mwcc' (default) for the CodeWarrior game code.
+    compiler (ee-gcc 2.9-991111-01; "2.96" names only the alternative assembler
+    of `// EEGCC_AS: 2.96`), or 'mwcc' (default) for the CodeWarrior game code.
     """
     src = SRC / f"{name}.c"
     try:
@@ -454,7 +463,8 @@ def compile_cmd(name: str) -> str:
     """Compile src/<name>.c into an objdiff base object.
 
     CodeWarrior game code uses mwccmips (via wibo); Sony-SDK functions marked
-    '// COMPILER: eegcc' use ee-gcc 2.96 via tools/eegcc/ee-compile.sh.
+    '// COMPILER: eegcc' use ee-gcc 2.9-991111-01 via tools/eegcc/ee-compile.sh
+    (EE_AS=2.96 swaps in the 2.96 assembler only; the compiler stays 2.9).
     """
     flags = file_cflags(name)
     comp = file_compiler(name)
@@ -465,8 +475,12 @@ def compile_cmd(name: str) -> str:
     # .comment string (which isn't in the loadable region) — so a later build that
     # reproduces a function's exact bytes is a valid match (same principle as the
     # eegcc SDK funcs). All user-supplied at tools/mwccps2*/ (gitignored). 991202 is
-    # the default; 2.3.3 cracks the idiom-13 delay-slot family; 2.4/3.0/3.0.1 (the
-    # next codegen core) crack regalloc-order / branch-lowering ties 2.3.x miss.
+    # the default; 2.3.3 cracks the idiom-13 delay-slot family; 2.4 is installed
+    # (same bytes as 2.3.3 on the classes it was tried on). mwcc30 / mwcc301 are
+    # NOT installed and no file names them: 3.0 / 3.0.1 were swept over the
+    # regalloc-order / branch-lowering near-misses, scored far below 2.3.3 (a
+    # different register save and copy code generation) and were removed. The two
+    # table entries below are leftovers of that trial.
     MWCC = {
         "mwcc233": "tools/mwccps2-233/mwccps2.exe",
         "mwcc24":  "tools/mwccps2-24/mwccps2.exe",

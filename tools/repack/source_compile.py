@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def run_command(command, cwd):
     """Run a canonical compile command string through the shell, as build.py does.
 
-    The string may carry a leading NAME=value prefix (ee-gcc 2.96 units) or be a
+    The string may carry a leading NAME=value prefix (EE_AS=2.96: ee-gcc 2.9 units
+    assembled with the 2.96 assembler) or be a
     compound ("rm -f x; cc ... && python3 tu_static.py ...", TU_STATIC units).
     """
     return subprocess.run(command, cwd=cwd, shell=True).returncode

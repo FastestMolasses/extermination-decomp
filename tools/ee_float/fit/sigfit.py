@@ -76,7 +76,7 @@ for sig, rs in sorted(by.items(), key=str):
 # ---- determined flags + instance coverage
 import struct
 ELF = open(REPO / 'config/SCUS_971.12', 'rb').read()
-src = open(REPO / 'tools/ee_float/scan.py').read(); ns = {}
+src = open(REPO / 'tools/ee_float/scan.py').read(); ns = {'__file__': str(REPO / 'tools/ee_float/scan.py')}  # scan.py locates the repo from __file__
 exec(src.split("if len(sys.argv) == 1")[0], ns)
 exec("import csv" + src.split("import csv")[1].split("QI =")[0], ns)
 def fields(va):

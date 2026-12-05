@@ -8,8 +8,9 @@ Per-file CFLAGS may be supplied as a "// CFLAGS: ..." comment on the first
 non-blank line of the .c file (same convention as tools/decomp/build.py).
 Default is "-O4,p -sdatathreshold 4". A "// COMPILER: mwcc233" (or mwcc24,
 mwcc30, mwcc301) line selects a CodeWarrior point release the same way
-tools/decomp/build.py does. A file whose first line is "// NEARMISS" is
-readable reference C that is not byte-identical yet: it is not compiled, and
+tools/decomp/build.py does (those two are not installed; see build.py's
+compile_cmd). A file whose first non-empty line is "// NEARMISS" (write it as
+line 1) is readable reference C that is not byte-identical yet: it is not compiled, and
 any stale object for it is removed so the overlay links that function from
 its splat .s.
 
@@ -73,11 +74,19 @@ def file_compiler(src: Path) -> str:
 
 
 def is_nearmiss(src: Path) -> bool:
+    """`// NEARMISS` on the first non-empty line: the same test as
+    tools/decomp/build.py is_asm_stub(), fill_unmatched.py and
+    audit_link_provenance.py (this copy read the literal first line until
+    2026-12-05; no overlay source differed between the two readings)."""
     try:
         with src.open() as f:
-            return f.readline().startswith("// NEARMISS")
+            for line in f:
+                line = line.strip()
+                if line:
+                    return line.startswith("// NEARMISS")
     except OSError:
-        return False
+        pass
+    return False
 
 
 def compile_one(c_src: Path, out_obj: Path) -> int:

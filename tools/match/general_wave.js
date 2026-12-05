@@ -24,7 +24,7 @@ DIR: /Users/abe/Documents/Extermination.nosync/Extermination   AGENT: ${id}   SC
 YOUR FUNCS: ${funcs.map(f => (typeof f === 'string' ? f : `${f.func}${f.pct != null ? ' (currently ' + f.pct + '%' + (f.cflags ? ', CFLAGS ' + f.cflags : '') + ')' : ''}`)).join('  ')}
 
 PER-FUNCTION LOOP (S=build/agent_${id}):
-1. m2c base: PAIR=\$(.venv/bin/python3 tools/match/jtbl_prep.py <F>); if it prints two paths use \${=PAIR} (jtbl dispatcher — but note jr-table dispatchers are a PROVEN WALL, park them); else m2c on the plain .s:
+1. m2c base: PAIR=\$(.venv/bin/python3 tools/match/jtbl_prep.py <F>); if it prints two paths use \${=PAIR} (jtbl dispatcher — NOT a wall, see the jr-table note under KNOWN HARD WALLS; write the switch); else m2c on the plain .s:
    .venv/bin/python3 tools/m2c/m2c.py --target mipsee-mwcc-c --valid-syntax build/asm/matchings/main/code/<F>.s 2>/dev/null | .venv/bin/python3 tools/match/m2c_clean.py
 2. Build .c: first line "// CFLAGS: -O4,p -sdatathreshold 8" then contents of tools/m2c/exterm_prelude.h then the decoded body. (Use -sdatathreshold 8 — the mwcc default; it keeps 8-byte s64 globals gp-rel addressable. Use 0 only if the func has no small-global access; 4 is usually wrong for 8-byte objects.)
 3. Compile + assemble + diff:
@@ -50,7 +50,8 @@ PER-FUNCTION LOOP (S=build/agent_${id}):
 16) const-in-delay-slot: write a const store / last const call-arg as the LAST stmt before a call -> sinks into the j/jal slot, materialization hoisted early.
 17) paddub timing: with >=2 params across a call, ONE saved-reg copy fills the following branch/jal slot; saved-reg number = first-use-after-call order.
 18) s64-param store: declare a 64-bit-stored param long long for a 64-bit store of its saved register (no sign-extension shift pair).
-KNOWN HARD WALLS (recognize & PARK fast): dense-switch jr-table dispatch (PROVEN unmatchable s84); CW branch-target alignment nop; clean-const-store idiom-13; register-allocation permutation (try ~3 decl-order tricks then park); mwcc-vs-CW branch lowering; FPU latency nops.
+KNOWN HARD WALLS (recognize & PARK fast): CW branch-target alignment nop; clean-const-store idiom-13; register-allocation permutation (try ~3 decl-order tricks then park); mwcc-vs-CW branch lowering; FPU latency nops. The other entries are hypotheses recorded in s84, not proofs: several were matched later (mwcc 2.3.3 per file, levers in docs/fanout/MATCHING_GUIDE.md), so check the guide and grep the matched corpus before parking on one.
+CORRECTION (this prompt used to list dense-switch jr-table dispatch here as 'PROVEN unmatchable s84'): jr-table dispatch is NOT a wall: the s84 'PROVEN dead/unmatchable' verdict was overturned (s85/s87). A switch jump table is .rodata of the function's OWN object, and with that local .rodata pinned at its original address (tools/decomp/rodata_pin.py) dispatchers link from C: func_001B8FC0, func_001B82D0, func_001AD360, func_001AEE70, func_001A97B0 match. Write a plain C switch. Score it against the build's normalized target (build/.asmnorm/<F>.s, which carries the function's own table; tools/match/gen_jtbl_rodata.py), NOT the raw splat .s: without its table the target leaves the table symbol undefined and a true match reads about 99.9.
 
 RULES: touch ONLY build/agent_${id}/; never canonical build/obj|expected, src/, objdiff.json; never run build.py/verify_all/git. No disc disasm to external context.
 Report per func: func, baseline_pct, final_pct, matched (true ONLY at verified objdiff 100.0), c_source (FULL file incl // CFLAGS line, ONLY if matched), idiomUsed, wall (precise per-instruction wall if not matched).`

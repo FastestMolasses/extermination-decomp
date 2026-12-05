@@ -41,8 +41,11 @@ ELF_PATH = ROOT / "elf" / "SCUS_971.12.elf"
 OUT_PATH = ROOT / "scratch" / "callgraph.json"
 STRINGS_OUT = ROOT / "scratch" / "func_strings.json"
 
-# Boot ELF layout (pinned in CLAUDE.md): one loadable PROGBITS section,
-# file 0x300..0x175E00 -> vram 0x00100000..0x00275B00.
+# ORIGINAL boot ELF layout (pinned in CLAUDE.md): one loadable PROGBITS section,
+# file 0x300..0x175E00 -> vram 0x00100000..0x00275B00. The relinked ELF
+# (elf/SCUS_971.12.elf, the `strings` default) has the same vram but another
+# file offset, so `strings` reads the load segment from the file it is given;
+# these constants are only the fallback for a file without program headers.
 LOAD_VRAM = 0x00100000
 LOAD_FOFF = 0x300
 LOAD_SIZE = 0x175B00
@@ -186,9 +189,29 @@ def read_cstr(data, off, maxlen=256):
     return s
 
 
+def first_pt_load(data):
+    """(file offset, vaddr, filesz) of the first PT_LOAD with file content in
+    an ELF32 little-endian image, or None."""
+    import struct
+    if data[:4] != b"\x7fELF":
+        return None
+    phoff = struct.unpack_from("<I", data, 0x1C)[0]
+    phentsize, phnum = struct.unpack_from("<HH", data, 0x2A)
+    for i in range(phnum):
+        p_type, p_offset, p_vaddr, _paddr, p_filesz = struct.unpack_from(
+            "<5I", data, phoff + i * phentsize)
+        if p_type == 1 and p_filesz:
+            return p_offset, p_vaddr, p_filesz
+    return None
+
+
 def cmd_strings(args):
     funcs = load_graph(args.graph)
     data = Path(args.elf).read_bytes()
+    # The load segment of THIS file: the relinked ELF does not share the
+    # original's file offset (applying 0x300 to it read the wrong bytes).
+    LOAD_FOFF, LOAD_VRAM, LOAD_SIZE = first_pt_load(data) or (
+        globals()["LOAD_FOFF"], globals()["LOAD_VRAM"], globals()["LOAD_SIZE"])
     sym_re = re.compile(r"^(?:D|jtbl)_([0-9A-Fa-f]{8})$")
     out = {}
     for name, f in funcs.items():

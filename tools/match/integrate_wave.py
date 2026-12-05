@@ -9,6 +9,12 @@ background shell-loop spawn stalls).
 Usage: integrate_wave.py <workflow_output.json>
 Prints per-func result; writes the kept (100%) func list to /tmp/wave_pass.txt.
 Reverts src for any func that does not reach 100% (keeps the prior stub/asm-void).
+
+SUPERSEDED by tools/match/integrate_nearmiss.py (use that for new work). This
+earlier version still assembles the raw splat .s for a missing expected object
+and trusts an existing one (so a function with its own jump table or a VU0
+fixup can score below its true match), has no rollback when a step fails, and
+its compiler table still names mwcc30/mwcc301, which were removed as unusable.
 """
 import json, os, re, subprocess, sys, shutil
 ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"

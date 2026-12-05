@@ -5,7 +5,7 @@ Records carry the EFFECTIVE operands (vf0 reads as 0,0,0,1)."""
 import json, random, struct, sys, time
 from harness import *
 src = open(HERE / 'scan.py').read()
-ns = {}
+ns = {'__file__': str(HERE / 'scan.py')}   # scan.py locates the repo from __file__
 exec(src.split("if len(sys.argv) == 1")[0], ns)
 exec("import csv" + src.split("import csv")[1].split("QI =")[0], ns)
 found, owner = ns['found'], ns['owner']

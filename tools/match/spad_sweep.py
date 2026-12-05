@@ -24,7 +24,8 @@ Why per address (decomp lane round 6, 2026-10-20): the original is not
 uniform. In func_0019BA80 the clears of 0x700031AC / 0x7000319C only match as
 literal stores (as externs mwcc reorders them), while 0x70003194 / 0x700031D8
 only match as externs; func_0019B4C0 wants all of them as externs. Runs in the
-exterm-permuter container (x86_64 Linux) through the Apple `container` CLI.
+exterm-permuter container (an arm64 Linux image; the x86 compilers run under
+qemu user mode in it) through the Apple `container` CLI.
 """
 import itertools
 import json
