@@ -28,6 +28,47 @@ DebugServer and AgentDebug engine. It can:
 Both pages, and everything in `pcsx2-fork/extermination/docs/`, describe
 behaviour only, so port-side agents may read them.
 
+## Moving to the general fork: `pcsx2-agent` (prepared 2026-12-05; NOT switched yet)
+
+The fork was generalized for public release as a separate checkout,
+`~/Developer/pcsx2-agent` (branch `agent-debug`: upstream PCSX2 plus six commits; no game
+and no personal data in it; to be published on GitHub by the user). It was built from that
+checkout and its BIOS-only suite (97/97) and MCP suite (22/22) pass there. **This project
+still runs on `../pcsx2-fork`** (branch `extermination-mcp`), and every recording, state
+and tool here is tied to it until the steps below are done. Do not start the migration
+while another session is recording or holds the run lock.
+
+What a client must change (no old names were kept as aliases):
+
+| Old (`../pcsx2-fork`) | New (`pcsx2-agent`) |
+|---|---|
+| folder `extermination/` (`python/pcsx2dbg`, `mcp-server/pcsx2_agent_mcp.py`, `tests`, `docs`, `scripts`) | folder `agent/` (same sub-folders) |
+| `EXTERMINATION.md`, `EXTERMINATION_BUILD.md`, `docs/agent-debug/*` | `AGENTS.md` (entry), `agent/README.md`, `agent/docs/*` (BUILD, SETUP, PROFILES, ...) |
+| env `PCSX2_FORK_APP`, `_BIOS_DIR`, `_INI`, `_LOCK`, `_SCRATCH`, `_SCRATCH_BASES`, `_OWNER_LABEL` | `PCSX2_AGENT_` + the same suffix |
+| env `PCSX2_FORK_DECOMP` | removed |
+| defaults taken from this repo (BIOS folder, base ini, run lock `build/.pcsx2.lock`) | none: pass `PCSX2_AGENT_BIOS_DIR`, `PCSX2_AGENT_INI`, and **`PCSX2_AGENT_LOCK=<this repo>/build/.pcsx2.lock` in every tool** so all sessions keep sharing one lock (the fork's default lock is in the temp folder) |
+| scratch `$TMPDIR/pcsx2-fork*` | `<temp>/pcsx2-agent*` |
+| the game test profile inside the fork | this repo's `config/pcsx2-agent-profile.json` (schema `pcsx2-agent-profile/1`): pass it as `pcsx2_launch {profile}` / `PCSX2_AGENT_PROFILE` |
+| server name `extermination-agentdebug` in `hello` / `version` | `pcsx2-agentdebug` (change any check of it) |
+| `pcsx2dbg.launcher.DECOMP` / `PROTECTED` | `launcher.protected_dirs()`; set `PCSX2_AGENT_PROTECTED` to this repo's never-delete folders |
+| `pcsx2dbg.symbols.build(decomp, out)` and `pcsx2_symbols {action:"build_from_decomp"}` | `symbols.convert(sources, out)` / `{action:"build", sources:[...]}` (give it `config/symbol_addrs.txt`, `docs/FUNCTIONS.csv`) |
+| MCP registration path `../pcsx2-fork/extermination/mcp-server/...` | `<pcsx2-agent>/agent/mcp-server/pcsx2_agent_mcp.py` (58 tools before, 59 now: `pcsx2_profile` is new) |
+| CMake `EXTERMINATION_SKIP_METAL_SHADERS`, `EXTERMINATION_SIGN_APP`; `sign_app.sh [app] [identity]` | `PCSX2_AGENT_SKIP_METAL_SHADERS`, `PCSX2_AGENT_SIGN_APP`; `sign_app.sh [app]` with `PCSX2_AGENT_SIGN_IDENTITY` |
+
+Unchanged on the emulator side: `PCSX2_MCP_PORT`, `PCSX2_AGENTDBG_*`, `PCSX2_NO_MCP`,
+`PCSX2_SESSIONS_REGISTRY`, the `-agentdbg-*` flags, and the protocol's commands and replies.
+
+Migration steps (one lane, emulator lock held for the checks):
+1. Point `tools/pcsx2_session.py` and the recorders at the new checkout (paths, the
+   `PCSX2_AGENT_*` names, the explicit lock, BIOS, ini and profile); re-register the MCP server.
+2. Prove nothing moved: `tools/test_pcsx2_session_fork.py`, then replay kept takes with
+   their recorded block modes (one early take, one from g47 on, one of the user's takes) and
+   require verify-exact, as after every fork change. The emulator engine is the same code;
+   only names, defaults and the client moved, but the saved-state version string and the
+   build must be shown equal, not assumed.
+3. Only then retire `../pcsx2-fork` from the tools (keep the checkout until the user says
+   otherwise; never move or delete it, CLAUDE.md).
+
 ## Rules that come with it
 
 - **GPL boundary and clean room.** The fork is GPL-3.0 and is only a debugging

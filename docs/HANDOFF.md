@@ -80,6 +80,10 @@ from HANDOFF.md on 2026-12-05".
   it for the current step). The old g78 in `_tries/g78_area21_phase2/abandoned` stays.
 
 ## Next steps and open items
+- **Emulator: move the tools to the general fork `~/Developer/pcsx2-agent`** (prepared and
+  tested 2026-12-05, to be published by the user; this project still runs on `../pcsx2-fork`).
+  Rename map and steps: `docs/PCSX2_FORK.md` "Moving to the general fork"; the game's profile
+  for it is `config/pcsx2-agent-profile.json`. Needs the run lock; verify kept takes replay exact.
 - **Sound: restore the SPU2 core stage (user 2026-12-05; port `docs/FINISH_LINE.md` section
   33, row S01).** The Original output has no reverb, effect return, core master volumes or
   core routing. The first version, removed 2026-10-21 under a source rule the user has

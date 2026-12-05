@@ -1,0 +1,16 @@
+{
+  "schema": "pcsx2-agent-profile/1",
+  "name": "Extermination (USA)",
+  "serial": "SCUS-97112",
+  "tick": { "pc": "0x001AAF28", "cpu": "ee" },
+  "memory": {
+    "loop_counter":  { "addr": "0x70003B64", "len": 4, "note": "main-loop counter in the scratchpad, +1 per main-loop pass" },
+    "vsync_counter": { "addr": "0x00810E90", "len": 4, "note": "the game's own vsync count" },
+    "pad":           { "addr": "0x00810E70", "len": 4, "note": "start of the game's pad block (held buttons word first)" }
+  },
+  "pad": { "port": 0, "latency_ticks": 2, "memory": "pad" },
+  "extra": {
+    "state_prefix": "SCUS-97112 (0AE679AF)",
+    "note": "For the general agent-debug fork (pcsx2-agent). Values are the ones the decomp tools already use (tools/pcsx2_session.py; docs/PCSX2_FORK.md). latency_ticks is informational: docs/PCSX2_FORK.md 'What a dropout is' reconciles the three ways the pad delay is counted. Not used until the tools move to that fork (docs/PCSX2_FORK.md, 'Moving to the general fork')."
+  }
+}

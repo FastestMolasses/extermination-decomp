@@ -275,6 +275,11 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   the port). Details: `docs/PCSX2_FORK.md` "Retiring the 2.6.3 app".
 - Never move, mount, restore or "recover" the emulator install or its backups
   (user instruction).
+- **The general fork (user, 2026-12-05):** the fork was generalized for public release at
+  `~/Developer/pcsx2-agent` (no game, no personal data; docs for agents in its `AGENTS.md`
+  and `agent/docs/`). This project still runs on `../pcsx2-fork` until the migration in
+  `docs/PCSX2_FORK.md` "Moving to the general fork" is done; the game's profile for the new
+  fork is `config/pcsx2-agent-profile.json`.
 - **The debugging fork** (user, 2026-10-09): `../pcsx2-fork` (upstream PCSX2
   v2.9.114, x86_64, branch `extermination-mcp`): DebugServer protocol v2 with a
   frame store, watch tables, logging probes, divergence finder, an emulated-time
