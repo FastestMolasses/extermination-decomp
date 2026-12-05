@@ -1173,6 +1173,25 @@ not finished is placed by the original's vsync count and marked estimated). **Af
 (`.venv`-less system python3 is enough): `python3 tools/youtube_video/diffmap.py all` (port_run.py manifest, measured for
 every take that has both archives: g01, g75..g79, g80 once complete, then the report). Nothing is committed from its output.
 
+**The movies' framing (lane OPENING-FRAME, 2026-12-05).** The opening movie's "smaller picture" in the port's g01 was a
+real port bug, not the capture switch: the port fitted the whole 640x480 movie picture to the 512x448 display (its
+normal 1920x1440 output too), where the original shows each field's half of the picture's central 512x384, about 1.25
+times larger with the edges off screen (port GS_EXACT.md section 11 "The movie picture inside the field",
+FIDELITY_FEATURES.md "Movies framed as the original's display shows them"). Fixed on port branch `opening-frame`
+(from port-video). g01 re-recorded with it into `build/youtube_video/opening_frame/rec3/` (`port_run.py run --port
+../port-opening-frame --steps 11526`; port_native/ untouched) and measured: the movie aligns with the PCSX2 archive at
+one frame offset (24 vsyncs: the emulated disc set-up before the movie's gate is not reproduced), mean absolute
+difference per channel median 1.3..1.6 levels (36 before), 3..4% of pixels off by more than 8 levels (59% before; the
+rest is the platform decoder's rounding against the IPU's); every frame outside the movies equals the run's own g01
+byte for byte. `diffmap.py measured` on it (`--port-dir`/`--out-dir`, written to `build/youtube_video/opening_frame/diffmap/`) keeps its one offset for the whole take (+3, the title's), which is not the movie's, so its movie numbers compare different instants: median mean absolute difference over the movie 20.1 -> 6.0 levels, share of differing pixels 0.74 (the decoder's rounding touches most pixels by a level or two); the frames after the movie unchanged (median 0.006%, 485 of 1,866 identical, as before). The sound was never different: within the movie it is the
+same PCM (correlation 1.0000) at a constant lag, which the tools' per-second search (+-0.1 s around the caption
+alignment) could not reach. One residual stays open: measured against the capture, the port's sound lags its own picture
+by about 9.4 vsyncs in the movie (the port's frame shows the capture's vsync v + 24 and plays its v + 14.6) and by
+about 4.1 in play after it (v + 23 and v + 18.9): whether that is the fork audio tap's own
+latency or a real A/V offset (the movie's IOP stream start, which the port does not translate) is not measured. **Every take whose recording has a movie** (so far g01, g02, g04, g05, g11, g13: port.json `movie_steps`) keeps the
+old framing until re-recorded with the fixed build: `diffmap.py measured TAKE --port-dir DIR --out-dir DIR2` measures
+such a scratch re-record without touching the run's files.
+
 ## 9. What the recording lane does first
 
 1. **Probe (hidden, 2 minutes of play):** from the title state, inputs OFF in the config, drive

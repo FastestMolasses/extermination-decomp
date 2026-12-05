@@ -138,9 +138,9 @@
   {
    "id": "MEASURED-g01-movie",
    "kind": "picture",
-   "what": "the opening movie and title (g01): in one frame pair looked at by eye (port frame 7000 against the original at vsync 6982, which may not be the same movie instant) the port draws the movie smaller (about 85% of the width, letterboxed, subtitle line below) than the PCSX2 capture, which fills the 512 width; measured frame by frame, no constant offset aligns the movie (best match 10..18 mean levels, sound correlation about 0.1..0.2). Needs a side-by-side check before it is called a difference",
-   "size": "best-match mean absolute difference 10..18 levels",
-   "evidence": "lane DIFFMAP g01 measurement (this tool); FULL_RUN_PLAN 8.9 (GPU-drawn frames are the movies, the title and the pages)",
+   "what": "the movies (g01's opening movie measured; every movie goes through the same port code): the port fitted the whole 640x480 movie picture to the 512x448 display, where the original shows each field's half of the picture's central 512x384 (columns 64..575 one to one, lines 48..431 stretched to 448), about 1.25 times larger with the edges off screen. A real port bug, not the capture: the port's normal 1920x1440 output had it too. Fixed on port branch opening-frame (lane OPENING-FRAME, 2026-12-05); the run's recordings made before the fix keep it until their movie takes are re-recorded. The sound is the same PCM (correlation 1.0 at its own offset): the low per-second correlation was the tool's alignment, the movie's sound sitting about 15 vsyncs from the caption alignment, outside its +-0.1 s search",
+   "size": "before the fix: mean absolute difference median 36 levels, 59% of pixels off by more than 8; after (re-recorded g01): 1.3..1.6 levels, 3..4%",
+   "evidence": "lane OPENING-FRAME: port GS_EXACT.md section 11 \"The movie picture inside the field\", FIDELITY_FEATURES.md \"Movies framed as the original's display shows them\"; FULL_RUN_PLAN 8.9",
    "where": {
     "type": "takes",
     "takes": [

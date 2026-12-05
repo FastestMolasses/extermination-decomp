@@ -2,6 +2,7 @@
 
     python3 tools/youtube_video/diffmap.py known              # the documented residuals as places (no decoding)
     python3 tools/youtube_video/diffmap.py measured TAKE...   # port take vs the original's PCSX2 archive, per frame / per second
+    python3 tools/youtube_video/diffmap.py measured TAKE --port-dir DIR --out-dir DIR2   # a scratch re-record of a take
     python3 tools/youtube_video/diffmap.py report             # DIFFERENCES.md + differences.json from the two above
     python3 tools/youtube_video/diffmap.py all                # port_run.py manifest, measured for every take that has an
                                                               # original archive (g01, g75..g80), then report
@@ -18,7 +19,7 @@ level) and nothing else, so the thresholds below can change without decoding aga
 59.94 (compose.py --manifest: master frame f = the run's frame f), so a time is (frames before the take + the frame's
 index) / 59.94. A take the port has not finished yet is placed by the original's vsync count (flagged estimated).
 
-Reads and writes only under build/youtube_video/diffmap/; never touches port_native/ or native/. Derived from the user's
+Reads and writes only under build/youtube_video/diffmap/ (or --out-dir); never touches port_native/ or native/. Derived from the user's
 disc in its outputs (times, shares, no pixels or audio): kept under ignored build/, never committed.
 """
 from __future__ import annotations
@@ -469,7 +470,17 @@ def main() -> int:
     ap.add_argument('cmd', choices=('known', 'measured', 'report', 'all'))
     ap.add_argument('takes', nargs='*')
     ap.add_argument('--no-sound', action='store_true')
+    ap.add_argument('--port-dir', type=Path, help='measured: the port archives\' folder (default port_native/), '
+                                                  'for a scratch re-record of a take')
+    ap.add_argument('--out-dir', type=Path, help='measured: write OUT/measured/<take>.json here instead of diffmap/ '
+                                                 '(keeps the run\'s own measurements)')
     a = ap.parse_args()
+    global PORT, OUT
+    if a.port_dir or a.out_dir:
+        if a.cmd != 'measured':
+            sys.exit('--port-dir / --out-dir are for measured only')
+        PORT = a.port_dir.resolve() if a.port_dir else PORT
+        OUT = a.out_dir.resolve() if a.out_dir else OUT
     if a.cmd == 'known':
         clock = Clock()
         for s in known(clock):
