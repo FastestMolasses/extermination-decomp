@@ -1070,6 +1070,89 @@ The run was stopped after g01 (user 2026-12-05: the run video is to be recorded 
 the recomp; a port-side lane takes it over). g01 is archived (end machine exact); the existing g75..g79 whole archives and
 g80's window 0..8,846 stay as the original-game reference for a later comparison with the port's recording.
 
+**The base video from the port (lane PORT-VIDEO, 2026-12-05; the recording the video uses).** User (2026-12-05): "I
+want the recording from the port not the emulator because its part of the marketing for showing off my recomp of
+this project." `tools/youtube_video/port_run.py run --port ../port-video` plays the whole kept chain in the native
+port (port branch `port-video`, commit 3a62a141) as ONE process from the boot, exactly as `watch_takes.py --check
+--root build/guided_play g01_title_newgame` does (the same stitched recording, drive-replay table, empty card folder
+and EM_TEST_CARD_FRESH; rand() and the world clock follow the recording), and keeps every displayed field:
+- **Port switches** (port docs/STARTUP.md "EM_REPLAY_CAPTURE_ALL=1 and EM_CAPTURE_DISPLAY=1"):
+  `EM_REPLAY_CAPTURE_ALL=1` asks for one capture per main-loop step, title, movie, load and game steps alike (one
+  per displayed field, in step order); `EM_CAPTURE_DISPLAY=1` makes the render target the 512x448 display itself,
+  the game rectangle filling it, so a capture is the Original profile's picture before any window scaling (a field
+  frame is its 512x224 GS field line-doubled at its interlaced height, as f_gsfield shows it; a frame the GPU draws,
+  a movie, the title or a status / item page not yet in the GS model, is drawn into the display's own pixels).
+  The captures stream as BMPs through a FIFO (the field side files go to /dev/null) and the offline mix
+  (`EM_REPLAY_AUDIO`, 800.8 samples a step at 48 kHz) through a second FIFO into one-minute spool chunks that
+  are deleted once every finished take is past them: nothing raw sits on the disk.
+- **Archive** (`build/youtube_video/port_native/<take>/`, `yt-port-native/1`): `fields.mkv` (each frame that is
+  exactly a field line-doubled, as its 512x224 field: lossless x264rgb `-qp 0 -preset veryslow`), `full.mkv` (every
+  other frame as its 512x448 picture, same codec), `native.json` (frames `[v, line, caption vsync, step]`, v from 1;
+  line 0 / 1 or "full"; the caption vsync is the original take's vsync of the tick the step played, so the caption
+  scripts timed on the original apply unchanged; per-frame sample marks; the SHA-256 of each decoded stream and of
+  all 512x448 pictures), `audio.wav` (the take's port sound, cut at step boundaries: step n's samples are
+  `n * 4004 // 5 .. (n + 1) * 4004 // 5`, so picture and sound are aligned by construction), `port.json` (the
+  take's ticks compared / on the recording, steps, movie steps). Each stream is decoded again after encoding and
+  must hash equal to what was written. A take runs from the step that plays its first recorded tick to the step
+  before the next take's: one process, so there are no take-boundary tails, black first fields or joins to prove
+  (compose shows every frame, master frame f = the run's frame f). The lead-in (the boot to the title state g01
+  starts from, 1,343 steps) is played and not kept. No health / infection per frame (compose does not read them;
+  the captions come from the original's timeline).
+- **Manifest** (`port_run.py manifest`, `port_native/MANIFEST.json`, `yt-port-manifest/1`): the takes in chain
+  order with frames, seconds, bytes, chain start, the check, the first and last step; per take that its steps and
+  its sound are contiguous, and its join with the previous take (its first step follows that take's last, and its
+  sound starts at the sample where that take's ended); totals. compose.py `--manifest` reads it.
+- **Stops** (killing only the port it started): a FAULT / fail-stop line, any compared tick off the recording
+  (watch_takes.py's rule: position 0.01, heading 0.001, area), a finishing take that fails its decode check, the
+  port's error exit, or the disk: at a take boundary with less than 12 + 2 GB free it stops cleanly and names the
+  take to go on from (`--resume-from TAKE`: EM_FAST_UNTIL to that take's first tick, then record; a part can be
+  moved to the other computer first); inside a take below 12 GB (the take is then kept as partial).
+- **Capture changes nothing** (the chain's first 40,000 ticks, 54,398 steps: g01..g03): the `EM_STATE_TRACE`
+  digests of the capture run and of a `watch_takes.py --check` (EM_NO_RENDER) run are identical on every step, the
+  playback logs are identical in every column but `cap` and `af`, and 38,420 / 38,420 ticks are on the recording.
+- **The picture is the Original profile's**: at the port's default headless target (1920x1440, the 4:3 rectangle
+  compose uses), 35 sampled field frames (g01's end and g02) equal the 512x448 capture scaled nearest-neighbour as
+  compose scales it, pixel for pixel. GPU-drawn frames (the movies, the title, the pages; 15,082 of g01..g03's 53,055 frames, most of them the opening movie) are
+  drawn at the display's 512x448 and scaled up, where a 1440p window would draw them at 1440p; that is the PS2's
+  own display resolution, and those frames are the ones not yet in the GS model.
+- **A later part is exact**: a run fast-forwarded with EM_FAST_UNTIL to 300 ticks before g02 and recorded across
+  the g01 -> g02 boundary equals the continuous run on all 900 frames (pictures, half lines) and all 720,720
+  sound samples.
+- **Speed and size** (measured on g01..g03): 50..75 frames a second with the encoders nice'd (the whole run about
+  3.5 h); g01 (the title and the opening movie, 9,524 of 11,526 frames GPU-drawn) 524 MB, 0.16 GB a minute; g02
+  (AREA11, snow) 1,461 MB, 0.24 GB a minute; g03 (AREA01) 984 MB, 0.18 GB a minute. Codecs tried on 1,500 g02
+  fields (lossless all): x264rgb veryslow 1.00, slower 1.02, x265 lossless (gbrp) 1.12..1.41, FFV1 (range coder,
+  large context) 3.2: x264rgb veryslow stays.
+
+- **Window proof g74 -> g75** (`--fast-until 1379:3429 --steps 1100`: the chain fast-forwarded and checked,
+  601,340 / 601,340 ticks on the recording, then 400 frames of g74's end and 700 of g75's start recorded across the
+  take boundary; the take split, the captions' vsyncs and the sound cut held across it). Against the PCSX2 archive
+  of g75 (`tools/youtube_video/port_compare.py PORT_TAKE PCSX2_TAKE`; a measure of the residuals, not a gate):
+  - pictures: the port's frame for caption vsync c equals the original's field at c + 3 (one constant offset over the
+    window, measured: the vsyncs the two sides key a tick to differ by 3 fields). The 635 field frames: 128
+    identical, the others differ in 0.026% of their pixels (median; 90th percentile 0.063%, mean absolute
+    difference under 0.01 levels), small GS residuals. The 65 GPU frames (the item screen, "HEALING ITEMS", where
+    a recovery unit is used) differ in 92% of their pixels (mean 6.3 levels): the port draws that page with the GPU
+    (crisp text and art), the original through its GS page (softer): a known L10 GS residual (port
+    FINISH_LINE.md);
+  - sound: per second, the port's sound best matches the original's 2,424..2,432 samples (3 fields) earlier than
+    the caption alignment, the same 3 fields as the picture (within 30 samples, under 1 ms), with correlation
+    0.61..0.93 (the SFX mixes differ in level and detail; the port's RMS is 80..97% of the original's); from
+    second 9 (the hovercraft-boarding scene) the music and voice match at 0.9993..0.9998 (2.4..3.8% RMS
+    difference) one field earlier (3,225 samples); second 8, where the scene starts, is silent in the original and
+    not in the port (RMS 1,334). L09 sound residuals (port FINISH_LINE.md), recorded here as measured.
+
+**Composing on another computer.** Copy, with the decomp checkout's `tools/youtube_video/` (compose.py, fields.py,
+gamelook.py, the caption scripts in `scripts/`): the whole `build/youtube_video/port_native/` folder (every take's
+archive and MANIFEST.json). The bars' font and menu art are read from the port's `assets/` (font.emfn,
+scene_snow/panel/status_hub_atlas.emha, scene_snow/panel/item_root.emir, message/message_data.emmd): export them on
+that computer from the user's own disc with the port's exporters (port docs/STARTUP.md), never copy them from here
+to anywhere shared; the archives too stay private (derived from the disc). Needs python3 with numpy and Pillow, and
+ffmpeg (H.264 decoding, the FFV1 encoder). Then:
+`python3 tools/youtube_video/compose.py --manifest PATH/port_native/MANIFEST.json --assets PORT/assets --out
+master.mkv` (`--missing-scripts blank` while takes have no caption script yet: only g09 and g75..g80 have one;
+`--window H:MM:SS SECONDS` for a test). The master is 2560x1440 FFV1 + PCM, about 226 GB for the run.
+
 ## 9. What the recording lane does first
 
 1. **Probe (hidden, 2 minutes of play):** from the title state, inputs OFF in the config, drive

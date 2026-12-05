@@ -32,6 +32,11 @@ zstandard), so compose.py renders from either; the capture's store can then go.
 
     .venv/bin/python tools/youtube_video/fields.py join A B
 
+A port archive (port_run.py: the run recorded from the native port; native.json format
+"yt-port-native/1") is read the same way: `frames` and `meta` take it, and a frame whose
+half line is "full" comes from its full.mkv (a 512x448 picture the port's GPU drew: movies,
+the title, pages not yet in the GS model) instead of a field from fields.mkv.
+
 `join` checks a take boundary for a clip over several takes: A is a whole take captured
 with a tail past its end (capture.py), B the next take. B's field 1 is black (its start
 state was just loaded) and its sound starts a vsync late, so the clip shows A's tail
@@ -142,10 +147,49 @@ def is_native(folder: Path) -> bool:
     return (Path(folder) / 'native.json').exists()
 
 
+def _decoder(path: Path, first: int, count: int, w: int, h: int):
+    return subprocess.Popen([FFMPEG, '-v', 'error', '-i', str(path), '-vf',
+                             f'trim=start_frame={first}:end_frame={first + count}', '-f', 'rawvideo',
+                             '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+
+
+def port_frames(folder: Path, meta: dict, v0: int, count: int, out) -> None:
+    """The pictures of frames v0 .. v0 + count of a port archive (port_run.py): a frame with half line 0 / 1 is
+    fields.mkv's next field line-doubled, a "full" frame full.mkv's next 512x448 picture."""
+    import numpy as np
+    frames = meta['frames']
+    i0 = v0 - meta['span'][0]
+    if i0 < 0 or i0 + count > len(frames):
+        sys.exit(f'{folder}: frames {v0}..{v0 + count} outside {meta["span"]}')
+    before = frames[:i0]
+    nf = sum(1 for f in before if f[1] != 'full')
+    want = frames[i0:i0 + count]
+    cf = sum(1 for f in want if f[1] != 'full')
+    dec_f = _decoder(Path(folder) / 'fields.mkv', nf, cf, W, H) if cf else None
+    dec_p = _decoder(Path(folder) / 'full.mkv', i0 - nf, count - cf, W, 2 * H) if count - cf else None
+    for f in want:
+        if f[1] == 'full':
+            raw = dec_p.stdout.read(W * H * 6)
+            if len(raw) != W * H * 6:
+                sys.exit(f'{folder}/full.mkv ended at frame {f[0]}')
+            out.write(raw)
+        else:
+            raw = dec_f.stdout.read(W * H * 3)
+            if len(raw) != W * H * 3:
+                sys.exit(f'{folder}/fields.mkv ended at frame {f[0]}')
+            out.write(doubled(np.frombuffer(raw, np.uint8).reshape(H, W, 3), f[1]).tobytes())
+    for dec in (dec_f, dec_p):
+        if dec:
+            dec.stdout.close()
+            dec.wait()
+
+
 def native_frames(folder: Path, v0: int, count: int, out) -> None:
-    """The pictures of take vsyncs v0 .. v0 + count from a packed archive."""
+    """The pictures of take vsyncs v0 .. v0 + count from a packed archive (or a port archive's frames)."""
     import numpy as np
     meta = json.loads((Path(folder) / 'native.json').read_text())
+    if meta.get('format') == 'yt-port-native/1':
+        return port_frames(folder, meta, v0, count, out)
     first = v0 - meta['span'][0]
     lines = {f[0]: f[1] for f in meta['frames']}
     dec = subprocess.Popen([FFMPEG, '-v', 'error', '-i', str(Path(folder) / 'fields.mkv'), '-vf',

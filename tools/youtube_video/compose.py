@@ -26,7 +26,12 @@ Nothing else: no title, no clock, no bars over or under the picture.
 
 --capture is a capture folder (capture.py) or its packed archive (fields.py pack).
 
-The whole run (--manifest native/MANIFEST.json, written by base_run.py): every take's
+The run recorded from the native port (--manifest port_native/MANIFEST.json, written by
+port_run.py; the recording the video uses): every take's port archive in chain order, each
+shown whole, one encoder pass, the master's frame f is the run's frame f; the captions of a
+frame are those of the original take vsync its tick played (native.json frames[v][2]).
+
+The whole run from PCSX2 (--manifest native/MANIFEST.json, written by base_run.py): every take's
 archive in chain order, each shown from its vsync 2 to n + 1 (the last take, which has
 no tail, to n), one encoder pass, so the master's frame f is chain vsync f + 2 (g01's
 field 2); --window H:MM:SS SECONDS cuts a stretch of the master's time out of it (a test
@@ -226,11 +231,15 @@ def manifest_parts(a) -> list:
     doc = json.loads(a.manifest.read_text())
     if doc['totals']['missing'] or doc['totals'].get('partial'):
         sys.exit(f'the manifest misses takes: {doc["totals"]["missing"]} {doc["totals"].get("partial", [])}')
+    port = doc.get('format') == 'yt-port-manifest/1'     # port_run.py: one process, no take-boundary tails
     parts, at = [], 0
     for t in doc['takes']:
-        n = t['take_vsyncs'] if t.get('tail') else t['take_vsyncs'] - 1
+        if port:
+            n, first = t['frames'], 1
+        else:
+            n, first = (t['take_vsyncs'] if t.get('tail') else t['take_vsyncs'] - 1), 2
         parts.append(dict(take=t['take'], capture=a.manifest.parent / t['folder'], script=None, start=None,
-                          from_vsync=2, seconds=None, frames=n, stills='', chain_frame=at))
+                          from_vsync=first, seconds=None, frames=n, stills='', chain_frame=at, port=port))
         at += n
     if a.window:
         f0 = int(-(-parse_time(a.window[0]) * TICK_HZ // 1))
@@ -239,7 +248,8 @@ def manifest_parts(a) -> list:
         for pt in parts:
             lo, hi = max(f0, pt['chain_frame']), min(f1, pt['chain_frame'] + pt['frames'])
             if lo < hi:
-                cut.append(dict(pt, from_vsync=2 + lo - pt['chain_frame'], frames=hi - lo, chain_frame=lo))
+                cut.append(dict(pt, from_vsync=pt['from_vsync'] + lo - pt['chain_frame'], frames=hi - lo,
+                                chain_frame=lo))
         if not cut:
             sys.exit(f'--window {a.window} is outside the run ({at} frames)')
         parts = cut
@@ -306,7 +316,11 @@ def main() -> int:
         n = pt['frames'] if pt['frames'] is not None else int(round(pt['seconds'] * TICK_HZ))
         if v0 not in frames or v0 + n - 1 not in frames:
             sys.exit(f'{pt["take"]}: window {v0}..{v0 + n} not inside the capture {pt["meta"]["span"]}')
-        pt.update(v0=v0, n=n, lines=frames,
+        # a port archive's frame v shows the original's take vsync frames[v][2] in the captions (the
+        # captions are timed on the original); a capture's or a PCSX2 archive's frame is that vsync itself
+        port = pt['meta'].get('format') == 'yt-port-native/1'
+        pt.update(v0=v0, n=n, lines=frames, port=port,
+                  caption_v=(lambda v, fr=frames: fr[v][2]) if port else (lambda v: v),
                   still_at={int(round(parse_time(t) * TICK_HZ)): t for t in pt['stills'].split(',') if t},
                   script_path=pt['script'] or HERE / 'scripts' / f'{pt["take"]}.json')
     missing = [pt['take'] for pt in parts if not pt['script_path'].exists()]
@@ -370,7 +384,7 @@ def main() -> int:
             if len(raw) != 512 * 448 * 3:
                 sys.exit(f'{pt["take"]}: fields.py ended at frame {i}')
             pic = np.frombuffer(raw, np.uint8).reshape(448, 512, 3)
-            canvas = chrome.render(v).copy()
+            canvas = chrome.render(pt['caption_v'](v)).copy()
             canvas[:, PIC_X:PIC_X + PIC_W] = pic[rows][:, cols]
             enc.stdin.write(canvas.tobytes())
             if v in pt['still_at']:
@@ -383,10 +397,12 @@ def main() -> int:
         done += n
         lines = pt['lines']
         # the chain vsync of the part's first frame (in the whole run, the master's frame f is chain vsync f + 2)
-        start = pt['chain_frame'] + 2 if 'chain_frame' in pt else chain_offset(pt['take']) + v0
+        start = (pt['chain_frame'] + (0 if pt['port'] else 2) if 'chain_frame' in pt
+                 else chain_offset(pt['take']) + v0)
         reps.append(dict(take=pt['take'], take_vsyncs=[v0, v0 + n], frames=n,
                          chain_start=clock(start / TICK_HZ),
-                         half_lines={str(k): sum(1 for i in range(n) if lines[v0 + i][1] == k) for k in (0, 1, None)}))
+                         half_lines={str(k): sum(1 for i in range(n) if lines[v0 + i][1] == k)
+                                     for k in (0, 1, None, 'full')}))
     enc.stdin.close()
     if enc.wait() != 0:
         sys.exit('ffmpeg failed')
