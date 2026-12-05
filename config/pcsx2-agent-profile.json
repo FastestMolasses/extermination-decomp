@@ -8,9 +8,9 @@
     "vsync_counter": { "addr": "0x00810E90", "len": 4, "note": "the game's own vsync count" },
     "pad":           { "addr": "0x00810E70", "len": 4, "note": "start of the game's pad block (held buttons word first)" }
   },
-  "pad": { "port": 0, "latency_ticks": 2, "memory": "pad" },
+  "pad": { "port": 0, "latency_ticks": 3, "memory": "pad" },
   "extra": {
     "state_prefix": "SCUS-97112 (0AE679AF)",
-    "note": "For the general agent-debug fork (pcsx2-agent). Values are the ones the decomp tools already use (tools/pcsx2_session.py; docs/PCSX2_FORK.md). latency_ticks is informational: docs/PCSX2_FORK.md 'What a dropout is' reconciles the three ways the pad delay is counted. Not used until the tools move to that fork (docs/PCSX2_FORK.md, 'Moving to the general fork')."
+    "note": "For the general agent-debug fork (pcsx2-agent). Values are the ones the decomp tools already use (tools/pcsx2_session.py; docs/PCSX2_FORK.md). latency_ticks is informational and counted the fork's way (ticks from the pad set to the first change of this word): the fork's profile discovery measured 3 for this word on 2026-12-05 (an earlier raw word shows the button at 2); docs/PCSX2_FORK.md 'What a dropout is' reconciles the three ways the delay has been counted here. Not used until the tools move to that fork (docs/PCSX2_FORK.md, 'Moving to the general fork')."
   }
 }
