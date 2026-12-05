@@ -231,8 +231,8 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   overlays, matched_code floor, glTF, anim self-test, GS offset). Its `match`
   stage measures whatever is already in `build/obj` + `build/expected`: run
   `tools/decomp/build.py build` first (incremental since 2026-11-16: ~2 min cold, seconds when little changed; `--force` rebuilds all; run the gate with `.venv/bin/python tools/verify_all.py`, ~1 min) before quoting counts or judging
-  a build-config change (last fresh count recorded: 2762/2764 units, matched_code 99.97%,
-  2026-10-28, docs/HANDOFF.md; the 2026-09-23 baseline was 2149/2210, 98.60%. These are
+  a build-config change (last fresh count recorded: 2816/2818 units, 2026-11-17,
+  commit 55fd86fa, docs/HANDOFF.md; the 2026-09-23 baseline was 2149/2210, 98.60%. These are
   ratios over COMPILED units: NEARMISS and stub units are outside the denominator, so
   neither is a share of the whole game; the per-function status is docs/FUNCTIONS.csv.
   Jump-table dispatchers link from C since local .rodata pinning,

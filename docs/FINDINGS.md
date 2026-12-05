@@ -581,6 +581,15 @@ overlays. Strings may still be useful as overlay-function naming hints
 
 ## `DATA.DAT` / `INDEX.IDX` archive
 
+> **Superseded (banner added 2026-12-05): this is the legacy reading.** `tools/extract_data.py`
+> interprets descriptor counts as flag bits and cuts resident entries from the region start,
+> which is not the loader's addressing rule. The corrected reading is in `docs/REPACK.md`
+> "Archive format and corrected labels": 56 index sectors, 85 descriptors (81 nonempty
+> regions), descriptor words +0x0C / +0x0E / +0x10 are upload-group **counts**, resident
+> entries are addressed from the **resident base** (+0x14), and the archive holds **674
+> spans** (583 resident files, 35 sound sections, 56 transient upload sections), not 603
+> files. Legacy file labels under `extract/` are shifted where +0x14 is nonzero.
+
 Two-level container, fully validated by exact tiling. Tool: `tools/extract_data.py`.
 
 - `INDEX.IDX` = N sectors of `0x800`; sector *i* is the descriptor for chunk *i*
@@ -1000,6 +1009,14 @@ live PCSX2 capture remain the only way to obtain a *specific frame's* colours.
 
 ## Audio — VAG ADPCM
 
+> **Superseded in part (banner added 2026-12-05).** The "Full inventory" just below is the
+> 2026-06-09 first pass. Corrected further down in this same document: the SFX are **40
+> containers, 115 banks, 5758 tone references, 533 unique samples** (not 39 banks / 241 sounds;
+> "Container layout", about 140 lines below), and music and voice are addressed through cue
+> tables in the boot ELF, **67 music cues and 178 voice cues** (not 55 tracks / 116 clips, which
+> are the silence-split fallback; "Music cue table — SOLVED"). The pitch statements of "SFX
+> pitch system" and "Per-tone exact rate" below are retired too (see their banners).
+
 All game audio is **PS2 SPU2 ADPCM ("VAG", 16-byte frames)**. Tools:
 `tools/audio_export.py` (consolidated exporter, 2026-06-09 — streams + banks,
 default output `extract/audio_decoded/`, git-ignored) and the older
@@ -1050,6 +1067,15 @@ Confirming the exact default pitch needs the decompiled audio engine.
 
 ### SFX pitch system — engine evidence (2026-06-09)
 
+> **Corrected (banner added 2026-12-05).** Two statements in this section are wrong and made
+> every exported effect about 7.4 semitones sharp (x1.531, +118 ladder steps, on all 5758 tone
+> references): the ladder anchor is **`D_00241D70[0xD0]` = 4096, not 12542**, and the bend term
+> is **zero** for every A0 note, because func_00115850 stores bend 0x40 into the sound record
+> immediately before func_00117918. The pitch word is `ladder * 44100 / 48000` in integer
+> arithmetic and the effective source rate is `48000 * pitch / 4096`. Verified by executing the
+> original routine: `tools/audio_export.py` module docstring and `a0_pitch()`; port
+> `docs/SFX_PITCH.md` (WP-14 / H19).
+
 The boot ELF's voice-trigger path settles *how* SFX pitch works (read in the
 local splat disassembly; addresses for future decomp work):
 
@@ -1095,6 +1121,9 @@ multi-bank **container**, (b) the per-bank header offsets are indirect, and
 (c) the old exporter's "body offset" field is actually a body **size**.
 
 **Engine code map (boot ELF, all in the SDK-compiled half < 0x120000):**
+(Boundary note, 2026-12-05: "0x120000" is a round number. By the `// COMPILER:` routing of the
+matched units the ee-gcc SDK code runs up to func_00128350 and mwcc code starts at 0x00128390,
+with one mwcc unit below it, func_00108640; "0x128000" in older wave briefs is the closer figure.)
 
 - `func_00119528` — bank registration: validates `"SShd"` at hdr+0xC, takes a
   free slot in **`D_0027C6C0`** (128 slots × 12 bytes: `{u32 inUse, u8 *eeHdr,
@@ -1191,6 +1220,12 @@ found only 241 sounds.)
 
   For 0xFF (direct-map) programs ntones = top−base+1 and tone t is keyed
   only by note base+t — so **every tone has one fixed playback rate**.
+
+> **RETIRED (banner added 2026-12-05): the formula below is wrong.** It assumes bend 0 and a
+> 12542 anchor; its rates are x1.531 too high (about 7.4 semitones). Correct: anchor 4096, bend
+> term zero, rate = 48000 * pitch / 4096 with the integer pitch word of `tools/audio_export.py`
+> (`a0_pitch()`; the manifest's integer pitch is the authoritative value, WAV header rates are
+> rounded previews). The "empirical confirmation" below it does not rescue the formula.
 
 **Per-tone exact rate.** With the effective trigger bend wheel at center
 (empirically confirmed, below):
@@ -2773,6 +2808,16 @@ rendered data, not a streaming render path.
   only static caller of `func_001D7410`).
 
 ## VU1 microcode upload path — generic-DMA pump architecture (2026-05-27)
+
+> **Corrected (banner added 2026-12-05).** (1) Below, the second tag of the pair appended by
+> func_001D2090 is called "id=0x50 = CNT continuation". DMA tag id 5 is **CALL** (ids: 0 REFE,
+> 1 CNT, 2 NEXT, 3 REF, 4 REFS, 5 CALL, 6 RET, 7 END); the packet-chain work that followed
+> uses it as a call into a sub-chain (port `docs/CHAIN_PAGE.md`, `docs/STATIC_WORLD.md`).
+> (2) The microcode roles in the wrapper table ("Skinning kernel #1 main", "bone-helper",
+> "static-geometry kernels") and the bone-matrix reading rest on the VU disassembler that was
+> later found to have five decode bugs: they are **void** (see "VU1 disassembler corrected —
+> all prior kernel readings void" and the VOID-marked sections of 2026-06-09 in this file).
+> The DMA dispatch primitives and the chain-buffer mechanism described here stand.
 
 Resolves the open question left by the 2026-05-27 `func_00100EB8` correction.
 The boot ELF does **not** ship VU1 microcode packets via hard-coded writes to
@@ -4621,6 +4666,12 @@ table is described in "The level exit's movie table" below. The steps:
   calls it the handle's queue-depth field). The probe saw that field reach
   11 after 11 pictures, so it reads as a picture count, but the label is
   not decoded.
+  (Resolved, note added 2026-12-05: it is decoded. The field is the completed
+  MPEG picture index: func_00109FD0 writes `D_00241404 - decoder_state[0xAC]`
+  into +8 and increments the global per completed picture, as its byte-matched
+  C in src/func_00109FD0.c reads. docs/STARTUP.md "Movie skip" has it right;
+  "queue depth" in src/func_002036E0.c's comment is the stale label. 002036E0
+  itself has been byte-matched since 2026-10-27, no longer a NEARMISS.)
 - **The teardown.** 00203C90 calls 00113CD0, which issues 00113F68's SIF
   RPC (all byte-matched; the last two are eegcc). In the canonical E001 run
   it returned within that field (00113CD0 returned 0.07 of a field after
@@ -6919,6 +6970,13 @@ table around `0x00267290`.)
   light.
 
 ### Pad-state map (found en route; useful for all future input work)
+
+> **Corrected (banner added 2026-12-05).** The map below calls 0x810E72 "same value (latched
+> copy)". It is the **previous frame's held word**; 0x810E74 = held AND NOT previous held, and
+> 0x810E76 is the previous pressed word (pad decode, "D_00810E74 is the press-EDGE mask, not
+> the held mask" later in this file). The oracle-checked translation of the whole block (the
+> original unpack 001B5940 and its callees run over recorded play, every field compared) is in
+> the port: `docs/FIRST_CONTROL.md` "Pad block and pose source". Prefer it where the two differ.
 
 ```
 0x810D40 / 0x810DC0  raw libpad buffers (status 00, mode 0x73,

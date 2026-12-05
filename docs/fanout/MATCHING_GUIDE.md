@@ -1,4 +1,16 @@
+# Matching guide: wave batches and lane levers (since 2026-10-27)
 
+This file is the batch log of the 2026-10-27/28 matching wave and the levers of the later
+waves and MATCH-* lanes. It is NOT the idiom catalogue any more: commit d5cfbd61
+(2026-10-27) cut the earlier 1,632-line guide down to that wave's last batch. The cut
+material (idioms 12 to 35, the scheduler model, "KNOWN WALLS", the "Round N", "Decomp lane
+round N" and "Decomp2 lane round N" sections, the first batches of "Matching wave
+2026-10-27") is restored in `docs/fanout/MATCHING_IDIOMS.md`; a doc that cites
+"MATCHING_GUIDE idiom-N" or one of those section names means that file. Idioms #1 to #20
+of the older numbering are in `docs/PROGRESS.md` ("CodeWarrior 2.3.1 matching idioms —
+CRACKED"). Batches 2 to 10 of the 2026-10-27 wave, each overwritten here by the next
+commit, are restored in the appendix of MATCHING_IDIOMS.md; this file starts at the
+eleventh batch.
 
 Eleventh (final) batch, same wave (8 byte-matched, all
 compiled_object_ordinary_c; three NEARMISS bodies corrected):

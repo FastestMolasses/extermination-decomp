@@ -24,6 +24,17 @@ Tools (all native arm64 macOS, decomp `.venv`):
 
 Outputs go to `build/b16/gscap/` (ignored).
 
+> **Historical procedure (banner added 2026-12-05).** Sections 1 to 3, 8.3, 9.3 and 10.3 describe captures made on
+> PCSX2 v2.6.3: user slot 04, the hand switch of the ini's `Renderer` line from 17 to 13,
+> the pre copies and the 12 user slots. That app and those slots were retired to the Trash
+> on 2026-10-10 and the procedure can no longer be run. Current procedure: the debugging
+> fork (`docs/PCSX2_FORK.md`, "The tools run on the fork by default" and its inventory row
+> for `tools/gs_conformance.py`): a hidden `ForkSession` from fork state 04, always the
+> software renderer, its own scratch configuration, no ini edit by hand. The whole suite
+> was re-recorded on the fork on 2026-10-10 into `build/fork_refs/pixels/b16`
+> (`fork_pixel_refs.py gscap`): 906 of 906 tests bit-exact against the v2.6.3 captures.
+> The measured rules below are unaffected.
+
 ## 1. Feasibility: how a designed GIF packet is drawn
 
 No emulator change and no GS dump is needed. The DebugServer and Pine tools
@@ -97,6 +108,8 @@ a full state reset.
 
 ## 2. The emulator ini (user rule 2026-09-26)
 
+Historical (PCSX2 v2.6.3, retired 2026-10-10; see the banner at the top). The fork needs no ini edit.
+
 The procedure is the one CAPTURES_C7.md 5b records. No tool edits the ini.
 
 1. **Pre copies.** PCSX2 was not running. `build/b16/gscap/pre/` received
@@ -123,6 +136,9 @@ The procedure is the one CAPTURES_C7.md 5b records. No tool edits the ini.
    - The save-state folder holds only the user slots (01-04, 06-08, 11-15).
 
 ## 3. Reproduce
+
+Historical commands (they assumed the v2.6.3 app and the hand ini switch; see the banner at the
+top). On the fork: `fork_pixel_refs.py gscap` (docs/PCSX2_FORK.md).
 
 ```sh
 # macOS arm64, decomp root.  Manual: pre copies + Renderer 17 -> 13 (section 2), PCSX2 not running.
@@ -543,6 +559,8 @@ the 759 tests of all batches bit for bit. The other 206 are recorded with exact 
 
 ### 8.3 The emulator ini for these captures
 
+Historical (PCSX2 v2.6.3, retired 2026-10-10; see the banner at the top).
+
 **Procedure** (section 2), once per capture run: probes 3, 4, 5 and 6 and
 the six probe-7 batches, ten runs in all.
 1. With PCSX2 not running, copies of the live `inis/PCSX2.ini`,
@@ -645,6 +663,8 @@ offset, not GS behaviour; every upload and fence page of all 30 batches
 decodes exactly at that offset.
 
 ### 9.3 The emulator ini for these captures
+
+Historical (PCSX2 v2.6.3, retired 2026-10-10; see the banner at the top).
 
 Three capture runs (p8_span / p8_class / p8_misc / p8_gif; p8_more;
 p8_gif2), each with the section 8.3 procedure and its own pre folder

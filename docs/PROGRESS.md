@@ -6,7 +6,9 @@ func_001764E0 83.54 -> 97.08 and func_00197D20 96.36 -> 98.71 (NEARMISS,
 corrected bodies). Commit 0c168c2 had put a comment above `// INCLUDE_ASM` in
 the eight data stubs func_0025F0D4..func_0025F144; build.py recognises a stub
 only by its first line, so it compiled them and the pinned .rodata shifted
-(boot-elf FAIL); the marker is back on line one. Gate: fresh build +
+(boot-elf FAIL); the marker is back on line one. (Since 2026-12-05 build, fill,
+the provenance audit and the overlay compile all test the first non-empty
+line; the authoring rule stays "marker on line 1".) Gate: fresh build +
 verify_all all six stages pass, boot ELF byte-identical, 2763/2765 units;
 provenance clean. The build-audit lane (Codex, 6 commits) is merged
 (4c4c93a); its test_build_audit.py has one environment-dependent error
@@ -1510,7 +1512,13 @@ while allowing GNU assembler alignment padding. The near-miss registry no longer
 claims all residuals are impossible to source-fix.
 
 
-## s86 update (2026-08-01) — current standing
+## s86 update (2026-08-01) — standing at that date (not current)
+
+Which population each function count in these docs is (note added 2026-12-05): 2,953 = the boot
+ELF's `src/` units at this date (compiled + NEARMISS + stubs, the table below); 2,957 = the rows of
+the derived docs/FUNCTIONS.csv (it also carries the merged split tails and the data stubs); ~3,014 =
+the per-function objects splat auto-detects in the boot ELF (the link's object count); 3,401 = the
+port's whole-game census, boot ELF plus the 19 overlays (P 2486 + C 549 + D 366, 2026-11-18).
 
 | | count | of 2953 |
 |---|---|---|
@@ -1555,7 +1563,8 @@ build** (verify_all green: boot-elf 0x175b00 + 19/19 overlays; verified repeated
 > (`6d6ffe7`) → undefined-symbol link failures; (2) func_001DEE80's readable C compiled 0x6c vs the
 > real 0x34 (+0x2c shift broke the D_00241010 reloc at 0x100270), and **objdiff false-positived it
 > at 100%** (it scores expected instrs, ignores extra trailing compiled instrs). Both fixed; clean
-> build now genuinely byte-identical. `integrate_wave.py` hardened with a compiled-`.text`-size ≤
+> build now genuinely byte-identical. `integrate_wave.py` (superseded by
+> `integrate_nearmiss.py`; use that for new work) hardened with a compiled-`.text`-size ≤
 > expected guard (rejects the oversize class). See memory cleanbuild-byteid-broken.
 
 Drivers:
@@ -1609,7 +1618,11 @@ throughout** (verify_all all-pass repeatedly). Work + findings:
   eegcc permuter dead, split-functions fixed. Further readable-C gains need multi-session compiler-RE.
   Memory: readable-c-frontier-exhausted, eegcc-branch-likely-wall, eegcc-sdk-compiler.
 
-## Current status (2026-06-10, through session ~s42)
+## Status block started 2026-06-10 (session ~s42), with entries through s82 and notes to 2026-09-27 — NOT current
+
+(Heading corrected 2026-12-05: it read "Current status (2026-06-10, through session ~s42)". The date is
+when the block was created; it was edited through s82 and annotated on 2026-09-27. The current state is at
+the top of this file and in docs/HANDOFF.md.)
 
 Two tracks, both far along. The matching decomp is verifiably byte-perfect
 end-to-end and ~96.2% of game-code bytes are committed readable/matching C;
@@ -1664,6 +1677,14 @@ weapons, enemies, doors, audio and the real status screen.
   docs/fanout/EEGCC_FINDING.md, archived 2026-09-27 to build/doc_archive/; modern gcc-13
   can't substitute). New idioms in docs/fanout/MATCHING_GUIDE.md (~35 total); ~420 walls
   in STATE_parked.txt (archived 2026-09-27; many since overturned).
+- **Superseded (banner added 2026-12-05): the compiler is NOT confirmed exact.** The `.comment`
+  string is the compiler core version, not the product build: the default build here is an
+  earlier 2.3 build (mwcps2-2.3-991202) that reports the same "2.3.1.01" string, and so does
+  2.3.3 (mwcps2-2.3.3-000906). Most files are routed per file to 2.3.3 (`// COMPILER: mwcc233`,
+  1709 of 2955 `src/` files on 2026-12-05; 660 ee-gcc, 2 on 2.4). The build that shipped the
+  game was never obtained (MATCHING_GUIDE "Tooling batch" item 2; fanout/NEARMISS_CENSUS.md
+  has the estimate of what it might reach). Some remaining walls ARE build differences. The
+  original s82 text follows.
 - **Compiler confirmed EXACT (s82)**: our mwccps2 emits `.comment = "MW MIPS C
   Compiler (2.3.1.01)"`, byte-identical to the boot ELF — so the walls below are
   NOT a version mismatch; they are source-structure/build-flag puzzles, solvable
@@ -1913,7 +1934,9 @@ the dated sections later in the file are both authoritative.
 > the matched-C metric; report two numbers (link-identity 100% + readable-C% over
 > game code). (2) BUILT THE PIPELINE: m2c (matt-kempster/m2c, --target mipsee-mwcc-c)
 > → cleaner (void*→s8*) → inline prelude → mwccmips → objdiff → idiom hand-finish via
-> parallel subagent fan-out → integrate.py (canonical objdiff-100% gate) → trim →
+> parallel subagent fan-out → integrate.py (canonical objdiff-100% gate; RETIRED 2026-12-05,
+> with process_wave.py: both now exit with a pointer; the supported path is
+> tools/match/integrate_nearmiss.py / verify_batch.py, described in tools/match/PIPELINE.txt) → trim →
 > verify_all → commit. Tooling in build/proto/; m2c pinned at tools/m2c/ (gitignored).
 > (3) HARVESTED ~26 functions to clean readable C (~6 NEW stub→readable decompilations
 > + ~20 hybrid-asm→readable upgrades) across 9 breadth waves + 2 permuter waves;
@@ -1938,7 +1961,8 @@ the dated sections later in the file are both authoritative.
 > dead-copy duplication, branch-target alignment nop, li-hoist-above-store coloring,
 > FP-companion coloring on direct lwc1 LOADS, before-jal saved-reg sub-order, and
 > VU0-macro/FPU-MAC/handwritten code (NO C form — asm-void is canonical). Compiler pinned
-> EXACT (mwcc 2.3.1.01). Tooling: build/proto/ (baseline/process_wave/next_wave/trim);
+> EXACT (mwcc 2.3.1.01). Tooling: build/proto/ (baseline/process_wave/next_wave/trim;
+> process_wave is retired since 2026-12-05, see tools/match/PIPELINE.txt);
 > m2c at tools/m2c/. See memory [[m2c-permuter-pipeline]], [[matching-frontier-wall-bound]].
 
 > 2026-06-12 (session 77): THE BEGINNING OF THE GAME — boot→new-game→
@@ -5197,7 +5221,10 @@ runs the period-correct compiler.
   (git-ignored — disassembly of the original binary). 957 are leaf functions.
 - **objdiff** v3.7.1 (native arm64 GUI + CLI) in `tools/bin/` (git-ignored).
 - **Toolchain container** `exterm-toolchain` (arm64; Apple `container` CLI;
-  `docker/Dockerfile`): Debian + `qemu-user` + MIPS binutils. The compiler
+  `docker/Dockerfile`): Debian + `qemu-user` + MIPS binutils. (Note 2026-12-05:
+  `exterm-toolchain` is now the base image; the build and the gate use
+  `exterm-permuter`, also arm64 with the x86 tools under qemu user mode; the
+  Dockerfile no longer bakes in a wibo download.) The compiler
   `mwccmips.exe` (Metrowerks CodeWarrior 2.3.1.01 — the exact build named in the
   boot ELF's `.comment`) is a **32-bit Windows PE**. Apple's Rosetta and
   qemu-x86_64 user-mode both fail on 32-bit x86, so it runs under a genuine
@@ -5793,7 +5820,8 @@ ELF** (1530624/1530624 bytes, 100.00%).
   mwldmips alignment padding in currently-empty data sections — expected and
   harmless.  Byte identity rises as matched functions displace `SIZE_DRIFT_FORCE_ASM`
   entries.
-- **To run the full pipeline** (inside the `exterm-toolchain` container):
+- **To run the full pipeline** (inside the `exterm-toolchain` container; today the
+  `exterm-permuter` image, which builds on it, note of 2026-12-05):
   `python3 tools/decomp/link.py`  (runs fill_unmatched, generates LCF, links,
   compares).  Add `--no-fill` to skip fill_unmatched; `--dry-run` to skip the
   linker.  See `docs/LINKER.md` for detail.
@@ -8118,6 +8146,9 @@ from parked to **100.0**. The three `func_00112AD0` twins moved 75.67→96.67 an
 are now blocked on a genuine, precisely-described reorg deadlock (the `volatile`
 needed to force `must_annul` also makes `resource_conflicts_p` refuse the insn
 for the delay slot) — that is what a correct wall description looks like.
+(Overturned 2026-10-27: not a wall. All three byte-matched with the C unchanged
+under `// EEGCC_AS: 2.96`, the other assembler version; MATCHING_GUIDE "2.96-gas
+sweep". Note added 2026-12-05.)
 
 Same over-generalization happened with mwcc idiom-20 in s84. **Lesson: one
 failed source shape is not a proof of impossibility.**
@@ -8304,6 +8335,9 @@ remain unmatched. Against the real population of 2953 functions:
 
 Report against 2953 from here on. About 76 of the 84 stubs can never become C (VU0 macro
 mode, arithmetic MMI, COP0, hand-written crt0), so the ceiling on C coverage is ~97%.
+(Superseded, note added 2026-12-05: the VU0 part did not hold. Since the user's approval of
+2026-10-28 the VU0 class byte-matches with one-instruction inline VU0 statements, and the
+asm-word bodies were decompiled; docs/FUNCTIONS.csv now reads 2731 readable of 2,957 rows.)
 
 ### Two more "walls" that were our own tooling
 

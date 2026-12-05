@@ -96,14 +96,17 @@ the other's, and that the reaper leaves a live session alone.
   `pcsx2_disassemble` goes into docs, comments or commits.
 - **Pushing.** Never push the fork. Its push URL is disabled.
 
-## Status (2026-10-10)
+## Status (table started 2026-10-10; rows updated as dated in them, last 2026-11-17)
+
+The heading date used to read "2026-10-10", the day the table was created; several rows hold later facts.
+Newer than the "Fork build" row: DebugServer 0.5.0 (fork `795c93dac`, 2026-11-17, `card_reseat` / `card_status`; section below).
 
 | Item | State |
 |---|---|
 | Fork build | `pcsx2-fork/build-x64/pcsx2-qt/PCSX2.app`: x86_64, runs under Rosetta 2, not installed. DebugServer **0.4.0** (fork commit `42054772b`, 2026-11-17: canonical block shapes, checkpoints keep the pad hold; 0.3.0 `dd58aad0c` added `step_ticks`; 0.2.2 was `5a3048e8e`). Acceptance results on it: 70/70 v1 smoke, 82/82 BIOS, 21/21 MCP, 38/38 game (`--probes 1200`). The app's version string still reads `v2.9.114-11-gc105df140` (it is fixed when the build is configured), so identify a build by `hello.server_version`. |
 | Metal | The Xcode Metal Toolchain was installed on 2026-10-09 (the user's decision) and the fork rebuilt with its Metal renderer (fork `36f3e3a50`; `EXTERMINATION_BUILD.md` section 6). Captures still use the software renderer (13): only it keeps rendered pixels in GS memory. |
 | Code signing | Signed with the stable local identity "Extermination PCSX2 Fork Local" (the user's login keychain) since 2026-10-10: CMake option `EXTERMINATION_SIGN_APP` (ON) runs `extermination/scripts/sign_app.sh` after macdeployqt (fork faeded218). The designated requirement (identifier `net.pcsx2.pcsx2` + certificate leaf `cd3b7275...`) is the same across rebuilds, so one `~/Documents` grant survives them. Never re-sign while an emulator from the bundle runs (take the run lock). Recipe to recreate it: `EXTERMINATION_BUILD.md` section 5. |
-| MCP bridge | `pcsx2-fork/extermination/mcp-server/pcsx2_agent_mcp.py` (55 tools), registered in Claude Code as `pcsx2-agent` (local scope, the user's decision of 2026-10-09). The legacy Node bridge in `../PCSX2-MCP` is no longer the registered server. |
+| MCP bridge | `pcsx2-fork/extermination/mcp-server/pcsx2_agent_mcp.py` (58 tools as of DebugServer 0.5.0, counted on 2026-12-05 from the fork's generated `extermination/docs/MCP_TOOLS.md`; it had 55 on 2026-10-09, and the fork's `EXTERMINATION.md` (57) and `extermination/README.md` (56) carry older counts), registered in Claude Code as `pcsx2-agent` (local scope, the user's decision of 2026-10-09). The legacy Node bridge in `../PCSX2-MCP` is no longer the registered server. |
 | Legacy emulator | **Retired on 2026-10-10** (the user's decision of 2026-10-09): `build/startup-reference/PCSX2.app` (v2.6.3; removed 2026-10-10) and the 12 user slot files are in the macOS Trash (`~/.Trash/PCSX2-2.6.3-startup-reference-20261010.app`, `SCUS-97112-slotNN-v2.6.3-20261010.p2s`). The legacy paths (`--emulator legacy`, `EXTERMINATION_PCSX2=legacy`, `c7cap_capture.py lane3 --from boot`, the legacy `ps2.py` options) no longer work. The v2.6.3 captured data stays on disk ("Retiring the 2.6.3 app" below). The duplicate `/Applications/PCSX2.app` went to the Trash on 2026-10-09. |
 | Save states | The fork writes version `0x9A59` and refuses v2.6.x states (`0x9A55`) with an explicit error. The user's slots (in the Trash since 2026-10-10) and the `build/s87/...` snapshots loaded only in the retired legacy app. The fork-saved replacements are in `build/startup-reference/fork-states/`, in two generations: `base` (the first regeneration) and `phase` (the default since 2026-10-10: the same game points, `rand()` state and player clock included, with the frame index and field of the v2.6.3 session's first loop top after loading the slot; "Correction" below). Every v2.6.3 fact the tools need (slot phases, save PCs, compared spans, beat lead-ins) is cached in `build/fork_refs/legacy_refs.json`, so no tool needs the slot files any more. |
 | Compat with the game | Receipts are in the ignored `build/pcsx2-fork/acceptance/reports/`. The fork cold-boots the game, passes the intro and title, and replays the demo_hill route (4,678 ticks). Against the legacy run, per-tick game state matched once one load segment was aligned (273 against 268 ticks), except 5 rows of the loader busy byte. |
@@ -365,7 +368,7 @@ Everything is in the git-ignored `build/startup-reference/fork-states/`:
 
 | Path | What |
 |---|---|
-| `manifest.json` | old name -> new file; how it was reached; the fork rev, hash and repo HEAD; counter; SHA-256; the game-state fingerprint (new, old, differences); the byte score against the old state |
+| `manifest.json` | old name -> new file; how it was reached; the fork rev, hash and repo HEAD (its `fork_repo` field is a path relative to the decomp root since 2026-12-05); counter; SHA-256; the game-state fingerprint (new, old, differences); the byte score against the old state |
 | `<key>/` | `state.p2s` (0x9A59, saved with the fork's exact `state_save`), `eeMemory.bin`, `scratchpad.bin`, `gs.bin`, `original.png` (the displayed field, software renderer), `snapshot.json`, `fork_state.json` |
 | `beats/s87/route/<beat>/` | route_capture beats 00..15 run in fork mode, laid out like `build/s87/route/` (`trace.json` and the snapshot files) |
 | `compare.json`, `verify.json` | each fork route trace compared row by row with its v2.6.3 trace; the load check of every state |
@@ -969,6 +972,16 @@ is opened for append with a header per run (2026-10-10).
   input changes near it. Every input of a route beat otherwise reaches the
   pad block 3 frames after the session sets it (row f + 3), in both
   emulators.
+  **One fact, three ways of counting (reconciled 2026-12-05).** The pad
+  latency is written as "two frames later" (CLAUDE.md, PCSX2_TESTING.md),
+  "after step N+2" (`tools/pcsx2_session.py`) and "row f + 3" (here). All
+  three say: the processed pad block shows a new pad state after the third
+  main-loop step that follows the set. `pcsx2_session.py` calls the first
+  step after the set N, so the third is N+2. `route_capture.py` numbers a
+  row by the steps completed and records a set at the last row before it
+  (f), so the third step's row is f + 3. "Two frames" counts the delay past
+  the first step that runs with the new state. When exporting a script, say
+  which count is meant.
 - **Both emulators have them, on different frames.** Of the 47 v2.6.3 traces
   that record the pad (aim, exit, dmg, br, opt), one has a dropout (br_11 row
   1031); every other row of all 47 follows the inputs at latency 3. The fork

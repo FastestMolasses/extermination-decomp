@@ -339,6 +339,18 @@ formula). Exit 0 = all good.
 
 ## 2. Asset exporters (`tools/`, pure Python, macOS-arm64)
 
+> **Corrected 2026-12-05 (three statements in this section were stale; fixed in place).**
+> (1) `audio_export.py sfx` does not write "engine-exact-rate WAVs": the WAVs are decoded
+> source PCM whose header rate is a rounded preview; the exact value is the integer pitch word
+> in the manifest (rate = 48000 * pitch / 4096; the older rate formula was x1.531 too high,
+> FINDINGS "SFX pitch system"). (2) `gen_sfx_registry.py` no longer feeds the port: the port
+> stopped reading `assets/sfx/sfx.txt` in 2026-09 (WP-14 / H19) and loads
+> `assets/sfx/sfx_registry.emsr` from its own `tools/export_sfx_registry.py`. (3)
+> `extract_data.py` is the **legacy** extractor: its 603 files tile `DATA.DAT`, but it reads
+> descriptor counts as flags and labels resident files from the region start, so labels are
+> shifted where the resident base is nonzero. The corrected archive reading (674 spans) and
+> the lossless extractor / repacker are `python -m tools.repack` (docs/REPACK.md).
+
 All read the user's local `extract/` tree (from `extract_data.py`), plus —
 for textures — a GS dump, a PCSX2 `.p2s` save state, or the disc's own GS
 upload packets. `docs/FINDINGS.md` documents every format.
@@ -350,13 +362,14 @@ upload packets. `docs/FINDINGS.md` documents every format.
 | `export_props.py` | Doors, gibs, crates, attachments → **EMDL** | `--doors` (m03 swing doors + `door` manifest lines), `--doors-office0` (m15/m17 rigs incl. the native-slide synthesis), `--gibs`/`--gibs-outdir`, `--crate` / `--crate-table` / `--crate-dir` leaf (concat view) / `--crate-blob` / `--crate-id`, `--attach` + `--no-glow` (skip the aura quads, s43), `--placements`, `--library`, textures via `--uploads`/`--p2s`/`--gsdump` |
 | `export_collision.py` | id-0x44 collision → **EMCL v1** | `id44 <file…> -o out.emcl [--at off]` — accepts multiple files (sections can span a chunk's concatenation, s16); records its filename as the manifest `collision` line |
 | `export_gltf.py` | Blender-ready `.glb` | character mode: `--mesh [--segment] [--anim] [--clips] [--fps]`, full-COLOR textures via `--gsdump`/`--p2s` (s18); `level` subcommand: `--level` or `--all-levels --out-dir` |
-| `audio_export.py` | WAVs + the sound-id map | `music` / `voice` (split on the engine cue tables read from your local ELF, `--elf`), `sfx` (tone-record-driven: 533 samples → 1206 engine-exact-rate WAVs), `soundmap` (full id → bank → tone → WAV chain → `soundmap.json`), `detect-interleave` |
-| `gen_sfx_registry.py` | The port's `assets/sfx/sfx.txt` | `ids…` or `--scene office` (area 2.1 preset: door pair from your placement data; prints the matching `doorsfx` line), `-o` |
+| `audio_export.py` | WAVs + the sound-id map | `music` / `voice` (split on the engine cue tables read from your local ELF, `--elf`), `sfx` (tone-record-driven: 533 samples → 1206 WAVs, one per sample and pitch; header rates are rounded previews, the manifest's integer pitch word is exact), `soundmap` (full id → bank → tone → WAV chain → `soundmap.json`), `detect-interleave` |
+| `gen_sfx_registry.py` | The legacy `assets/sfx/sfx.txt` WAV registry (retired for playback: the port no longer reads it; still the source of the per-scene id presets and the door-pair census that the port's exporter imports) | `ids…` or `--scene office` (area 2.1 preset: door pair from your placement data; prints the matching `doorsfx` line), `-o` |
 | `export_font.py` | UI fonts → **EMFN** | `--ee` EE-RAM dump (via `parse_pcsx2_state.py`) `--out font.emfn [--preview png]` |
 | `export_ui.py` | Status-screen decor → **EMUI** | `--gs` gs.bin state dump `--out ui.emui [--png]` |
 
-Supporting tools: `extract_data.py` (DATA.DAT/INDEX.IDX → `extract/`, 100%
-coverage), `placements.py` (AREAxx.BIN placement tables → JSON),
+Supporting tools: `extract_data.py` (DATA.DAT/INDEX.IDX → `extract/`; the legacy
+extractor: every byte is covered, but its file labels follow the legacy reading, see the
+note at the top of this section), `placements.py` (AREAxx.BIN placement tables → JSON),
 `parse_pcsx2_state.py` (.p2s → EE RAM / GS VRAM dumps), `collision_probe.py`,
 `camera_probe.py`, `extract_models.py` / `extract_textures.py` /
 `extract_subtextures.py` (older OBJ/PNG surface — still works; glTF/EMDL is

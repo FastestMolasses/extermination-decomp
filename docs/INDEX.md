@@ -2,11 +2,11 @@
 
 **Orchestrating?** Load the project skill `orchestrator` (`.claude/skills/orchestrator/SKILL.md`).
 
-Start: HANDOFF.md (current state, ~1k tokens). Sizes: FINDINGS ~260k tokens, PROGRESS ~140k, PCSX2_FORK ~27k: grep, never read whole.
+Start: HANDOFF.md (current state; 11 KB, ~3k tokens after the 2026-12-05 trim; keep it under that). Sizes: FINDINGS ~260k tokens, PROGRESS ~140k, PCSX2_FORK ~27k: grep, never read whole.
 
 ## Decomp repo docs/
 - HANDOFF.md: goal, current state, open user decisions, toolkit pointers.
-- HANDOFF_HISTORY.md: older status logs (2026-09..11), verification-toolkit detail.
+- HANDOFF_HISTORY.md: older status logs (2026-09..11, incl. the long 2026-11-17..20 state moved out of HANDOFF on 2026-12-05), verification-toolkit detail.
 - PROGRESS.md: dated history and roadmap, newest first; grep by function or date.
 - FULL_RUN_PLAN.md: Claude's guided full run of the original (segments, scouting, threats); 8.9 the YouTube video (tools/youtube_video/).
 - PIPELINE_PERF.md: measured build/emulator/token costs and the plan to cut them.
@@ -15,11 +15,13 @@ Start: HANDOFF.md (current state, ~1k tokens). Sizes: FINDINGS ~260k tokens, PRO
 - STRUCTS.md: runtime structures from the readable C. SUBSYSTEMS.md: function-to-subsystem map.
 - FUNCTIONS.csv: every function (address, size, status, callers); status is generated.
 - NEARMISS.md: registry of readable near-miss C (not byte-identical). BUILD_AUDIT.md: build-audit tool.
-- fanout/MATCHING_GUIDE.md: compiler idioms, matching-wave batches (how to byte-match).
+- fanout/MATCHING_IDIOMS.md: the compiler-idiom catalogue (idioms 12-35, scheduler model, old wall list; restored from history 2026-12-05, read its header). Idioms #1-#20: PROGRESS.md "matching idioms — CRACKED".
+- fanout/MATCHING_GUIDE.md: matching-wave batches and lane levers since 2026-10-27 (how to byte-match).
 - fanout/NEARMISS_CENSUS.md: every remaining NEARMISS unit by residual class, levers tried and next idea (2026-11-17); the mwcc 2.3.1 estimate.
 - fanout/MATCHING_REFERENCE.md: compiler setup, build loop, NEARMISS rules, process lessons.
 - fanout/EEGCC_GUIDE.md, fanout/PERMUTER_GUIDE.md: ee-gcc and permuter how-tos (untracked).
 - PS2_DECOMP_PLAYBOOK.md: portable lessons for PS2 matching decomps.
+- LIBRARY_INBOX.md: one-line lessons queued for the PS2 recomp library (~/Developer/PS2RecompLibrary); a queue, normally empty; rules in CLAUDE.md "The PS2 recomp library".
 - LINKER.md: partial-link pipeline. OVERLAYS.md: overlay matching plan (19/19 identical).
 - AREAnn_OVERLAY.md (00-22): per-overlay decompilation status.
 - FIRST_LEVEL_DECOMP.md / LEVELS_DECOMP.md: decomp coverage of the first level / later levels.

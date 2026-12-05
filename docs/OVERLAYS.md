@@ -50,6 +50,19 @@ two stub overlays (AREA18, AREA22) having exactly **one function** each.
 
 ## 2. MWo3 Format Reference
 
+> **Corrected (banner added 2026-12-05): the code addresses in this section are LINK
+> addresses, not run addresses.** The loader reads the whole file, header included, to the
+> arena base 0x00823500 (port `docs/MODULE_LOADER.md`, area streamer state 0), so the code
+> runs 0x40 higher than it is linked: **run = link + 0x40** (section 6 and every
+> `AREAnn_OVERLAY.md`). At run time 0x823500..0x82353F holds the MWo3 header; the 16 zero
+> words at the start of the code sit at 0x823540..0x82357F; the first function, named
+> 0x823540 here and in the source file names, runs at **0x823580**, which is the address the
+> boot ELF calls (section 3). The file-layout line ".text ... loads to vram load_address" is
+> wrong by the same 0x40. "Nop sled / reserved vector-table area" for the zero words is a
+> guess with no evidence behind it: nothing shows them executed or patched (the AREA docs
+> call them the entry pad). `image_end` values (0x00823D80, 0x00823E00) are run addresses
+> and are right as written.
+
 Every file begins with a **64-byte (0x40-byte) header** — the DCDecomp
 `overlay.hexpat` file documents the same structure:
 
@@ -303,6 +316,13 @@ defaults to `build/overlays/`.
 
 ### 4.6 objdiff integration (future)
 
+> **Stale (banner added 2026-12-05): not future.** Overlay C has been compiled, linked
+> and measured since 2026-05: all 19 overlays rebuild byte-identical (section 4.4, the
+> `overlays` stage of `tools/verify_all.py`), compiled objects are preferred over the
+> assembled filler by `fill_overlay.py`, and per-function measurement is
+> `tools/overlay/overlay_match.py` (it regroups splat's pieces into functions). The
+> configuration below was only ever an illustration.
+
 When C decompilations are added to `src/overlays/AREAXX/`, `fill_overlay.py`
 automatically picks up compiled `.o` from `build/overlays/<AREA>/obj/` in
 preference to assembled `.s` filler. The following is an illustrative objdiff
@@ -321,6 +341,14 @@ the selected function before using it:
 ---
 
 ## 5. Overlay Interface Contract
+
+> **Corrected (banner added 2026-12-05).** The list below mixes the two address kinds. Every
+> address in it is a boot-ELF call target, a **run** address, except the first line:
+> "0x823540 overlay init" is the **link** name of the function that runs at 0x823580, which
+> is the list's second line ("area_init"). They are one function, the overlay's init
+> (`AREA18_OVERLAY.md`: "the init at runtime 0x823580", file `overlay_AREA18_func_00823540.c`),
+> so the boot ELF calls 17 addresses, not 18. A function's link name (source file name, splat
+> name) is its run address minus 0x40.
 
 The boot ELF calls 17 fixed vram addresses in overlay space. **Each overlay
 that a given area state dispatches to must provide exactly those functions at
@@ -493,6 +521,18 @@ toolchain container so mwccmips + GNU as are available directly.
 ---
 
 ## 8. Open Questions
+
+> **Partly answered or mis-stated (banner added 2026-12-05).** Addresses in this section
+> are link addresses (run = link + 0x40, section 6). Question 1: the loader is known and
+> translated in the port (`docs/MODULE_LOADER.md`, the area streamer): it reads the overlay
+> file whole to the arena, then 002009E0 flushes the cache and clears the header's +0x14
+> (bss size) bytes after the file's end; nothing is patched. Question 2: the "0x40-byte nop
+> sled at 0x823500" is not at 0x823500 at run time (the header is); the zero words sit at
+> 0x823540..0x82357F and their purpose is still unknown. Question 3: the AREA18 init runs at
+> 0x823580. Question 4: answered by the same loader step (the cleared range starts after the
+> whole file, i.e. base + 0x40 + text + data). Question 6 is **unresolved**: 0x8235C0 is the
+> link address of AREA18's data start, which runs at 0x823600; whether the loader reads the
+> header's static-init fields as run addresses has not been checked.
 
 1. **Overlay loader location**: the boot ELF function that reads `OVERLAY\AREA*.BIN`
    from disc and DMA-copies it to 0x823500 was **not yet pinned**. It uses the

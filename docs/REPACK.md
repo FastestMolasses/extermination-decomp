@@ -43,7 +43,7 @@ boot ELF.
 The archive, ISO and asset editors use standard-library Python on **native
 arm64 macOS** or Linux (Python 3.10+). `build-disc` additionally uses the
 existing project virtual environment, compiler installations and Apple
-`container` image `exterm-permuter` (x86_64 Linux); `proof-title` uses the
+`container` image `exterm-permuter` (an arm64 Linux image; the x86 compilers run in it under qemu user mode; corrected 2026-12-05, this said "x86_64 Linux"); `proof-title` uses the
 local Apple Silicon PCSX2 build. Neither editor requires Pillow or Rosetta.
 Run from the decomp checkout:
 
@@ -458,7 +458,7 @@ registers in this check. An unchanged export/repack retains the original native
 upload and boot bytes exactly.
 
 Run the Python commands natively on arm64 macOS. `build-disc` then uses the
-established x86_64 container toolchain for the fresh source build. Start with an
+established container toolchain (arm64 Linux image, x86 compilers under qemu user mode) for the fresh source build. Start with an
 isolated full disc tree and export its editable views:
 
 ```sh
@@ -540,7 +540,7 @@ cold title:
   --out build/repack/title-upgrade-proof
 ```
 
-This uses the existing hidden private emulator, disabled cards, private slot 16,
+This used (on PCSX2 v2.6.3, retired 2026-10-10; see "Original-game proof") the existing hidden private emulator, disabled cards, private slot 16,
 shared lock and confirmed shutdown. The receipt contains function/table hashes
 and decoded sampler fields, not a copied executable dump.
 
@@ -762,6 +762,16 @@ packet/material/VIF/VU/skinning/relocation design and limitations are in
 [REPACK_MODELS.md](REPACK_MODELS.md); full re-topology is design only.
 
 ## Original-game proof
+
+> **Historical procedure (banner added 2026-12-05).** This section, "Cold gameplay, model and
+> stream proof" below and the proof paragraphs under "Logical title texture upgrades" describe
+> runs made on PCSX2 v2.6.3: a private copy of the app under the output directory, private
+> slot 16, the hashed slots 01-15 and "all 12 protected save states unchanged". That app and
+> the 12 user slots were retired to the Trash on 2026-10-10. The proof commands now drive the
+> debugging fork by default (`tools/repack/proof.py` through `ForkColdDisc`: no `-elf`
+> override, memory cards off; docs/PCSX2_FORK.md, inventory of what used v2.6.3). As of that
+> inventory the fork path passed its unit tests but had **not been run live**; the receipts
+> cited here are the v2.6.3 runs. Treat slot numbers and the private-copy steps as history.
 
 The `proof-title` command cold-boots the ISO itself, without a boot-ELF override
 or preloaded VRAM state, through `tools/pcsx2_session.py`:

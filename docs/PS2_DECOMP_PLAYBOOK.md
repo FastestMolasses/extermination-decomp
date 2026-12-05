@@ -5,8 +5,9 @@ decompilation. Written to be lifted wholesale into the next PS2 decomp. Nothing 
 specific to one game except where an example is labelled as such.
 
 Companion docs in this repo (Extermination-specific): `PROGRESS.md` (state),
-`FINDINGS.md` (file formats), `fanout/MATCHING_GUIDE.md` (the full compiler-idiom
-catalogue), `NEARMISS.md` (the near-miss registry).
+`FINDINGS.md` (file formats), `fanout/MATCHING_IDIOMS.md` (the full compiler-idiom
+catalogue, restored from history; `fanout/MATCHING_GUIDE.md` holds the later wave and lane
+levers), `NEARMISS.md` (the near-miss registry).
 
 ---
 
@@ -221,6 +222,12 @@ green. It only surfaced when a full build ran.
 - Run a **clean** build periodically, not just incremental ones. Green incremental runs
   prove very little.
 - Treat "gate skipped" as a **failure**, never as a pass. A skip is an untested claim.
+  (In this repo since 2026-12-05: `tools/verify_all.py --strict` does exactly that. It is
+  opt-in, the default behaviour is unchanged: every stage that would be skipped fails, and
+  the match stage first requires both the expected and the compiled object of every unit.
+  Use it for any run quoted as "the gate passed". `tools/decomp/link.py` now also fails a
+  link whose loadable part is shorter than the original's, or longer with extra bytes that
+  are not zero; the usual zero padding at the end still passes.)
 - Check expected-object coverage explicitly (`count(units) == count(expected/*.o)`).
 
 ### Flags must reach *every* stage of the pipeline
@@ -351,7 +358,10 @@ time, anchored to the `v<op>` mnemonic — plenty of unrelated labels contain th
 
 Read `.comment` in the boot ELF before choosing a toolchain. Two families dominate PS2:
 
-**Metrowerks CodeWarrior (`mwccps2`)** — run under `wibo` on x86_64 Linux.
+**Metrowerks CodeWarrior (`mwccps2`)** — a 32-bit Windows program, run under `wibo` on Linux.
+(Corrected 2026-12-05: this said "on x86_64 Linux". In this project the Linux image is
+arm64, and the x86 tools run inside it under qemu user mode: qemu-i386, then wibo, then the
+compiler; see fanout/MATCHING_REFERENCE.md section 2. A native x86_64 Linux host works too.)
 **ee-gcc** (Sony SDK builds) — commonly 2.9-991111-01.
 
 A single game usually contains **both**: game code from the licensee's compiler, and SDK /
@@ -385,6 +395,9 @@ else stays an opaque `INCLUDE_ASM` stub — byte-correct via the linker, but **u
 ground truth** for a future native port, for documentation, or for the next agent.
 
 **Mechanism:** commit body-correct near-miss C anyway, marked so byte-identity is untouched.
+(Marker rule, 2026-12-05: authors put the marker on line 1 with nothing above it. The four
+tools that test it, build, fill, the provenance audit and the overlay compile, all read the
+first non-empty line since that date; before, they disagreed.)
 A file whose **first line** is `// NEARMISS <name> (...)` is treated exactly like a stub by
 the build: not compiled, not an objdiff unit, excluded from `matched_code`. The linker fills
 the function from the already-byte-matched disassembly, so **the ELF stays byte-identical**.
@@ -405,15 +418,26 @@ notice that a whole class of "walls" was misdiagnosed.
 - ~~**Jump-table dispatchers.**~~ **We wrote this entry, believed it for two sessions, and it
   was wrong — see §2a. Jump-table dispatchers ARE matchable.** Left here deliberately as a
   worked example of how a confident wall entry gets written from a false premise.
-- **VU0/COP2 and MMI 128-bit SIMD** — often has no faithful C form at all.
-- **Tail-call trampolines** (a plain jump instead of `jal`) — gcc 2.9 has no
-  `-fno-optimize-sibling-calls`; the C is trivially correct but can never match.
+- **VU0/COP2 and MMI 128-bit SIMD** — often has no faithful C form at all. (Qualified
+  2026-12-05: VU0 macro code does byte-match when the project allows the original's VU0
+  instructions as inline asm statements, one per statement, inside otherwise ordinary C; here
+  more than 50 functions match that way since the user approved it on 2026-10-28. MMI
+  arithmetic and privileged instructions stay without a C form.)
+- ~~**Tail-call trampolines** (a plain jump instead of `jal`) — gcc 2.9 has no
+  `-fno-optimize-sibling-calls`; the C is trivially correct but can never match.~~
+  **Overturned (corrected 2026-12-05): they match.** Under ee-gcc 2.9 a `void` call
+  statement in tail position (no `return`) becomes a sibling jump, while `return f(...)` of a
+  value-returning callee keeps the call and the frame. So: the target has a jump, end the
+  path with the bare call; the target has a call, give the callee a return type and return
+  it (fanout/MATCHING_GUIDE.md, wave of 2026-10-27, eleventh batch:
+  sub_The_size_of_work_area_is_too_sma). mwcc emits the sibling-call shape too (PROGRESS.md
+  idiom #19, "Tail calls ARE matchable").
 
 ---
 
 ## 6. Codegen idioms worth knowing on any PS2 project
 
-Full catalogue in `fanout/MATCHING_GUIDE.md`. The transferable ones:
+Full catalogue in `fanout/MATCHING_IDIOMS.md` (later levers: `fanout/MATCHING_GUIDE.md`). The transferable ones:
 
 **Delay-slot / branch-likely (both compilers).** A likely branch appears when the delay slot
 can be filled with a *speculatable* op from the taken path. Determine which op the target put
@@ -440,6 +464,12 @@ dead-then-live double load) and simultaneously *fatal* (a volatile MEM can never
 into a delay slot, because the conflict check rejects it unconditionally). We hit a genuine
 deadlock where the qualifier needed for one behaviour forbade the other. When you see this,
 you have found a real wall — describe it at that level of precision.
+(Overturned, corrected 2026-12-05: the deadlock described here, three twin ee-gcc functions
+func_00112AD0 / func_00112B90 / func_00112C58, was not a wall. All three byte-matched on
+2026-10-27 with the C unchanged, by assembling the file with the other assembler version
+(`// EEGCC_AS: 2.96`; fanout/MATCHING_GUIDE.md "2.96-gas sweep"). The missing delay-slot
+instruction was the assembler's doing, not the compiler's. Precision of description did not
+make it real: check the assembler version before the compiler pass.)
 
 **Switch lowering direction.** mwcc lowers `switch` to a **descending** compare chain. If the
 target tests ascending, write `if`/`else if`, not a `switch`.
@@ -453,7 +483,9 @@ registers) alone come from ordinary mwcc code: 128-bit stack spills and struct c
 plain C. Only *arithmetic* MMI (packed add/extend/max and similar) marks hand-written vector
 work, and a function with one to three such ops in hundreds of instructions is usually
 ordinary C worth attempting. Related triage trap: `sub_*` names that look like messages
-(e.g. an MPEG "macroblock type" string) are splat labels derived from a nearby SDK string;
+(e.g. an MPEG "macroblock type" string) come from this project's own string pass
+(`tools/decomp/name_functions.py` names a function `sub_<slug>` after a string it references;
+corrected 2026-12-05, this said they were splat labels);
 they identify Sony library code (sceMpeg, libpad, libkernel) in the low-memory region, so
 they route to the ee-gcc lane, not mwcc. (From the s86 stub inventory, deleted 2026-09-27;
 the current stub list is fanout/MATCHING_REFERENCE.md §9(d).)
@@ -485,7 +517,7 @@ it explains a whole neighbourhood of near-misses.
 section. So a caller keeps its one-function unit: it `#include`s the callee's own source behind a
 `static` prototype and names it in a `// TU_STATIC:` line, and `tools/decomp/tu_static.py` removes
 the static copy from the compiled object after checking it equals the original callee. The call
-then links to the callee's own unit. See MATCHING_GUIDE "Decomp lane round 7".
+then links to the callee's own unit. See MATCHING_IDIOMS "Decomp lane round 7".
 Caller and callee then share one set of declarations, so conflicting prototypes or globals
 must be reconciled first; such a conflict often marks a wrong call in the caller (an argument
 the original never sets, round 8). The callee must also compile to its original bytes under the

@@ -92,7 +92,7 @@ effective input mode, an explicit output, and a coverage profile are required;
 there is no implicit `Extermination-rebuilt.iso`, main-checkout `extract/`, or
 `config/SCUS_971.12` fallback. Native export does not need the PS2 cross compiler
 unless the selected edit requires a fresh source build; the existing source
-build remains the separate x86_64 Linux container step.
+build remains the separate Linux container step (arm64 image, x86 compilers under qemu user mode).
 
 For the first modpack implementation, reuse the repacker to construct a private
 effective loose tree/disc, then follow the same exporter path as modified ISO

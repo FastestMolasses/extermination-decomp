@@ -188,6 +188,18 @@ Several special cases are encoded in `fill_unmatched.py`:
 
 ### GPREL_FORCE_ASM
 
+> **Corrected (note added 2026-12-05).** This paragraph and step 6 above contradict each
+> other, and the paragraph is the stale one. What the tools do: the splat `.s` keeps
+> gp-relative accesses in their `%gp_rel(sym)` form (it does not rewrite them to an
+> upper-half / lower-half address pair, although a comment in `fill_unmatched.py` says so),
+> the assembler emits `R_MIPS_GPREL16` for them, and `strip_sections.py` (`apply_gprel16`)
+> pre-applies every such relocation against an address-named symbol and removes it. It
+> does that for compiled objects too (step 6), so the "overflow at link time" that created
+> this list no longer occurs: 52 entries were pruned on 2026-09-23 with the boot ELF still
+> byte-identical (`fill_unmatched.py`, the note at the top of the list). The list is
+> now a short set of units that must link from their `.s` for other reasons (5 names on
+> 2026-12-05); its name is historical.
+
 Functions that have a compiled `build/obj/*.o` but whose mwcc-compiled object
 uses `R_MIPS_GPREL16` relocations that overflow at link time.  These are
 force-assembled from the splat `.s` instead (the `.s` uses `%gp_rel()` which
@@ -205,6 +217,14 @@ These are force-assembled from the splat `.s` which contains the exact original
 bytes.
 
 ### CROSS_LABEL_FUNCS (4 functions)
+
+> **Corrected (note added 2026-12-05): the set in `fill_unmatched.py` has 5 names, and all
+> five are dead entries.** The code lists `func_00140004`, `func_001C0004`, `func_001C2FF0`,
+> `func_00200004` and `func_00201000`. Each was the tail half of a function splat had split
+> in two; the split-function merges folded each into its head (docs/FUNCTIONS.csv status
+> `merged` for all five), so none has a splat `.s` any more and the lookup never fires. The
+> cross-function label problem described below went away with the merges; the mechanism is
+> kept for a future splat split of the same kind.
 
 `func_00140004`, `func_001C2FF0`, `func_00200004`, `func_00201000` contain
 `.L` labels that are referenced by branches in OTHER functions' `.s` files.

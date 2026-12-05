@@ -15,6 +15,18 @@ port's Enhanced cut-content switches (port `docs/PORT_PROFILES.md` rule 5 and
   proves it yet.
 - **withdrawn** — contradicted or superseded; retained in the last section
   under its stable entry number so the claim is not reintroduced.
+- **note** — a checked observation kept so it is not rediscovered or
+  mis-stated (a source check, an absence, a place, a set of data nothing
+  uses). It is not restorable content and never a switch. (Declared
+  2026-12-05; entries 40, 42, 45, 46, 48, 51, 52, 53 use it.)
+- **not a curiosity** — the entry number is kept for a claim that turned out
+  to be ordinary reachable behaviour; the entry says what the claim was.
+  Never a switch. (Declared 2026-12-05; entry 47.)
+- A heading may qualify its status in parentheses or after a semicolon
+  ("decoded (code only)", "decoded (one case reached)", "decoded (first
+  visit); return visit played"). Entry 35's heading reads "reachable": it is
+  a corrected entry whose content is ordinary reachable content, with the
+  earlier "never loads" claim listed under the withdrawn claims.
 
 **Rules**
 
@@ -33,7 +45,9 @@ port's Enhanced cut-content switches (port `docs/PORT_PROFILES.md` rule 5 and
   description, not on the code or a capture, is unverified.
 - Entry numbers are stable IDs (FINDINGS and PROGRESS cite them). Withdrawn
   entries keep their number in the last section. New entries take the next
-  number.
+  number and go BEFORE "Notes for the port's candidate lists" and "Withdrawn
+  entries and claims", which stay the last two sections (entries 41-53 had
+  been appended after them; moved back in order 2026-12-05, text unchanged).
 - No disassembly, no game text (describe, don't quote) and no disc data.
 
 Evidence-pointer and consistency review: 2026-10-20 (all numbered entries;
@@ -808,103 +822,6 @@ list puts dog tag 1 "on the treadmill"; on the original it lies at a fixed
 (544.9, 55, 255.7), about 40 units past the conveyor's top, so that is at best
 the same end of the room.
 
-## Notes for the port's candidate lists
-
-The candidate list in port `LAUNCHER_OPTIONS.md` and the source list in port
-`PORT_PROFILES.md` already incorporate the 2026-09-27 corrections: entry 1's
-old stealth claim is withdrawn, entry 3's clips are ordinary, and the
-dogtags (9), diary (10) and config row's existing function (12) are shipped
-features. Those corrections need no further port edit.
-
-Entry 12's later blank-label decode (2026-10-08) is distinct from the row's
-still-open function. Its proven label-drawing behaviour could support a
-separately scoped decoded UI entry, subject to the lead's status decision;
-the whole entry remains partial and is not eligible as a switch under the
-rule above. The port candidate lists predate that later decode.
-
----
-
-## Withdrawn entries and claims
-
-Kept so the old claims are not reintroduced.
-
-- **2. The unreachable sprint.** Anim id 3 is the ordinary full-stick run: the
-  tier ramp 0017BC40 promotes the locomotion tier until it matches the target
-  speed (walk id 1, jog id 2, run id 3). FINDINGS "LOCOMOTION TIER RAMP" (s56).
-- **5 (part). The AREA13 "drifted, broken helper".** The director's call to
-  0x823FE0 was judged to enter mid-function. That reading used link addresses:
-  overlays are linked at 0x00823500 but run 0x40 higher (PROGRESS 2026-09-25).
-  At runtime 0x823FE0 the shipped AREA13.BIN begins a function with its stack
-  setup (checked against the local AREA13.BIN on 2026-09-27), so the call is
-  an ordinary area-13 camera hook. FINDINGS "MODE-0 CAMERA DIRECTOR" section
-  3 keeps the old reading with a correction after it (2026-09-27).
-- **1 (part). The light-based stealth loop:** "light on means instant maximum
-  awareness", the 12.5 degree cone, the 300-frame shoulder-light burst and the
-  clip-0x15D off-gesture. Corrected in entry 1.
-- **3 (part). "Hidden, undecodable animation payloads."** The clips are
-  ordinary (entry 3).
-- **15 (part). "The bug brains read the player's light flag."** No light gate
-  was found (entry 15).
-- **18 (part). "Breaking one crate wakes none."** True only for AREA01's
-  unstacked crates; a box not resting on world ground is woken (entry 18).
-- **11 (part). "The port plays row 0 only"** and the ledge / ladder / hang
-  guesses for the alternate melee row. Row 1 is the low-clearance row
-  (entry 11).
-- **14 (part). "Alert-mode music override."** Cue 24 follows the infected
-  latch (entry 14).
-- **AREA01 "drawbridge crank" and "bridge-lowering cutscene"** (FINDINGS
-  s69/s74 labels, never entries here). Placement [36] is a character
-  (entry 22).
-- **28. "The knife's swing trail is spawned but never drawn."** Disproved
-  (port chain step AIMCAP fix round, 2026-10-02): the trail is drawn. 00189D30
-  passes 001EFF10 `*(*(+0x14)+0x110) + 0x90`, the knife bone's world matrix,
-  so the trail's +0x1F0 is the slot + 0x90 (0x7D9EB0 in AREA11) and 001F15F0
-  tests row 3, the hand (370.45, 193.95, 359.58 in aim_09's end snapshot).
-  Against aim_09's clip matrix (render context 0x811CC0 + 0x2240; the camera
-  is identical on all 267 rows) the hand is inside the clip volume and the
-  world origin is outside. The AIM census run hits 00102990, the packet path,
-  from aim_09 f26. The entry's evidence described the port's wrong argument
-  (the slot itself), not the original. Port `docs/AIM_FIRE.md` section 11.3.
-- **"A cut subplot with a teenage boy, and the reporter killed, infected
-  and fought as a boss" (never entries here; checked 2026-10-16).** The claim
-  comes from a 2016 fan-blog post (Survival Horror Feeder, "Extermination
-  Development - PS2 (DeepSpace)", 2016-02-04) that says it paraphrases a
-  GameSpy article by an unnamed lead producer, which is no longer online. It
-  says Cindy meets a boy, Dennis brings him back and the two find Sonia dead
-  in Building B's stairwell, that the reporter becomes a boss, and that the
-  models and subtitle strings remain on the disc. Disc census (FINDINGS
-  "Cut-content census"; all section numbers below refer to that section):
-  - **The boy: not found.** There is no boy character: no speaker slot is
-    unaccounted for (0-9 are ten known characters), no body or face on the
-    disc is small or young (section 8), the static one- to four-node meshes
-    hold only adult corpses (section 9, inspected 2026-10-16), and every
-    scripted actor is a named adult (section 7). No unused line, voice cue or
-    cutscene stream is about one (all 178 cues and the 38 cutscene streams
-    transcribed; entries 29 and 30 are the unused ones). Meshes inside
-    overlays were not scanned.
-  - **The shipped plot's son of Falken.** The shipped game does speak of a
-    son, in two scripted scenes (FINDINGS section 2): in AREA16, Falken
-    (speaker slot 9) speaks to someone as his son in line 0x2C and, in
-    lines 0x3E-0x42, says he will kill to save him (stream trigger 3, line
-    run 0x03-0x53, spoken in MUSIC.DAT stream 56; the scene stages Falken's
-    body 0x68 and area-table machinery). In AREA21 line 0x1C, Dennis remarks
-    that father and son are together again (trigger 23, run 0x17-0x21,
-    stream 60; that scene's op14 list stages only body 0x9D, the horned
-    column creature, not 0xA0 or 0xA3, which belong to the next scene). Who the son is in the shipped plot
-    is not traced, and the census does not identify him with the blog's
-    teenager.
-  - **The reporter as a boss: not found.** Travis Miller has one body (a
-    civilian with a camera, AREA08 and AREA13 only), no mesh reuses its
-    parts, no line or cue has him die or turn, and his unused Japanese
-    conversation (entry 29) ends with him alive and leaving. The infected
-    companion the shipped game does have is Roger: the AREA01 mutant built on
-    his body and the AREA17 fight (FINDINGS section 8).
-  - **Matches the shipped game, not a cut:** Sonia is found dead in Building
-    B's stair tower (AREA19 sub 1, map 9 floor 1; FINDINGS sections 5 and 6),
-    but Dennis is alone there and the scene spawns no other actor.
-  - What the disc does keep from cut or untranslated work is entries 29 and
-    30 (Japanese-only audio and text), not the blog's subplot.
-
 ## 41. AREA15's ambient loop: a 63-step drone that plays forever, one tick short — decoded
 
 - AREA15 sub 1's ambient sound 0x44E (0x4E3 and 0x58A..0x59A use the same script)
@@ -1051,3 +968,102 @@ AREA16's two (+0xD 0x80) and AREA19's five (+0xD 1, 0x41, 0x81): every other one
 refused area. So no creature the shipped game spawns can climb; 0012FA50 stays reachable by a
 fall (001328D0). Port lane BOSSES, 2026-11-20 (port docs/FINISH_LINE.md section 29). A note,
 not a decoded entry, and no Enhanced switch: what the climb looks like is not recorded.
+
+---
+
+## Notes for the port's candidate lists
+
+The candidate list in port `LAUNCHER_OPTIONS.md` and the source list in port
+`PORT_PROFILES.md` already incorporate the 2026-09-27 corrections: entry 1's
+old stealth claim is withdrawn, entry 3's clips are ordinary, and the
+dogtags (9), diary (10) and config row's existing function (12) are shipped
+features. Those corrections need no further port edit.
+
+Entry 12's later blank-label decode (2026-10-08) is distinct from the row's
+still-open function. Its proven label-drawing behaviour could support a
+separately scoped decoded UI entry, subject to the lead's status decision;
+the whole entry remains partial and is not eligible as a switch under the
+rule above. The port candidate lists predate that later decode.
+
+---
+
+## Withdrawn entries and claims
+
+Kept so the old claims are not reintroduced.
+
+- **2. The unreachable sprint.** Anim id 3 is the ordinary full-stick run: the
+  tier ramp 0017BC40 promotes the locomotion tier until it matches the target
+  speed (walk id 1, jog id 2, run id 3). FINDINGS "LOCOMOTION TIER RAMP" (s56).
+- **5 (part). The AREA13 "drifted, broken helper".** The director's call to
+  0x823FE0 was judged to enter mid-function. That reading used link addresses:
+  overlays are linked at 0x00823500 but run 0x40 higher (PROGRESS 2026-09-25).
+  At runtime 0x823FE0 the shipped AREA13.BIN begins a function with its stack
+  setup (checked against the local AREA13.BIN on 2026-09-27), so the call is
+  an ordinary area-13 camera hook. FINDINGS "MODE-0 CAMERA DIRECTOR" section
+  3 keeps the old reading with a correction after it (2026-09-27).
+- **1 (part). The light-based stealth loop:** "light on means instant maximum
+  awareness", the 12.5 degree cone, the 300-frame shoulder-light burst and the
+  clip-0x15D off-gesture. Corrected in entry 1.
+- **3 (part). "Hidden, undecodable animation payloads."** The clips are
+  ordinary (entry 3).
+- **15 (part). "The bug brains read the player's light flag."** No light gate
+  was found (entry 15).
+- **18 (part). "Breaking one crate wakes none."** True only for AREA01's
+  unstacked crates; a box not resting on world ground is woken (entry 18).
+- **11 (part). "The port plays row 0 only"** and the ledge / ladder / hang
+  guesses for the alternate melee row. Row 1 is the low-clearance row
+  (entry 11).
+- **14 (part). "Alert-mode music override."** Cue 24 follows the infected
+  latch (entry 14).
+- **AREA01 "drawbridge crank" and "bridge-lowering cutscene"** (FINDINGS
+  s69/s74 labels, never entries here). Placement [36] is a character
+  (entry 22).
+- **28. "The knife's swing trail is spawned but never drawn."** Disproved
+  (port chain step AIMCAP fix round, 2026-10-02): the trail is drawn. 00189D30
+  passes 001EFF10 `*(*(+0x14)+0x110) + 0x90`, the knife bone's world matrix,
+  so the trail's +0x1F0 is the slot + 0x90 (0x7D9EB0 in AREA11) and 001F15F0
+  tests row 3, the hand (370.45, 193.95, 359.58 in aim_09's end snapshot).
+  Against aim_09's clip matrix (render context 0x811CC0 + 0x2240; the camera
+  is identical on all 267 rows) the hand is inside the clip volume and the
+  world origin is outside. The AIM census run hits 00102990, the packet path,
+  from aim_09 f26. The entry's evidence described the port's wrong argument
+  (the slot itself), not the original. Port `docs/AIM_FIRE.md` section 11.3.
+- **"A cut subplot with a teenage boy, and the reporter killed, infected
+  and fought as a boss" (never entries here; checked 2026-10-16).** The claim
+  comes from a 2016 fan-blog post (Survival Horror Feeder, "Extermination
+  Development - PS2 (DeepSpace)", 2016-02-04) that says it paraphrases a
+  GameSpy article by an unnamed lead producer, which is no longer online. It
+  says Cindy meets a boy, Dennis brings him back and the two find Sonia dead
+  in Building B's stairwell, that the reporter becomes a boss, and that the
+  models and subtitle strings remain on the disc. Disc census (FINDINGS
+  "Cut-content census"; all section numbers below refer to that section):
+  - **The boy: not found.** There is no boy character: no speaker slot is
+    unaccounted for (0-9 are ten known characters), no body or face on the
+    disc is small or young (section 8), the static one- to four-node meshes
+    hold only adult corpses (section 9, inspected 2026-10-16), and every
+    scripted actor is a named adult (section 7). No unused line, voice cue or
+    cutscene stream is about one (all 178 cues and the 38 cutscene streams
+    transcribed; entries 29 and 30 are the unused ones). Meshes inside
+    overlays were not scanned.
+  - **The shipped plot's son of Falken.** The shipped game does speak of a
+    son, in two scripted scenes (FINDINGS section 2): in AREA16, Falken
+    (speaker slot 9) speaks to someone as his son in line 0x2C and, in
+    lines 0x3E-0x42, says he will kill to save him (stream trigger 3, line
+    run 0x03-0x53, spoken in MUSIC.DAT stream 56; the scene stages Falken's
+    body 0x68 and area-table machinery). In AREA21 line 0x1C, Dennis remarks
+    that father and son are together again (trigger 23, run 0x17-0x21,
+    stream 60; that scene's op14 list stages only body 0x9D, the horned
+    column creature, not 0xA0 or 0xA3, which belong to the next scene). Who the son is in the shipped plot
+    is not traced, and the census does not identify him with the blog's
+    teenager.
+  - **The reporter as a boss: not found.** Travis Miller has one body (a
+    civilian with a camera, AREA08 and AREA13 only), no mesh reuses its
+    parts, no line or cue has him die or turn, and his unused Japanese
+    conversation (entry 29) ends with him alive and leaving. The infected
+    companion the shipped game does have is Roger: the AREA01 mutant built on
+    his body and the AREA17 fight (FINDINGS section 8).
+  - **Matches the shipped game, not a cut:** Sonia is found dead in Building
+    B's stair tower (AREA19 sub 1, map 9 floor 1; FINDINGS sections 5 and 6),
+    but Dennis is alone there and the scene spawns no other actor.
+  - What the disc does keep from cut or untranslated work is entries 29 and
+    30 (Japanese-only audio and text), not the blog's subplot.

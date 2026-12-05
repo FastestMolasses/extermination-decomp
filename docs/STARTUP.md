@@ -121,7 +121,9 @@ START (0x800). The request is accepted only when signed stream field +8 is
 at least **11**. `func_00109FD0`/`func_00109E68` write that field as the completed
 MPEG picture index (`D_00241404 - decoder_state[0xAC]`), incrementing the global
 per completed picture. It is not queue depth, display suppression, or VBlank
-count (the NEARMISS header of `func_002036E0.c` still calls it a queue depth).
+count (the header comment of `src/func_002036E0.c`, byte-matched since 2026-10-27 and no
+longer a NEARMISS, still calls it a queue depth; docs/FINDINGS.md's "not decoded" remark on
+this field is resolved the same way, note of 2026-12-05).
 Use picture index 11, about 0.367 s at 30000/1001 fps. On skip,
 `func_00206B70` sets stream state +0xA8 to 1 and the decoder drains/tears down.
 

@@ -51,8 +51,8 @@ Notes:
    re-reads its whole context; 86 % of the input-side tokens were spent in
    turns above 200k tokens.
 2. **Port build on every edit (73 s, one core).** Every port lane rebuilds
-   after each change, dozens of times a day. Done: `INC=1` (opt-in; making it
-   the default needs the user, below).
+   after each change, dozens of times a day. Done: `INC=1` (opt-in in the
+   Makefile, and the standard command in the instructions; status under P1).
 3. **Closed-loop captures (91 of the fork's ~200 ticks/s).** The guided run
    and route captures step one tick per request and add 3-5 round trips per
    tick (section 3).
@@ -66,7 +66,15 @@ Lower: oracle quick runs (seconds; the Python core matters only for
 
 ## 3. Plans
 
-**P1. Port build default (user decision).** `make -j8 INC=1 all` gives the
+**P1. Port build default: adopted as the standard command; the Makefile default is unchanged.**
+(Status corrected 2026-12-05. This entry used to end "Owner: the orchestrator with the user's
+OK", as if nothing had happened. What is true now: the port's CLAUDE.md says "Build with
+`make -j8 INC=1`" with the private-build recipe proposed below, and the orchestrator skill
+and docs/HANDOFF.md give the same command, so every lane already builds per object. What did
+not change: in the port Makefile `INC=1` is still an opt-in switch, so a bare `make` is the
+one-command build. Flipping the Makefile default is the only part still left to a user
+decision. The original proposal follows.)
+`make -j8 INC=1 all` gives the
 same executable (cmp) in 0.3-0.5 s after an edit. Making it the default
 changes the port CLAUDE.md private-build recipe
 (`make -n -B all | grep -- '-o build/extermination'`), which with per-object
@@ -151,6 +159,10 @@ inflated; `/usr/bin/time -l`):
 | no-op | 1.5 s | 1.5 s |
 | one unit touched | 4.6 s | 1.7 s |
 | one shared included file touched (4 units) | 4 s | |
+
+Cache key caveat (2026-12-05): `tools/decomp/build.py` hashes itself (and `inject_relocs.py`,
+`reloc_normalize.py`, `rel_order.py`) into every unit's key, so ANY edit to build.py, a
+comment included, invalidates the whole unit cache and the next build is a full rebuild.
 
 Equality: after the cold build, a one-unit touch, and a touch of an included file
 (plus the reverts), `diff -rq` of `build/obj`, `build/expected`, `build/.asmnorm`
@@ -251,7 +263,10 @@ What to change, by expected saving:
    - haiku: running a test or gate and reporting the verdict lines, worktree
      setup and cleanup, conflict-free merges, log triage, doc index refresh.
    - sonnet: the one-function matching agents (scored by objdiff, a
-     self-contained brief), exporter runs, census and FUNCTIONS.csv
+     self-contained brief) — **reversed by the trial in section 7 (2026-11-16):
+     matching goes to fable (0 / 1 / 5 byte-identical on the same seven functions
+     for haiku / sonnet / fable); sonnet keeps integration and the gate, haiku is
+     not used for matching** —, exporter runs, census and FUNCTIONS.csv
      reconciliation, doc edits from given findings.
    - opus: fidelity decisions, oracle design, new reverse engineering, route
      planning, the orchestrator.

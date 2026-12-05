@@ -1,6 +1,8 @@
 # Matching workflow reference (moved out of HANDOFF.md, 2026-11-16)
 
-The pre-s87 byte-matching reference (sections 1-13: compiler, build loop, NEARMISS, idioms, next matching tasks). Counts refreshed 2026-09-27; re-check against tools/verify_all.py and docs/PROGRESS.md before relying on them. Idioms live in fanout/MATCHING_GUIDE.md.
+The pre-s87 byte-matching reference (sections 1-13: compiler, build loop, NEARMISS, idioms, next matching tasks). Counts refreshed 2026-09-27; re-check against tools/verify_all.py and docs/PROGRESS.md before relying on them. The idiom catalogue (idioms 12 to 35, the scheduler model) is fanout/MATCHING_IDIOMS.md (restored from history 2026-12-05); later wave and lane levers are in fanout/MATCHING_GUIDE.md.
+
+**Corrected 2026-12-05 (doc audit).** This file is a 2026-09-27 snapshot. Its counts (2150/2211, matched_code 98.60%, 727 NEARMISS, 15 stubs) are of that date; the latest recorded fresh gate is 2816/2818 units on 2026-11-17 (commit 55fd86fa), and docs/FUNCTIONS.csv (derived, 2,957 rows) reads 2731 readable, 127 nearmiss, 82 word, 9 undecompiled, 6 merged, 2 c_local_data. Neither ratio is a share of the whole game. Three verdicts it gave were overturned and are corrected where they stand: the two "genuine walls" of section 9(a) are byte-matched, more than 50 VU0 functions byte-match with inline VU0 statements (section 10), and section 9(d)'s stub list is stale.
 
 ## 1. What this project is, in one paragraph
 
@@ -10,7 +12,9 @@ with **Metrowerks CodeWarrior for PS2** (`MW MIPS C Compiler 2.3.1.01` per `.com
 some Sony SDK objects built by **ee-gcc**. The boot ELF is stripped — no DWARF, no symbol
 names — so this is blind matching. 2,953 functions total.
 
-**Current standing (2026-09-27; source counts from `src/`, object counts from the latest
+Which population each count in circulation is (added 2026-12-05): **2,953** = the boot ELF's `src/` units when this was written (compiled + NEARMISS + INCLUDE_ASM stubs, the table below); **2,957** = the rows of the derived `docs/FUNCTIONS.csv` (it also carries the merged split tails and the data stubs); **~3,014** = the per-function `.s` objects splat auto-detects in the boot ELF (the link's object count, false positives included); **3,401** = the port's whole-game census (boot ELF plus the 19 overlays, classes P 2486 + C 549 + D 366, port `docs/WHOLE_GAME_CENSUS.md`, 2026-11-18).
+
+**Standing as of 2026-09-27, not current (see the correction note at the top; source counts from `src/`, object counts from the latest
 fresh gate in `docs/PROGRESS.md` — re-run `tools/decomp/build.py build` +
 `tools/verify_all.py` for live numbers):**
 
@@ -66,6 +70,11 @@ line`. That is a stopped daemon, **not** a broken build. Start the service and r
 
 `IMAGE = "exterm-permuter"` (set in `tools/decomp/build.py`). It is a superset of the older
 `exterm-toolchain` image: adds i386 libs for ee-gcc plus decomp-permuter dependencies.
+Both are arm64 images; the x86 tools run in them under qemu user mode. `exterm-toolchain` is
+the base image (`docker/Dockerfile`); the build and the gate use `exterm-permuter`. Since
+2026-12-05 the Dockerfile no longer bakes in a wibo download (the prebuilt 64-bit release
+could not run the 32-bit compiler under qemu and nothing used it); the 32-bit
+`tools/bin/wibo32` comes from `docker/build-wibo.sh`.
 Recipe at `docker/Dockerfile`. Every container call is:
 
 ```bash
@@ -133,7 +142,7 @@ python3 tools/verify_all.py           # THE GATE
 stub/NEARMISS/compiled). `build` alone suffices after editing an existing compiled unit.
 A full `setup && build && verify_all` is roughly 4–6 minutes, dominated by the ~130 s link.
 
-`verify_all.py` must print **all six PASS**:
+`verify_all.py` must print **all six PASS** (example output of 2026-09-27; the counts are higher today):
 
 ```
 boot-elf   PASS  boot ELF byte-identical (0x175b00 loadable bytes)
@@ -144,10 +153,20 @@ gltf / selftest / gs-offset  PASS
 
 **Do not commit unless `boot-elf` says byte-identical.** That is the project's whole point.
 
+Since 2026-12-05 (decomp 0183ab84): `tools/verify_all.py --strict` (opt-in; the default is
+unchanged) counts every stage that would be skipped as a failure, and its match stage first
+requires both `build/expected/<unit>.o` and `build/obj/<unit>.o` for every unit; use it for
+any run quoted as "the gate passed". `tools/decomp/link.py` now fails a short link, and a
+longer one whose extra bytes are not zero (the usual zero padding still passes).
+
 ### Beware the `matched_code` percentage
 
-`matched_code 98.60%` counts matched over **compiled** units, so near-misses are excluded from
-the denominator by construction. Promoting correct functions *lowers* it. It is not the
+`matched_code 98.60%` (the 2026-09-27 value) counts matched over **compiled** units, so
+near-misses are excluded from the denominator by construction. That excluded denominator is
+the trap: demoting a 99% unit to NEARMISS *raises* the percentage, and it approaches 100%
+while hundreds of functions remain unmatched. (Corrected 2026-12-05: this paragraph used to
+say that promoting correct functions lowers it. A promotion to a 100% compiled unit does not;
+only adding a compiled unit that is not yet 100% does.) It is a regression floor, not the
 progress metric. The whole-game object-matching number is **2150 / 2953 = 72.8%**;
 `docs/PROGRESS.md` also records the assembly-fallback qualification above.
 
@@ -155,6 +174,9 @@ progress metric. The whole-game object-matching number is **2150 / 2953 = 72.8%*
 
 ## 4. The `// NEARMISS` mechanism
 
+(Marker rule, 2026-12-05: write the marker on line 1, nothing above it. The four tools that
+test it, `build.py`, `fill_unmatched.py`, `audit_link_provenance.py` and
+`tools/overlay/compile_overlay_src.py`, all read the first non-empty line since that date.)
 A `src/<f>.c` whose **first line** starts with `// NEARMISS` is excluded from the
 ordinary matched-unit selection. Matching tools can compile and measure it;
 the marker alone is not a claim that it never compiles. The linked filler uses
@@ -215,7 +237,9 @@ tools/match/clean_registry.py      drops stale/duplicate NEARMISS.md rows after 
 tools/match/baseline.py            measure named functions through the canonical harness
 tools/match/permute.py             drive decomp-permuter (tools/permuter/)
 tools/match/*_wave.js              Workflow fan-out scripts (Claude-specific; see §8)
-docs/fanout/MATCHING_GUIDE.md      THE compiler-idiom bible — read before any matching work
+docs/fanout/MATCHING_IDIOMS.md     the compiler-idiom catalogue (idioms 12-35, scheduler model; restored
+                                   from history) — read before any matching work
+docs/fanout/MATCHING_GUIDE.md      wave-batch and lane levers since 2026-10-27
 docs/NEARMISS.md                   near-miss registry (committed)
 docs/PROGRESS.md                   standing + roadmap
 ```
@@ -227,9 +251,16 @@ working references except MATCHING_GUIDE stay untracked on purpose. Check
 
 ---
 
-## 7. Compiler idioms — read `docs/fanout/MATCHING_GUIDE.md`
+## 7. Compiler idioms — read `docs/fanout/MATCHING_IDIOMS.md`
 
-31 documented idioms. The latest is **idiom-31**, nonzero integer-to-float staging:
+Corrected 2026-12-05: this section used to send readers to MATCHING_GUIDE.md for "31
+documented idioms". That guide was cut to a batch log on 2026-10-27 (commit d5cfbd61) and
+no longer holds them. The catalogue (idioms 12 to 35 and the scheduler model) is restored in
+`docs/fanout/MATCHING_IDIOMS.md`; idioms #1 to #20 of the older numbering are in
+`docs/PROGRESS.md` under "CodeWarrior 2.3.1 matching idioms — CRACKED" (the two numberings
+collide); levers found since are in `docs/fanout/MATCHING_GUIDE.md`.
+
+When this was written (2026-09-22) the latest was **idiom-31**, nonzero integer-to-float staging:
 20 staged through an int fixes func_001EA240; four degrees converted/scaled to the
 identical float bits fixes func_0012CAA0. Correct callee prototypes also resolved
 func_00180850 and the remaining object residual in func_00135D00.
@@ -311,8 +342,14 @@ explicitly forwarding it adds a reload; same-TU leaf experiments did not solve i
 See docs/FINDINGS.md. Auditing the 212 stale/intentional explicit fallback entries
 among objdiff-100% units is another useful lane; trial each through the ELF gate.
 
-**Skip `func_00169730` and `func_002134C0`** — both are genuine walls confirmed by ~31.5k and
-~25k permuter iterations, and both were re-confirmed by the ELF test in §5. Do not re-grind them.
+**Overturned (corrected 2026-12-05): `func_00169730` and `func_002134C0` are both byte-matched**
+(`readable` in docs/FUNCTIONS.csv). This paragraph used to say to skip them as genuine walls
+"confirmed by ~31.5k and ~25k permuter iterations". func_002134C0 fell on 2026-10-20 to the
+spelling of two page compares (decomp lane round 5); func_00169730 fell on 2026-10-27 to a
+`// TU_STATIC:` same-file callee and a corrected callee prototype (see each file's header).
+Permuter iteration counts are not proof of a wall. Of the "remaining top targets" above,
+func_0016AE40, func_001F3620, func_001796C0 and func_001662D0 are byte-matched too;
+func_0010E8A8 is still a near-miss.
 
 ### (b) Family hunting — the step-change lever
 idiom-29 produced seven improvements from one insight. Look for other idiom classes where
@@ -331,6 +368,13 @@ bytes are already correct.
 harness.
 
 ### (d) The 15 remaining `INCLUDE_ASM` stubs — mostly not real
+
+Stale (corrected 2026-12-05): of the five named below as "will never byte-match",
+`func_001CE860`, `anim_eval_skeleton` and `sub__0000000000000000Inf` are byte-matched
+(`readable` in docs/FUNCTIONS.csv) and `func_001F0A60` / `func_001F6FB0` are `nearmiss`
+(readable C in src/, original bytes linked). FUNCTIONS.csv now lists 9 `undecompiled` rows (the eight data stubs and
+`func_001000B0`). The text below is the 2026-09-27 state.
+
 - **8** (`func_0025F0D4`…`func_0025F144`) are **data, not code** — a 36-byte-stride table whose
   words happen to decode as `bltzal`/`bgezal`, with zero references anywhere. splat false
   positives. Suppressing them means editing the segment config; not worth risking byte-identity
@@ -349,9 +393,18 @@ So exactly **one** genuinely undecoded function remains, and it is a kernel-call
 
 ## 10. What can never byte-match, and why
 
-VU0 macro mode (COP2), MMI 128-bit SIMD, and COP0 have **no C spelling under mwcc 2.3**. Those
-functions are permanently near-misses; their C is a faithful scalar equivalent with the
-divergence documented per file. Do not burn cycles trying to match them.
+**Corrected 2026-12-05.** The original paragraph here said VU0 macro mode (COP2), MMI 128-bit
+SIMD and COP0 code "can never byte-match" and is "permanently near-miss". For VU0 that is
+wrong since the user's approval of 2026-10-28: a function may carry the original's VU0
+macro-mode instructions as inline asm statements, one instruction per statement, with
+everything else in C. More than 50 functions byte-match that way (a count on 2026-12-05 of
+`src/` files with VU0 asm statements and status `readable` in docs/FUNCTIONS.csv gives 51:
+26 ee-gcc SDK vector helpers and 25 game functions; 15 more are near-misses whose residual is
+register colouring, not the VU0 code; docs/HANDOFF_HISTORY.md "VU0 class", MATCHING_GUIDE
+"Queue batch 45" to "Queue batch 48"). What still has no C form
+and stays outside that approval: interrupt-masking and synchronising instructions, MMI
+arithmetic, `__muldi3`, and hand-written routines; those stay asm bodies or documented
+near-misses whose C states the behaviour.
 
 Related: PS2 floats are **not IEEE-754** (flush-to-zero, saturation, mostly truncating
 rounding; division rounds to nearest — measured rules in port `docs/EE_FLOAT_MODEL.md`).
@@ -393,6 +446,7 @@ that does not exist. Stripping move idioms first collapsed "genuine SIMD" from 3
 port (Cocoa+Metal / Win32+D3D12 / X11+Vulkan), clean-room, **zero third-party dependencies**,
 no code from any emulator. It consumes this repo's readable C as ground truth.
 
+(Stale since s87: the goal has moved on, see docs/HANDOFF.md "Goal and rules". Text of 2026-09:)
 **Current user priority:** continue PS2 byte matching and readable native C together,
 prioritizing a faithful first-level opening and player interaction. The later explicit
 checkpoint expands the earlier PS2-only selection. Do not trust existing port behavior
