@@ -491,6 +491,15 @@ def replay(it: Item, items: dict, old_base: bool, drops: tuple = ()) -> dict:
 DROP_OFFSETS = (3, 2, 4)        # a neutral read at row R comes from a drop at beat input frame R - 3
 
 
+def summary(res: dict) -> str:
+    if res['identical']:
+        return 'identical'
+    fd = (res.get('rows') or {}).get('first_difference')
+    if fd:
+        return f'row {fd["frame"]} {fd["keys"][:4]}'
+    return str((res.get('differs') or {}).get('saves'))
+
+
 def dropout_search(it: Item, items: dict, a, res: dict) -> dict:
     """The old fork's recordings hold pad read dropouts that do not repeat (docs/PCSX2_FORK.md
     "Pad read dropouts": one frame where the game's pad read returned nothing; the fork's own
@@ -611,6 +620,16 @@ def cmd_run(a) -> int:
         if st == 'done':
             print(f'{k}: already regenerated, identical', flush=True)
             continue
+        if st == 'differs' and a.retry_differing and not a.old_base:
+            stamp = time.strftime('%Y%m%d-%H%M%S')
+            for o in it.outputs.values():          # this tool's own differing output, kept as a record
+                d = out_dir(o, False)
+                if (d / 'regen.json').exists():
+                    (d / 'regen.json').rename(d / f'regen.differs-{stamp}.json')
+                for name in ('state.p2s', 'state.p2s.json'):
+                    if (d / name).exists():
+                        (d / name).unlink()
+            st = 'ready'
         if st == 'differs':
             print(f'{k}: an earlier regeneration differs (see its regen.json); branch stopped', flush=True)
             continue
@@ -625,7 +644,15 @@ def cmd_run(a) -> int:
             return 2
         try:
             res = replay(it, items, a.old_base)
+            tries = [summary(res)]
+            # The fork's own pad read dropouts are host-timed and do not repeat (docs/PCSX2_FORK.md
+            # "Pad read dropouts"): a replay that differs is run again as it was before anything else.
+            while not res['identical'] and len(tries) < a.tries:
+                print(f'{k}: differs ({tries[-1]}); running it again', flush=True)
+                res = replay(it, items, a.old_base)
+                tries.append(summary(res))
             res = dropout_search(it, items, a, res)
+            res['attempts'] = tries + ([summary(res)] if res.get('replayed_dropouts') else [])
         except Exception as e:  # noqa: BLE001  (a session failure, not a verdict)
             print(f'{k}: ERROR {type(e).__name__}: {e}', flush=True)
             if a.stop_on_error:
@@ -683,10 +710,16 @@ def main() -> int:
             p.add_argument('--limit', type=int, help='at most N items this run')
             p.add_argument('--min-free-gb', type=float, default=8.0)
             p.add_argument('--stop-on-error', action='store_true')
-            p.add_argument('--no-dropouts', dest='dropouts', action='store_false',
-                           help='do not search for the recording\'s pad read dropouts')
+            p.add_argument('--dropouts', action='store_true',
+                           help='diagnosis only: search for a pad read dropout of the RECORDING (a neutral '
+                                'frame it had and the replay lacks); off by default, since a match found '
+                                'this way adds input the recording did not send')
             p.add_argument('--max-dropouts', type=int, default=3)
             p.add_argument('--redo', action='store_true', help='with --old-base: run validated items again')
+            p.add_argument('--tries', type=int, default=3, help='plain replays of an item that differs')
+            p.add_argument('--retry-differing', action='store_true',
+                           help='run again the items whose regeneration differed (their regen.json is kept '
+                                'as regen.differs-<time>.json, their state removed)')
         p.set_defaults(run=fn)
     a = ap.parse_args()
     if getattr(a, 'redo', False) and not a.old_base:
