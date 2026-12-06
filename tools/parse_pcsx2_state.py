@@ -64,7 +64,15 @@ SHORT_NAMES = {
 
 
 def extract_zstd_entry(p2s_path: Path, name: str) -> bytes:
-    """Read one zstd-compressed entry out of a PCSX2 save-state ZIP."""
+    """Read one zstd-compressed entry out of a PCSX2 save-state ZIP.  A recorded state
+    whose file was removed after the emulator move is read from its identical regenerated
+    twin (pcsx2_session.recorded_state; docs/PCSX2_FORK.md "One copy")."""
+    if "build" in Path(p2s_path).resolve().parts or not Path(p2s_path).exists():
+        here = str(Path(__file__).resolve().parent)     # also when imported as tools.parse_pcsx2_state
+        if here not in sys.path:
+            sys.path.append(here)
+        from pcsx2_session import recorded_state  # noqa: PLC0415  (the hub imports this module lazily)
+        p2s_path = recorded_state(p2s_path)
     with zipfile.ZipFile(p2s_path) as z:
         info = z.getinfo(name)
     with open(p2s_path, "rb") as f:

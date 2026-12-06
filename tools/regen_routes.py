@@ -333,6 +333,16 @@ def compare_snapshot(info: dict, tmp: Path, orig: Path, mtvu: bool | None) -> di
     shas = dict(ee=info['ee_sha256'], scratchpad=sha(tmp / 'scratchpad.bin'), gs=sha(tmp / 'gs.bin'))
     if (orig / 'scratchpad.bin').exists():
         eq['scratchpad'] = shas['scratchpad'] == sha(orig / 'scratchpad.bin')
+    iop_diff = None
+    if (orig / 'state.p2s').exists() and (tmp / 'state.p2s').exists():
+        # IOP memory, read out of both state files (the snapshots keep no IOP image): added
+        # 2026-12-06 after five beats with equal EE memory turned out to differ here.
+        from adopt_regenerated import raw_entry  # noqa: PLC0415
+        a, b = raw_entry(orig / 'state.p2s', 'iopMemory.bin'), raw_entry(tmp / 'state.p2s', 'iopMemory.bin')
+        eq['iop_memory'] = a == b
+        if a != b:
+            d = [i for i in range(min(len(a), len(b))) if a[i] != b[i]]
+            iop_diff = dict(bytes=len(d), offsets=d[:24])
     gs_eq = sha(orig / 'gs.bin') == shas['gs'] if (orig / 'gs.bin').exists() else None
     gs_diff = None
     if gs_eq is False:           # where: the image is a small register header + the 4 MiB local memory
@@ -354,7 +364,7 @@ def compare_snapshot(info: dict, tmp: Path, orig: Path, mtvu: bool | None) -> di
         info_only['displayed_field'] = field_eq
     elif field_eq is not None:
         eq['displayed_field'] = field_eq
-    return dict(equal=eq, informational=info_only, sha256=shas, gs_difference=gs_diff,
+    return dict(equal=eq, informational=info_only, sha256=shas, gs_difference=gs_diff, iop_difference=iop_diff,
                 recorded={k: want.get(k) for k in SNAP_KEYS + ('ee_sha256',)},
                 replayed={k: info.get(k) for k in SNAP_KEYS + ('ee_sha256',)})
 

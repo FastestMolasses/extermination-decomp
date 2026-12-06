@@ -329,13 +329,24 @@ def recorded_path(value: str | Path) -> Path:
     if p.exists() or "build" not in p.parts:
         return p
     here = ROOT.joinpath(*p.parts[p.parts.index("build"):])
-    return here if here.exists() else p
+    if here.exists():
+        return here
+    # a regenerated tree that took the old tree's name once the old copy was removed
+    plain = ROOT.joinpath(*[part[:-len("_agent")] if part.endswith("_agent") else part
+                            for part in p.parts[p.parts.index("build"):]])
+    return plain if plain.exists() else p
+
+
+def state_info_version(state: Path) -> str | None:
+    """The save version of exactly this file (no twin lookup)."""
+    from pcsx2dbg.states import state_info
+    return state_info(Path(state)).get("save_version")
 
 
 def state_save_version(state: Path) -> str | None:
     """A state file's save version ("0x9a590000"), read with the fork's client."""
     from pcsx2dbg.states import state_info
-    return state_info(recorded_path(state)).get("save_version")
+    return state_info(recorded_state(state)).get("save_version")
 
 
 def state_version_error(state: Path, state_ver: str | None, build_ver: str | None, app: Path) -> str | None:
@@ -474,8 +485,8 @@ def fork_state(name: str | Path, generation: str | None = None) -> Path:
                 key = k
                 break
         else:
-            if rp.exists():
-                return rp
+            if rp.exists() or regenerated_twin(rp) is not None:
+                return recorded_state(rp)
             raise KeyError(f"{name}: not a state the fork manifest replaces")
     if key.startswith("phase/"):
         generation, key = "phase", key[len("phase/"):]
@@ -488,7 +499,7 @@ def fork_state(name: str | Path, generation: str | None = None) -> Path:
                            "(tools/fork_states.py boot --phase-lock, or generation='base')")
     if key not in states:
         raise KeyError(f"{name}: not in {FORK_MANIFEST} (keys: {', '.join(sorted(states))})")
-    path = (FORK_STATES / states[key]["file"]).resolve()
+    path = recorded_state((FORK_STATES / states[key]["file"]).resolve())
     if not path.exists():
         raise FileNotFoundError(path)
     return path
@@ -519,18 +530,36 @@ def regenerated_twin(state: Path) -> Path | None:
     return None
 
 
+PREFER_REGENERATED = os.environ.get("EXTERMINATION_PREFER_REGENERATED") == "1"
+
+
+def recorded_state(state: str | Path) -> Path:
+    """The file to READ for a recorded state path (memory extracted from it, its version,
+    its digest): the path itself while it exists; its identical regenerated twin once the
+    other base's file is gone (the end state after the emulator move: one copy), or always
+    with EXTERMINATION_PREFER_REGENERATED=1 (the proof run before the old copy is removed).
+    A path with neither comes back unchanged, for the caller's own error."""
+    p = recorded_path(state)
+    if p.exists() and not PREFER_REGENERATED:
+        return p
+    twin = regenerated_twin(p)
+    return twin if twin is not None else p
+
+
 def state_for_build(state: Path, app: Path | None = None) -> Path:
     """`state`, or its regenerated twin when `state` was saved by another emulator base than
     the build `app` (default FORK_APP) and an identical twin for this build exists.  Without
     a known build version, or without a twin, `state` itself (check_state_loads then says
     why it cannot load)."""
     app = Path(app or FORK_APP)
+    if not Path(state).exists():
+        return recorded_state(state)
     build = build_save_version(app)
-    ver = state_save_version(state)
+    ver = state_info_version(state)
     if not ver or not isinstance(build, str) or int(ver, 16) == int(build, 16):
         return Path(state)
     twin = regenerated_twin(state)
-    if twin is not None and (state_save_version(twin) or "").lower() == build.lower():
+    if twin is not None and (state_info_version(twin) or "").lower() == build.lower():
         print(f"pcsx2_session: {state} is another base's state; loading its identical "
               f"regenerated twin {twin}", file=sys.stderr, flush=True)
         return twin
@@ -1378,7 +1407,9 @@ class ForkSession(OriginalSession):
             self.boundary_timeout = boundary_timeout
         self.state = recorded_path(state).resolve() if state is not None else None
         if self.state is not None and not self.state.exists():
-            raise FileNotFoundError(self.state)
+            self.state = recorded_state(self.state).resolve()   # removed after the move: its twin
+            if not self.state.exists():
+                raise FileNotFoundError(self.state)
         self.rtc = rtc
         self.app, self.iso, self.renderer = Path(app), Path(iso), renderer
         self.state_requested = self.state
