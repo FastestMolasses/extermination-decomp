@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """record_original_play.py - record a person playing the ORIGINAL game.
 
-A take is played in a visible debugging-fork window (../pcsx2-fork), keyboard
+A take is played in a visible debugging-fork window (pcsx2-agent:
+pcsx2_session.FORK_APP, settings PCSX2_AGENT_* in pcsx2_session.py), keyboard
 or controller, at normal speed with sound. The fork logs the pad it applied at
 every vsync. When the take ends, the same pad is replayed hidden from the same
 state and the machine is compared at the take's last vsync: if EE RAM,
@@ -66,7 +67,7 @@ import emrec  # noqa: E402
 
 import ps2_card  # noqa: E402
 
-sys.path.insert(0, str(session.FORK_PY))
+session.fork_python()     # the settings exported, the fork's client on sys.path
 from pcsx2dbg import launcher  # noqa: E402
 from pcsx2dbg.launcher import LaunchConfig, Session  # noqa: E402
 from pcsx2dbg.tables import Table  # noqa: E402
@@ -111,7 +112,7 @@ SDL = {'Up': 'DPadUp', 'Right': 'DPadRight', 'Down': 'DPadDown', 'Left': 'DPadLe
 def play_ini(take):
     """The launcher's source ini with the first controller bound beside the
     keyboard (a key may repeat in the section; the launcher's dict can't)."""
-    text = LaunchConfig().ini.read_text()
+    text = session.FORK_INI.read_text()
     lines = ''.join(f'{pad} = SDL-0/{name}\n' for pad, name in SDL.items())
     assert '[Pad1]\n' in text, 'no [Pad1] section in the source ini'
     path = take / 'PCSX2.ini'
@@ -146,14 +147,18 @@ def blocks_of(start):
 
 def live_config(take, state, hidden):
     # a new play is recorded on canonical blocks (the server's default since 0.4.0)
-    return LaunchConfig(iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=17, present=True, unlimited=False,
-                        audio_backend='Cubeb', lease_s=86400, ini=play_ini(take),
+    return LaunchConfig(**{**session.fork_launch_defaults(), 'ini': play_ini(take)},
+                        iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=17, present=True, unlimited=False,
+                        audio_backend='Cubeb', lease_s=86400,
                         ini_overrides={'InputSources': {'Keyboard': 'true', 'SDL': 'true'},
                                        'SPU2/Output': {'OutputMuted': 'true' if hidden else 'false'}})
 
 
-def replay_config(state, blocks='upstream'):
-    return LaunchConfig(iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=13, unlimited=True, lease_s=86400,
+def replay_config(state, blocks='upstream', probe_blocks='split'):
+    # probe_blocks: the take's own (session.probe_blocks_for(start.json); "split" for every take
+    # recorded before the move to pcsx2-agent)
+    return LaunchConfig(**{**session.fork_launch_defaults(), 'split_probe_blocks': probe_blocks == 'split'},
+                        iso=session.DEFAULT_ISO, statefile=state, rtc=RTC, renderer=13, unlimited=True, lease_s=86400,
                         upstream_blocks=blocks == 'upstream',
                         ini_overrides={k: dict(v) for k, v in REPLAY_INPUT_OFF.items()})
 
@@ -208,12 +213,12 @@ def arm(c):
 
 
 def disarm(c, root, take, prefix=''):
-    """Collect the run's logs from the instance root into the take."""
+    """Collect (move) the run's logs from the instance root into the take."""
     c.call('input_log', on=False)
     c.call('table_remove', name='rows')
     c.call('table_remove', name='movie')
     for name in ('input.log', 'rows.tbl', 'rows.tbl.json', 'movie.tbl', 'movie.tbl.json'):
-        shutil.copyfile(root / name, take / f'{prefix}{name}')
+        session.collect(root, name, take / f'{prefix}{name}')
 
 
 def machine(c):
@@ -251,6 +256,7 @@ def play(args):
         print('hidden check: no window, no input')
     else:
         launcher._hide = lambda pid: None
+    session.check_state_loads(state)   # a state this build cannot load: refused before the launch
     print('Starting the emulator (this waits if a check is using it)...', flush=True)
     with Session(lock_wait=LOCK_WAIT) as s:
         cfg = live_config(take, state, args.hidden)
@@ -261,9 +267,12 @@ def play(args):
         arm(c)
         start = machine(c)
         hello = c.call('hello')
+        session.check_state_loads(state, hello=hello)
+        identity = session.fork_identity(hello)       # timing model, configuration, engine (2026-12-06)
         (take / 'start.json').write_text(json.dumps(dict(start, blocks='canonical', server_version=hello.get('server_version'),
                                                          state=str(state), after=args.after,
-                                                         beat=args.beat, card='card_start.ps2'), indent=1) + '\n')
+                                                         beat=args.beat, card='card_start.ps2', **identity),
+                                                    indent=1) + '\n')
         c.call('run', **{'until': {'vsyncs': 1 << 30}, 'timeout_s': 7 * 86400, 'async': True})
         if not args.hidden:
             show(inst.pid)
@@ -275,7 +284,7 @@ def play(args):
         else:
             threading.Thread(target=lambda: (sys.stdin.readline(), finished.set()), daemon=True).start()
         t0 = time.time()
-        root = Path(inst.info().get('root') or inst.scratch / 'root')
+        root = Path(inst.root)          # the client's write root (under the keep root)
         while not finished.wait(5):
             try:
                 c.call('state')         # the lease; also shows an emulator that died
@@ -287,9 +296,10 @@ def play(args):
         end = machine(c)
         disarm(c, root, take)
         c.call('state_save', path='end.p2s', exact=True)
-        shutil.copyfile(root / 'end.p2s', take / 'end.p2s')
+        session.collect(root, 'end.p2s', take / 'end.p2s')
         shutil.copyfile(cards / 'Mcd001.ps2', take / 'card_end.ps2')
     end['seconds'] = round(time.time() - t0, 1)
+    end.update(identity)
     (take / 'end.json').write_text(json.dumps(end, indent=1) + '\n')
     n = end['vsync'] - start['vsync']
     print(f'Take {args.take}: {n} vsyncs, {n / 59.94 / 60:.1f} minutes of game time.', flush=True)
@@ -314,8 +324,9 @@ def replay(take, name):
     against the take's. Returns 0 when exact."""
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
     rows = records(take)
+    session.check_state_loads(Path(start['state']))
     with Session(lock_wait=LOCK_WAIT) as s:
-        cfg = replay_config(Path(start['state']), blocks_of(start))
+        cfg = replay_config(Path(start['state']), blocks_of(start), session.probe_blocks_for(start))
         cards = use_card(s, take, cfg)
         inst = s.launch('replay', cfg)
         c = inst.client()
@@ -328,7 +339,8 @@ def replay(take, name):
         t0 = time.time()
         c.call('run', timeout=86400 + 60, until={'vsyncs': end['vsync'] - start['vsync']}, timeout_s=86400)
         seconds = time.time() - t0
-        root = Path(inst.info().get('root') or inst.scratch / 'root')
+        root = Path(inst.root)          # the client's write root (under the keep root)
+        identity = session.fork_identity(c.call('hello'))
         got = machine(c)
         disarm(c, root, take, 'replay_')
         if cards:
@@ -336,7 +348,7 @@ def replay(take, name):
     same = got['hashes'] == end['hashes'] and got['ee_cycle'] == end['ee_cycle']
     first = first_difference(take)
     report = dict(exact=same, blocks=blocks_of(start), seconds=round(seconds, 1), take=end, replay=got,
-                  first_difference=first)
+                  first_difference=first, **identity)
     (take / 'verify.json').write_text(json.dumps(report, indent=1) + '\n')
     print(f'{name}: replay {"EXACT" if same else "DIFFERS"} at vsync {got["vsync"]} ({blocks_of(start)} blocks, replay took {seconds:.0f} s)')
     if first:
