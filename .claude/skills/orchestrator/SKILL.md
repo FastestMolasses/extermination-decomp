@@ -114,8 +114,9 @@ Stale assets: the port sweep ends with `tools/asset_freshness.py` (a warning lis
   writes port code or decomp src/.
 - Never delete recordings: decomp build/fork_refs/**, build/human_play/**,
   build/startup-reference/**, build/drive_replay_guided/** (and _takes), the kept chain in build/guided_play/ (its _tries/ are
-  deleted once a stretch is kept), and the trees regenerated on the new emulator (build/guided_play_agent/**,
-  build/drive_replay_guided_agent/**, build/fork_refs_agent/**); port build/drive_replay*, rand_replay*, beat_rands,
+  deleted once a stretch is kept), and the twin trees regenerated on the new emulator (build/guided_play_agent/**,
+  build/drive_replay_guided_agent/**, build/fork_refs_agent/**, build/startup-reference/agent-states/**) until
+  `tools/adopt_regenerated.py apply` has folded their states into the old trees (docs/PCSX2_FORK.md "One copy"); port build/drive_replay*, rand_replay*, beat_rands,
   start_saves, boss_fight, takes. Deletions: absolute literal paths only, never wildcards
   or unguarded variables (use a checked Python remover). Scratch in build/<task>/.
 - Leave untracked user files alone (decomp `Extermination`, docs/fanout/EEGCC_GUIDE.md,
