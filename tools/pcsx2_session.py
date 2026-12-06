@@ -318,10 +318,24 @@ def remember_build_save_version(app: Path, version: str | None) -> None:
         _BUILD_VERSIONS.write_text(json.dumps(d, indent=1) + "\n")
 
 
+def recorded_path(value: str | Path) -> Path:
+    """A path a recording stored (a take's start.json `state` / `state_abs`, a trace's
+    `source_state`): relative = under this repository; absolute = as it is when it exists,
+    else the same path under this repository's build/ (a recording made before the
+    repository moved names its old location; the recordings are never rewritten)."""
+    p = Path(value)
+    if not p.is_absolute():
+        return ROOT / p
+    if p.exists() or "build" not in p.parts:
+        return p
+    here = ROOT.joinpath(*p.parts[p.parts.index("build"):])
+    return here if here.exists() else p
+
+
 def state_save_version(state: Path) -> str | None:
     """A state file's save version ("0x9a590000"), read with the fork's client."""
     from pcsx2dbg.states import state_info
-    return state_info(state).get("save_version")
+    return state_info(recorded_path(state)).get("save_version")
 
 
 def state_version_error(state: Path, state_ver: str | None, build_ver: str | None, app: Path) -> str | None:
@@ -453,7 +467,7 @@ def fork_state(name: str | Path, generation: str | None = None) -> Path:
     key = str(name)
     p = Path(key)
     if p.suffix == ".p2s":
-        rp = p.resolve()
+        rp = recorded_path(p).resolve()
         for k, v in states.items():
             old = v.get("old")
             if old and (ROOT / old).resolve() == rp and not k.startswith("phase/"):
@@ -1319,7 +1333,7 @@ class ForkSession(OriginalSession):
         self.mtvu = FORK_MTVU if mtvu is None else mtvu
         if boundary_timeout:
             self.boundary_timeout = boundary_timeout
-        self.state = Path(state).resolve() if state is not None else None
+        self.state = recorded_path(state).resolve() if state is not None else None
         if self.state is not None and not self.state.exists():
             raise FileNotFoundError(self.state)
         self.rtc = rtc

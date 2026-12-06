@@ -324,9 +324,9 @@ def replay(take, name):
     against the take's. Returns 0 when exact."""
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
     rows = records(take)
-    session.check_state_loads(Path(start['state']))
+    session.check_state_loads(session.recorded_path(start['state']))
     with Session(lock_wait=LOCK_WAIT) as s:
-        cfg = replay_config(Path(start['state']), blocks_of(start), session.probe_blocks_for(start))
+        cfg = replay_config(session.recorded_path(start['state']), blocks_of(start), session.probe_blocks_for(start))
         cards = use_card(s, take, cfg)
         inst = s.launch('replay', cfg)
         c = inst.client()

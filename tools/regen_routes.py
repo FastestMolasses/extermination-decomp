@@ -72,7 +72,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-OLD_BASE_APP = Path.home() / 'Developer/pcsx2-agent/build-x64-base-v2.9.114/pcsx2-qt/PCSX2.app'
+OLD_BASE_APP = (Path(os.environ.get('PCSX2_AGENT_REPO') or Path.home() / 'Developer/pcsx2-agent')
+                / 'build-x64-base-v2.9.114/pcsx2-qt/PCSX2.app')
 if '--old-base' in sys.argv:                       # read by pcsx2_session at import
     os.environ['PCSX2_AGENT_APP'] = str(OLD_BASE_APP)
 sys.path.insert(0, str(HERE))

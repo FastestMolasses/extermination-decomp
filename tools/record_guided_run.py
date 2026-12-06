@@ -850,7 +850,7 @@ def show(args) -> int:
                 s.__enter__()
                 got0 = s.start_machine
             else:
-                s._client.call('state_load', path=str(start['state_abs']))
+                s._client.call('state_load', path=str(session.recorded_path(start['state_abs'])))
                 got0 = rop.machine(s._client)
             c = s._client
             if not _same_machine(got0, start):
