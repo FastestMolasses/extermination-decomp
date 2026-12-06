@@ -61,7 +61,11 @@ instant in the new format, and reports the first vsync or tick that differs (its
 `agent/docs/UPSTREAM_SYNC.md` "What survives an upstream update, measured"). This game,
 recorded on the old base and replayed on v2.9.217 under timing model 2: boot, intro
 skipped, menus and 146 s of play (8,749 vsyncs, 8,197 ticks) were identical per vsync and
-per tick, and every old state was re-saved with equal cycle counts. Limits: one stretch,
+per tick, and every old state was re-saved with equal cycle counts (the fork's full
+cross-base test, 18/18, run again at 0.11.0). On the new base alone, 0.11.0 also measured
+this game's saves at awkward moments (a disc read in flight, inside the movie, a card
+being read, voices sounding): saved, restored, and loaded by a fresh process, each equal
+to the uninterrupted run at every vsync, the longest over 8,475 vsyncs. Limits: one stretch,
 the software renderer, nothing later in the game; the comparison sees RAM regions and
 cycle counters, not GS memory or device internals. What it means here: a take chain that
 is reachable from power-on by recorded inputs (the guided run is one continuous chain from
