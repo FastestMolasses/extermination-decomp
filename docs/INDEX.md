@@ -27,7 +27,7 @@ Start: HANDOFF.md (current state; 11 KB, ~3k tokens after the 2026-12-05 trim; k
 - FIRST_LEVEL_DECOMP.md / LEVELS_DECOMP.md: decomp coverage of the first level / later levels.
 - OPENING_ACTORS.md: AREA11 opening actor assets. WORLD_GRAPH.md: area changes, locks, story gates.
 - STARTUP.md: cold boot, startup screens, intro movie.
-- PCSX2_FORK.md: the debugging emulator fork, start here for any emulator work.
+- PCSX2_FORK.md: the debugging emulator fork (`pcsx2-agent` since 2026-12-06: settings, what was regenerated, the card Format finding, timing models), start here for any emulator work.
 - PCSX2_FORK_GS_DIFF.md: why fork GS fields differ from v2.6.3. PCSX2_TESTING.md: live-edit cheat addresses.
 - CAPTURES_AUDIO.md, CAPTURES_C7.md, CAPTURES_C10.md: what each original capture holds.
 - GS_CONFORMANCE.md: GS software-renderer reference captures. VIDEO_COMPARE.md: side-by-side video tool.

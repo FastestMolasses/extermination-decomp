@@ -140,8 +140,9 @@ port, the emulator-fork firewall, and public walkthroughs as leads only.
   per-file option). Both run via wibo/qemu inside the Apple `container` image
   `exterm-permuter`, which is an **arm64** Linux image running the x86 tools under qemu
   user mode (not an x86_64 image; corrected 2026-12-05); `tools/decomp/build.py` drives it.
-- **PCSX2** (the debugging fork `../pcsx2-fork`, x86_64 under Rosetta) runs the original for
-  captures and lockstep comparisons (see "Verification toolkit").
+- **PCSX2** (the debugging fork `pcsx2-agent`, checkout `~/Developer/pcsx2-agent`, x86_64
+  under Rosetta) runs the original for captures and lockstep comparisons (see
+  "Verification toolkit").
 - **Ghidra** runs on arm64 macOS with an arm64 JDK.
 - Prefer cloning a reference template repo and adapting it over building scaffolding from
   scratch. Check any cloned repo for a Dockerfile first — it may solve toolchain setup.
@@ -262,13 +263,17 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   `tools/decomp/audit_link_provenance.py` (the linked object must really be the
   compiled C, not an assembly fallback).
 - `tools/pcsx2_session.py` — drives the ORIGINAL game in the debugging FORK
-  (`../pcsx2-fork`'s app through its launcher; `ForkSession`, hidden): exact
+  (`pcsx2-agent`'s app through its launcher; `ForkSession`, hidden): exact
   one-frame steps, pad input (reaches 0x810E70 two frames later), memory
-  reads, snapshots with the displayed field. Owned sessions only, under the
-  run lock `build/.pcsx2.lock` (`owner.json`); never stop what you did not
-  start. Save states: the fork states in `build/startup-reference/fork-states/`
-  (`manifest.json`). The registered MCP server is `pcsx2-agent` (the fork's
-  bridge, local scope); it loads its tools in new sessions.
+  reads, snapshots with the displayed field. It is the one place the emulator's
+  location lives (settings `PCSX2_AGENT_*`, table in `docs/PCSX2_FORK.md`); every
+  other tool in both repositories takes it from there. Owned sessions only, under
+  the run lock `build/.pcsx2.lock` (`owner.json`); never stop what you did not
+  start. Save states: the new build's in `build/startup-reference/agent-states/`;
+  the old base's in `build/startup-reference/fork-states/` (`manifest.json`), which
+  the new build cannot load. The registered MCP server is `pcsx2-agent` (the fork's
+  bridge, local scope, registered by `tools/register_pcsx2_agent_mcp.sh`; run that
+  again after the repositories move); it loads its tools in new sessions.
 - **PCSX2 v2.6.3 is retired** (user decision 2026-10-09; done 2026-10-10): its
   app and the 12 user slots are in the macOS Trash, and the legacy paths
   (`--emulator legacy`, `EXTERMINATION_PCSX2=legacy`) no longer work. Its
@@ -276,24 +281,26 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   the port). Details: `docs/PCSX2_FORK.md` "Retiring the 2.6.3 app".
 - Never move, mount, restore or "recover" the emulator install or its backups
   (user instruction).
-- **The general fork (user, 2026-12-05):** the fork was generalized and published as
-  `pcsx2-agent` (https://github.com/FastestMolasses/pcsx2-agent; local checkout
-  `~/Developer/pcsx2-agent`): no game and no personal data in it, docs for agents in its
-  `AGENTS.md` and `agent/docs/`. This project still runs on `../pcsx2-fork` until the
-  migration in `docs/PCSX2_FORK.md` "Moving to the general fork" is done; the game's profile
-  for the new fork is `config/pcsx2-agent-profile.json`. Only that fork's branch
-  `base/v2.9.114` loads this project's states: its main branch follows newer PCSX2, whose
-  save-state version differs (cross-version loading is deferred, user 2026-12-05). Its
-  main branch can instead replay a recording rooted at power-on and re-save the states
-  (measured on this game's first 146 s, identical); moving this project and re-verifying
-  the game with it is a later step on the user's word (user, 2026-12-05).
-- **The debugging fork** (user, 2026-10-09): `../pcsx2-fork` (upstream PCSX2
-  v2.9.114, x86_64, branch `extermination-mcp`): DebugServer protocol v2 with a
-  frame store, watch tables, logging probes, divergence finder, an emulated-time
-  SPU2 audio tap and exact GS reads, plus an MCP bridge. Read
-  `docs/PCSX2_FORK.md` first, then the fork's `EXTERMINATION.md`. It is a
-  separate GPL tool: agents that read its source never write port code or
-  decomp `src/`. The v2.6.3 save states (0x9A55) do not load in it.
+- **The debugging fork is `pcsx2-agent`** (user, 2026-12-05 and 2026-12-06: "I want to
+  first migrate extermination to the new pcxs2-agent"; done 2026-12-06):
+  `~/Developer/pcsx2-agent` (https://github.com/FastestMolasses/pcsx2-agent), default
+  branch `agent-debug` on upstream PCSX2 v2.9.217, x86_64: DebugServer protocol v2 with a
+  frame store, watch tables, logging probes, divergence finder, an emulated-time SPU2
+  audio tap, exact GS reads and boot-rooted recordings, plus an MCP bridge. No game and
+  no personal data in it; this project reaches it through settings and its profile
+  `config/pcsx2-agent-profile.json`. Read `docs/PCSX2_FORK.md` first, then the fork's
+  `AGENTS.md` and `agent/docs/`. It is a separate GPL tool: agents that read its emulator
+  or engine source never write port code or decomp `src/`.
+- **Save states are per emulator base.** The new build (save version 0x9A5D) does not
+  load the old fork's states (0x9A59), nor v2.6.3's (0x9A55). Recordings were regenerated
+  by replay into new folders beside the old ones (`build/guided_play_agent/`,
+  `build/drive_replay_guided_agent/`, `build/fork_refs_agent/`,
+  `build/startup-reference/agent-states/`); what came out identical and what did not is
+  the table in `docs/PCSX2_FORK.md` "What was regenerated". The old recordings are never
+  deleted. The fork's old-base build (`build-x64-base-v2.9.114/` in its checkout) loads
+  the old states; it is a migration tool, not a default.
+- The former checkout `../pcsx2-fork` (branch `extermination-mcp`, v2.9.114) is named by
+  no tool since 2026-12-06; it stays on disk until the user says to retire it.
 
 ## Tests
 

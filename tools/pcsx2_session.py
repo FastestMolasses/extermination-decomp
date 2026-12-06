@@ -494,6 +494,49 @@ def fork_state(name: str | Path, generation: str | None = None) -> Path:
     return path
 
 
+# Where each recorded tree was regenerated on another emulator base (docs/PCSX2_FORK.md "What
+# was regenerated"): the same relative path under the twin tree.
+REGENERATED_TREES = (
+    (FORK_STATES / "phase/beats", ROOT / "build/fork_refs_agent"),   # hard links of build/fork_refs
+    (FORK_STATES, REFERENCE / "agent-states"),
+    (ROOT / "build/fork_refs", ROOT / "build/fork_refs_agent"),
+    (ROOT / "build/guided_play", ROOT / "build/guided_play_agent"),
+)
+
+
+def regenerated_twin(state: Path) -> Path | None:
+    """The state another emulator base regenerated for `state`, when one exists and its
+    sidecar (regen.json beside it) says the regenerated machine is identical; else None."""
+    state = Path(state).resolve()
+    for old, new in REGENERATED_TREES:
+        if old.resolve() in state.parents:
+            twin = new / state.relative_to(old.resolve())
+            try:
+                ok = json.loads((twin.parent / "regen.json").read_text()).get("identical") is True
+            except (OSError, ValueError):
+                ok = False
+            return twin if ok and twin.exists() else None
+    return None
+
+
+def state_for_build(state: Path, app: Path | None = None) -> Path:
+    """`state`, or its regenerated twin when `state` was saved by another emulator base than
+    the build `app` (default FORK_APP) and an identical twin for this build exists.  Without
+    a known build version, or without a twin, `state` itself (check_state_loads then says
+    why it cannot load)."""
+    app = Path(app or FORK_APP)
+    build = build_save_version(app)
+    ver = state_save_version(state)
+    if not ver or not isinstance(build, str) or int(ver, 16) == int(build, 16):
+        return Path(state)
+    twin = regenerated_twin(state)
+    if twin is not None and (state_save_version(twin) or "").lower() == build.lower():
+        print(f"pcsx2_session: {state} is another base's state; loading its identical "
+              f"regenerated twin {twin}", file=sys.stderr, flush=True)
+        return twin
+    return Path(state)
+
+
 def resolve_state(state: str | Path, backend: str | None = None, generation: str | None = None) -> Path:
     """A state argument for either backend: on the fork, a manifest key, alias
     or old path through fork_state(); on the legacy app, a 2-digit user slot
@@ -1338,6 +1381,9 @@ class ForkSession(OriginalSession):
             raise FileNotFoundError(self.state)
         self.rtc = rtc
         self.app, self.iso, self.renderer = Path(app), Path(iso), renderer
+        self.state_requested = self.state
+        if self.state is not None:
+            self.state = state_for_build(self.state, self.app).resolve()
         self.emulator = self.app / "Contents/MacOS/PCSX2"
         self.scratch_base = Path(scratch_base or SCRATCH_BASE)
         documents = (Path.home() / "Documents").resolve()

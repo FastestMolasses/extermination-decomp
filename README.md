@@ -16,7 +16,7 @@ compared with what the original did. Real play reaches paths, fights and menus t
 scripted routes miss.
 
 Everything below runs natively on the Mac. The game window is the debugging fork of
-PCSX2 (`../pcsx2-fork`, x86_64 under Rosetta). Use this repository's `.venv` Python.
+PCSX2 (`pcsx2-agent`, checkout `~/Developer/pcsx2-agent`, x86_64 under Rosetta). Use this repository's `.venv` Python.
 
 ### Record
 

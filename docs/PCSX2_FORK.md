@@ -1,11 +1,16 @@
 # PCSX2 agent-debug fork: where it is and how to start
 
-The project's advanced PCSX2 for AI agents is a **separate local repository**:
+The project's PCSX2 for AI agents is the general fork **pcsx2-agent**, a separate checkout:
 
-`/Users/abe/Documents/Extermination.nosync/pcsx2-fork` (branch `extermination-mcp`)
+`~/Developer/pcsx2-agent` (setting `PCSX2_AGENT_REPO`), default branch `agent-debug`,
+published at https://github.com/FastestMolasses/pcsx2-agent.
 
-It is upstream PCSX2 `v2.9.114` (commit `aa7ab4306e26`, 2026-10-08) plus our
-DebugServer and AgentDebug engine. It can:
+It is upstream PCSX2 `v2.9.217` plus the DebugServer and AgentDebug engine (0.11.0 on
+2026-12-06; `hello.server` is `pcsx2-agentdebug`, save-state version `0x9A5D`). The app is
+`build-x64/pcsx2-qt/PCSX2.app` in that checkout: x86_64, under Rosetta 2 on the arm64 Mac,
+not installed. **Since 2026-12-06 every tool in this repository and in the port runs on it**
+("The move to pcsx2-agent" below). It holds no game and no personal data; this project
+reaches it through settings only. It can:
 
 - run the original game hidden to a condition in one request (N vsyncs, N
   main-loop ticks, the Nth hit of a PC);
@@ -14,119 +19,197 @@ DebugServer and AgentDebug engine. It can:
 - log who writes an address;
 - count function coverage with no observer effect;
 - record the SPU2 output in emulated time;
-- read the displayed GS field.
+- read the displayed GS field;
+- record a run rooted at power-on and regenerate it on another build.
+
+The former checkout `../pcsx2-fork` (branch `extermination-mcp`, upstream `v2.9.114`,
+DebugServer 0.5.0) is no longer named by any tool. It stays on disk until the user says to
+retire it (never move or delete it without that word, CLAUDE.md). Sections below dated
+before 2026-12-06 describe work done on it and are kept as the record of how each capture
+was made; where they give a command, the command still works, on the new fork.
 
 ## Read first
 
-1. `pcsx2-fork/EXTERMINATION.md`: the entry point. It covers the build,
-   launch options, every MCP tool with an example, the file formats, the
-   performance numbers, the tests, the known limits and recipes. MCP clients
-   can read it as the resource `pcsx2://docs/overview`.
-2. `pcsx2-fork/extermination/docs/AGENT_GUIDE.md`: the agent's quick guide
-   (rules, first calls, pitfalls).
+1. `~/Developer/pcsx2-agent/AGENTS.md`: the entry point for agents, then `agent/docs/`
+   (`SETUP`, `PROFILES`, `RECIPES`, `DETERMINISM`, `EXACTNESS`, `UPSTREAM_SYNC`,
+   `MCP_TOOLS`, `TESTS`). MCP clients can read them as `pcsx2://docs/<topic>`.
+2. The docstring of `tools/pcsx2_session.py`: this project's hub (settings, `ForkSession`).
 
-Both pages, and everything in `pcsx2-fork/extermination/docs/`, describe
-behaviour only, so port-side agents may read them.
+Both describe behaviour only, so port-side agents may read them. The fork's emulator and
+engine sources are GPL-3 and stay out of our code ("Rules that come with it").
 
-## Moving to the general fork: `pcsx2-agent` (prepared 2026-12-05; NOT switched yet)
+## The move to pcsx2-agent (done 2026-12-06)
 
-The fork was generalized for public release as a separate checkout,
-`~/Developer/pcsx2-agent` (project name `pcsx2-agent`; no game and no personal data in it;
-published 2026-12-05 at https://github.com/FastestMolasses/pcsx2-agent, a GitHub fork of
-upstream PCSX2). **This project still runs on `../pcsx2-fork`**
-(branch `extermination-mcp`), and every recording, state and tool here is tied to it until
-the steps below are done. Do not start the migration while another session is recording or
-holds the run lock.
+The user's word (2026-12-06): "I want to first migrate extermination to the new
+pcxs2-agent", then "reverify the game with it". The target was the fork's default branch
+`agent-debug` (v2.9.217), whose save-state format the old fork's states do not load in, so
+every state had to be made again by replay.
 
-**Which branch of it this project can use (2026-12-05).** The general fork has two:
-- `base/v2.9.114` (`049384aa2`): the generalized layer on the SAME upstream base as
-  `../pcsx2-fork`. This is the one this project's states and recordings load in. A build of
-  it is kept in that checkout (`build-x64-base-v2.9.114/`); its BIOS-only suite (97/97) and
-  MCP suite (22/22) passed.
-- `agent-debug` (`b19e85225`): the layer on upstream **v2.9.217** (206 upstream commits
-  later). Upstream raised the save-state version four times in between, so **none of this
-  project's fork states, checkpoints or takes load in it**, and upstream also changed
-  emulation code, so even a cold-boot replay is not guaranteed tick-exact there. Moving
-  this project to it means re-recording, or a cross-version loader the fork does not have
-  yet (on its roadmap; the user deferred it, "don't worry about the state migration issue").
+### Settings (the only place the emulator's location lives)
 
-So the migration below targets `base/v2.9.114`. Moving on to `agent-debug` is a separate,
-later decision.
+`tools/pcsx2_session.py` exports these before the fork's client is imported; every other
+tool in both repositories takes them from it (`fork_python()`, `fork_launch_defaults()`).
+The port finds this repository as its sibling folder, so both can move together.
 
-**Measured since (general fork 0.10.0, 2026-12-05): a route from power-on survives the
-base change.** The general fork can now record a run rooted at power-on (inputs for every
-pad slot, card images, identity, a per-vsync and per-tick table of what the game computed)
-and `regenerate` it on another build: it replays from boot, re-saves each state at its
-instant in the new format, and reports the first vsync or tick that differs (its
-`agent/docs/UPSTREAM_SYNC.md` "What survives an upstream update, measured"). This game,
-recorded on the old base and replayed on v2.9.217 under timing model 2: boot, intro
-skipped, menus and 146 s of play (8,749 vsyncs, 8,197 ticks) were identical per vsync and
-per tick, and every old state was re-saved with equal cycle counts (the fork's full
-cross-base test, 18/18, run again at 0.11.0). On the new base alone, 0.11.0 also measured
-this game's saves at awkward moments (a disc read in flight, inside the movie, a card
-being read, voices sounding): saved, restored, and loaded by a fresh process, each equal
-to the uninterrupted run at every vsync, the longest over 8,475 vsyncs. Limits: one stretch,
-the software renderer, nothing later in the game; the comparison sees RAM regions and
-cycle counters, not GS memory or device internals. What it means here: a take chain that
-is reachable from power-on by recorded inputs (the guided run is one continuous chain from
-New Game) can probably be regenerated on `agent-debug` without the old build; a state
-with no recorded path from boot (older `fork-states/`) still needs `base/v2.9.114`. This
-project's takes are per-tick pad scripts, and no converter into the fork's recording
-format exists yet. The target of the migration below is unchanged until someone runs the
-whole chain through `regenerate` and it comes out identical.
+| Setting | Default | What it is |
+|---|---|---|
+| `PCSX2_AGENT_REPO` | `~/Developer/pcsx2-agent` | the fork's checkout (its client is `agent/python`) |
+| `PCSX2_AGENT_APP` | `<repo>/build-x64/pcsx2-qt/PCSX2.app` | the emulator build |
+| `PCSX2_AGENT_BIOS_DIR` | `build/startup-reference/portable-data/bios` | the user's BIOS folder (read only; copied per session) |
+| `PCSX2_AGENT_INI` | `build/startup-reference/inis/PCSX2.ini` | the base ini every recording was made with |
+| `PCSX2_AGENT_ISO` | `Extermination-rebuilt.iso` | the disc image |
+| `PCSX2_AGENT_PROFILE` | `config/pcsx2-agent-profile.json` | the game's profile (tick PC, counters, pad word, latency) |
+| `PCSX2_AGENT_KEEP` | `~/Library/Application Support/pcsx2-agent/extermination/keep` | where the emulator writes; tools move their outputs out |
+| `PCSX2_AGENT_LOCK` | always `build/.pcsx2.lock` | the one run lock of this project |
+| `PCSX2_AGENT_PROTECTED` | the never-delete folders | refused as scratch or keep root |
+| `EXTERMINATION_PROBE_BLOCKS` | `split` | probe block shape of a canonical-block launch ("Timing models" below) |
 
-**The emulator's settings are part of the machine (general fork 0.10.0).** The fork's
-exactness audit (`agent/docs/EXACTNESS.md`) measured on this game that PCSX2's default
-speed hacks (wait-loop detection, INTC stat, instant VU1) and fast CDVD change what the
-game computes per vsync, while the renderer, MTVU, the frame limiter and host load do
-not. From 0.10.0 every store, state and input log records the effective configuration
-and a fingerprint, and a load or replay under another configuration is reported. This
-project's recordings predate that: at migration, launch with the same base ini they were
-made with and record its fingerprint once, so later runs can be checked against it.
+The MCP server `pcsx2-agent` (local scope, both projects) is the fork's bridge
+`<repo>/agent/mcp-server/pcsx2_agent_mcp.py`, started with the same settings in its `env`
+(`PCSX2_AGENT_BIOS_DIR`, `_INI`, `_ISO`, `_PROFILE`, `_KEEP`, `_LOCK`). A server gets its
+settings from its own environment, never from the shell's.
 
-**Timing model (general fork 0.8.0, 2026-12-05).** From engine 0.8.0 the general fork's
-main branch no longer lets an armed tick probe change timing ("whole probe blocks"). Every
-tick-stepped recording of this project was made with the earlier behaviour (canonical
-blocks with split probe blocks: the fork calls it timing model 2; takes before g47 used
-upstream blocks, model 1). If this project's recordings are ever replayed on an engine of
-0.8.0 or later, select the model that made them: `"timing": {"probe_blocks": "split"}` in
-`config/pcsx2-agent-profile.json` (not added yet: the `base/v2.9.114` branch's older client
-does not know the key), or launch with `split_probe_blocks`. The fork's own replay tools
-read the model from a recording's metadata; this project's drivers send pads themselves and
-carry no such metadata.
+Checks of the tooling (2026-12-06): the fork's profile verify on the game 4/4; a hidden
+power-on smoke (ticks, memory read, snapshot, clean shutdown) 20/20; the port's quick
+reference sweep 407/407 and the New Game control test; the six-stage gate.
 
-What a client must change (no old names were kept as aliases):
+### What was regenerated, and what came out
+
+Regenerated files sit in NEW folders beside the recordings, each with provenance (engine,
+build, save version, timing model, configuration fingerprint, the source it was made from).
+The recordings are untouched. "Identical" means every per-tick table row including the EE
+cycle count, the end machine (cycle, five region hashes), the card image and the derived
+`take.rec` bytes.
+
+| Set | Regenerated into | Result |
+|---|---|---|
+| title state (`fork-states/slot01_title`) | `build/startup-reference/agent-states/slot01_title/` | **identical** from power-on: no input, 1314 tick stops, EE cycle 55,444,853,767, the five region hashes and the EE RAM sha256 |
+| guided run g01..g80 (79 takes) | `build/guided_play_agent/` | **79 of 79 identical**: 676,625 ticks, 699,691 vsyncs |
+| guided drive tables (stream, loader, bank) | `build/drive_replay_guided_agent/` | **79 of 79 identical**: every take's replay exact, and the stream reads, loader answers, sound-bank loads and every `drv.tbl` row equal the old tables (the raw probe logs differ on 30 takes in the emulator's own record numbers, which nothing reads back) |
+| route and level beats, slots 02..14 | `build/startup-reference/agent-states/`, `build/fork_refs_agent/` | **280 of 328 items identical** (every row field the trace recorded, and at each save the EE RAM sha256, the scratchpad, the counters and the field): slots 02, 03, 04 (base and phase) and 08, 12, 14; 70 of 98 `s87` beats; all 35 `c10`; all 12 `aimfire`; 151 of 169 level beats; the 9 boss-fight beats; the AREA15 arrival source. **2 differ, and not because of the base** ("Route beats" below); the 36 beats that start behind them are blocked. 10 have no input path (slot 15's memory write, 8 beats on constructed cards, one copy of another recording's rows) |
+| the user's takes `test1`, `run1` | none | **cannot be regenerated by replay**: "The card Format" below. Their recordings stay valid on the old base, and the port plays both exactly from them (17,212 / 17,212 and 170,833 / 170,833 ticks) |
+
+**Route beats.** They were recorded closed loop (a policy read memory every tick), but what
+reached the emulator is logged, so `tools/regen_routes.py` repeats each beat open loop in a
+fresh process from the state the new build saved for the beat before it. Two beats do not
+come out: `s87/route_a04/a04_05_progression_exit` (first difference at row 1) and
+`levels-recordings-20261102-1/s87/route_a04e/a04e_00_hall` (row 242). The control, the same
+logged inputs on the old-base build from the ORIGINAL source states, differs at the same row
+in the same fields, three runs out of three: the recordings hold a pad read that their input
+logs do not ("Pad read dropouts" below), which is a property of those two recordings, not of
+the move. No single added neutral frame repairs `a04e_00_hall` (tried on the old base);
+for `a04_05` the first row after the lead-in already differs, and no frame before it is
+logged. Their 36 descendants (27 in `s87`: `route_a22`, `a22b`, `a06`, `a06b`, `a01u`,
+`a01v`; 9 level beats: the `route_a04b` chain of 2026-10-18 and `route_a04e`, `a02c`,
+`a01w` of 2026-11-02) have no state on the new build and stay old-base recordings: still valid data for the port's tests, which read captures only. One
+beat (`s87/route/13_east_tower`) differed on its first replay and was identical on the
+second (the route tools' pad delivery is host-timed); every other item was identical on
+its first replay. GS images are reported, not judged: the old-base build itself does not
+repeat them.
+
+**Old names still work.** `ForkSession` loads a state's regenerated twin when the state was
+saved by another base and an identical twin exists (`pcsx2_session.state_for_build`: the same
+relative path under `agent-states/`, `fork_refs_agent/`, `guided_play_agent/`, checked
+against the twin's `regen.json`); it says so on stderr. So `tools/pcsx2_session.py 04`,
+a manifest key or a recorded take's `start.json` keep working on the new build (124 of the
+manifest's 173 states have a twin). A state without one fails with the version message and
+the old-base build's path. A path a recording stored as absolute is found under the
+repository when the old location is gone (`pcsx2_session.recorded_path`), so the
+repositories can move without rewriting any recording.
+
+How a chain is regenerated (`tools/regen_chain.py`; routes: `tools/regen_routes.py`): the
+title state from power-on first; then each take in a fresh process from the state the new
+build saved for the take before it, under the take's own block model, renderer, MTVU
+setting and card, with its input log installed as a timeline by vsync; the tables it
+writes are compared row by row with the recording's. A take that differs stops the chain.
+One straight run from power-on is not the recorded chain: under upstream blocks a state
+load empties the code cache and block shapes are part of the timing, so the fork's
+single-process `regenerate` does not apply to these takes.
+
+```sh
+# macOS arm64 host (the fork runs x86_64 under Rosetta), decomp .venv; hidden, under the run lock
+.venv/bin/python tools/regen_chain.py title                    # the title state from power-on
+.venv/bin/python tools/regen_chain.py guided [--from gNN]      # the guided chain, take by take
+.venv/bin/python tools/regen_chain.py report
+.venv/bin/python tools/regen_routes.py run [--set slots,s87] # route and level beats, slots 02..14
+.venv/bin/python tools/regen_routes.py report                  # identical / differs / blocked per set
+.venv/bin/python tools/regen_routes.py run --old-base --only ITEM   # the control: old-base build, original states
+# the port's drive tables from the regenerated chain, and the comparison (run from the port)
+../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --one-pass \
+    --guided-root ../Extermination/build/guided_play_agent \
+    --out-root ../Extermination/build/drive_replay_guided_agent --all
+python3 tools/compare_drive_tables.py ../Extermination/build/drive_replay_guided ../Extermination/build/drive_replay_guided_agent
+```
+
+### The card Format: why the user's takes do not regenerate
+
+`test1` and `run1` replay identically on the new build up to the save terminal in AREA01
+(12,306 of 17,825 ticks; 15,989 of 174,798), then leave their recordings. Located by
+running the same replay on both bases (the general fork's layer on the old base reproduces
+the recording on every row; the new base does not), with MTVU off and on a repeat giving
+the same result:
+
+- These two takes were played on the session's default cards: two fresh, unformatted
+  8 MiB files, byte-identical on both bases (all 0xFF).
+- The terminal's card check shows the format prompt; the user answers Yes; the game sends
+  Format at main-loop counter 13,618 (`test1`).
+- **Old base (v2.9.114):** the command stays pending for 133 ticks and returns -2. The game
+  reports the failure and the user backs out (port `docs/SAVE_GAME.md` 6.2 recorded this).
+- **New base (v2.9.217):** it returns 0 after 72 ticks; the game goes on to create and
+  write the save, and the battery pays the save's 4 half-units.
+- IOP memory differs by one byte from the screen's first card probe on (vsync 12,419),
+  with no effect on timing until the Format.
+
+So from that tick the recorded inputs meet another game state. The guided run always plays
+on a pre-formatted card, never sends Format, and is unaffected. A console formats a good
+card, so the old base's failure reads as an emulator defect that upstream has since fixed;
+that reading is an inference, not checked against hardware. Consequences: the two takes'
+end states load only in the old-base build; a new take by the user is recorded on the new
+build; any capture that sends Format to a fresh card belongs to one base only.
+
+### Timing models
+
+A recording replays exactly only under the block model that made it; each one names its
+model, and `probe_blocks_for` / the take's `start.json` select it on replay. Measured on the
+new build (2026-12-06), a kept take replayed under another model:
+
+| Recorded under | Replayed under | Result |
+|---|---|---|
+| model 2 (canonical blocks, split probe blocks): g47..g80, 34 takes | model 3 (whole probe blocks, the fork's reference) | **all 34 identical**, cycle counts included |
+| model 1 (upstream blocks): g01 | model 2 or 3 | timing only: every tick's words equal, cycle counts differ from tick 2 |
+| model 1: g05 | model 3 | game-visible: a game word differs from tick 14,271 |
+
+Decision: every recording keeps replaying under its own model, which costs nothing and
+changes nothing. Model 1 recordings (g01..g46, the user's takes, the route beats) cannot
+move. For this game's tick PC (a loop top every path reaches by a branch) models 2 and 3
+are the same machine, so a new recording rooted at power-on can be made under model 3
+(`EXTERMINATION_PROBE_BLOCKS=whole`). The default stays `split` because other tools arm stop
+probes at other addresses under canonical blocks, where the two shapes do differ, and those
+were not measured.
+
+### The old-base build
+
+`~/Developer/pcsx2-agent/build-x64-base-v2.9.114/` (the general fork's layer on the old
+upstream base) loads the old-format states. It was the control in the card Format finding.
+Still needing it, or `../pcsx2-fork`: the user's takes' end states, and every state with no
+input path from power-on (the table in "Migration inventory" below marks them **no**).
+
+### What changed for a client (the old fork's names, for reading older sections)
 
 | Old (`../pcsx2-fork`) | New (`pcsx2-agent`) |
 |---|---|
 | folder `extermination/` (`python/pcsx2dbg`, `mcp-server/pcsx2_agent_mcp.py`, `tests`, `docs`, `scripts`) | folder `agent/` (same sub-folders) |
 | `EXTERMINATION.md`, `EXTERMINATION_BUILD.md`, `docs/agent-debug/*` | `AGENTS.md` (entry), `agent/README.md`, `agent/docs/*` (BUILD, SETUP, PROFILES, ...) |
 | env `PCSX2_FORK_APP`, `_BIOS_DIR`, `_INI`, `_LOCK`, `_SCRATCH`, `_SCRATCH_BASES`, `_OWNER_LABEL` | `PCSX2_AGENT_` + the same suffix |
-| env `PCSX2_FORK_DECOMP` | removed |
-| defaults taken from this repo (BIOS folder, base ini, run lock `build/.pcsx2.lock`) | none: pass `PCSX2_AGENT_BIOS_DIR`, `PCSX2_AGENT_INI`, and **`PCSX2_AGENT_LOCK=<this repo>/build/.pcsx2.lock` in every tool** so all sessions keep sharing one lock (the fork's default lock is in the temp folder) |
-| scratch `$TMPDIR/pcsx2-fork*` | `<temp>/pcsx2-agent*` |
-| the game test profile inside the fork | this repo's `config/pcsx2-agent-profile.json` (schema `pcsx2-agent-profile/1`): pass it as `pcsx2_launch {profile}` / `PCSX2_AGENT_PROFILE` |
-| server name `extermination-agentdebug` in `hello` / `version` | `pcsx2-agentdebug` (change any check of it) |
-| `pcsx2dbg.launcher.DECOMP` / `PROTECTED` | `launcher.protected_dirs()`; set `PCSX2_AGENT_PROTECTED` to this repo's never-delete folders |
-| `pcsx2dbg.symbols.build(decomp, out)` and `pcsx2_symbols {action:"build_from_decomp"}` | `symbols.convert(sources, out)` / `{action:"build", sources:[...]}` (give it `config/symbol_addrs.txt`, `docs/FUNCTIONS.csv`) |
-| MCP registration path `../pcsx2-fork/extermination/mcp-server/...` | `<pcsx2-agent>/agent/mcp-server/pcsx2_agent_mcp.py` (58 tools before, 59 now: `pcsx2_profile` is new) |
-| CMake `EXTERMINATION_SKIP_METAL_SHADERS`, `EXTERMINATION_SIGN_APP`; `sign_app.sh [app] [identity]` | `PCSX2_AGENT_SKIP_METAL_SHADERS`, `PCSX2_AGENT_SIGN_APP`; `sign_app.sh [app]` with `PCSX2_AGENT_SIGN_IDENTITY` |
+| defaults taken from this repo (BIOS folder, base ini, run lock) | none in the fork: this project's hub passes them |
+| scratch `$TMPDIR/pcsx2-fork*` | `<temp>/pcsx2-agent*` (disposable) and the keep root (what the emulator writes) |
+| the game test profile inside the fork | `config/pcsx2-agent-profile.json` (schema `pcsx2-agent-profile/1`) |
+| server name `extermination-agentdebug` in `hello` / `version` | `pcsx2-agentdebug` |
+| `pcsx2dbg.symbols.build(decomp, out)` | `symbols.convert(sources, out)` (give it `config/symbol_addrs.txt`, `docs/FUNCTIONS.csv`) |
+| CMake `EXTERMINATION_SKIP_METAL_SHADERS`, `EXTERMINATION_SIGN_APP` | `PCSX2_AGENT_SKIP_METAL_SHADERS`, `PCSX2_AGENT_SIGN_APP` |
 
-Unchanged on the emulator side: `PCSX2_MCP_PORT`, `PCSX2_AGENTDBG_*`, `PCSX2_NO_MCP`,
-`PCSX2_SESSIONS_REGISTRY`, the `-agentdbg-*` flags, and the protocol's commands and replies.
-
-Migration steps (one lane, emulator lock held for the checks):
-0. Build branch `base/v2.9.114` of the general fork (or use its kept build folder) and
-   point everything below at THAT build, never at the `agent-debug` build.
-1. Point `tools/pcsx2_session.py` and the recorders at the new checkout (paths, the
-   `PCSX2_AGENT_*` names, the explicit lock, BIOS, ini and profile); re-register the MCP server.
-2. Prove nothing moved: `tools/test_pcsx2_session_fork.py`, then replay kept takes with
-   their recorded block modes (one early take, one from g47 on, one of the user's takes) and
-   require verify-exact, as after every fork change. The emulator engine is the same code;
-   only names, defaults and the client moved, but the saved-state version string and the
-   build must be shown equal, not assumed.
-3. Only then retire `../pcsx2-fork` from the tools (keep the checkout until the user says
-   otherwise; never move or delete it, CLAUDE.md).
+Unchanged: `PCSX2_MCP_PORT`, `PCSX2_AGENTDBG_*`, `PCSX2_NO_MCP`, `PCSX2_SESSIONS_REGISTRY`,
+the `-agentdbg-*` flags, and the protocol's commands and replies.
 
 ### Migration inventory (2026-12-06, before the switch)
 
@@ -191,7 +274,7 @@ first, then every take from the state the new build saved for the take before it
   source never write in `../extermination-port` or in this repository's
   `src/`.
 - **Port-side agents use behaviour only.** They use the fork through its tools
-  and its behaviour docs, never its source or `docs/agent-debug/IMPLEMENTATION.md`.
+  and its behaviour docs, never its source or its `agent/docs/IMPLEMENTATION.md`.
 - **Running it.** The run lock `build/.pcsx2.lock` (transient runtime path, not a retained receipt; mkdir, plus an
   `owner.json` naming the holder; only the holder removes it), hidden runs,
   scratch data outside `~/Documents` and never
@@ -206,13 +289,13 @@ first, then every take from the state the new build saved for the take before it
 
 On 2026-10-09 a parallel diagnostic agent killed the emulator of another
 agent's census smoke run. It picked a PID from a process listing. The fork's
-launcher (`pcsx2dbg/sessions.py`, fork `EXTERMINATION.md` section 4) now
+launcher (`pcsx2dbg/sessions.py`, the fork's `agent/docs/SAFETY.md`) now
 makes ownership explicit, and the decomp tools use it:
 
 - Every session writes an owner record,
   `<scratch base>/<session id>.session.json`. It holds the creating
   process's PID, start time and parent PID, a caller label (the script name,
-  or `PCSX2_FORK_OWNER_LABEL`), the hash of a session token, and every
+  or `PCSX2_AGENT_OWNER_LABEL`), the hash of a session token, and every
   emulator's PID, start time and port. It is written at launch and removed at
   close. `ForkSession`, `fork_states.py`, `route_capture.py`, the lanes and
   `video_compare --emulator fork` get it through the launcher.
@@ -240,20 +323,26 @@ makes ownership explicit, and the decomp tools use it:
 .venv/bin/python tools/pcsx2_session.py --reap --dry-run        # what would be removed
 .venv/bin/python tools/pcsx2_session.py --reap [--reap-lock]    # dead owner AND emulators gone only
 .venv/bin/python tools/pcsx2_session.py --stop <session id> [--token T]   # your own session only
-# the same without the decomp: cd ../pcsx2-fork/extermination/python && python3 -m pcsx2dbg.sessions list
+# the same without the decomp: cd ~/Developer/pcsx2-agent/agent/python && python3 -m pcsx2dbg.sessions list
+# leftovers under the keep root: python3 -m pcsx2dbg.sessions clean --dry-run, then clean (never rm by hand)
 ```
 
-Test: the fork's `extermination/tests/test_sessions.py` (no emulator, 35/35
+Test: the fork's `agent/tests/test_sessions.py` (no emulator, 35/35
 in 5 s). It runs two sessions in parallel and checks that one cannot stop
 the other's, and that the reaper leaves a live session alone.
 - **Output.** Everything it writes from the disc (captures, states, fields,
   audio) stays in scratch or ignored `build/` folders. No disassembly from
   `pcsx2_disassemble` goes into docs, comments or commits.
-- **Pushing.** Never push the fork. Its push URL is disabled.
+- **Pushing.** `pcsx2-agent` is published; it may be pushed (remote `github`, branch
+  `agent-debug`) after its offline tests and a scan that no personal path, user name, game
+  name or serial is in the change (user 2026-12-05). Never force-push, never post to
+  upstream PCSX2. In its files and commit messages the game is only "a commercial game".
 
 ## Status (table started 2026-10-10; rows updated as dated in them, last 2026-11-17)
 
-The heading date used to read "2026-10-10", the day the table was created; several rows hold later facts.
+**This table records the former fork `../pcsx2-fork` (v2.9.114), the build every capture before
+2026-12-06 was made on.** The current build's facts are at the top of this file and in the fork's
+`agent/docs/`. The heading date used to read "2026-10-10", the day the table was created; several rows hold later facts.
 Newer than the "Fork build" row: DebugServer 0.5.0 (fork `795c93dac`, 2026-11-17, `card_reseat` / `card_status`; section below).
 
 | Item | State |
@@ -422,7 +511,7 @@ switch; these switches **no longer work**:
 
 ```sh
 # macOS (arm64 host; the fork runs x86_64 under Rosetta), decomp .venv
-cd /Users/abe/Documents/Extermination.nosync/Extermination
+# from the decomp repository's root
 .venv/bin/python tools/pcsx2_session.py 04 --frames 30 --snapshot build/<task>/walk   # fork, phase/04
 .venv/bin/python tools/route_capture.py run --beats 00                                # fork, phase-locked
 ```
@@ -611,7 +700,7 @@ the same trace as the fork chain: see "Verification" below.
 
 ```sh
 # macOS (arm64 host; the fork runs x86_64 under Rosetta), decomp .venv
-cd /Users/abe/Documents/Extermination.nosync/Extermination
+# from the decomp repository's root
 # step the original from fork slot 04 (first control) and snapshot it
 .venv/bin/python tools/pcsx2_session.py 04 --frames 30 --snapshot build/<task>/walk
 # run route beats in the fork, phase-locked (sources resolve through the

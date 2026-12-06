@@ -1,3 +1,13 @@
+## 2026-12-06 — the emulator moved to the general fork pcsx2-agent (PCSX2 v2.9.217)
+
+Every tool in both repositories runs on `~/Developer/pcsx2-agent` (branch `agent-debug`)
+through `tools/pcsx2_session.py`'s settings. Regenerated on the new build, into new folders
+beside the recordings: the title state from power-on, the guided run's 79 takes
+(676,625 ticks) and their drive tables, all identical to the recordings. The user's two
+takes do not regenerate (the newer PCSX2 answers the game's card Format differently); they
+stay as old-base recordings. Gate: all six stages pass, boot ELF byte-identical, 19/19
+overlays, 2816/2818 units. Details: `docs/PCSX2_FORK.md` "The move to pcsx2-agent".
+
 ## 2026-10-28 — queue batch 54: func_001AD740 byte-matched; recovered decomp2 round 5; INCLUDE_ASM marker fix
 
 func_001AD740 byte-matched (the saturating counter bump with an unsigned char

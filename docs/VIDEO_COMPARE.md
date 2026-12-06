@@ -22,7 +22,7 @@ tool and this document.
 | Piece | Where it runs |
 |---|---|
 | Native port (records and replays) | native arm64 macOS, `../extermination-port` |
-| PCSX2 playback | the agent-debug fork (`../pcsx2-fork`, x86_64, Rosetta), hidden, through its `pcsx2dbg` launcher (`--emulator fork`), default since 2026-10-09. The former v2.6.3 app at `build/startup-reference/PCSX2.app` was removed 2026-10-10; the legacy emulator option is retired (see `PCSX2_FORK.md`). |
+| PCSX2 playback | the agent-debug fork (`pcsx2-agent`, `~/Developer/pcsx2-agent`, x86_64, Rosetta; before 2026-12-06 its predecessor `../pcsx2-fork`), hidden, through its `pcsx2dbg` launcher (`--emulator fork`), default since 2026-10-09. The former v2.6.3 app at `build/startup-reference/PCSX2.app` was removed 2026-10-10; the legacy emulator option is retired (see `PCSX2_FORK.md`). |
 | `tools/video_compare/*.py` | native arm64 Python 3; the PCSX2 stage uses the decomp `.venv` (it needs `zstandard`), the compose stage a `python3` with Pillow and numpy. `video_compare.py` picks the interpreter for each stage itself |
 | ffmpeg / ffprobe | Homebrew arm64 (`/opt/homebrew/bin`) |
 
@@ -239,7 +239,7 @@ section).
 ## The fork path (`ps2.py --emulator fork`, the default since 2026-10-09)
 
 The project's agent-debug PCSX2 fork (`docs/PCSX2_FORK.md`; its guide
-`../pcsx2-fork/EXTERMINATION.md`) replaces the save-state-per-frame and
+the fork's `AGENTS.md`) replaces the save-state-per-frame and
 breakpoint-per-tick machinery. Every row of `ps2_extra.json` records the
 game's frame index D_00810E80 (`frame_idx`) and field D_00810E88 (`field`),
 and `info.title` the commit's; every captured row's `frame.drawn` the half
@@ -314,7 +314,7 @@ python3 tools/video_compare/video_compare.py compose --native build/video_compar
   the switch is safe from 0.2.2 on (`hello.server_version`).
 - **Lock and safety.** pcsx2dbg's `Session` takes `build/.pcsx2.lock` (transient runtime path, not a retained receipt; polled
   every 3 s: other lanes run short sessions back to back). It launches
-  hidden on scratch under `$TMPDIR/pcsx2-fork-vc` (BIOS and ini copies),
+  hidden on scratch under `$TMPDIR/pcsx2-agent-vc` (BIOS and ini copies),
   shuts the instance down and deletes the scratch. It never touches
   `portable-data`, the memory cards or slots. SIGTERM closes the session
   too. The emulator log is kept in `ps2/pcsx2_logs/`. Since fork 0.2.2 the
