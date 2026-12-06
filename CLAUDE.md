@@ -296,9 +296,13 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   by replay into new folders beside the old ones (`build/guided_play_agent/`,
   `build/drive_replay_guided_agent/`, `build/fork_refs_agent/`,
   `build/startup-reference/agent-states/`); what came out identical and what did not is
-  the table in `docs/PCSX2_FORK.md` "What was regenerated". The old recordings are never
-  deleted. The fork's old-base build (`build-x64-base-v2.9.114/` in its checkout) loads
-  the old states; it is a migration tool, not a default.
+  the table in `docs/PCSX2_FORK.md` "What was regenerated". The end state is one copy under
+  the old names: `tools/adopt_regenerated.py` (report, then `apply --yes` on the user's word
+  only) puts each proven regenerated state in its old file's place and the twin trees go
+  away (`docs/PCSX2_FORK.md` "One copy"); until then old names load their twins through
+  `pcsx2_session`. A recording's other files are never deleted. Old-format states load
+  only in an old-base build (the fork's `build-x64-base-v2.9.114/`, or its branch
+  `base/v2.9.114` rebuilt); no tool needs one.
 - The former checkout `../pcsx2-fork` (branch `extermination-mcp`, v2.9.114) is named by
   no tool since 2026-12-06; it stays on disk until the user says to retire it.
 
