@@ -71,7 +71,6 @@ LEGACY_FB2 = ROOT / "build/s87/c7cap/fb2"
 LEGACY_B16 = ROOT / "build/b16"
 LEGACY_ROUTE = ROOT / "build/s87/route"
 FORK_ROUTE = ROOT / "build/fork_refs/s87/route"   # the canonical chain (slot start corrected, see below)
-FORK_REPO = ROOT.parent / "pcsx2-fork"
 PY = ROOT / ".venv/bin/python"
 W, H = 512, 224
 RAND_STATE = 0x2426C8          # the game's random-number state word (PCSX2_FORK_GS_DIFF.md 5.4)
@@ -94,8 +93,8 @@ ROW_SKIP = {"counter", "f", "vs", "fi", "fld", "k", "vsync", "hw", "inside_step"
 
 
 def fork_build() -> dict:
-    head = subprocess.run(["git", "-C", str(FORK_REPO), "rev-parse", "HEAD"], capture_output=True, text=True)
-    return {"repo": str(FORK_REPO), "repo_head": head.stdout.strip() or None}
+    import pcsx2_session as ps      # the fork's location is a setting there (PCSX2_AGENT_REPO)
+    return {"repo": str(ps.FORK_REPO), "repo_head": ps.fork_head(), "app": str(ps.FORK_APP)}
 
 
 def write_json(path: Path, doc) -> None:

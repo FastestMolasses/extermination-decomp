@@ -69,7 +69,7 @@ under the run lock build/.pcsx2.lock, and leaves no emulator running):
   rerun B   re-run route beat B from its fork source (phase generation by
             default: the canonical chain's source with its recorded lead-in;
             a user-slot source starts from route_capture.slot_start) into
-            build/pcsx2-fork/rerun/<B>/ and compare its trace with the fork
+            build/pcsx2-agent-session/rerun/<B>/ and compare its trace with the fork
             chain's trace and with the v2.6.3 trace (build/s87/route/<B>).
 
 The v2.6.3 slots themselves are needed only while legacy_refs.json lacks their
@@ -103,7 +103,7 @@ import route_capture as rc  # noqa: E402
 
 PLAYER = 0x8102B0
 SPAD = 0x70000000
-RERUN = ROOT / "build/pcsx2-fork/rerun"
+RERUN = ROOT / "build/pcsx2-agent-session/rerun"
 
 # Spans compared between an old (v2.6.3) state and a fork candidate.  Counters
 # and clocks that only measure elapsed time are left out on purpose.
@@ -787,7 +787,8 @@ def cmd_manifest(_a) -> None:
          # relative to this repo (the fork is its sibling): no absolute user path in the
          # manifest; nothing reads this field, the build is identified by fork_head
          "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
-         "fork_repo": os.path.relpath(FORK_REPO, ROOT),
+         "fork_repo": ("~/" + str(FORK_REPO.relative_to(Path.home()))
+                       if Path.home() in FORK_REPO.parents else os.path.relpath(FORK_REPO, ROOT)),
          "fork_head": fork_head(),
          "generations": {"base": "keys without a prefix: same game points as the v2.6.3 states, phase "
                                  "as the fork's boot gave it (decomp 640fac0); route/<beat> = the first "
@@ -902,7 +903,7 @@ def cmd_rerun(a) -> None:
         src = rc.slot_path(source) if source.isdigit() else rc.beat_dir(source) / "state.p2s"
     out = RERUN / name
     if out.exists():
-        shutil.rmtree(out)                          # absolute path under build/pcsx2-fork/rerun
+        shutil.rmtree(out)                          # absolute path under build/pcsx2-agent-session/rerun
     out.mkdir(parents=True)
     with ForkSession(src, log_dir=out / "logs") as s:
         if lead:

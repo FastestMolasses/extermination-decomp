@@ -56,7 +56,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path.insert(0, str(ROOT.parent / 'pcsx2-fork/extermination/python'))
+sys.path.insert(0, str(ROOT / 'tools'))
+import pcsx2_session  # noqa: E402  (the fork's location is a setting there: PCSX2_AGENT_REPO)
+pcsx2_session.fork_python()
 W, H = 512, 224
 FFMPEG = shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg'
 FPS = '60000/1001'

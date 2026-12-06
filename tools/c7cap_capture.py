@@ -1114,8 +1114,8 @@ def rng_route(key: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def no_emulator_left() -> bool:
-    return subprocess.run(["pgrep", "-f", "PCSX2.app/Contents/MacOS/PCSX2"],
-                          capture_output=True).returncode != 0
+    import pcsx2_session
+    return not pcsx2_session.emulator_running()
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """route_lanes.py - re-record route_capture groups on the PCSX2 fork in parallel lanes.
 
-The fork's guide (pcsx2-fork/EXTERMINATION.md, golden rule 5) allows one run
+The fork's guide (pcsx2-agent's agent/docs/SAFETY.md, rule 1) allows one run
 lock per session and several instances inside it.  This tool is that session:
 it takes build/.pcsx2.lock once, starts up to --lanes worker processes, and
 each worker runs one route_capture beat (route_capture.run_beat: the same
@@ -128,8 +128,7 @@ def take_lock(log) -> None:
     t0 = time.monotonic()
     _RUNLOCK["lock"] = ps.take_run_lock(LOCK, wait_s=6 * 3600, label="route_lanes")
     # another run that just released the lock may still be shutting its emulator down
-    while subprocess.run(["pgrep", "-f", "^[^ ]*PCSX2.app/Contents/MacOS/PCSX2"],
-                         capture_output=True).returncode == 0:
+    while ps.emulator_running():
         time.sleep(2)
     log(f"run lock taken after {time.monotonic() - t0:.0f} s")
 

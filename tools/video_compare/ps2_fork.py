@@ -1,8 +1,9 @@
 """ps2_fork.py - the PCSX2 pass of the video comparison on the project's
 agent-debug PCSX2 fork (`ps2.py --emulator fork`).  docs/VIDEO_COMPARE.md,
-"The fork path"; the fork itself: docs/PCSX2_FORK.md and
-pcsx2-fork/EXTERMINATION.md (behaviour only; this tool uses the fork's
-DebugServer commands and its MIT Python package `pcsx2dbg`, nothing else).
+"The fork path"; the fork itself: docs/PCSX2_FORK.md and pcsx2-agent's
+agent/docs/ (behaviour only; this tool uses the fork's DebugServer commands
+and its MIT Python package `pcsx2dbg`, nothing else).  Where the fork is and
+how it is launched: the settings of tools/pcsx2_session.py (PCSX2_AGENT_*).
 
 Same rules for the game as ps2.py (the same recording scheduler, pad block
 model, phases and movie handling), different machinery:
@@ -62,8 +63,8 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import emrec  # noqa: E402
 
-FORK = Path(os.environ.get("PCSX2_FORK_DIR", ROOT.parent / "pcsx2-fork"))
-ISO = ROOT / "Extermination-rebuilt.iso"
+sys.path.insert(0, str(ROOT / "tools"))
+ISO = Path(os.environ.get("PCSX2_AGENT_ISO") or ROOT / "Extermination-rebuilt.iso")
 LOCK = ROOT / "build/.pcsx2.lock"
 LOOP_TOP = 0x001AAF28
 DISPFB2 = 0x12000090            # GS privileged register as the EE wrote it (fork region gs_priv)
@@ -139,7 +140,7 @@ def drawn_for(envs: dict | None, fbp: int) -> dict:
 
 
 def scratch_base() -> Path:
-    base = Path(os.environ.get("PCSX2_FORK_SCRATCH") or Path(os.environ.get("TMPDIR", "/tmp")) / "pcsx2-fork-vc")
+    base = Path(os.environ.get("TMPDIR", "/tmp")) / "pcsx2-agent-vc"     # disposable (the fork's scratch)
     if str(base.resolve()).startswith(str((Path.home() / "Documents").resolve())):
         raise SystemExit(f"fork scratch must be outside ~/Documents: {base}")
     return base
@@ -318,7 +319,8 @@ class ForkPlayer:
 
     # -- the session -------------------------------------------------------
     def run(self) -> None:
-        sys.path.insert(0, str(FORK / "extermination/python"))
+        import pcsx2_session as session          # the settings, exported before pcsx2dbg is imported
+        session.fork_python()
         from pcsx2dbg.launcher import LaunchConfig, Session, sources_fingerprint
         for k in (self.field_k, *self.extra_k):
             (self.out / ("frames" if k == self.field_k else f"frames_k{k}")).mkdir(parents=True, exist_ok=True)
@@ -332,17 +334,18 @@ class ForkPlayer:
         # off those builds never submitted GPU work and aborted after ~27,000 vsyncs (twice on
         # 2026-10-09: a long free run, and ~10 s into the level-exit movie E001).  0.2.2 fixed
         # it (fork CHANGELOG), so --fork-no-present is safe there.
-        cfg = LaunchConfig(iso=ISO, rtc=RTC, unlimited=True, renderer=self.renderer, lease_s=1800,
+        cfg = LaunchConfig(**{**session.fork_launch_defaults(), **kw},
+                           iso=ISO, rtc=RTC, unlimited=True, renderer=self.renderer, lease_s=1800,
                            mtvu=self.mtvu, present=self.present,
                            # recordings made before DebugServer 0.4.0 time exactly only with upstream blocks
-                           upstream_blocks=os.environ.get("EXTERMINATION_BLOCKS", "upstream") != "canonical", **kw)
+                           upstream_blocks=os.environ.get("EXTERMINATION_BLOCKS", "upstream") != "canonical")
         fp = sources_fingerprint(cfg)
         base = scratch_base()
         log(f"waiting for / taking the run lock {LOCK}")
         t_wait = time.monotonic()
         while True:
             try:
-                sess = Session(scratch_base=base, lock=LOCK)
+                sess = Session(scratch_base=base, lock=LOCK, keep_base=session.FORK_KEEP)
                 sess.open()
                 break
             except Exception as exc:                  # the lock is held by another lane: poll
@@ -358,6 +361,9 @@ class ForkPlayer:
             hello = self.c.call("hello")
             self.info["emulator"] = hello.get("emulator")
             self.info["server_version"] = hello.get("server_version")
+            session.check_fork_server(hello)
+            # timing model, configuration fingerprint, engine, build (new keys, 2026-12-06)
+            self.info["fork_identity"] = session.fork_identity(hello, cfg.app)
             self.c.call("set_tick_pc", pc=LOOP_TOP)
             self.c.call("probe_add", pc=self.post_pc, action="stop", label="video_compare pad block")
             self.c.call("probe_add", pc=MOVIE_DRIVER, action="stop", label="video_compare movie")
@@ -638,7 +644,7 @@ def run(args, rec: emrec.Recording, out: Path) -> int:
         "ctx2_equal": sum(1 for d in resolved if d.get("ctx2_equal")),
         "fallback": sum(1 for d in drawn if "note" in d)}
     log("draw-environment cross-check: " + ", ".join(f"{k} {v}" for k, v in player.info["drawn_check"].items()))
-    emrec.write(out / "ps2.rec", {"source": "pcsx2-fork", "mode": "playback-log", "state": "cold boot",
+    emrec.write(out / "ps2.rec", {"source": "pcsx2-agent", "mode": "playback-log", "state": "cold boot",
                                   "stride": args.stride, "frames": "gs_field", "field_k": args.fork_field_k,
                                   "title_delay": player.title_delay,
                                   "audio": "fork-tap" if args.audio else "none"}, player.rows)

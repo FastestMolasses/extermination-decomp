@@ -38,7 +38,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GP = ROOT / 'build/guided_play'
 SCRIPTS = HERE / 'scripts'
-sys.path.insert(0, str(ROOT.parent / 'pcsx2-fork/extermination/python'))
+sys.path.insert(0, str(ROOT / 'tools'))
+import pcsx2_session  # noqa: E402  (the fork's location is a setting there: PCSX2_AGENT_REPO)
+pcsx2_session.fork_python()
 from pcsx2dbg.tables import Table  # noqa: E402
 
 TICKER_KINDS = ('pickup', 'supply', 'heal', 'use', 'movie', 'scene', 'fight', 'save')

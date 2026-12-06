@@ -190,8 +190,7 @@ def objective(beat: str, objectives: dict | None = None) -> str:
 def _table(path: Path):
     sys.path.insert(0, str(ROOT / 'tools'))
     import pcsx2_session as session
-    if str(session.FORK_PY) not in sys.path:
-        sys.path.insert(0, str(session.FORK_PY))
+    session.fork_python()
     from pcsx2dbg.tables import Table
     return Table(path).numpy()
 
