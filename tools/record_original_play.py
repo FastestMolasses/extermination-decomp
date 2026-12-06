@@ -244,6 +244,7 @@ def play(args):
     if args.after and args.beat:
         sys.exit('--after and --beat are two different starts: choose one')
     state = OUT / args.after / 'end.p2s' if args.after else beat_state(args.beat) if args.beat else TITLE
+    state = session.state_for_build(state)     # another base's state: its identical regenerated twin
     if not state.exists():
         sys.exit(f'{state} is missing')
     take.mkdir(parents=True)
