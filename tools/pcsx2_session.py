@@ -83,7 +83,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from parse_pcsx2_state import extract_zstd_entry  # noqa: E402
+
+
+def extract_zstd_entry(*args, **kwargs):
+    """parse_pcsx2_state.extract_zstd_entry, imported when first called: that module needs
+    the `zstandard` package (the decomp's .venv has it), and tools that only want this
+    module's settings or the fork's table readers (the port's comparers under the system
+    python) must be able to import it without."""
+    from parse_pcsx2_state import extract_zstd_entry as fn  # noqa: PLC0415
+    return fn(*args, **kwargs)
+
 
 REFERENCE = ROOT / "build/startup-reference"
 DEFAULT_EMULATOR = REFERENCE / "PCSX2.app/Contents/MacOS/PCSX2"

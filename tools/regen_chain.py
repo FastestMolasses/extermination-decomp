@@ -286,11 +286,13 @@ def regen_take(take: Path, state: Path, out: Path, kind: str, args) -> dict:
     cfg = base_config(statefile=state.resolve(), renderer=renderer, lease_s=86400, cards=cards, ini_overrides=over,
                       upstream_blocks=blocks == 'upstream',
                       split_probe_blocks=blocks != 'whole' and session.probe_blocks_for(start) == 'split',
-                      **({'mtvu': False} if guided else {}))
+                      **({'mtvu': False} if guided else
+                         {'mtvu': args.mtvu == 'on'} if getattr(args, 'mtvu', None) else {}))
     log = take / 'input.log'
     rows = records(log)
     tables = take_tables(take, kind)
     res: dict = dict(take=take.name, kind=kind, blocks=blocks, recorded_blocks=recorded_blocks, renderer=renderer,
+                     mtvu=getattr(args, 'mtvu', None) or ('off' if guided else 'ini'),
                      shift=args.shift if guided else -1,
                      original=str(take.relative_to(ROOT)),
                      start_state=dict(file=str(state), sha256=sha(state)))
@@ -534,6 +536,8 @@ def main() -> int:
     p = sub.add_parser('human')
     p.add_argument('takes', nargs='+')
     p.add_argument('--out', type=Path, default=HUMAN_OUT)
+    p.add_argument('--mtvu', choices=['on', 'off'], help='a control: VU1 on its own thread or not (default: the base '
+                   'ini\'s value, on, as the takes were played and verified)')
     p.add_argument('--states', type=Path, default=STATES_OUT)
     p.add_argument('--renderer', type=int)
     p.add_argument('--blocks', choices=['upstream', 'canonical', 'whole'])
