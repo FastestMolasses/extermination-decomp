@@ -31,7 +31,7 @@ sys.path.insert(0, "tools/match")
 from integrate import ensure_expected, objdiff_pct
 from trim_prelude import trim
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 os.chdir(ROOT)
 
 def sh(cmd):

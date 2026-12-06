@@ -7,7 +7,7 @@ technique most likely to close it, so we can estimate yield per technique.
 import json, os, subprocess, sys, re
 
 PROTO = "build/match"
-os.chdir("/Users/abe/Documents/Extermination.nosync/Extermination")
+os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))   # the repo (this file is tools/match/<name>.py)
 
 def insns(symbols, name):
     for s in symbols:

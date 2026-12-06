@@ -15,7 +15,7 @@ marker like a stub) so the boot ELF stays byte-identical (linker fills from spla
 """
 import json, os, re, subprocess, sys, glob
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 os.chdir(ROOT)
 A = "build/asm/matchings/main/code"
 CANDS = json.load(open("/tmp/nearmiss_cands.json"))

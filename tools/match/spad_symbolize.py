@@ -84,7 +84,7 @@ import sys
 import os
 import collections
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 os.chdir(ROOT)
 
 ADDRS = ("0x70003B6C", "0x70003B8D")

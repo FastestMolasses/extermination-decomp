@@ -13,7 +13,7 @@ splat .s / build are unchanged — this is m2c-input only).
 Usage: jtbl_prep.py func_XXXX   (prints the m2c input paths, or NOJTBL / error)
 """
 import os, re, sys, glob
-os.chdir("/Users/abe/Documents/Extermination.nosync/Extermination")
+os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))   # the repo (this file is tools/match/<name>.py)
 A = "build/asm/matchings/main/code"
 OUT = "build/match/jtbl"
 os.makedirs(OUT, exist_ok=True)

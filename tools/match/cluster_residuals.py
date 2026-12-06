@@ -23,7 +23,7 @@ Usage: cluster_residuals.py [--refresh] [--min-cluster N]
 import json, os, re, subprocess, sys, collections
 from pathlib import Path
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 os.chdir(ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools", "decomp"))
 import build as B

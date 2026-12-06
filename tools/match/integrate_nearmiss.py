@@ -19,7 +19,7 @@ candidate's prior source.
 """
 import json, os, re, subprocess, sys
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 os.chdir(ROOT)
 A = "build/asm/matchings/main/code"
 CC = {"mwcc": "tools/mwccps2/mwccmips.exe", "mwcc233": "tools/mwccps2-233/mwccps2.exe",

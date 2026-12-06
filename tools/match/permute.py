@@ -10,7 +10,7 @@ Usage: permute.py [--sdt N] [--tmo SECONDS] [--jobs J] func_XXXX [func_YYYY ...]
 """
 import os, subprocess, sys
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 A = "build/asm/matchings/main/code"
 PRELUDE = "tools/m2c/exterm_prelude.h"
 os.chdir(ROOT)

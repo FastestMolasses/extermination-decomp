@@ -2,7 +2,7 @@
 """Verify a list of funcs at once: objdiff each src/obj vs build/expected, print match%.
 One process (avoids per-func python/shell spawn stalls). Usage: verify_batch.py <listfile>"""
 import json, subprocess, sys, os
-os.chdir("/Users/abe/Documents/Extermination.nosync/Extermination")
+os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))   # the repo (this file is tools/match/<name>.py)
 funcs = [l.strip() for l in open(sys.argv[1]) if l.strip()]
 passed = []
 for f in funcs:

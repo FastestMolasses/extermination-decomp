@@ -9,7 +9,7 @@ Scratch only: writes build/match/{src,obj,exp}. Never touches canonical build/ob
 """
 import json, os, subprocess, sys, shlex
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 A = "build/asm/matchings/main/code"
 PROTO = "build/match"
 PRELUDE = "tools/m2c/exterm_prelude.h"

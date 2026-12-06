@@ -20,9 +20,10 @@ import sys
 import time
 
 
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # this file is tools/build_audit.py
 DEFAULT_ROOTS = (
-    "/Users/abe/Documents/Extermination.nosync/Extermination/build",
-    "/Users/abe/Documents/Extermination.nosync/extermination-port/build",
+    os.path.join(_REPO, "build"),
+    os.path.join(os.path.dirname(_REPO), "extermination-port", "build"),   # the port is this repo's sibling
 )
 PROTECTED = ("build/startup-reference", "build/fork_refs", "build/s87",
              "build/.pcsx2.lock")

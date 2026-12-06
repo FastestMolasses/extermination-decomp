@@ -7,7 +7,7 @@ Excludes anything in attempted.txt and anything whose src is already clean-reada
 (not INCLUDE_ASM and not hybrid-asm). Usage: next_wave.py [N]  (default 96)
 """
 import os, re, json, sys, glob
-os.chdir("/Users/abe/Documents/Extermination.nosync/Extermination")
+os.chdir(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))   # the repo (this file is tools/match/<name>.py)
 A = "build/asm/matchings/main/code"
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 96
 

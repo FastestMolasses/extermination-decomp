@@ -26,7 +26,7 @@ RETIRED = ("tools/match/integrate.py is retired: its expected objects are assemb
 if __name__ == "__main__":
     sys.exit(RETIRED)
 
-ROOT = "/Users/abe/Documents/Extermination.nosync/Extermination"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the repo (this file is tools/match/<name>.py)
 os.chdir(ROOT)
 
 def objdiff_pct(func):
