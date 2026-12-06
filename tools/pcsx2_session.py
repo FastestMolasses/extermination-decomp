@@ -1237,7 +1237,8 @@ class ForkSession(OriginalSession):
     deletes; a keep folder whose write root is empty at close is removed by the
     launcher, so tools MOVE what they need out of `self.root` (snapshot() does).
 
-    After the launch: `self.timing` (fork_timing), `self.config` (fork_config),
+    After the launch: `self.timing` (fork_timing), `self.emu_config` (fork_config; not
+    `config`: subclasses have a config() method that builds their launch),
     `self.identity` (fork_identity: what recorders store), `self.versions`."""
 
     boundary_timeout = 30.0
@@ -1284,7 +1285,7 @@ class ForkSession(OriginalSession):
         self.check_profile = check_profile
         self.keep_base = _checked_keep_root(Path(keep_base) if keep_base is not None else FORK_KEEP)
         self.timing: dict = {}
-        self.config: dict | None = None
+        self.emu_config: dict | None = None
         self.identity: dict = {}
         self.versions: dict | None = None
         self.profile_check: dict | None = None
@@ -1396,7 +1397,7 @@ class ForkSession(OriginalSession):
         self.hello = hello.get("emulator", {})
         self.game = hello.get("game")
         self.timing = fork_timing(hello)
-        self.config = fork_config(hello)
+        self.emu_config = fork_config(hello)
         self.identity = fork_identity(hello, self.app)
         remember_build_save_version(self.app, self.hello.get("save_version"))
         if self.state is not None:
