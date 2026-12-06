@@ -128,6 +128,61 @@ Migration steps (one lane, emulator lock held for the checks):
 3. Only then retire `../pcsx2-fork` from the tools (keep the checkout until the user says
    otherwise; never move or delete it, CLAUDE.md).
 
+### Migration inventory (2026-12-06, before the switch)
+
+The user gave the word on 2026-12-06 ("I want to first migrate extermination to the new
+pcxs2-agent"), and the target is the fork's default branch `agent-debug`, not
+`base/v2.9.114`. This is what the move has to carry. Full lists (ignored scratch):
+`build/pcsx2_agent_migration/inventory_{decomp_tools,port,oracle_inputs}.md`.
+
+**Where the two repositories reach the emulator.**
+
+| Place | How it reaches the emulator | Before the move |
+|---|---|---|
+| decomp `tools/pcsx2_session.py` (`ForkSession`; the hub) | the fork's `pcsx2dbg` launcher, sessions and client | `PCSX2_FORK_REPO` / `PCSX2_FORK_APP`, default `../pcsx2-fork`; client path fixed at `extermination/python`; BIOS folder and base ini were the old launcher's built-in defaults (`build/startup-reference/portable-data/bios`, `build/startup-reference/inis/PCSX2.ini`) |
+| decomp tools through the hub: `route_capture`, `route_lanes`, `fork_states`, `fork_pixel_refs`, `fb2_phase_refs`, `c7cap_capture`, `c7cap_partb`, `gs_conformance`, `route_census`, `ee_float/harness`, `repack/proof`, `test_pcsx2_session_fork`, `guided_take_probe`, `load_wait_probe` | `ForkSession` / `open_original` | seven of them test for a running emulator by the app's process path |
+| decomp tools with a launch of their own: `record_guided_run` (`GuidedSession`), `record_original_play`, `video_compare/ps2_fork` | `pcsx2dbg.launcher` directly | `ps2_fork` had its own `PCSX2_FORK_DIR` and scratch |
+| decomp readers of the client's file formats: `youtube_video/{fields,script,capture}`, `guided_run/timeline` | `pcsx2dbg.tables`, `pcsx2dbg.pxfs` | two hard-coded `../pcsx2-fork/extermination/python` |
+| port capture and record scripts (about 22: `capture_*`, `record_level_routes`, `record_level_boundaries`, `record_drive_replay*`, `record_rand_replay`, `record_beat_rands`, lane capture scripts) | the decomp's `pcsx2_session` / `route_capture` on `sys.path` | five name the decomp by absolute path; about 10 hard-code the old client path to read tables |
+| port `tools/reference_root.py` (`EM_REFERENCE`) | reads captures only | the capture tree is fixed at `../Extermination/build` (`fork` or `v263`); about 230 reference tests go through it |
+| MCP server `pcsx2-agent` (both projects, `~/.claude.json`) | the bridge script | `../pcsx2-fork/extermination/mcp-server/pcsx2_agent_mcp.py`, no env |
+| docs and skills that tell someone to run it | | both `CLAUDE.md`, the orchestrator skill, `docs/HANDOFF.md`, `INDEX.md`, `PCSX2_TESTING.md`, `VIDEO_COMPARE.md`, `FULL_RUN_PLAN.md`, `REPACK.md`, `README.md` |
+
+**The stored oracle inputs, and what each is rooted in.** One state is under almost
+everything: `fork-states/slot01_title`. It is a cold boot of the rebuilt disc image with no
+input at all: fast boot, the clock fixed at 2026-01-01 00:00:00, software renderer, MTVU on
+(the base ini's value), upstream blocks, the tick PC armed from the start, 1313 ticks one
+at a time, then an exact save (2026-10-09). Nothing was written into the machine on the
+way. Every other set reaches that machine by loading the file.
+
+| Set | Rooted in | Input path from power-on | Captured under |
+|---|---|---|---|
+| `fork-states/slot01_title` | power-on | yes: no input, 1313 ticks | model 1 (upstream blocks), renderer 13, MTVU on, base ini, fresh unformatted cards |
+| `fork-states` slots 02, 03, 04 (base and phase) | a load of slot01 | yes: one Cross at tick 125..129 after the load (`fork_states.title_inputs`) | model 1, renderer 13, MTVU on |
+| `fork-states` slots 08, 12, 14 | the route's beat 02 | by code only (a closed-loop walk, then fixed presses; not logged per tick) | model 1, renderer 13 |
+| `fork-states/slot15_roger_encounter` | slot03 plus a memory write (the player moved) | **no** | model 1 |
+| `fork_refs/{s87,c10,aimfire}`, the level recordings, `boss_fight_20261030`, `area15_arrival`, the probe sets (413 traced beats) | slot04, one state load per beat | yes: per-tick `inputs` in every `trace.json` | model 1, renderer 13, MTVU off (a few sets on) |
+| `fork_refs/pixels` | the same chain | yes, except the `b16` GS probes (they move the PC) | model 1, renderer 13 |
+| `human_play/test1`, `run1` (the user's takes) | a load of slot01 | yes: `input.log`, one record per vsync | model 1, played on Metal with MTVU on, replays verified on renderer 13 |
+| `guided_play` g01..g80 (79 takes, 699,691 vsyncs, 676,625 ticks) | g01 loads slot01; each later take loads the previous take's end state in a fresh process. All 78 boundaries checked: hashes, EE cycle and card image continue | yes: `input.log` per take; besides pads, g01 swaps in a formatted card and g80 re-seats the card once | g01..g46 model 1, g47..g80 model 2 (canonical blocks, split probe blocks); Metal renderer (17), MTVU off |
+| `drive_replay_guided`, `drive_replay_takes`, the port's `drive_replay*`, `rand_replay*`, `beat_rands` | exact replays of the takes and beats | as their source | as their source |
+| `fork_refs/{bosses,creatures,creatures2,flyer,find,pagewalk,laststates}`, the write-free `fina2` / `fina3` jobs | slot01, then LOAD GAME from a start card | pads yes; the card is an injected image | model 2 |
+| `fork_refs/{finb,aimview,gsstrip,missile,cap2_cards}`, 6 of 10 `fina2` and 2 of 8 `fina3` jobs, level beats on the k00 / k01 cards | memory writes or constructed cards | **no** | |
+| every v2.6.3 set (`build/s87`, `c10`, `aimfire`, `b16`, the `startup-reference` probe folders and `*_ee.bin`) | the user's v2.6.3 slots (retired) | **no**: data only | PCSX2 v2.6.3 |
+
+Configuration common to all fork sets: base ini `build/startup-reference/inis/PCSX2.ini`
+(cycle rate and skip 0, fast CDVD off, INTC stat, wait loop and instant VU1 on, game fixes on,
+patches off), BIOS `SCPH-90001` v2.30 USA with its NVRAM file (part of the boot machine),
+the rebuilt disc image, the clock fixed at 2026-01-01 00:00:00. The ini's file date is one
+day later than slot01: whether it then held the same emulation keys is shown only by
+reproducing slot01 from power-on.
+
+What follows from it: under upstream blocks a state load empties the code cache, and block
+shapes are part of the timing, so a straight run from power-on is not the recorded chain.
+The recorded chain is "a fresh process per take, load the previous end state, play the
+inputs", and that is how it is replayed on the new build: the title state from power-on
+first, then every take from the state the new build saved for the take before it.
+
 ## Rules that come with it
 
 - **GPL boundary and clean room.** The fork is GPL-3.0 and is only a debugging
