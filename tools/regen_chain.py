@@ -227,24 +227,29 @@ def table_diff(old: Path, old_meta: dict, new: Path, new_meta: dict) -> dict:
     out = dict(recorded=na, replayed=nb, compared=[s['name'] for s in old_meta['spans'] if s['name'] in new_spans],
                missing=missing, first_difference=None)
     if ra == rb and not missing and a == b:
-        out['equal'] = na
+        out['equal'] = out['words_equal'] = na
         return out
+    pairs = [(s['name'], s['offset'], new_spans[s['name']]['offset'], s['len'])
+             for s in old_meta['spans'] if s['name'] in new_spans]
     for i in range(min(na, nb)):
         x, y = a[i * ra:(i + 1) * ra], b[i * rb:(i + 1) * rb]
         hx, hy = struct.unpack_from('<IIIIQ', x, 0), struct.unpack_from('<IIIIQ', y, 0)
-        fields = [h['name'] for k, h in enumerate(old_meta['row_header']) if hx[k] != hy[k]]
-        for s in old_meta['spans']:
-            t = new_spans.get(s['name'])
-            if t and x[s['offset']:s['offset'] + s['len']] != y[t['offset']:t['offset'] + t['len']]:
-                fields.append(s['name'])
-        if fields:
-            out['first_difference'] = dict(row=i, differs=fields,
-                                           recorded=dict(vsync=hx[1], tick=hx[2], ee_cycle=hx[4]),
-                                           replayed=dict(vsync=hy[1], tick=hy[2], ee_cycle=hy[4]))
+        timing = [h['name'] for k, h in enumerate(old_meta['row_header']) if hx[k] != hy[k]]
+        words = [n for n, ox, oy, ln in pairs if x[ox:ox + ln] != y[oy:oy + ln]]
+        at = dict(row=i, differs=timing + words, recorded=dict(vsync=hx[1], tick=hx[2], ee_cycle=hx[4]),
+                  replayed=dict(vsync=hy[1], tick=hy[2], ee_cycle=hy[4]))
+        if (timing or words) and out['first_difference'] is None:
+            out['first_difference'] = at
+        if timing and 'first_timing_difference' not in out:
+            out['first_timing_difference'] = at
+        if words:                                  # the row's own words: what the game computed
+            out['first_word_difference'] = at
             break
     if out['first_difference'] is None and na != nb:
         out['first_difference'] = dict(row=min(na, nb), differs=['row count'])
     out['equal'] = min(na, nb) if out['first_difference'] is None else out['first_difference']['row']
+    w = out.get('first_word_difference')
+    out['words_equal'] = min(na, nb) if w is None else w['row']
     return out
 
 
@@ -265,7 +270,9 @@ def regen_take(take: Path, state: Path, out: Path, kind: str, args) -> dict:
     if out.exists():
         sys.exit(f'{out} exists: a regenerated take is never overwritten')
     start, end = (json.loads((take / f).read_text()) for f in ('start.json', 'end.json'))
-    blocks = start.get('blocks', 'upstream')
+    recorded_blocks = start.get('blocks', 'upstream')
+    # --blocks: an A/B control (another timing model than the take's); the default follows the take
+    blocks = getattr(args, 'blocks', None) or recorded_blocks
     guided = kind == 'guided'
     renderer = args.renderer or (int(os.environ.get('GUIDED_REPLAY_RENDERER', '17')) if guided else 13)
     over = {k: dict(v) for k, v in INPUT_OFF.items()}
@@ -278,12 +285,13 @@ def regen_take(take: Path, state: Path, out: Path, kind: str, args) -> dict:
         over['MemoryCards'] = {'Slot2_Enable': 'false'}
     cfg = base_config(statefile=state.resolve(), renderer=renderer, lease_s=86400, cards=cards, ini_overrides=over,
                       upstream_blocks=blocks == 'upstream',
-                      split_probe_blocks=session.probe_blocks_for(start) == 'split',
+                      split_probe_blocks=blocks != 'whole' and session.probe_blocks_for(start) == 'split',
                       **({'mtvu': False} if guided else {}))
     log = take / 'input.log'
     rows = records(log)
     tables = take_tables(take, kind)
-    res: dict = dict(take=take.name, kind=kind, blocks=blocks, renderer=renderer, shift=args.shift if guided else -1,
+    res: dict = dict(take=take.name, kind=kind, blocks=blocks, recorded_blocks=recorded_blocks, renderer=renderer,
+                     shift=args.shift if guided else -1,
                      original=str(take.relative_to(ROOT)),
                      start_state=dict(file=str(state), sha256=sha(state)))
     t0 = time.time()
@@ -310,7 +318,7 @@ def regen_take(take: Path, state: Path, out: Path, kind: str, args) -> dict:
                                                         ee_cycle=got0['ee_cycle'] == start['ee_cycle'],
                                                         pc=got0['pc'] == start['pc'], hashes=got0['hashes'] == start['hashes']))
             res.update(identity(c))
-            if not all(res['start']['equal'].values()):
+            if not all(res['start']['equal'].values()) and not getattr(args, 'blocks', None):
                 res['identical'] = False
                 res['reason'] = 'the replay does not start from the take\'s machine'
                 return res
@@ -366,9 +374,14 @@ def regen_take(take: Path, state: Path, out: Path, kind: str, args) -> dict:
             (out / 'card_end.ps2').unlink()
             clone(want, out / 'card_end.ps2')
         clone(take / 'card_start.ps2', out / 'card_start.ps2')
-    res['identical'] = bool(all(res['end']['equal'].values()) and res['inputs']['equal']
+    words = all('first_word_difference' not in t and not t['missing'] and t['recorded'] == t['replayed']
+                for t in res['tables'].values())
+    res['identical'] = bool(all(res['start']['equal'].values()) and all(res['end']['equal'].values()) and res['inputs']['equal']
                             and all(t['first_difference'] is None and not t['missing'] for t in res['tables'].values())
                             and res.get('card_end', {}).get('equal', True))
+    # identical: the machine at every row.  timing-only: every row's words equal, emulated time differs
+    # (cycle counts, or the vsync a tick ran in).  game-visible: a row's words differ.
+    res['verdict'] = 'identical' if res['identical'] else ('timing-only' if words else 'game-visible')
     # the folder as a take again: the original's descriptive fields, this build's machine and state
     prev = dict(state=str(state.relative_to(ROOT)) if ROOT in state.parents else str(state), state_abs=str(state))
     keep = ('after', 'card', 'segment', 'stretch', 'src', 'mode', 'guided', 'blocks')
@@ -408,9 +421,15 @@ def take_rec(out: Path, take: Path) -> dict | None:
 def show(res: dict) -> str:
     if 'end' not in res:
         return f'{res["take"]}: DIFFERS at the start ({res["start"]["equal"]})'
-    t = ', '.join(f'{n} {v["equal"]}/{v["recorded"]}' for n, v in res['tables'].items())
+    t = ', '.join(f'{n} {v["equal"]}/{v["recorded"]}' + ('' if v['equal'] == v.get('words_equal', v['equal'])
+                                                         else f' (words {v["words_equal"]})')
+                  for n, v in res['tables'].items())
     first = next((dict(table=n, **v['first_difference']) for n, v in res['tables'].items() if v['first_difference']), None)
-    return (f'{res["take"]}: {"IDENTICAL" if res["identical"] else "DIFFERS"} ({res["blocks"]} blocks, renderer '
+    word = next((dict(table=n, **v['first_word_difference']) for n, v in res['tables'].items()
+                 if v.get('first_word_difference')), None)
+    if word and word != first:
+        first = dict(first=first, first_word_difference=word)
+    return (f'{res["take"]}: {"IDENTICAL" if res["identical"] else "DIFFERS (" + res.get("verdict", "?") + ")"} ({res["blocks"]} blocks, renderer '
             f'{res["renderer"]}; rows {t}; end {"equal" if all(res["end"]["equal"].values()) else res["end"]["equal"]}'
             + (f'; card {"equal" if res["card_end"]["equal"] else "DIFFERS"}' if 'card_end' in res else '')
             + (f'; take.rec {"equal" if res["take_rec"].get("equal") else res["take_rec"]}' if res.get('take_rec') else '')
@@ -429,13 +448,13 @@ def guided(args) -> int:
         take, out = GUIDED / name, args.out / name
         if (out / 'regen.json').exists():
             done = json.loads((out / 'regen.json').read_text())
-            if not done.get('identical'):
+            if not done.get('identical') and not (args.blocks and done.get('verdict') == 'timing-only'):
                 print(f'{name}: an earlier regeneration differs; stopping (see {out}/regen.json)', flush=True)
                 return 1
             print(f'{name}: already regenerated, identical', flush=True)
             continue
         after = json.loads((take / 'start.json').read_text()).get('after')
-        state = (args.out / after / 'end.p2s') if after else (args.states / 'slot01_title/state.p2s')
+        state = ((args.prev or args.out) / after / 'end.p2s') if after else (args.states / 'slot01_title/state.p2s')
         if not state.exists():
             sys.exit(f'{name}: its start state {state} is not regenerated yet')
         res = regen_take(take, state, out, 'guided', args)
@@ -446,8 +465,11 @@ def guided(args) -> int:
             out.mkdir(parents=True, exist_ok=True)
             write_json(out / 'regen.json', res)
         print(show(res), flush=True)
-        if not res['identical']:
+        if not res['identical'] and not args.blocks:
             print(f'{name} differs: the chain stops here', flush=True)
+            return 1
+        if res.get('verdict') == 'game-visible':
+            print(f'{name}: the game computed other words: the A/B chain stops here', flush=True)
             return 1
     return 0
 
@@ -502,7 +524,11 @@ def main() -> int:
     p.add_argument('--to', dest='last', metavar='gNN')
     p.add_argument('--out', type=Path, default=GUIDED_OUT)
     p.add_argument('--states', type=Path, default=STATES_OUT)
+    p.add_argument('--prev', type=Path, help='take each start state from this regenerated chain instead of --out '
+                   '(an A/B control written to a scratch --out)')
     p.add_argument('--renderer', type=int)
+    p.add_argument('--blocks', choices=['upstream', 'canonical', 'whole'],
+                   help='A/B control: run under this block model instead of the take\'s (whole = timing model 3)')
     p.add_argument('--shift', type=int, default=-1)
     p.set_defaults(run=guided)
     p = sub.add_parser('human')
@@ -510,6 +536,7 @@ def main() -> int:
     p.add_argument('--out', type=Path, default=HUMAN_OUT)
     p.add_argument('--states', type=Path, default=STATES_OUT)
     p.add_argument('--renderer', type=int)
+    p.add_argument('--blocks', choices=['upstream', 'canonical', 'whole'])
     p.add_argument('--shift', type=int, default=-1)
     p.set_defaults(run=human)
     p = sub.add_parser('report')
