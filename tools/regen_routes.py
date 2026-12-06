@@ -186,7 +186,7 @@ def discover() -> tuple[dict[str, Item], list[str]]:
                               why_not='no state: a copy of another recording\'s rows (a19d_20_door50\'s '
                                       'tail), nothing to regenerate')
             continue
-        src = Path(d['source_state'])
+        src = session.recorded_path(d['source_state'])
         source = by_inode.get(src.stat().st_ino) if src.exists() else None
         why = None
         if any(g in f.parts for g in CARD_GROUPS):

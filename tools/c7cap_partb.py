@@ -77,7 +77,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import route_capture as rc  # noqa: E402
-from pcsx2_session import FRAME_COUNTER, LOOP_TOP, VSYNC_COUNTER  # noqa: E402
+from pcsx2_session import FRAME_COUNTER, LOOP_TOP, VSYNC_COUNTER, recorded_path  # noqa: E402
 
 OUT = ROOT / "build/s87/c7cap"
 GS_PRIV = 0x12000000
@@ -914,7 +914,7 @@ def fb2_decode(label: str) -> dict:
     src = cap["source"]
     ctx = recorded_context(label, src)
     # the loaded source state's buffers (hardware-renderer fill)
-    src_state = Path(cap["source_state"])
+    src_state = recorded_path(cap["source_state"])
     if not src_state.exists():
         src_state = fb2_source(src)
     src_gs = extract_zstd_entry(src_state, "GS.bin")
