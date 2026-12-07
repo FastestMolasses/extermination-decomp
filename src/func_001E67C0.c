@@ -29,7 +29,7 @@
 // color multiplier 1, and fade interval 0.000001 (f12..f15); it packs these
 // for VU59 as phase/color/fade/seed. Phase and drift advance once per row.
 //
-// Native recovery and original DMA evidence: extermination-port/docs/SNOW_PARTICLES.md.
+// Native recovery and original DMA evidence: extermination-recomp/docs/SNOW_PARTICLES.md.
 extern int float_to_int(float f);
 extern void func_001026A0(void *dst, void *src, void *xf);
 extern void func_001028B8(void *dst, void *a, void *b);

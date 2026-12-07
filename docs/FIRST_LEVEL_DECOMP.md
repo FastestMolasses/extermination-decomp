@@ -414,7 +414,7 @@ mismatches, no missing fillers.
 - **sub__0000000000000000Inf** (newlib formatted output, 5400 bytes) is still `INCLUDE_ASM`.
 - **23 hand-written functions** have no C form (section 3 describes each); the port replaces
   the movie, kernel and VU control ones with host services.
-- The port's census (`../extermination-port/docs/FIRST_LEVEL_CENSUS.md`) shows the decomp
+- The port's census (`../extermination-recomp/docs/FIRST_LEVEL_CENSUS.md`) shows the decomp
   status per row in its "Decomp" column; its next recount should pick these up.
 - **Callee C files outside this lane with inexact prototypes** (found by the section 8 review;
   not edited here): func_001BA580's NEARMISS C narrows its second argument to `unsigned char`

@@ -81,7 +81,7 @@ available, so color CANNOT be fully verified at this time.
     identified the module's CBP from a TEX0 in that frame.
 
 OUTPUT FORMAT .emui v1 (little-endian) - keep in sync with the port loader
-(extermination-port/src/game/em_hud.c, ui_parse):
+(extermination-recomp/src/game/em_hud.c, ui_parse):
 
   off  size
   0    4    magic "EMUI"
@@ -103,14 +103,14 @@ draw (dw,dh) = atlas size. The port draws it as a single full-screen overlay.
 USAGE (macOS arm64, repo root)
     # grayscale (default, fully reproducible from your own disc):
     python3 tools/export_screen_modules.py --module 1 \
-        --out-dir ../extermination-port/assets --png scratch/screens
+        --out-dir ../extermination-recomp/assets --png scratch/screens
     python3 tools/export_screen_modules.py --module 0x27 \
-        --out-dir ../extermination-port/assets --png scratch/screens
+        --out-dir ../extermination-recomp/assets --png scratch/screens
 
     # color (only with a real title/game-over GS-VRAM dump + its CBP):
     python3 tools/export_screen_modules.py --module 1 \
         --gs scratch/state_title/gs.bin --cbp 0x1234 \
-        --out-dir ../extermination-port/assets
+        --out-dir ../extermination-recomp/assets
 
 See docs/FINDINGS.md.
 """
@@ -284,9 +284,9 @@ def main(argv: list[str]) -> int:
                          "(decimal or 0x-hex; e.g. 1 or 0x27)")
     ap.add_argument("--in", dest="input", default="extract",
                     help="extract/ root with the chunk dirs (default: extract)")
-    ap.add_argument("--out-dir", default="../extermination-port/assets",
+    ap.add_argument("--out-dir", default="../extermination-recomp/assets",
                     help="output dir for the .emui "
-                         "(default: ../extermination-port/assets)")
+                         "(default: ../extermination-recomp/assets)")
     ap.add_argument("--png", metavar="DIR",
                     help="also write an RGBA PNG preview into DIR")
     ap.add_argument("--name",

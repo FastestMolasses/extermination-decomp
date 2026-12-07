@@ -130,7 +130,7 @@ files (whose first line is the `// NEARMISS` banner). Fixed. If you touch that p
 ## 3. The build loop
 
 ```bash
-cd /Users/abe/Documents/Extermination.nosync/Extermination
+cd /Users/abe/Developer/Extermination/extermination-decomp
 source .venv/bin/activate          # splat, objdiff bindings, pygltflib live here
 
 python3 tools/decomp/build.py setup   # splat split + asm_fixup + regenerate objdiff.json
@@ -442,7 +442,7 @@ that does not exist. Stripping move idioms first collapsed "genuine SIMD" from 3
 
 ## 12. There is also a port repo
 
-`/Users/abe/Documents/Extermination.nosync/extermination-port` — a native macOS/Windows/Linux
+`/Users/abe/Developer/Extermination/extermination-recomp` — a native macOS/Windows/Linux
 port (Cocoa+Metal / Win32+D3D12 / X11+Vulkan), clean-room, **zero third-party dependencies**,
 no code from any emulator. It consumes this repo's readable C as ground truth.
 

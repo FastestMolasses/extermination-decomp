@@ -32,7 +32,7 @@ for (let i = 0; i < cands.length; i += BATCH) batches.push(cands.slice(i, i + BA
 
 const PROTO = (id, items) => `Matching-decomp subagent for PS2 game Extermination. Your funcs are body-byte-identical near-misses on mwcc 2.3.3 (>=99% typical): the C BODY is already correct, the SOLE residual is a register-allocation / FP-coloring / instruction-scheduling / commutative-operand-canonicalization PERMUTATION that NO source idiom flips (prior agents exhausted the idioms). The decomp-permuter is the ONLY remaining lever: it randomly perturbs the C structure (temp-for-expr, decl/stmt reorder, split-assignment, self-assignment) to shift the allocator/scheduler state until the emit order matches. Get each to TRUE objdiff score 0 (100.0). NEVER fake a match.
 
-DIR: /Users/abe/Documents/Extermination.nosync/Extermination   AGENT: ${id}
+DIR: /Users/abe/Developer/Extermination/extermination-decomp   AGENT: ${id}
 READ FIRST: docs/fanout/PERMUTER_GUIDE.md (permuter workflow).
 
 YOUR FUNCS (each with prior measured pct, the recommended -sdatathreshold, and the EXACT residual):

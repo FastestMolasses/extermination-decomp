@@ -1723,7 +1723,7 @@ weapons, enemies, doors, audio and the real status screen.
   ramp (s31, corrected s56: walk/jog/run = ids 1/2/3 at 6/18/48 u/s),
   live gameplay sound-id captures (s29). All formats in docs/FINDINGS.md.
 
-### Native port (sibling `extermination-port/`, macOS Cocoa+Metal, zero-dep)
+### Native port (sibling `extermination-recomp/`, macOS Cocoa+Metal, zero-dep)
 
 - **Playable scenes**: four exported scenes — the captured office room
   (default), the full office main floor AREA02 sub-state 0 (s28), the
@@ -2451,7 +2451,7 @@ the dated sections later in the file are both authoritative.
 > func_001764E0 fires FIVE radial wall probes per frame (yaw +
 > D_00248950 = {0,±45,±90}°, ankle (0,0.05,4.5) mask 6 + chest
 > (0,4.01,4.5) mask 7 incl. movable hulls) with pos += hit−end push
-> back — the player wall RADIUS is 4.5 u. PORT (extermination-port):
+> back — the player wall RADIUS is 4.5 u. PORT (extermination-recomp):
 > player.emdl superset re-export (directory ids ...,0 appended; clip
 > 0 = breathing); idle cycle implemented (fidget at exactly frame 300,
 > 5.76%-pixel pose delta verified); the engine stick quantizer
@@ -3135,7 +3135,7 @@ color. Full write-up: FINDINGS.md "LEVEL RENDER MESH". Highlights:
   normal slot (header flags bit 0), PSMT4/PSMT8/PSMCT32 textures resolved
   from the GS dump (112 textures for the office). `export_native.write_emdl`
   gained an optional `flags` kwarg (character path unchanged, default 0).
-- **Port** (extermination-port): scene = `assets/scene/*.emdl` (alphabetical,
+- **Port** (extermination-recomp): scene = `assets/scene/*.emdl` (alphabetical,
   world-space) + `assets/player.emdl` placed at its known world position;
   EMD2 flags plumbed through `em_model`/`em_gfx_mesh_create`; Metal shader
   gained a per-draw mode — bit 0 = "normal slot is a baked RGB color",
@@ -3159,7 +3159,7 @@ The texture-color loop is CLOSED end-to-end. Full write-up: FINDINGS.md
 "CHARACTER TEXTURES SOLVED". Acceptance test passed: the native port
 renders the chunk28 character fully textured (face/skin/hair, urban-camo
 fatigues, shoulder insignia, boots) animated on clip 346
-(`extermination-port/build/capture_textured.bmp`, EM_CAPTURE frame 60).
+(`extermination-recomp/build/capture_textured.bmp`, EM_CAPTURE frame 60).
 
 - **Decisive finding: vertex qword 0 (the "marker") IS the draw's full
   TEX0 register value — TBP0+TBW+PSM+TW+TH+CBP baked into the DISC
@@ -3425,7 +3425,7 @@ FINDINGS.md "id 0x74 prefix is ANIMATION, not geometry".
 
 ### Native-port renderer + live-debug session (2026-06-09)
 
-**Port (extermination-port):** full Metal skinned-character pipeline landed —
+**Port (extermination-recomp):** full Metal skinned-character pipeline landed —
 `em_gfx.h` grew mesh create/destroy + `em_gfx_draw_skinned` (bone-palette
 skinning, depth buffer, runtime-compiled MSL) plus `EM_CAPTURE=<path.bmp>`
 headless frame capture for screenshot regression; `em_model.{h,c}` loads the
@@ -6489,7 +6489,7 @@ full detail):
 - The 44-node chunk21/f17_id8f segment-1 creature is exported as an
   animated EMDL (`enemy_test.emdl`, in-file id-0xd0 idle clip 0 @0x64080,
   180 frames) and renders in the port beside the player (capture kept at
-  `extermination-port/build/cap_enemy.png`; temporary scene file removed
+  `extermination-recomp/build/cap_enemy.png`; temporary scene file removed
   after capture). Flat-lit: its textures are resident in no existing
   GS dump / save state (0/61 TEX0 keys everywhere).
 - `export_native.py` gained `--rig-nodes` (id-agnostic container scan
@@ -6541,7 +6541,7 @@ full detail):
   coherence (matching family 0.99u vs 3.62u; clips 1,4–13). Idle pick:
   clip 7 (240 f, 0.25° loop wrap, gentle gesturing). EM_CAPTURE: textured
   soldier NPC (camo fatigues, harness, cap) beside the player
-  (`extermination-port/build/cap_npc.png`; temp scene copy removed,
+  (`extermination-recomp/build/cap_npc.png`; temp scene copy removed,
   default scene re-verified byte-identical). Discontinuity scan over all
   14 21-node clips: 0 jumps > 90°, worst step 63.7°.
   verify_all --no-container all-PASS.
@@ -6810,7 +6810,7 @@ full detail):
   array `D_0028A490[file id]` → `chunk03/f12_id14.bin` mesh (24-node
   worm chain) + `f11_id13.bin` clip bank (0 crawl loop / 1 emerge /
   2 windup / 3 lunge w/ root motion); live scale 0.5 (actor+0x80).
-- **Shipped**: `extermination-port/assets/enemy_crawler.emdl` (EMD3,
+- **Shipped**: `extermination-recomp/assets/enemy_crawler.emdl` (EMD3,
   4 clips, 494 frames, textured from state 01 VRAM via `--p2s`);
   verified rendering in the port via temp EM_SCENE copy + EM_CAPTURE;
   default scene untouched. `export_native.py` now decodes the
@@ -6858,7 +6858,7 @@ full detail):
   2.1 bank chunk04.n0. Office enemy-death 0x7D8 resolves via the
   region fallback (chunk04.n0 variant, snd_0552 19154 Hz) — its
   area-table rows don't list 2.1.
-- **Port (extermination-port s26)**: `em_door` now reads the optional
+- **Port (extermination-recomp s26)**: `em_door` now reads the optional
   global `doorsfx <front-id> <back-id>` scene.txt line (em_game's
   parser skips unknown keywords; em_door scans the manifest itself)
   and the open chain plays the engine's `pair[side]` (op 0x0B sub 6 /
@@ -6896,7 +6896,7 @@ full detail):
 - **`tools/export_font.py`** (new): EE-RAM dump → `font.emfn` (RGBA8
   sheet + per-glyph u/v/w/h/advance table; format in the script header)
   — 409 tall + 256 small glyphs from the test states.
-- **Port (extermination-port)**: textured-overlay primitive
+- **Port (extermination-recomp)**: textured-overlay primitive
   `em_gfx_overlay_glyph` + single overlay texture slot (runtime-MSL
   textured pipeline, flushes after the untextured overlay), `.emfn`
   loader + `em_hud_text` in em_hud — the status screen's labels and
@@ -6954,7 +6954,7 @@ full detail):
 - **`tools/export_ui.py`** (new): gs.bin state dump → `assets/ui.emui`
   (272x144 RGBA8 sheet + per-sprite records carrying sheet UVs AND the
   audited 512x448 canvas anchors; format in the script header).
-- **Port (extermination-port)**: overlay texturing extended to TWO slots
+- **Port (extermination-recomp)**: overlay texturing extended to TWO slots
   (`em_gfx_overlay_sprite` + UI slot; flush order untextured → decor →
   text = the hub layering); `em_hud` composes the decor pass when
   `ui.emui` is present — 7 real sprites, pager-diamond markers (engine
@@ -7299,7 +7299,7 @@ full detail):
   → ~111 frames, ~13.1 u, stick never read. So the MENU unlocks at
   fade-in completion (~64f ≈ halfway through the walk-out); MOVEMENT
   at walk-out end — exactly the user-observed behavior.
-- **Port (extermination-port)**: em_door_input_locked() split into
+- **Port (extermination-recomp)**: em_door_input_locked() split into
   em_door_movement_locked() / em_door_menu_locked() +
   em_door_walkout_active() (phases owned by em_door, consumed by
   player_move; survives the goto scene switch); em_hud gates its
@@ -7332,7 +7332,7 @@ full detail):
 
 ### Update — 2026-06-11 s55: fade residual gap CLOSED (port reverse-subtract overlay)
 
-- **Port (extermination-port)**: the s54-flagged fade gap is closed. The
+- **Port (extermination-recomp)**: the s54-flagged fade gap is closed. The
   gfx overlay pass gains `em_gfx_overlay_rect_sub` (em_gfx.h): a
   reverse-subtract rect — out = max(0, dst − src.rgb), factors ONE/ONE
   on RGB, dst alpha kept (Metal MTLBlendOperationReverseSubtract; own
@@ -7374,7 +7374,7 @@ Driven by two live-PCSX2 user reports (the oracle), both confirmed:
   id3 40f/47.57 u/s; arm-pump 3.3/4.9/6.8 u). Stop behavior: tiers
   <=2 instant, tier 3 runs down 0.03125 u/tick/f to 0.3 then stops
   (mode-6 stop-skid anims = row {0,0,4,5}, ids 4/5 — open).
-- **Port (extermination-port)**: tier ramp implemented (loco_tier/
+- **Port (extermination-recomp)**: tier ramp implemented (loco_tier/
   loco_upt = +0x25C/+0x38; entry, accel/decel tables, tier-3
   run-down); clips 1/2/3 (already in player.emdl) stride-locked at
   6/18/48; per-id footstep frames 72/21 / 26/3 / 21/2 and sub-base
@@ -7571,7 +7571,7 @@ Driven by two live-PCSX2 user reports (the oracle), both confirmed:
   (D_0027F740+0x34) under a priority gate uniform (10) across SFX
   tones, else silent drop; steals defer one driver tick through the
   func_001157F0 command ring.
-- **Port (extermination-port `em_sfx.*`)**: em_sfx_play_at(id, pos,
+- **Port (extermination-recomp `em_sfx.*`)**: em_sfx_play_at(id, pos,
   radius) bakes the decoded signed gains per voice (lock-free slots
   extended with one atomic kill flag; mixer applies L/R incl. the rear
   inversion); em_sfx_listener per-frame player/camera mirror; stealing
@@ -7610,7 +7610,7 @@ Driven by two live-PCSX2 user reports (the oracle), both confirmed:
   with the per-side baked ladder angles (1.0469040/1.0470290 rad yaw,
   1.3957210/1.3972940 pitch, sets A/B per stance pair), step
   normalized 0.02 blend/frame, snap ≤ 0.02 (0x3CA3D70A).
-- **Port (extermination-port em_weapon.* + em_enemy queries +
+- **Port (extermination-recomp em_weapon.* + em_enemy queries +
   em_gfx_last_viewproj)**: weapon_acquire runs the chain every AIM
   tick against the published last-draw P*V (one frame stale, the
   bone-publish staleness class); shots round-robin the slots at the
@@ -7651,7 +7651,7 @@ Driven by two live-PCSX2 user reports (the oracle), both confirmed:
   per-frame eye-Y bounds = floor-under-eye + 17 / ceiling − 1 (bits
   0x40/0x80); result bits → cam+0x07 (idle-orient gate & 9; a plain
   pull-in returns 0).
-- **Port (extermination-port em_game.c cam_solver_0018DD20)**:
+- **Port (extermination-recomp em_game.c cam_solver_0018DD20)**:
   translated verbatim; the invented rise search (step 2.0 / max 40)
   retired; aim keeps the flagged CAM_WALL_MARGIN stand-in (now over
   mask 7) until func_0018F870 is read; idle timer gate now reads the
@@ -7729,7 +7729,7 @@ Driven by two live-PCSX2 user reports (the oracle), both confirmed:
   heading when cramped ≤ 8.6 u) and cam+0x44 is recomputed every frame
   from the ACTUAL pair — the heading is an OUTPUT. Heights drop to
   eye +9 / target +8 while moving (idle 19/17).
-- **Port (extermination-port em_game.c)**: walk branch translated
+- **Port (extermination-recomp em_game.c)**: walk branch translated
   (tether + swing latch, height table driving cam->aim_h/var_5c,
   eye-Y seek, yaw tail); cut-path target numbers adopted (idle target
   15 → 17 — the old 15 was the smooth-table inline's, which gameplay
@@ -7776,7 +7776,7 @@ Driven by two live-PCSX2 user reports (the oracle), both confirmed:
   generator pads (its only spawner), consistent with the water-
   based-enemy plot identity. AREA11 (snow) places no generators and
   no nest links — nothing hatches outdoors.
-- **Shipped**: `extermination-port/assets/enemy_bug.emdl` +
+- **Shipped**: `extermination-recomp/assets/enemy_bug.emdl` +
   `enemy_bug_infected.emdl` (28 bakeable clips, 1825 frames, 8
   textures via --p2s; 8 containers hit the non-sentinel header
   decoder wall — flagged). em_enemy was mid-edit by another agent —

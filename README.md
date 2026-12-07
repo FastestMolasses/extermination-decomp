@@ -1,7 +1,7 @@
 # Extermination (PS2): matching decompilation
 
 A matching decompilation of the PlayStation 2 game Extermination (USA, `SCUS-97112`),
-with the native port in the sibling repo `../extermination-port`. You supply your own
+with the native port in the sibling repo `../extermination-recomp`. You supply your own
 legal copy of the game. This repository holds only original code, build scripts and
 tooling; the disc, its code and its assets are never committed.
 
@@ -77,7 +77,7 @@ plays them. Your own memory cards and PCSX2 settings are never touched.
 
 ### Watch it in the port
 
-From `../extermination-port`, after `make`:
+From `../extermination-recomp`, after `make`:
 
 ```bash
 python3 tools/watch_takes.py

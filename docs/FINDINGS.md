@@ -1430,7 +1430,7 @@ Steals/key-offs reach the SPU through the `func_001157F0` command ring
 (flushed to the IOP driver once per tick) — i.e. the engine's own steal
 takes effect on the NEXT driver tick, not synchronously.
 
-**Port adoption** (extermination-port 2026-06-11, `em_sfx.*`):
+**Port adoption** (extermination-recomp 2026-06-11, `em_sfx.*`):
 `em_sfx_play_at(id, pos, radius)` implements the decoded math verbatim
 on signed float gains (rear inversion preserved); per-frame
 `em_sfx_listener(player, cam_eye, cam_yaw)`; stealing = the engine's
@@ -3968,7 +3968,7 @@ exact dmem qword layout the kernel consumes, together with the VIF UNPACK
 opcode that expands these 12-byte records into qwords. That pins every
 field; then fix `decode_objspace_bone_vertices` + the exporters once.
 
-### Native-port renderer status (extermination-port)
+### Native-port renderer status (extermination-recomp)
 
 The port side is DONE and waiting on the decode fix: `tools/
 export_native.py` (this repo) bakes mesh + section→bone mapping + clip-
@@ -4197,7 +4197,7 @@ pre-multiplied with the camera: the kernel clips/divides immediately).
 
 Exported chunk28/f00_id3b.bin (the character standing in the live
 scene) with node = addr>>3 binding and the live node arena's 21 world
-matrices (+0x90) as a one-frame palette: the port (extermination-port,
+matrices (+0x90) as a one-frame palette: the port (extermination-recomp,
 Metal, EM_CAPTURE) renders a fully coherent posed character — head,
 face, torso, belt, arms with hands, knee pads, boots. Quantitative
 check: mean posed length of node-crossing triangle edges has a SHARP
@@ -4512,7 +4512,7 @@ with the character on screen:
   nrm3, uv2, bone, tex (10 words); RGBA8 texel blob at EOF. Export of
   f00_id3b + clip 346: 2,598 verts, 3,170 tris, 51 textures, 432 KB
   texels.
-- Port (extermination-port): em_model loads EMD2 (+bounds checks);
+- Port (extermination-recomp): em_model loads EMD2 (+bounds checks);
   em_gfx mesh API takes the texture table; the Metal backend packs all
   textures into a `texture2d_array` whose slices hold each texture TILED
   to the common max pow-2 size (128x128 here) so sampler REPEAT
@@ -5780,7 +5780,7 @@ type id → inventory-item name mapping (0x0B/0x0C/0x0D...).
 First non-player character through the full EMDL pipeline: the
 **chunk21/f17_id8f segment-1 44-node creature**, animated with its own
 in-file id-0xd0 bank, rendered by the port next to the player
-(evidence: `extermination-port/build/cap_enemy.png`; the temporary
+(evidence: `extermination-recomp/build/cap_enemy.png`; the temporary
 `assets/scene/90_enemy.emdl` was removed after capture — default scene
 unchanged; canonical export kept at `assets/enemy_test.emdl`).
 
@@ -5910,7 +5910,7 @@ The s13 candidate is delivered: **chunk15/f18_id94 segment 1 (21-node
 humanoid) exported textured + animated** (`assets/npc_test.emdl`, 2789
 verts / 3330 tris / 240-frame idle) and EM_CAPTURE-verified in the port
 beside the player — a textured soldier NPC in camo fatigues, harness and
-cap (`extermination-port/build/cap_npc.png`; the temporary
+cap (`extermination-recomp/build/cap_npc.png`; the temporary
 `assets/scene/90_npc.emdl` was removed after capture, default scene
 re-verified byte-identical).
 
@@ -6843,7 +6843,7 @@ honestly-flagged placeholder 90-degree hinge swing (60 frames at the
 engine's 1.0/frame rate) until it surfaces; an EMDL re-exported with a
 real clip (frame_count > 1) is picked up automatically.
 
-### 4. Port implementation (extermination-port)
+### 4. Port implementation (extermination-recomp)
 
 - Manifest doors section: `door <file> <x> <y> <z> <yaw> <radius>` per
   instance (radius = the s17 use-scan 12.0); door EMDLs live in
@@ -7685,7 +7685,7 @@ fade speed).
 
 Resolved which mesh = the "placed crawler" `func_001551B0` (s22's most
 common placed enemy) and shipped the first enemy EMDL to the port
-(`extermination-port/assets/enemy_crawler.emdl`). Method: follow the
+(`extermination-recomp/assets/enemy_crawler.emdl`). Method: follow the
 per-area model table from save state 01's EE RAM
 (`tools/parse_pcsx2_state.py` → `*(0x0028A59C)`), content-match entries
 against `extract/` files. Three corrections to s22 fell out.
@@ -8218,7 +8218,7 @@ locked. Inside (728 B, fully read):
 - the previous-vertex color register starts ZERO, so segment 1 fades up
   from black; colors are per-vertex (gradient along each segment).
 
-### Port rule (implemented in extermination-port s23)
+### Port rule (implemented in extermination-recomp s23)
 
 Per AIM frame: one bullet-identical segment query muzzle → muzzle +
 dir·260; clip at the hit; draw 32 additive, depth-tested (write-off)
@@ -8258,10 +8258,10 @@ skin) — effect shells; 0x23/0x24 pair on their own 64×64 skin and
 as a static 1-node EMDL v2 (model-local space, identity palette frame,
 normals → baked colors, texels from the office GS dump — all 4 gib
 skins resolve from frame1.gs since chunk27 is globally resident) into
-`extermination-port/assets/gibs/gib_<id>.emdl` (git-ignored,
+`extermination-recomp/assets/gibs/gib_<id>.emdl` (git-ignored,
 disc-derived, 11 files).
 
-**Port (extermination-port s24):** `em_enemy.c` death now distinguishes
+**Port (extermination-recomp s24):** `em_enemy.c` death now distinguishes
 the engine's two state-2 arms: a LETHAL HIT (+0x36 nonzero — the
 knockback arm, hit source +0x70) launches 3–5 gib instances from the
 exported set with the documented knockback shape (hit vector RNG-rotated
@@ -8442,7 +8442,7 @@ Master drawer `func_00209DF0(ctx)`:
       2,3→`0x810CAA` (`..21A6`), 4→ fuel percent = `0x810CAE` +
       100·`0x810CAC` with "%" (`..21B2`), 0→ row hidden (test save: hidden).
 
-### Port comparison — `extermination-port/src/game/em_hud.c` vs the real screen
+### Port comparison — `extermination-recomp/src/game/em_hud.c` vs the real screen
 
 The port's HUD is an honest placeholder (flagged as such in `em_hud.h`),
 but nearly every visual decision differs from the real thing:
@@ -8612,7 +8612,7 @@ file offset **0x94** (readelf PHDR), not the boot ELF's 0x300 —
 anchors (walk 72/21, run 26/3, scripted walks 135/24 41/9 20/6, draw
 1.4).
 
-### Port translation (extermination-port s25)
+### Port translation (extermination-recomp s25)
 
 `em_game_anim_hold_restart(0x112, 2.0)` per shot — rewinds the
 committed aim hold to frame 0 at 2 frames/tick, clamping back into the
@@ -8696,7 +8696,7 @@ label sits slightly right of true center: a real engine quirk.
 (`parse_pcsx2_state.py` output), decodes both fonts via the rule above
 and writes `font.emfn` — RGBA8 sheet + per-glyph `{u,v,w,h,advance}`
 table; format documented in the script header and mirrored by the port
-loader (`extermination-port/src/game/em_hud.c`). The port draws text
+loader (`extermination-recomp/src/game/em_hud.c`). The port draws text
 through a new textured-overlay primitive (`em_gfx_overlay_glyph`,
 bilinear+modulate = the strip's GS state); with the asset absent it
 falls back to the old placeholder rects (verified byte-identical to the
@@ -8744,12 +8744,12 @@ param table. (Office table survey, for reference: 0x05 = a 20×20
   `table + (dir[id] & ~3)`), defaults = the office table/entry above,
   and writes a static 1-node EMDL v2 (model-local, identity frame,
   texels from `--gsdump extract/gsdump/frame1.gs`) →
-  `extermination-port/assets/enemy_crate.emdl` (20 welded verts, 10
+  `extermination-recomp/assets/enemy_crate.emdl` (20 welded verts, 10
   tris, 3 textures; git-ignored, disc-derived). `--crate-blob` exports
   a pre-carved raw blob instead (e.g. `scratch/crawler_mesh_id0D.bin`,
   the AREA11 14u crate, with `--p2s` state 01 as the texel source) —
   flagged as the non-office stand-in.
-- **Port (extermination-port s26):** `em_enemy` gains the CRATE kind —
+- **Port (extermination-recomp s26):** `em_enemy` gains the CRATE kind —
   `enemy crate x y z yaw` manifest lines; IDLE renders the crate EMDL
   with the documented PROCEDURAL jitter mechanism (deterministic x/z +
   yaw perturbation standing in for the D_002468B0/B4/B8 tables, which
@@ -8897,7 +8897,7 @@ transient GS packet = that page's texture upload; the hub decor set
 above is boot-resident (uploaded once, never re-streamed — which is why
 a plain gameplay state contains it).
 
-### Export + port (extermination-port s26)
+### Export + port (extermination-recomp s26)
 
 - `tools/export_ui.py` (macOS arm64 python3; reads the user's own local
   `gs.bin` state dump) decodes the 7 sprites + CLUTs, un-flips, packs
@@ -8933,7 +8933,7 @@ with the same recipe once their layouts are decoded.
 The office area's MAIN-FLOOR story beat (placement table 0x827830, 58
 records — s27's "sub-state 0") now has its render geometry, collision,
 model table, doors, spawn and textures pinned and exported as
-`extermination-port/assets/scene_office0/` (EM_SCENE-loadable, 16 active
+`extermination-recomp/assets/scene_office0/` (EM_SCENE-loadable, 16 active
 crawler crates). Closes the s27 open item "sub-state-0's render file
 region map".
 
@@ -9501,7 +9501,7 @@ ships only DECORATIVE pads; the "after" population (sub-state 2)
 arms 5 link-2 (worm-capable) + 3 link-1 pads on the same floor plus
 the annex. All param 0, yaw 0, y = 0.01.
 
-### Port status (extermination-port src/game/em_enemy.*)
+### Port status (extermination-recomp src/game/em_enemy.*)
 
 `enemy generator x y z yaw [kind k] [link n]` implemented per the
 above: decoded footprints/tables/charge/delays/cap, worm-at-origin
@@ -9603,7 +9603,7 @@ with the engine's RUN clip; corrected this session.
 - id 3 sprint slot: 40 frames, 30.9 u → 47.57 u/s (stays exported,
   unused by stick locomotion).
 
-### Port (extermination-port)
+### Port (extermination-recomp)
 
 player.emdl re-exported with id 1 appended (recorded CLI + `,1`; old
 export reproduced byte-identical first; superset byte-verified:
@@ -10022,7 +10022,7 @@ static 1-node EMD2, 96 records → 31 welded verts / 54 tris, local bbox
 X[-1.39,1.39] Y[-0.02,9.65] Z[-1.63,1.63] (the authored ~9.6-u tapering
 spike on an r≈1.6 base ring). Recorded CLI (export_props.py docstring):
 `--crate --crate-blob extract/chunk03/f13_id15.bin --out
-../extermination-port/assets/tendril.emdl`.
+../extermination-recomp/assets/tendril.emdl`.
 
 ### Texture verdict — 0 textures, honestly (s33 correction)
 
@@ -10083,7 +10083,7 @@ Static decode (splat asm of the boot ELF + boot-ELF `.data` reads; no
 live session — PCSX2 MCP unavailable). **Retires the s29 open item
 "0x179 / SQUARE = unidentified action"** and characterizes the knife
 attacks end-to-end. Port: knife attacks shipped in
-`extermination-port` (em_weapon.c melee section, `EM_MELEE_TEST=1`).
+`extermination-recomp` (em_weapon.c melee section, `EM_MELEE_TEST=1`).
 
 ### 1. Dispatch — the knife is on TWO buttons, not tap-vs-hold
 
@@ -10254,7 +10254,7 @@ knife holstered during attacks (flagged note in em_weapon.h).
 `tools/gen_sfx_registry.py` office ids extended with all four
 (19 ids, 0 unresolved).
 
-### 8. Port (extermination-port, this session)
+### 8. Port (extermination-recomp, this session)
 
 - `player.emdl` re-exported with the knife clips appended (superset
   discipline: old export reproduced byte-identical from the recorded
@@ -10536,7 +10536,7 @@ none.
   entry 0 / sub-1 entry 1, exactly the records other areas use to
   arrive at those doors). Honest: only the door-to-door pairing is
   synthetic; the engine routes via AREA01 in between.
-- Port (`extermination-port`): em_door goto tail → at fade-out black
+- Port (`extermination-recomp`): em_door goto tail → at fade-out black
   the commit posts a SCENE SWITCH (em_door_goto_pending) instead of
   the same-scene re-place; `em_game_scene_switch(dir)` frees the
   active scene (level meshes, collision, door + enemy pools — the
@@ -10580,7 +10580,7 @@ Static decode of the five status-screen sub-pages flagged open in s25
 ("page sub-screen content layouts — each needs its own decode pass").
 No emulator: page view .s files + the chunk00 message bank + GS-upload
 replay of the page chunks. Port: page navigation skeleton shipped in
-`extermination-port` (em_hud) with per-page texture sheets from the new
+`extermination-recomp` (em_hud) with per-page texture sheets from the new
 `tools/export_ui.py --page` mode.
 
 ### Page id → identity (pinned; names from the game's own message bank)
@@ -10655,7 +10655,7 @@ Tunnel", "A, B, and C Areas", "Supply Room", "Command Center"…);
   page 0 17/17 (1 anchored), 1 18/18 (6), 2 35/35 (3), 3 22/22 (10),
   4 0/0 (honest: keypad textures unreachable statically).
 
-### Port (extermination-port s39) — page-navigation skeleton
+### Port (extermination-recomp s39) — page-navigation skeleton
 
 em_hud: stick hover among the pager diamonds (deflection > 0.8,
 quadrants → hover 1–4; hovered marker rings render the engine's green
@@ -10759,7 +10759,7 @@ header):
   (Confirms the text functions' y is field space — e.g. the hub's
   "INFECTED" call passes GS 0x822/0x812 = canvas (290,260).)
 
-### Export + port (extermination-port s42)
+### Export + port (extermination-recomp s42)
 
 - `tools/export_ui.py --messages` (macOS arm64, repo root; reads the
   user's own `extract/chunk00/`) → `assets/messages.emsg` (.emsg v1,
@@ -10868,7 +10868,7 @@ real background = black + this triple-layer tile shimmer.
   page's func_0020A7A0 tile; a "DATABASE" art title still does not
   exist statically).
 
-### Export + port (extermination-port s44)
+### Export + port (extermination-recomp s44)
 
 - `tools/export_ui.py`: hub mode adds the **backdrop** sprite (TBP
   0x1E40/CBP 0x22F7, sheet 272x144 → 272x212); page mode reflags the
@@ -10996,7 +10996,7 @@ under the player in these frames (none found in the s7b/s17 dumps);
 re-adding the aura faithfully needs the pulse + additive-cube path
 (open).
 
-### 4. Port wiring (extermination-port, this session)
+### 4. Port wiring (extermination-recomp, this session)
 
 - `em_gfx_last_skinned_bone` (em_gfx.h + metal): every skinned draw
   copies its first 16 bone matrices; the chain draws the player LAST,
@@ -11265,7 +11265,7 @@ chain (12.0 entry / 8.0 cycle) rides anim_clip_init's +0x3C slot — a
 transition/blend parameter, not the playback rate (the property table
 D_00248C90 rates these ids 1.0); the port cross-fades 8 frames.
 
-Port (extermination-port): em_game.c idle machine (CLIP_ID_IDLE 0,
+Port (extermination-recomp): em_game.c idle machine (CLIP_ID_IDLE 0,
 CLIP_ID_FIDGET 349, IDLE_FIDGET_FRAMES 300); player.emdl re-exported
 with directory ids `349,2,3,69,67,75,272,273,51,274,1,267..271,0`
 (byte-superset of the s45 16-clip export — clip 0[1092..+80] appended;
@@ -11336,7 +11336,7 @@ hook 0x823FE0, "CAMERA SYSTEM") — pending overlay decomp.
 
 Static re-read of the rifle fire sub-machine `func_00170A60` (.s) plus a
 read-only motion audit of the contested player clips against a fresh
-fixed-resolver bake. Drives the extermination-port em_weapon fidelity
+fixed-resolver bake. Drives the extermination-recomp em_weapon fidelity
 pass (per-note implementation list at the end).
 
 ### 1. SEMI family gate — the sub-state holds through the cadence
@@ -11460,7 +11460,7 @@ fresh fixed-resolver bake for every contested id (51, 267-274 palettes
 compared byte-wise). Note for the exporter owner: nothing to change;
 this section is the requested verification record.
 
-### 5. Port implementation (extermination-port, this session)
+### 5. Port implementation (extermination-recomp, this session)
 
 - em_weapon.c fire logic rewritten as the engine sub-state machine
   (§1): WAIT/SEMI/BURST/GAP/AUTO + next-tick chained shots; semi is now
@@ -11567,7 +11567,7 @@ make the +0xC4=pi init face the camera upright in the y-down identity
 view. When `D_008104E4`==1 it also writes a color triple
 (3.2, -1.5, -0.6) to spad 0x700038A0 — the infected-variant override.
 
-### Port (extermination-port s49)
+### Port (extermination-recomp s49)
 
 - `assets/player.emdl` re-exported with the menu clips appended
   (`--clips ...,0,450,10`; byte-verified superset — verts/indices/
@@ -11715,7 +11715,7 @@ ELF; eye = the decoded immediates) where a binding exists, else the
 decode-verdict comment. Emitted: scene_snow = the real AREA06 region;
 scene / scene_office0 / scene_drawbridge = verdict comments only.
 
-Port (extermination-port em_game.c): inside a region (XZ rect +
+Port (extermination-recomp em_game.c): inside a region (XZ rect +
 |y−ygate|<4) the camera eye is PINNED to the spec (chase and wall solve
 disabled), the target keeps tracking the player, the struct yaw becomes
 the fixed sight-line heading (movement stays camera-relative), L1 and
@@ -11881,7 +11881,7 @@ kernel's lighting matrix) is built per actor per frame:
   (`+0x1C` next) setting `+0xA = 1` on matching types — the s33
   "group-alarm" writer (NOT the player light; +0xA is per-behavior).
 
-### 4. Port (extermination-port, same session)
+### 4. Port (extermination-recomp, same session)
 
 `em_gfx_spot_light` (em_gfx.h + Metal backend): one per-frame forward
 SPOT term in the skinned shader, applied to both the directional
@@ -11984,7 +11984,7 @@ _Last updated: 2026-06-11 (session 52)._
 Static decode driven by four user fidelity notes against the real game
 (idle reorient timing, aim up/down steering, aim camera placement, door
 transit camera). All four mechanisms decoded from the local splat tree
-and shipped natively in `extermination-port` (em_game.c). Helper leaves
+and shipped natively in `extermination-recomp` (em_game.c). Helper leaves
 pinned along the way: `func_0011E2A8` = sinf, `func_0011DE90` = cosf
 (the 0.5-pitch special case in func_0017ABA0 proves the assignment),
 `func_0011E620` = atan2f, `func_0011E748` = sqrtf, `func_0011DF78` =
@@ -12126,7 +12126,7 @@ mode 1 under stance 0x1E.
   animation; hard copies to D_008105E0/D0, returns advance. The finish
   script's op 0x07 sub 4 restores the saved camera (func_001CA770).
 
-### 5. Port (extermination-port s53) + verification
+### 5. Port (extermination-recomp s53) + verification
 
 All four shipped in em_game.c: the decoded idle-orient timer/orbit
 (retires the 120-frame/0.4-rad-s port constants), mode-1 aim camera
@@ -12192,7 +12192,7 @@ survive to the end ("exposure being pulled down", the user-observed
 look). Port stand-in (standard alpha blend only): black quad with
 **alpha = 1 − (1−l)²** — matches the engine's mean-luminance trajectory
 for a uniform histogram and both endpoints; residual gap (no per-pixel
-crush) documented in extermination-port em_frame.h; exact parity needs a
+crush) documented in extermination-recomp em_frame.h; exact parity needs a
 reverse-subtract blend op in the port overlay pass (gfx-owned).
 **GAP CLOSED (2026-06-11 s55)**: the port overlay pass now carries the
 exact op — `em_gfx_overlay_rect_sub` (Metal
@@ -12254,7 +12254,7 @@ func_001B0C60 = 3 + area kick, op16 func_001B6E40 = 3, op07
 func_001B82D0 subs 0/1/D = 2 (D: 1) / sub 4 = 0, walk handlers
 func_00183250/3F0/440 = 0 at their exits, func_001AFCF0 = 0.)
 
-### Port (extermination-port, this session)
+### Port (extermination-recomp, this session)
 
 em_door_input_locked() split into em_door_movement_locked() (kickoff →
 walk-out end) + em_door_menu_locked() (kickoff → fade-in end) +
@@ -12365,7 +12365,7 @@ a standing start (0.3 entry + 8 accel frames).
 metering was a partial-stick WALK moment; the 0x15../0x1A.. surface
 bands were tiers 2/3 — the sub-base key a1 IS +0x25C, unchanged.)
 
-### Port (extermination-port, this session)
+### Port (extermination-recomp, this session)
 
 em_game.c: tier ramp implemented (entry gait-1 + accel/decel/promotion
 + tier-3 run-down; loco_tier/loco_upt = +0x25C/+0x38); clips
@@ -12437,7 +12437,7 @@ clip) -> STOP. There is NO player door-gesture anim anywhere and no
 fade: walk at the door -> it parts -> you walk through. Exactly the
 user's PCSX2 description.
 
-### Port (extermination-port, this session)
+### Port (extermination-recomp, this session)
 
 em_door.c "SLIDER (m17/m09) VARIANT BRAIN": sliders (filename
 door_m09/door_m17) leave the m03 machine — walk-into arming (stick
@@ -12632,7 +12632,7 @@ it always failed the depth test. Port: the dot offsets HALF ITS SIZE
 along the world hit normal (EmCollHit.normal; enemy hits back along
 the ray) — engine sprites sit on the surface plane plus an offset.
 
-### Port verification (extermination-port, this session)
+### Port verification (extermination-recomp, this session)
 
 All 16 self-tests PASS (input/weapon-unit incl. new mash+laser-window
 +event-API legs / move / door / transit / weapon-scripted (schedule
@@ -12768,7 +12768,7 @@ engine-comparable readable turntable.
   the entry's doorway plane (derived from the entry-record PAIR;
   behavior-identical to the entry-keyed pin for an enclosed room) —
   the office scene gains `camregion 64 -332 144 -252 0 116 33 -300`.
-- Port (extermination-port): door cut corrected (staging + through-door
+- Port (extermination-recomp): door cut corrected (staging + through-door
   axis + +19/+13, latched from the transit walk-to), the doorway-plane
   re-seat added (doorcam 3 → normal dispatch+solve = the engine's
   post-move rise), the menu-player fill light, EM_CAPTURE_SUPPLY
@@ -12863,7 +12863,7 @@ Placement dump (this session):
   as registry comments — and would emit a `lockedvo <id>` scene line
   if a locked line ever resolved to a real audio cue (none do).
 
-### 5. Port (extermination-port, this session) + verification
+### 5. Port (extermination-recomp, this session) + verification
 
 em_door grows the LOCKED SEQUENCE (engine subs 1/2, header block "THE
 LOCKED SEQUENCE"): manifest `locked` token -> gate at the use-arm,
@@ -13035,7 +13035,7 @@ transitions; there are no spatial room bounds in this system. For the
 port each exported scene is one (area, sub) pair, so the active
 scene's manifest rig IS the engine's room selection.
 
-### 6. Exporter + port (extermination-port, same session)
+### 6. Exporter + port (extermination-recomp, same session)
 
 - `tools/export_level.py --lightrig DIR --area A --sub S` writes a
   marker-delimited block into the scene manifest: `lightamb r g b`,
@@ -13225,7 +13225,7 @@ infected-death burst, 0x80000051 infected-death gore, 0x80000063
 infected drain tick
 ```
 
-### 8. Port (extermination-port, same session)
+### 8. Port (extermination-recomp, same session)
 
 em_game.c "PLAYER DAMAGE & DEATH" block + em_hud: the generic-tail
 processor, flinch/death/infected-death sequences with the decoded
@@ -13329,7 +13329,7 @@ the same use scan — hence the same CROSS edge).
 - PORT_DIFFERENCES #5 + K2: the port REQUIRED no change to the hinged
   trigger; K9 sliders moved from stick-push arming to CROSS.
 
-### 5. Port (extermination-port, this session)
+### 5. Port (extermination-recomp, this session)
 
 em_door.c door_trigger_scan: the walk-into (stick past the dead ring)
 slider arming is REMOVED — both families arm on `in->pressed &
@@ -13426,7 +13426,7 @@ z_gs at that point is 39638.7 = bz + az/42.33 to float precision —
 proof the GS Z **is** divided by w (settling the linear-vs-hyperbolic
 ambiguity).
 
-### 5. Port adoption (extermination-port, this session)
+### 5. Port adoption (extermination-recomp, this session)
 
 - `em_math.h em_mat4_perspective_gs(m, s)`: m00 = s/320, m11 = s/224,
   near 0.1 / far 16711680 hyperbolic [0,1] depth (ordering identical
@@ -13574,7 +13574,7 @@ pitch < 90°) — pitch B is dead in flight. Both desired blends clamp
 0.02 SNAPS to the desired pair (writes `+0x27C/+0x278` directly). The
 delta magnitude is also published to spad `0x70003A20`.
 
-### 5. Port translation (extermination-port, this session)
+### 5. Port translation (extermination-recomp, this session)
 
 - `em_weapon.c weapon_acquire()` — the full chain each AIM tick;
   screen cone via the new `em_gfx_last_viewproj` (the gfx layer's
@@ -13613,7 +13613,7 @@ Full static read of the 6984-byte solver body (`func_0018DD20.s`, all
 1814 lines) plus its dispatcher `func_0018D7B0`, pre-pass
 `func_0018D330`, and every caller of the dispatcher. Closes
 PORT_DIFFERENCES item 8 / D3 (the port-invented rise model). Translated
-verbatim into `extermination-port` `em_game.c cam_solver_0018DD20`.
+verbatim into `extermination-recomp` `em_game.c cam_solver_0018DD20`.
 
 ### Who calls what — the style map (every call to func_0018D7B0 audited)
 
@@ -13703,7 +13703,7 @@ Style 3 (cinematic) differences: skips steps 2/4's full shape — on any
 8/0x10) and pulls the eye to hit + 0.5·sightdir on ALL THREE axes; a
 plain wall pulls x/z only.
 
-### Port verification (extermination-port, this session)
+### Port verification (extermination-recomp, this session)
 
 - `cam_solver_0018DD20` translated verbatim (style 0, mask 6); aim keeps
   its flagged pull-in stand-in for the unread func_0018F870 (now run
@@ -13834,7 +13834,7 @@ Per tick: `anim_advance_time(rate 1.0)` first, then sub `+0x05`:
      gore, no corpse).
 - Post: `func_001C68C0`, `func_001B17A0`, `+0x4C` — every tick.
 
-### 4. Port adoption (extermination-port, this session)
+### 4. Port adoption (extermination-recomp, this session)
 
 `em_enemy.c/h` now run the decoded machines: KIND_CRATE =
 func_001551B0 (damage-only burst + list-wide alarm + the blind
@@ -14005,7 +14005,7 @@ B0/B1 and routes by type to the ITEM-page sub-module / database
 record — whose text is the group-4 "Found:" entry. There is NO
 separate in-world toast and no take sound on the path itself.
 
-### 6. Port (extermination-port, this session) + exporters
+### 6. Port (extermination-recomp, this session) + exporters
 
 - `tools/export_level.py --pickups DIR --area A --sub S --overlay …`:
   marker-delimited scene.txt pickups block — collectible
@@ -14075,7 +14075,7 @@ Full static read of the s61 remaining-flagged camera functions:
 note), `func_0018D910` (0x408 — the style-5 director solver), and
 `func_00191000` (0x11C — mislabeled "walk-state eye placer" in s61; it
 is the **L1 re-orient ARM**) + its router `func_00193EB0`. All
-translated into `extermination-port` em_game.c (camera section).
+translated into `extermination-recomp` em_game.c (camera section).
 
 ### func_0018F870 (cam, player, style 2=aim/6=scope, mask 7) — the aim solver
 
@@ -14187,7 +14187,7 @@ remains the port's flagged stand-in). This also retracts the s56
 guess that the door re-seat's +29 parking height came from
 func_00191000 — that height belongs to func_00230000 (unread).
 
-### Port (extermination-port s64) + verification
+### Port (extermination-recomp s64) + verification
 
 - `cam_solver_0018F870` translated verbatim (style 2, mask 7) —
   replaces the flagged CAM_WALL_MARGIN stand-in; `cam_bounds_settle_
@@ -14327,7 +14327,7 @@ slot 0x41 is the per-AREA voice-line text bank, same TEXT layout;
 | func_001BAD40 (scripted-actor param native) | param 0x270D → line = rec halfword +0x08 (area table — real VO) | spawned-actor script path; does not touch the pre-delay |
 | status screens (func_0020CDC0 hub, pages, func_0020B210 battery/refill prompts, op 0x0C sub 5) | mode 4, not mode 2 | the HELP/PROMPT presentation at (138, 336) — including the infection-100 **pager line 3 "Dennis Infected"** (s42 rule): that line is HUB HELP, not a radio message |
 
-### 5. Export + port (extermination-port, this session)
+### 5. Export + port (extermination-recomp, this session)
 
 - `tools/export_ui.py --messages` now also decodes the slot-0x16 bank
   (chunk03/f14_id16.bin, shared OUTER parser) and appends it to
@@ -14644,7 +14644,7 @@ the player hitbox = a list of BONE-ANCHORED SPHERE volumes with
 per-channel filter bytes; radii/anchor values not yet dumped (open —
 they would replace the port's capsule stand-in).
 
-### 4. Port adoption (extermination-port, this session = s70)
+### 4. Port adoption (extermination-recomp, this session = s70)
 
 - **Worm shootability REMOVED** (J2 closed): `enemy_victim()` mirrors
   the model filter in acquire/ray_test/targetable — bullets pass
@@ -14930,8 +14930,8 @@ the func_001AC7F0 region decode would unblock faithful color.
 `assets/` (EMUI v1, one full-screen sprite record each). PNG previews →
 `scratch/screens/`. Recorded CLI (from repo root):
 ```
-python3 tools/export_screen_modules.py --module 1    --out-dir ../extermination-port/assets --png scratch/screens
-python3 tools/export_screen_modules.py --module 0x27 --out-dir ../extermination-port/assets --png scratch/screens
+python3 tools/export_screen_modules.py --module 1    --out-dir ../extermination-recomp/assets --png scratch/screens
+python3 tools/export_screen_modules.py --module 0x27 --out-dir ../extermination-recomp/assets --png scratch/screens
 ```
 Grayscale until a title VRAM capture is supplied; em_hud wiring deferred with
 the title menu.
@@ -15303,7 +15303,7 @@ NOT-glancing** (set when dot(hdir, raw n) ≥ sin45, line 0018DEEC) — so the s
 stage runs for a **SQUARE-ON block OR a clear line, NEVER a glancing block**. And
 the per-side response window (−0.3, 0.9) is checked only on the `s3==0` path
 (at 0x0018E8E8: `if (s3 == 1) apply`), i.e. the CLEAR case (where the gate dot stayed 0
-and always passes), not square-on. Port fixes (extermination-port em_game.c):
+and always passes), not square-on. Port fixes (extermination-recomp em_game.c):
 `if (!blocked || glancing)` → `if (!blocked || !glancing)`; the inner
 `if (!glancing && window-fail)` → `if (!blocked && window-fail)`. These are
 engine-verbatim and the self-tests stay green.
@@ -15640,7 +15640,7 @@ whole callee set: `func_0022FCA0` (0x358 — the desired-eye x/z policy),
 `func_00191D40` (0x2C4 — the desired-eye-HEIGHT seek), the target
 pre-step `func_001916C0` (0x674, jtbl_0026D990) and the room-entry
 re-seat `func_001B0080` (0x1C4, from `func_001B0460`'s unflagged arm).
-Translated into extermination-port em_game.c. This closes the s64 open
+Translated into extermination-recomp em_game.c. This closes the s64 open
 item "func_00230000 unread" and the s61 flag "+0x5C variant writer
 unidentified".
 
@@ -15770,7 +15770,7 @@ live park at (104, **29**, −250.4) — the s56 "+29" is **bounds + the
 walk handler**, no special code. The s56 func_00191000 guess stays
 retracted; nothing re-seats at "+29" explicitly.
 
-### 7. Port (extermination-port s67) + verification
+### 7. Port (extermination-recomp s67) + verification
 
 - em_game.c camera section: `camera_prestep_00191390` (the per-state
   table, replacing the "no native work yet" stub — it now DRIVES
@@ -15986,7 +15986,7 @@ as the historical label of the crate-disguise behavior.
 
 ### 7. Shipped + port rebinding recommendation
 
-- **`extermination-port/assets/enemy_bug.emdl`** (variant A, slot
+- **`extermination-recomp/assets/enemy_bug.emdl`** (variant A, slot
   0x0F): EMD3, 15+1 palette slots, 150 verts/122 tris, 28 bakeable
   clips (1825 frames @60), 8 textures resolved from state-01 VRAM via
   `--p2s` (chunk03 is globally resident). **`enemy_bug_infected.emdl`**
@@ -16007,7 +16007,7 @@ as the historical label of the crate-disguise behavior.
   crates drop pickups through em_pickup. PORT_DIFFERENCES J6/J7
   updated.
 - **PORT ADOPTION (2026-06-11, follow-on session):** the rebinding is
-  APPLIED in extermination-port em_enemy.c/h — new EM_ENEMY_KIND_BUG
+  APPLIED in extermination-recomp em_enemy.c/h — new EM_ENEMY_KIND_BUG
   (variant-A mesh + bank: walk clip 1, flinch 0x1D; death 0x1B is in
   an unbakeable container, so death keeps the corpse alpha-fade with
   the engine id requested for a future export; HP 15; the EVERY-TICK
@@ -16158,7 +16158,7 @@ FULL global record table 0x272DF0 is now dumped — **lines 6/0xA/0xC/
 148 default is engine-exact for all unlisted lines; 0x12 "Save
 Terminal" would need a 118 entry if ever wired).
 
-### 4. Exporter + port (extermination-port 82b75e9)
+### 4. Exporter + port (extermination-recomp 82b75e9)
 
 - `tools/export_level.py --examine DIR --area A --sub S --overlay …`:
   marker-delimited examine block — `examine x y z yaw dist dy [gline

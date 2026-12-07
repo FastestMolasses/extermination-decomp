@@ -96,7 +96,7 @@ CHAIN = GP / 'chain.json'
 PAUSE = GP / 'PAUSE'
 TITLE = session.FORK_STATES / 'slot01_title/state.p2s'
 TIMELINE_SCRATCH = ROOT / 'build/guided_timeline'     # backfill re-runs (deleted per take once written)
-PORT = ROOT.parent / 'extermination-port'
+PORT = ROOT.parent / 'extermination-recomp'
 LOCK_WAIT = 1800
 REPLAY_TRIES = 3
 # The replay's timeline offset: input.log record v applies at timeline offset

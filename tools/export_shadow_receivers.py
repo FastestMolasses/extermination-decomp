@@ -40,7 +40,7 @@ Runs natively on arm64 macOS (pure Python).
 
 Usage (repo root):
   .venv/bin/python tools/export_shadow_receivers.py \\
-      --out ../extermination-port/assets/scene_snow/shadow_receivers.emsr \\
+      --out ../extermination-recomp/assets/scene_snow/shadow_receivers.emsr \\
       --verify-ram build/s87/route/06_hill_slide/eeMemory.bin
 """
 from __future__ import annotations

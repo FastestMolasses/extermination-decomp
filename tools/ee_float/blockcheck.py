@@ -4,7 +4,7 @@ no single-stepping) and compare with the model applied instruction by
 instruction. Records go to build/startup-reference/ee_float/blockcheck.json."""
 import json, random, struct, sys, time
 from harness import *
-sys.path.insert(0, str(REPO.parent / 'extermination-port/tools'))
+sys.path.insert(0, str(REPO.parent / 'extermination-recomp/tools'))
 import ee_float_model as m
 
 LOOP_TOP = 0x001AAF28

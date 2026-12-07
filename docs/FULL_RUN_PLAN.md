@@ -719,9 +719,9 @@ the `after` links of `start.json` and plays it tick for tick (rand and clock col
 - `build/guided_play/chain.json`: the kept order, each take's checkpoint (section 7), how many
   tries each took and what they varied (a text record; the tries' files are deleted), the plan
   revision, the sources each segment used, and the run's state (`recording`, `paused`, `done`).
-- **The port**: `tools/watch_takes.py` reads only `../Extermination/build/human_play`; a port
+- **The port**: `tools/watch_takes.py` reads only `../extermination-decomp/build/human_play`; a port
   lane adds `--root DIR` (default unchanged) so `python3 tools/watch_takes.py --root
-  ../Extermination/build/guided_play g01_title_newgame` stitches the guided chain. `chain()`
+  ../extermination-decomp/build/guided_play g01_title_newgame` stitches the guided chain. `chain()`
   already follows `after` links inside one root, so the two chains never mix.
 
 ### 8.4 Retries without breaking continuity
@@ -798,7 +798,7 @@ stretch to the emulator's uncapped speed (the checks run at about 3.5x real time
    (`timeline(records(take))`) from its `start.json` state in a visible fork window at normal
    speed with sound, inputs off, on a scratch copy of its start card: read-only, nothing is
    written into the take or the chain, the session's scratch folder is removed after. In the port:
-   `tools/watch_takes.py --root ../Extermination/build/guided_play` (8.3), which plays the chain
+   `tools/watch_takes.py --root ../extermination-decomp/build/guided_play` (8.3), which plays the chain
    from the title.
 **Watching the run** (lane SHOW-THROUGH, 2026-11-18). Every command reads the kept chain only;
 the fork window plays at 59.94 Hz with sound and closes at the end (Ctrl+C stops it early):
@@ -1264,7 +1264,7 @@ one fresh row on the default sampler (as `run_beat`), and their counter pins (`b
 - **Pause:** a PAUSE flag mid-take ended the try, deleted it, released the lock, left no emulator
   and set chain.json `paused`; `resume` then recorded g01.
 - **The port accepts take.rec:** `tools/watch_takes.py --check --root <folder> --port
-  ../extermination-port` (port branch `guided`, commit 1a942ab3, not merged) played the probe's
+  ../extermination-recomp` (port branch `guided`, commit 1a942ab3, not merged) played the probe's
   take.rec: the load and the opening cutscene exact; the synthetic gameplay pad leaves at offset 75
   by 0.10 units (a port difference on a pad no person would play; not followed up).
 - **After the opening the player cannot move until about 72 ticks past first control** (measured
@@ -1294,8 +1294,8 @@ recorded pad continuously, at the emulator's own speed) or the port's `watch_tak
 | g02_area11 | S02: AREA11, the main line (beats 01..08, 10..15) to the AREA01 arrival | 12,243 | 2 visible (try 1 deleted) | CP02 AREA01 sub 0 entry 4 | 100 / 0 / 8 |
 
 Both replay exact (g01 73 s, g02 183 s hidden). The port plays the stitched chain to the AREA01
-arrival (`watch_takes.py --check --root ../Extermination/build/guided_play --port
-../extermination-port g01_title_newgame`). The gameplay segments once left the recording by a pi/8
+arrival (`watch_takes.py --check --root ../extermination-decomp/build/guided_play --port
+../extermination-recomp g01_title_newgame`). The gameplay segments once left the recording by a pi/8
 heading: watch_takes fed a guided take's pad one tick early (guided takes replay with `shift: -1`,
 user takes with the -2 rule); fixed in port a846d5c6, after which the chain from the title plays
 144,038 of 144,038 ticks exact, all 318 segments, into AREA19 (user report 2026-11-18). g02 visible took 17.9 ticks/s
@@ -6117,7 +6117,7 @@ task's teardown, as the user asked (no NG+ recording, never START from g79's end
 
 ### 71.3 The New Game+ card (for the user)
 
-**`/Users/abe/Documents/Extermination.nosync/Extermination/build/guided_play/g80_area21_ending/card_end.ps2`**
+**`/Users/abe/Developer/Extermination/extermination-decomp/build/guided_play/g80_area21_ending/card_end.ps2`**
 (8,650,752 bytes) is a PCSX2 memory-card image in the Mcd001.ps2 format, holding the clear save in its first slot.
 To test New Game+: copy it into your own PCSX2 memcards folder (for example as a new card file) and select it for
 slot 1 in PCSX2's Memory Cards settings, or point slot 1 at a copy. Use a copy, so the kept take's file stays

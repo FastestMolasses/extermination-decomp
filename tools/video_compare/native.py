@@ -1,7 +1,7 @@
 """native.py - play an EMREC recording on the native port (headless) and keep
 its frames and audio for the video comparison.  docs/VIDEO_COMPARE.md.
 
-The port (../extermination-port, src/game/em_replay.c) replays the recording
+The port (../extermination-recomp, src/game/em_replay.c) replays the recording
 with EM_INPUT_PLAY, writes its playback log with EM_INPUT_RECORD, requests a
 frame capture at every captured tick (EM_REPLAY_CAPTURE, a FIFO here: the
 24-bit BMP of the headless Metal target streams through it, nothing large
@@ -87,7 +87,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import emrec  # noqa: E402
 
-DEFAULT_PORT = ROOT.parent / "extermination-port"
+DEFAULT_PORT = ROOT.parent / "extermination-recomp"
 GS_W, GS_H = 512, 224
 
 

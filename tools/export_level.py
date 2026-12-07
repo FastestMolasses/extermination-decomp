@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """export_level.py — export a LEVEL RENDER MESH as a static EMDL v2 (.emdl)
-asset for the native port (extermination-port).
+asset for the native port (extermination-recomp).
 
 THE LEVEL RENDER MESH (decoded 2026-06-09 s6; record phase + region map
 CORRECTED 2026-06-09 s8 against the live resident stream). Each level chunk
@@ -134,29 +134,29 @@ its own whole-file-static export — run this tool once per file into
 scene_snow/NN_zone.emdl; the port's scene loader draws all of them.
 
 Disc-derived output: write only into git-ignored locations
-(extermination-port/assets/ is ignored there).
+(extermination-recomp/assets/ is ignored there).
 
 Usage (macOS arm64, decomp repo root):
   .venv/bin/python tools/export_level.py \
       --level extract/chunk06.n1/f03_id43.bin \
       --gsdump extract/gsdump/frame1.gs \
-      --out ../extermination-port/assets/scene/00_level.emdl
+      --out ../extermination-recomp/assets/scene/00_level.emdl
   # scene.txt pickups block (collectible items from the deferred-spawn
   # registry D_0024D820 + the table's kind-0xB display props; s63):
   .venv/bin/python tools/export_level.py \
-      --pickups ../extermination-port/assets/scene --area 2 --sub 1 \
+      --pickups ../extermination-recomp/assets/scene --area 2 --sub 1 \
       --overlay extract/OVERLAY/AREA02.BIN
   # rewrite ONLY the scene.txt enemies block (s68 nest-registry crate
   # `bugs <n>` counts; no mesh export):
   .venv/bin/python tools/export_level.py \
-      --enemies ../extermination-port/assets/scene_office0 --area 2 \
+      --enemies ../extermination-recomp/assets/scene_office0 --area 2 \
       --sub 0 --overlay extract/OVERLAY/AREA02.BIN
   # snow level main zone, textures from save state 01, true world coords,
   # manifest spawn = the live state-01 player position:
   .venv/bin/python tools/export_level.py \
       --level extract/chunk15/f12_id44.bin \
       --p2s /tmp/exterm_s01 --spawn 218.592,229.85,201.789,0 \
-      --out ../extermination-port/assets/scene_snow/00_zone_main.emdl
+      --out ../extermination-recomp/assets/scene_snow/00_zone_main.emdl
 """
 from __future__ import annotations
 

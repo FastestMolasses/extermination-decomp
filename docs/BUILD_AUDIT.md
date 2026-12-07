@@ -19,8 +19,8 @@ python3 -B tools/test_build_audit.py
 ```
 
 The default roots are
-`/Users/abe/Documents/Extermination.nosync/Extermination/build` and
-`/Users/abe/Documents/Extermination.nosync/extermination-port/build`.
+`/Users/abe/Developer/Extermination/extermination-decomp/build` and
+`/Users/abe/Developer/Extermination/extermination-recomp/build`.
 Repeating `--root` replaces those defaults; `--include-defaults` adds to them.
 Each root's parent must be its Git checkout. Roots and report parents with
 symlink components are refused (use `/private/tmp`, rather than macOS's `/tmp`).
@@ -77,7 +77,7 @@ Nothing is deleted.
 `tools/*.py`. Text comes from pinned `HEAD` blobs in one Git batch; working
 edits, staged additions, untracked/nested files, binary files, and symlinks are
 excluded. Bare `build/` references belong to the citing repo; absolute and
-repo-relative paths such as `../Extermination/build/…` target the corresponding
+repo-relative paths such as `../extermination-decomp/build/…` target the corresponding
 audited root. Cross-repo citing filenames are absolute. Only filenames appear,
 never source text. Extraction recognizes literal path tokens, not constructed
 paths or names containing whitespace. Globs/templates cite their literal parent.

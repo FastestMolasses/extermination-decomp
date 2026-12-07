@@ -10,7 +10,7 @@ pipeline costs and the plan to cut them: `docs/PIPELINE_PERF.md`. The guided ful
 `docs/FULL_RUN_PLAN.md`.
 
 Working directory: the decomp repository's root (the port is its sibling folder
-`../extermination-port`; tools find each other by that relation, not by an absolute path). **Never** the iCloud copy at `~/Documents/Extermination`
+`../extermination-recomp`; tools find each other by that relation, not by an absolute path). **Never** the iCloud copy at `~/Documents/Extermination`
 (a different, stale tree).
 
 ## Goal and rules
@@ -54,7 +54,7 @@ from HANDOFF.md on 2026-12-05".
 - **Port plays the whole guided run exact** from the title since port 07c15609 (2026-11-18):
   all 1464 segments g01..g80, no fault, ~50 min; with every take's recorded loader and bank
   answers 674,917 of 674,917 ticks since port ace33664
-  (`watch_takes.py --check --root ../Extermination/build/guided_play g01_title_newgame`;
+  (`watch_takes.py --check --root ../extermination-decomp/build/guided_play g01_title_newgame`;
   drive-replay tables in the port's build/drive_replay_guided/, never delete). The user's
   takes run1 (170,833 ticks) and test1 (17,212) play to their ends.
 - **Whole-game census** (2026-11-18, port docs/WHOLE_GAME_CENSUS.md, decomp
@@ -168,7 +168,7 @@ from HANDOFF.md on 2026-12-05".
 - Oracles: port `tools/test_*_reference.py` run original code over captured RAM; floats
   per port `tools/ee_float_model.py` and `docs/EE_FLOAT_MODEL.md`.
 - Pipeline costs and agent token budgets: `docs/PIPELINE_PERF.md`.
-- Port build: `make -j8 INC=1` in `../extermination-port` (per-object, incremental; the
+- Port build: `make -j8 INC=1` in `../extermination-recomp` (per-object, incremental; the
   standard command in the port's CLAUDE.md and the orchestrator skill; the Makefile's
   default without `INC=1` is still the one-command build).
 - Takes: the user records play on the original with `tools/record_original_play.py` (keep

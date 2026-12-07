@@ -1,5 +1,5 @@
 """emrec.py - the input recording format ("EMREC 1") and the sync model shared
-by the native port (src/game/em_replay.c in ../extermination-port) and the
+by the native port (src/game/em_replay.c in ../extermination-recomp) and the
 PCSX2 driver (ps2.py).  docs/VIDEO_COMPARE.md describes both.
 
 A recording is a text file: '#' header lines, then one row per main-loop step

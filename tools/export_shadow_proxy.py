@@ -20,12 +20,12 @@ layout too (the port skins it with Roger's live node matrices).
 
 Usage (repo root):
   .venv/bin/python tools/export_shadow_proxy.py \
-      --player-emdl ../extermination-port/assets/player.emdl \
-      --out ../extermination-port/assets/player_shadow.emdl \
+      --player-emdl ../extermination-recomp/assets/player.emdl \
+      --out ../extermination-recomp/assets/player_shadow.emdl \
       --verify-ram build/startup-reference/playable_ee.bin
   .venv/bin/python tools/export_shadow_proxy.py --kind 0x29 \
-      --player-emdl ../extermination-port/assets/player.emdl \
-      --out ../extermination-port/assets/roger_shadow.emdl \
+      --player-emdl ../extermination-recomp/assets/player.emdl \
+      --out ../extermination-recomp/assets/roger_shadow.emdl \
       --verify-ram build/s87/route/14_roger_encounter/eeMemory.bin
 """
 from __future__ import annotations

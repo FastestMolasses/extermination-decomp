@@ -121,7 +121,7 @@ and the NEARMISS file are measured on the scratch build). "links as" is
 
 ### Port cross-reference
 
-Port files (`../extermination-port/src/game/`) whose text cites each address (first three by name;
+Port files (`../extermination-recomp/src/game/`) whose text cites each address (first three by name;
 a citation is a pointer for review, not evidence of a verified translation):
 
 - func_0011C128: em_area02_misc

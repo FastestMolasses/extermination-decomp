@@ -108,7 +108,7 @@ def _setting(name: str, default: Path) -> Path:
     return Path(v).expanduser() if v else Path(default)
 
 
-PORT_ROOT = ROOT.parent / "extermination-port"
+PORT_ROOT = ROOT.parent / "extermination-recomp"
 DEFAULT_ISO = _setting("PCSX2_AGENT_ISO", ROOT / "Extermination-rebuilt.iso")
 FORK_REPO = _setting("PCSX2_AGENT_REPO", Path.home() / "Developer/pcsx2-agent")
 FORK_APP = _setting("PCSX2_AGENT_APP", FORK_REPO / "build-x64/pcsx2-qt/PCSX2.app")

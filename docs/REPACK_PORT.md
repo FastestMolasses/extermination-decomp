@@ -7,7 +7,7 @@ every supported repack edit. No port source, executable, shared assets, or
 original-disc inputs were changed for this audit.
 
 Audit baseline, 2026-10-08: repack commit
-`c930eeb488f8d122708674e32c992dfd2d845038`; sibling `extermination-port`
+`c930eeb488f8d122708674e32c992dfd2d845038`; sibling `extermination-recomp`
 commit `f6922a309c6287698da9d81980a85522b8566657`. The source references below
 are relative to those repository roots; line numbers identify the audited
 versions and can move. All proposed commands and APIs in this document are

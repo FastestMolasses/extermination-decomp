@@ -2,7 +2,7 @@ import sys, itertools
 from collections import Counter, defaultdict
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]  # decomp repo root
-sys.path.insert(0, str(REPO.parent / 'extermination-port/tools'))
+sys.path.insert(0, str(REPO.parent / 'extermination-recomp/tools'))
 import ee_float_model as m
 INDEF = 0xFFC00000
 def q(x): return x | 0x00400000

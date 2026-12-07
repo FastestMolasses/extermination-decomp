@@ -36,7 +36,7 @@ findings. **Read it at the start of every session, and keep it up to date.**
   clean (no stale labels, duplicates or unsupported claims).
 - Delete docs that are obsolete or superseded (fix every reference to them);
   git history keeps them. Don't let outdated docs linger.
-- The native port (`../extermination-port`) keeps its roadmap in its own docs:
+- The native port (`../extermination-recomp`) keeps its roadmap in its own docs:
   `docs/FIRST_LEVEL_AUDIT.md`, `docs/SCENE_COORDINATOR_DESIGN.md`,
   `docs/ORIGINAL_FRAME_ORDER.md` (see the port's CLAUDE.md).
 

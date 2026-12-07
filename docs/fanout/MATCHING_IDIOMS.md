@@ -68,7 +68,7 @@ assigned list file. NEVER fake a match.
 
 Image `exterm-toolchain:latest`, repo bind-mounted at /work. Compiler is
 Metrowerks `mwccmips` (qemu-i386 + wibo32); assembler `mipsel-linux-gnu-as`.
-Run from repo root: /Users/abe/Documents/Extermination.nosync/Extermination
+Run from repo root: /Users/abe/Developer/Extermination/extermination-decomp
 
 ## Per-function loop (S = build/agent_<AGENT>)
 

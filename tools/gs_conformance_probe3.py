@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """gs_conformance_probe3.py - follow-up conformance batches for the port's
-CPU GS model (extermination-port src/gs/em_gs_raster.c, docs/GS_EXACT.md):
+CPU GS model (extermination-recomp src/gs/em_gs_raster.c, docs/GS_EXACT.md):
 the arithmetic of attribute interpolation inside triangles and lines.
 
 Same harness, rules and clean room as tools/gs_conformance.py

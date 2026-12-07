@@ -754,7 +754,7 @@ def discriminate() -> None:
     import json
     import re
     import subprocess
-    port = ROOT.parent / "extermination-port"
+    port = ROOT.parent / "extermination-recomp"
     scratch = ROOT / "build/b16/gscap8/model"
     scratch.mkdir(parents=True, exist_ok=True)
     src = (port / "src/gs/em_gs_raster.c").read_text()

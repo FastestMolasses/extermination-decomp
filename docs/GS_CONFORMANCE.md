@@ -471,7 +471,7 @@ and 2; what remains is in the port's docs/GS_EXACT.md section 8.**
 
 ## 8. Follow-up probes for the CPU GS model (lane RASTER, 2026-09-27)
 
-The port's CPU GS model (`extermination-port/src/gs/em_gs_raster.c`) needed
+The port's CPU GS model (`extermination-recomp/src/gs/em_gs_raster.c`) needed
 the interpolation arithmetic that sections 5.3 and 6 left open. Five more
 probe tools use the same harness, rules and clean room as sections 1-4:
 designed packets only, nothing disc-derived, no emulator source read. The

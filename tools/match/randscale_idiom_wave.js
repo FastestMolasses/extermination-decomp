@@ -7,7 +7,7 @@ export const meta = {
   ],
 }
 
-const DECOMP = '/Users/abe/Documents/Extermination.nosync/Extermination'
+const DECOMP = '/Users/abe/Developer/Extermination/extermination-decomp'
 const EXEMPLAR = 'func_001C1A80'
 const FAMILY = ['func_00128C10', 'func_001549C0', 'func_001551B0', 'func_001BF6B0',
                 'func_001C1A80', 'func_001D0720', 'func_001DE920']

@@ -17,7 +17,7 @@ git, never from the working tree. Boot link routes come from the provenance
 audit (build/s87/census/provenance.json); the report names the source files
 whose marker class changed between the audit and --src-rev. Port facts (the
 first-level census rows, the script-host opcode switch, the address grep) come
-from ONE revision of ../extermination-port (--port-rev, default HEAD).
+from ONE revision of ../extermination-recomp (--port-rev, default HEAD).
 
 What it derives (area N, subs from the area's own registries):
 - the overlay's functions in ENGINE (runtime) addresses, grouped from splat's
@@ -62,11 +62,11 @@ Usage (macOS arm64, repo root; --compile-check needs the exterm-toolchain
 container):
   .venv/bin/python tools/area_overview.py --area 1 \
       --ram build/s87/route/15_level_exit/eeMemory.bin [--compile-check] \
-      [--doc ../extermination-port/docs/AREA01_OVERVIEW.md]
+      [--doc ../extermination-recomp/docs/AREA01_OVERVIEW.md]
   .venv/bin/python tools/area_overview.py --area 0 \
       --ram build/s87/route_a01/a01_07_level_exit/eeMemory.bin \
       --exit-delta build/s87/census/a00_arrival.json --arrival-name "a01_07 from 001AD010" \
-      [--compile-check] [--doc ../extermination-port/docs/AREA00_OVERVIEW.md]
+      [--compile-check] [--doc ../extermination-recomp/docs/AREA00_OVERVIEW.md]
 
 Later areas (additive; areas 1 and 11 print exactly as before): subs that
 share one placement table (AREA00 subs 0 and 1) are labelled together
@@ -91,7 +91,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PORT = ROOT.parent / "extermination-port"
+PORT = ROOT.parent / "extermination-recomp"
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tools" / "overlay"))
 

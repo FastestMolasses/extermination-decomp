@@ -277,56 +277,56 @@ Usage (macOS arm64, decomp repo root):
       --mesh extract/chunk28/f00_id3b.bin \
       --anim extract/chunk28/f01_id3c.bin --clip 346 \
       --gsdump extract/gsdump/frame1.gs \
-      --out ../extermination-port/assets/player.emdl
+      --out ../extermination-recomp/assets/player.emdl
   # world pickups:
   .venv/bin/python tools/export_props.py \
       --gsdump extract/gsdump/frame1.gs \
-      --out ../extermination-port/assets/scene/01_props.emdl
+      --out ../extermination-recomp/assets/scene/01_props.emdl
   # office doors as articulated EMDLs + door-less level rebake:
   .venv/bin/python tools/export_props.py --doors \
       --level extract/chunk06.n1/f03_id43.bin \
       --gsdump extract/gsdump/frame1.gs \
-      --outdir ../extermination-port/assets/scene
+      --outdir ../extermination-recomp/assets/scene
   # scene_office0 doors as articulated EMD3s (clips included):
   .venv/bin/python tools/export_props.py \
       --doors-office0 extract/chunk06.n0 \
-      --outdir ../extermination-port/assets/scene_office0
+      --outdir ../extermination-recomp/assets/scene_office0
   # crawler burst-death gib set (one EMDL per library entry):
   .venv/bin/python tools/export_props.py --gibs \
       --gsdump extract/gsdump/frame1.gs \
-      --gibs-outdir ../extermination-port/assets/gibs
+      --gibs-outdir ../extermination-recomp/assets/gibs
   # the office crawler's intact crate disguise (per-area model table):
   .venv/bin/python tools/export_props.py --crate \
       --gsdump extract/gsdump/frame1.gs \
-      --out ../extermination-port/assets/enemy_crate.emdl
+      --out ../extermination-recomp/assets/enemy_crate.emdl
   # the scene_office0 (sub-state 0) crate, from the n0 concat table with
   # GS-upload-replay textures (no captured VRAM exists for this leaf):
   .venv/bin/python tools/export_props.py --crate \
       --crate-dir extract/chunk06.n0 \
-      --out ../extermination-port/assets/scene_office0/props/enemy_crate.emdl
+      --out ../extermination-recomp/assets/scene_office0/props/enemy_crate.emdl
   # the tendril-field spike (untextured 1-node blob; the engine tints it):
   .venv/bin/python tools/export_props.py --crate \
       --crate-blob extract/chunk03/f13_id15.bin \
-      --out ../extermination-port/assets/tendril.emdl
+      --out ../extermination-recomp/assets/tendril.emdl
   # collectible-item pickup models (the deferred-spawn registry's
   # chunk27-library binds — scene.txt pickup lines, em_pickup):
   .venv/bin/python tools/export_props.py \
       --pickup-items 0x18,0x4d,0x4f,0x57,0x58,0x6c,0x72 \
       --gsdump extract/gsdump/frame1.gs \
-      --outdir ../extermination-port/assets/scene_office0/props
+      --outdir ../extermination-recomp/assets/scene_office0/props
   # the office kind-0xB box-prop models (per-area n1 table entries):
   .venv/bin/python tools/export_props.py --crate --crate-id 0x0b \
       --gsdump extract/gsdump/frame1.gs \
-      --out ../extermination-port/assets/scene/props/box_0b.emdl
+      --out ../extermination-recomp/assets/scene/props/box_0b.emdl
   # weapon-visual sprite textures (laser dot + muzzle-flash sheets):
   .venv/bin/python tools/export_props.py --fx \
       --gsdump extract/gsdump/frame1.gs \
-      --fx-outdir ../extermination-port/assets/fx
+      --fx-outdir ../extermination-recomp/assets/fx
   # the LIGHT-CONE mesh (chunk27 0x10 — the flashlight cone the port
   # draws from the muzzle; FINDINGS "LIGHT-CONE MESH FAMILY"):
   .venv/bin/python tools/export_props.py --cone \
       --gsdump extract/gsdump/frame1.gs \
-      --out ../extermination-port/assets/fx/light_cone.emdl
+      --out ../extermination-recomp/assets/fx/light_cone.emdl
 """
 from __future__ import annotations
 
@@ -1562,7 +1562,7 @@ def export_cone(args):
         Path(args.gsdump) if args.gsdump else None, tex_table,
         Path(p2s) if p2s else None)
     out = Path(args.out or
-               "../extermination-port/assets/fx/light_cone.emdl")
+               "../extermination-recomp/assets/fx/light_cone.emdl")
     out.parent.mkdir(parents=True, exist_ok=True)
     en.write_emdl(out, sections, [], [-1], [[en.mat_identity()]], 30.0,
                   tex_entries, tex_blob, flags=NORMAL_FLAGS)
@@ -2073,7 +2073,7 @@ def main(argv):
                     help="export the crawler burst-death gib set (library "
                     "entries in GIB_ENTRIES) as one static 1-node EMDL each "
                     "into --gibs-outdir")
-    ap.add_argument("--gibs-outdir", default="../extermination-port/assets/gibs",
+    ap.add_argument("--gibs-outdir", default="../extermination-recomp/assets/gibs",
                     help="(--gibs) output directory (git-ignored, "
                     "disc-derived)")
     ap.add_argument("--pickup-items", metavar="IDS",
@@ -2098,7 +2098,7 @@ def main(argv):
                     "dot + the three muzzle-flash sheets) as raw-RGBA "
                     ".emtx files into --fx-outdir (see FX SHEETS)")
     ap.add_argument("--fx-outdir",
-                    default="../extermination-port/assets/fx",
+                    default="../extermination-recomp/assets/fx",
                     help="(--fx) output directory (git-ignored, "
                     "disc-derived)")
     ap.add_argument("--crate", action="store_true",
@@ -2170,7 +2170,7 @@ def main(argv):
                     "blob, e.g. the port's disc-rebuilt first-level memory "
                     "build/disc_textures/first_level_gs.bin (--gsdump wins "
                     "if both)")
-    ap.add_argument("--outdir", default="../extermination-port/assets/scene",
+    ap.add_argument("--outdir", default="../extermination-recomp/assets/scene",
                     help="(--doors) scene directory (manifest + EMDLs)")
     ap.add_argument("--mesh", default="extract/chunk28/f00_id3b.bin",
                     help="(--attach) player mesh blob")

@@ -24,8 +24,8 @@ import zipfile
 from .archive import ROOT, safe_output, sha256_file
 from tools import pcsx2_session as session
 
-REFERENCE = ROOT.parent / "Extermination" / "build" / "startup-reference"
-LOCK = ROOT.parent / "Extermination" / "build" / ".pcsx2.lock"
+REFERENCE = ROOT.parent / "extermination-decomp" / "build" / "startup-reference"
+LOCK = ROOT.parent / "extermination-decomp" / "build" / ".pcsx2.lock"
 # "fork" (default since 2026-10-09, env EXTERMINATION_PCSX2): a cold boot of the
 # image in the agent-debug fork (pcsx2_session.ForkSession: hidden, scratch data,
 # run lock, memory cards off through its scratch ini, no -elf: the disc's own

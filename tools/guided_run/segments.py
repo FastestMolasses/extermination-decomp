@@ -1182,7 +1182,7 @@ def a04b_reader(r):
 def boss_module():
     """The port's tools/capture_boss_fight.py (our own fork recording of the first boss fight,
     2026-10-30: beat_shotgun, beat_fight_shotgun, beat_drop), imported for its beat functions."""
-    port_tools = Path(__file__).resolve().parents[3] / 'extermination-port/tools'
+    port_tools = Path(__file__).resolve().parents[3] / 'extermination-recomp/tools'
     if str(port_tools) not in sys.path:
         sys.path.insert(0, str(port_tools))
     import capture_boss_fight as cbf

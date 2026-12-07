@@ -48,7 +48,7 @@ local Apple Silicon PCSX2 build. Neither editor requires Pillow or Rosetta.
 Run from the decomp checkout:
 
 ```sh
-cd /Users/abe/Documents/Extermination.nosync/Extermination
+cd /Users/abe/Developer/Extermination/extermination-decomp
 export PYTHONDONTWRITEBYTECODE=1
 
 python3 -m tools.repack inventory \

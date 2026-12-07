@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """export_native.py — export a skinned character as a single binary asset
-(.emdl) consumed by the native port (extermination-port), which loads it with
+(.emdl) consumed by the native port (extermination-recomp), which loads it with
 plain fread (zero third-party deps on the port side).
 
 Pipeline (decoded 2026-06-09, see docs/FINDINGS.md "Skinned-character
@@ -13,7 +13,7 @@ bit 15 is the strip-restart flag. This exporter bakes that per-vertex node
 index into the EMDL verts and emits a world-matrix palette per frame.
 
 The output is disc-derived: write it only into git-ignored locations
-(extermination-port/assets/ is ignored there).
+(extermination-recomp/assets/ is ignored there).
 
 EMDL v3 layout (little-endian; v2 = the same file without the clip
 table, magic "EMD2" and no clip_count word — the port still loads it):
@@ -105,12 +105,12 @@ Usage (macOS arm64, repo root):
       --anim extract/chunk28/f01_id3c.bin \
       --clips 349,2,3,69,67,75,272,273,283,51,274,275,276,277,278,279,280,281,282,1,267,268,269,270,271,0,450,10,70,68,30,31,32,33,86,87,42,92,452,455,53,54,94,115,375,36,44,45,46,20,71,64,65,66 \
       --gsdump extract/gsdump/frame1.gs \
-      --out ../extermination-port/assets/player.emdl
+      --out ../extermination-recomp/assets/player.emdl
   # ANIMATED export: bake clip N from an id 0x74 animation library file
   # (channel encodings decoded 2026-06-09 s4 — see FINDINGS.md):
   python3 tools/export_native.py --mesh extract/chunk28/f00_id3b.bin \
       --anim extract/chunk28/f01_id3c.bin --clip 346 \
-      --out ../extermination-port/assets/player.emdl
+      --out ../extermination-recomp/assets/player.emdl
   # ENEMY/CREATURE from an ENCOUNTER PACKAGE (multi-segment file with an
   # IN-FILE animation bank — blob ids 0x70/0xd0/... that the default 0x74
   # enumeration skips; see FINDINGS.md "encounter package"): pick the mesh
@@ -118,7 +118,7 @@ Usage (macOS arm64, repo root):
   # --rig-nodes (= segment max_slot + 1) or pin one with --anim-hdr:
   python3 tools/export_native.py --mesh extract/chunk21/f17_id8f.bin \
       --segment 1 --anim extract/chunk21/f17_id8f.bin --rig-nodes 44 \
-      --clip 4 --out ../extermination-port/assets/enemy_test.emdl
+      --clip 4 --out ../extermination-recomp/assets/enemy_test.emdl
   # TEXTURED NPC with no GS dump of its level: resolve texels/CLUTs from a
   # PCSX2 save state's VRAM instead (--p2s; the mesh TEX0 keys must be
   # resident in that state — chunk15/f18_id94 seg 1 is 68/68 in state 01).
@@ -128,12 +128,12 @@ Usage (macOS arm64, repo root):
   .venv/bin/python tools/export_native.py --mesh extract/chunk15/f18_id94.bin \
       --segment 1 --anim extract/chunk15/f12_id44.bin --rig-nodes 21 \
       --clip 7 --p2s "$HOME/Library/Application Support/PCSX2/sstates/SCUS-97112 (4CDC5F74).01.p2s" \
-      --out ../extermination-port/assets/npc_test.emdl
+      --out ../extermination-recomp/assets/npc_test.emdl
   # pose a mesh with a live PCSX2 node capture (world matrices, node order;
   # capture with the emulator PAUSED so all nodes are from one frame):
   python3 tools/export_native.py --mesh extract/chunk28/f00_id3b.bin \
       --live extract/live/npc_nodes_live.json \
-      --out ../extermination-port/assets/player.emdl
+      --out ../extermination-recomp/assets/player.emdl
   # without --live/--anim: identity palette (bone-local parts overlap).
 """
 from __future__ import annotations
@@ -915,7 +915,7 @@ def main(argv):
                     "blob) as the VRAM texel/CLUT source instead of "
                     "--gsdump — for levels with a save state but no GS "
                     "dump, or the port's disc-rebuilt first-level GS "
-                    "memory (extermination-port build/disc_textures/"
+                    "memory (extermination-recomp build/disc_textures/"
                     "first_level_gs.bin, tools/export_disc_textures.py); "
                     "the model's TEX0 keys must be resident in that "
                     "VRAM; see build_texture_blob. Also with --attach")

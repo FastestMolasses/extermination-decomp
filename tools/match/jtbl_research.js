@@ -57,7 +57,7 @@ reference jtbl_XXXX as external (or a separate section mwcc won't reorder around
 schedule should match. Confirmed NOT fixable by -O0..4 / -opt level / -inline / sdatathreshold
 (already swept). The fix, if any, is a pragma / model flag / inline-asm / external-table form.`
 
-const HARNESS = (id) => `HARNESS (DIR /Users/abe/Documents/Extermination.nosync/Extermination, SCRATCH build/agent_${id}/ — use ONLY this):
+const HARNESS = (id) => `HARNESS (DIR /Users/abe/Developer/Extermination/extermination-decomp, SCRATCH build/agent_${id}/ — use ONLY this):
 TEST FUNC: func_0022EC30 — a near-match at 97.6% where the dispatch schedule is the ONLY wall
 (1 nop + addiu/sll reorder; fixing it => 100.0). A known-good base C source is at
 build/match/jtbl_research/base_func_0022EC30.c (copy it to build/agent_${id}/func_0022EC30.c).

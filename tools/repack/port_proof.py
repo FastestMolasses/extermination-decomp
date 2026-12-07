@@ -103,7 +103,7 @@ def _native_capture(receipt: dict, output: Path, executable: Path, *, attempt="n
 def capture_title(image: Path, out_dir: Path, *, port: Path | None = None, python: Path | None = None) -> dict:
     """Export the supplied ISO and capture the existing port's title fixture."""
     image, output = Path(image).resolve(), safe_output(out_dir)
-    port = Path(port or ROOT.parent / "extermination-port").resolve()
+    port = Path(port or ROOT.parent / "extermination-recomp").resolve()
     python = Path(python or (ROOT / ".venv/bin/python" if (ROOT / ".venv/bin/python").is_file() else sys.executable))
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
         raise ValueError("port proof output must be new or empty")
@@ -117,7 +117,7 @@ def capture_title(image: Path, out_dir: Path, *, port: Path | None = None, pytho
             raise ValueError("port proof requires ordinary support assets, not shared writable symlinks")
     scripts = [ROOT / "tools/extract_data.py", ROOT / "tools/export_startup.py"] + [
         port / "tools" / name for name in ("export_movie.py", "export_streams.py", "export_module_loader.py", "export_disc_textures.py")]
-    font_elf = port.parent / "Extermination/config/SCUS_971.12"
+    font_elf = port.parent / "extermination-decomp/config/SCUS_971.12"
     protected = {str(path): sha256_file(path) for path in [executable, *scripts, font_elf]}
     support = _snapshot(source_assets)
     baseline_title = (source_assets / "startup/title_0.emui").read_bytes()

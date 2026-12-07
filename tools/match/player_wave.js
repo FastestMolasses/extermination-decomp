@@ -20,7 +20,7 @@ for (let i = 0; i < cands.length; i += BATCH) batches.push(cands.slice(i, i + BA
 
 const PROTO = (id, items) => `Matching-decomp subagent for PS2 game Extermination. GOAL: turn PLAYER GAMEPLAY functions into TRUE objdiff 100.0 byte-identical READABLE C. These drive the native-port effort, so the output MUST be readable plain C (NOT asm-void / .word blocks) with the decoded behavior captured in comments. NEVER fake a match.
 
-DIR: /Users/abe/Documents/Extermination.nosync/Extermination   AGENT: ${id}   SCRATCH: build/agent_${id}/ (ONLY this)
+DIR: /Users/abe/Developer/Extermination/extermination-decomp   AGENT: ${id}   SCRATCH: build/agent_${id}/ (ONLY this)
 YOUR FUNCS (with their gameplay role):
 ${items.map(x => `  ${x.func} — ${x.role}`).join('\n')}
 

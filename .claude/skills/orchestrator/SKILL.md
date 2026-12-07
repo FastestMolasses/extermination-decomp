@@ -10,12 +10,12 @@ the project (measured median 444k tokens per turn): keep your own tool output sm
 delegate reading, and summarize. Everything learned goes into files, never only into chat.
 
 ## 1. Session start (in this order, cheap first)
-1. Both CLAUDE.md files (this repo and `../extermination-port`).
+1. Both CLAUDE.md files (this repo and `../extermination-recomp`).
 2. `docs/HANDOFF.md` (short entry point), `docs/INDEX.md` (which doc answers what),
    `docs/PIPELINE_PERF.md` (measured costs and the optimization plan).
 3. The user's memory index (auto-loaded) for standing decisions; section 7 below
    repeats the ones that matter so nothing depends on chat history.
-4. State: `git -C ../extermination-port worktree list`, `git status --short` in both repos,
+4. State: `git -C ../extermination-recomp worktree list`, `git status --short` in both repos,
    `ls build/.pcsx2.lock` (emulator lock), `uptime` (load).
 The emulator is the general fork `pcsx2-agent` (`~/Developer/pcsx2-agent`, branch
 `agent-debug`, PCSX2 v2.9.217) since 2026-12-06; its location lives only in
@@ -63,7 +63,7 @@ where to work (worktree/branch); checks before each commit; the hard-rules block
 (section 5, copy it); report format; "hand back at a clean boundary before ~250k
 context". Tell the lane what other lanes are running and which files to avoid.
 
-**Worktrees (port):** `git -C ../extermination-port worktree add -b <lane> ../port-<lane> main`
+**Worktrees (port):** `git -C ../extermination-recomp worktree add -b <lane> ../port-<lane> main`
 then `python3 tools/worktree_link.py` inside it (links assets/, data/, build/start_saves,
 build/beat_rands to main's). A lane that re-exports must first replace the affected
 symlinks with real files, so nothing writes through to main. Decomp lanes mostly work
@@ -81,7 +81,7 @@ reached. Rank candidates from a fresh build (tools/match/verify_batch.py).
 
 ## 4. Merge and verify (port branch)
 ```
-git -C ../extermination-port merge --no-ff <lane>     # message ends with the Co-Authored-By line
+git -C ../extermination-recomp merge --no-ff <lane>     # message ends with the Co-Authored-By line
 # run the export commands the lane listed (assets are ignored, regenerated in main)
 make -j8 INC=1                                        # zero warnings
 make -s test-newgame-control                          # displacement 9.599849 (quiet wrapper)
@@ -99,7 +99,7 @@ Decomp gate when src/ changed: `tools/decomp/build.py build` (incremental: secon
 ~2 min cold; `--force` rebuilds all; cache build/.unitcache.json) then
 `.venv/bin/python tools/verify_all.py` (~1 min). Long sweeps / full level smoke only at milestones.
 After merging, update HANDOFF.md "Latest" (short) and the area doc.
-Reference counts for lane gates (port main 949c3e72, 2026-11-19; guided_chain and watch_takes take the recorded drive AND loader reads by default since cardchains, `--no-drive-replay` / `--no-loader-replay` off): `watch_takes --check test1` 17212/17212; `guided_chain.py g20` g73 4191/4192 (card stretch: music restarted by the card's LOAD GAME), g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28169/28169 since port 63cf4d3c (lane ENDING: rows 20000/20001 have no port step; was 28171); `g16` g59..g68 all on the row (g67 6355/6355, g68 2801/2801); `g17 --steer g45` g45 from row 163 (card stretch), g46..g58 on the row (g56 7665/7665); `g18 --steer g41` g41 from row 6 (card stretch), g42..g58 on the row, no fault; `g11` all on the row; chain from the title (`watch_takes --check --root ../Extermination/build/guided_play g01_title_newgame`) all 1464 segments exact, 674,917/674,917 ticks (port ace33664: loader + bank answers recorded for every take), ~50 min (milestone check only). With the drive tables regenerated on 2026-12-06 (loader answers for g69..g72 recorded for the first time; `build/drive_replay_guided_agent`, folded into `build/drive_replay_guided` by `tools/adopt_regenerated.py`) the count is 676,358/676,358: 11 load segments of g69..g72 gain 1,441 ticks. A new kept take needs its drive table: decomp `.venv/bin/python ../extermination-port/tools/record_drive_replay_guided.py --all` and `--loader --bank <takes>` (tables in decomp build/drive_replay_guided/, never delete). Main-asset re-exports while lanes run: export with `--out build/<task>/...` then `mv` over the asset (an atomic rename; lanes' links never see a half-written file).
+Reference counts for lane gates (port main 949c3e72, 2026-11-19; guided_chain and watch_takes take the recorded drive AND loader reads by default since cardchains, `--no-drive-replay` / `--no-loader-replay` off): `watch_takes --check test1` 17212/17212; `guided_chain.py g20` g73 4191/4192 (card stretch: music restarted by the card's LOAD GAME), g74 3736, g75 3864, g76 6383, g77 12864, g78 15530, g79 6603, g80 28169/28169 since port 63cf4d3c (lane ENDING: rows 20000/20001 have no port step; was 28171); `g16` g59..g68 all on the row (g67 6355/6355, g68 2801/2801); `g17 --steer g45` g45 from row 163 (card stretch), g46..g58 on the row (g56 7665/7665); `g18 --steer g41` g41 from row 6 (card stretch), g42..g58 on the row, no fault; `g11` all on the row; chain from the title (`watch_takes --check --root ../extermination-decomp/build/guided_play g01_title_newgame`) all 1464 segments exact, 674,917/674,917 ticks (port ace33664: loader + bank answers recorded for every take), ~50 min (milestone check only). With the drive tables regenerated on 2026-12-06 (loader answers for g69..g72 recorded for the first time; `build/drive_replay_guided_agent`, folded into `build/drive_replay_guided` by `tools/adopt_regenerated.py`) the count is 676,358/676,358: 11 load segments of g69..g72 gain 1,441 ticks. A new kept take needs its drive table: decomp `.venv/bin/python ../extermination-recomp/tools/record_drive_replay_guided.py --all` and `--loader --bank <takes>` (tables in decomp build/drive_replay_guided/, never delete). Main-asset re-exports while lanes run: export with `--out build/<task>/...` then `mv` over the asset (an atomic rename; lanes' links never see a half-written file).
 Stale assets: the port sweep ends with `tools/asset_freshness.py` (a warning listing installed assets whose exporter changed since they were made); at a merge that touched an exporter, `asset_freshness.py record <step>` it in a worktree copy, check, `mv` over main's, then `stamp` (port CLAUDE.md "Asset freshness").
 
 ## 5. Hard rules block (paste into every brief)
@@ -119,7 +119,7 @@ Stale assets: the port sweep ends with `tools/asset_freshness.py` (a warning lis
   `tools/adopt_regenerated.py apply` has folded their states into the old trees (docs/PCSX2_FORK.md "One copy"); port build/drive_replay*, rand_replay*, beat_rands,
   start_saves, boss_fight, takes. Deletions: absolute literal paths only, never wildcards
   or unguarded variables (use a checked Python remover). Scratch in build/<task>/.
-- Leave untracked user files alone (decomp `Extermination`, docs/fanout/EEGCC_GUIDE.md,
+- Leave untracked user files alone (decomp `extermination-decomp`, docs/fanout/EEGCC_GUIDE.md,
   docs/fanout/PERMUTER_GUIDE.md, tools/permuter/; port tests/run_suite.sh and any
   unrelated modified file such as tools/ios/*.pbxproj). Don't touch decomp .claude/worktrees/*.
 - Sony's SDK manuals are permitted sources (user 2026-12-05; cite manual and section);

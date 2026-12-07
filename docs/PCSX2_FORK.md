@@ -182,10 +182,10 @@ single-process `regenerate` does not apply to these takes.
 .venv/bin/python tools/regen_routes.py run --old-base --only ITEM   # the control: old-base build, original states
 .venv/bin/python tools/adopt_regenerated.py report             # every state pair, proven or not; changes nothing
 # the port's drive tables from the regenerated chain, and the comparison (run from the port)
-../Extermination/.venv/bin/python tools/record_drive_replay_guided.py --one-pass \
-    --guided-root ../Extermination/build/guided_play_agent \
-    --out-root ../Extermination/build/drive_replay_guided_agent --all
-python3 tools/compare_drive_tables.py ../Extermination/build/drive_replay_guided ../Extermination/build/drive_replay_guided_agent
+../extermination-decomp/.venv/bin/python tools/record_drive_replay_guided.py --one-pass \
+    --guided-root ../extermination-decomp/build/guided_play_agent \
+    --out-root ../extermination-decomp/build/drive_replay_guided_agent --all
+python3 tools/compare_drive_tables.py ../extermination-decomp/build/drive_replay_guided ../extermination-decomp/build/drive_replay_guided_agent
 ```
 
 ### The card Format: why the user's takes do not regenerate
@@ -294,7 +294,7 @@ pcxs2-agent"), and the target is the fork's default branch `agent-debug`, not
 | decomp tools with a launch of their own: `record_guided_run` (`GuidedSession`), `record_original_play`, `video_compare/ps2_fork` | `pcsx2dbg.launcher` directly | `ps2_fork` had its own `PCSX2_FORK_DIR` and scratch |
 | decomp readers of the client's file formats: `youtube_video/{fields,script,capture}`, `guided_run/timeline` | `pcsx2dbg.tables`, `pcsx2dbg.pxfs` | two hard-coded `../pcsx2-fork/extermination/python` |
 | port capture and record scripts (about 22: `capture_*`, `record_level_routes`, `record_level_boundaries`, `record_drive_replay*`, `record_rand_replay`, `record_beat_rands`, lane capture scripts) | the decomp's `pcsx2_session` / `route_capture` on `sys.path` | five name the decomp by absolute path; about 10 hard-code the old client path to read tables |
-| port `tools/reference_root.py` (`EM_REFERENCE`) | reads captures only | the capture tree is fixed at `../Extermination/build` (`fork` or `v263`); about 230 reference tests go through it |
+| port `tools/reference_root.py` (`EM_REFERENCE`) | reads captures only | the capture tree is fixed at `../extermination-decomp/build` (`fork` or `v263`); about 230 reference tests go through it |
 | MCP server `pcsx2-agent` (both projects, `~/.claude.json`) | the bridge script | `../pcsx2-fork/extermination/mcp-server/pcsx2_agent_mcp.py`, no env |
 | docs and skills that tell someone to run it | | both `CLAUDE.md`, the orchestrator skill, `docs/HANDOFF.md`, `INDEX.md`, `PCSX2_TESTING.md`, `VIDEO_COMPARE.md`, `FULL_RUN_PLAN.md`, `REPACK.md`, `README.md` |
 
@@ -338,7 +338,7 @@ first, then every take from the state the new build saved for the take before it
 - **GPL boundary and clean room.** The fork is GPL-3.0 and is only a debugging
   tool. Nothing from it is copied into this repository or the port.
 - **Readers of emulator source stay out of our code.** Agents that read PCSX2
-  source never write in `../extermination-port` or in this repository's
+  source never write in `../extermination-recomp` or in this repository's
   `src/`.
 - **Port-side agents use behaviour only.** They use the fork through its tools
   and its behaviour docs, never its source or its `agent/docs/IMPLEMENTATION.md`.

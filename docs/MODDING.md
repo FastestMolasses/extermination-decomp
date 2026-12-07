@@ -13,7 +13,7 @@ What you can actually change today, and with which tools. Three surfaces:
 2. **Asset modding via the native port** — export disc assets into our own
    open interchange formats (EMDL/EMCL/EMFN/EMUI), compose scenes with a
    plain-text manifest, and run them natively in the sibling
-   `extermination-port/` (macOS Cocoa+Metal, zero dependencies).
+   `extermination-recomp/` (macOS Cocoa+Metal, zero dependencies).
 3. **PS2 archive modding** — `python3 -m tools.repack` unpacks the user's
    disc into a lossless ISO tree and correctly labelled DATA/INDEX loose
    files, then rebuilds both containers and the ISO. See [REPACK.md](REPACK.md)
@@ -442,7 +442,7 @@ your local asset export produced. A scene's `props/enemy_crate.emdl` is probed b
 ## 5. Running and testing the port
 
 ```bash
-# extermination-port/ (macOS-arm64)
+# extermination-recomp/ (macOS-arm64)
 make            # build/extermination
 make run
 make test-input # OS-free input-model unit test

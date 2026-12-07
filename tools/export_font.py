@@ -48,7 +48,7 @@ DRAW METRICS
          packets D_00250FC0 / D_002511C0).
 
 OUTPUT FORMAT .emfn v1 (little-endian) - keep in sync with the port loader
-(extermination-port/src/game/em_hud.c, font_load):
+(extermination-recomp/src/game/em_hud.c, font_load):
 
   off  size
   0    4    magic "EMFN"
@@ -74,7 +74,7 @@ Font 0 = tall (12x20), font 1 = small (16x16).
 USAGE (macOS arm64, repo root)
     python3 tools/parse_pcsx2_state.py <state.p2s> --out scratch/state01
     python3 tools/export_font.py --ee scratch/state01/ee.bin \
-        --out ../extermination-port/assets/font.emfn
+        --out ../extermination-recomp/assets/font.emfn
 """
 from __future__ import annotations
 

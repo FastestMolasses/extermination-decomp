@@ -123,12 +123,12 @@ git-ignored output paths. Runs natively on arm64 macOS.
 
 Usage:
   python3 tools/export_collision.py extract/chunk06.n1/f02_id44.bin \
-      -o ../extermination-port/assets/scene/office.emcl --at 107.4,-184
+      -o ../extermination-recomp/assets/scene/office.emcl --at 107.4,-184
   python3 tools/export_collision.py extract/chunk15/f07_id52.bin \
       extract/chunk15/f08_id4d.bin extract/chunk15/f09_id53.bin \
       extract/chunk15/f10_id5b.bin extract/chunk15/f11_id4a.bin \
       extract/chunk15/f12_id44.bin \
-      -o ../extermination-port/assets/scene_snow/snow.emcl \
+      -o ../extermination-recomp/assets/scene_snow/snow.emcl \
       --at 218.592,201.789
 """
 from __future__ import annotations

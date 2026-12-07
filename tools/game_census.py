@@ -20,7 +20,7 @@ port does not translate and bind yet?  Four parts, each re-runnable on its own:
            take's end hashes are compared with its end.json (probes must not
            change the replay).  Resumable: one JSON per take.
   port     Which addresses the port translates or binds (a mechanical scan of
-           ../extermination-port/src: function identifiers that carry an address,
+           ../extermination-recomp/src: function identifiers that carry an address,
            address constants in code, comment-only citations), with the overlay
            ones attributed to areas from the file name and the dispatch guards.
   report   Joins the three into build/census_all/census.json and the tables the
@@ -31,7 +31,7 @@ Usage (decomp root, native arm64 macOS; `dynamic` takes the run lock per take):
     .venv/bin/python tools/game_census.py static
     .venv/bin/python tools/game_census.py validate
     .venv/bin/python tools/game_census.py dynamic [--takes g01,g02|all|human] [--chunk 600]
-    .venv/bin/python tools/game_census.py port [--port ../extermination-port]
+    .venv/bin/python tools/game_census.py port [--port ../extermination-recomp]
     .venv/bin/python tools/game_census.py report
 """
 from __future__ import annotations
@@ -915,9 +915,9 @@ def cmd_doc(a) -> None:
     w("```\n.venv/bin/python tools/game_census.py static     # ~1 s\n"
       ".venv/bin/python tools/game_census.py validate\n"
       ".venv/bin/python tools/game_census.py dynamic --takes all   # resumable, one JSON per take; ~100 vsyncs/s\n"
-      ".venv/bin/python tools/game_census.py port       # reads ../extermination-port\n"
+      ".venv/bin/python tools/game_census.py port       # reads ../extermination-recomp\n"
       ".venv/bin/python tools/game_census.py report\n"
-      ".venv/bin/python tools/game_census.py doc --out ../extermination-port/docs/WHOLE_GAME_CENSUS.md\n```\n")
+      ".venv/bin/python tools/game_census.py doc --out ../extermination-recomp/docs/WHOLE_GAME_CENSUS.md\n```\n")
     w("After a port change only `port`, `report` and `doc` need re-running; `dynamic` only when a new "
       "recording is kept (`--takes gNN`).\n")
     Path(a.out).write_text("\n".join(L) + "\n")
@@ -934,7 +934,7 @@ def main() -> None:
     d.add_argument("--chunk", type=int, default=600)
     d.add_argument("--force", action="store_true")
     p = sub.add_parser("port")
-    p.add_argument("--port", default=str(ROOT.parent / "extermination-port"))
+    p.add_argument("--port", default=str(ROOT.parent / "extermination-recomp"))
     sub.add_parser("report")
     dd = sub.add_parser("doc")
     dd.add_argument("--out", default=str(OUT / "WHOLE_GAME_CENSUS.md"))

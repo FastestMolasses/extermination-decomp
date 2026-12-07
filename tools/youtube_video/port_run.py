@@ -636,7 +636,7 @@ def manifest(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('cmd', choices=('run', 'manifest'))
-    ap.add_argument('--port', default=str(ROOT.parent / 'extermination-port'), help='the port checkout (built)')
+    ap.add_argument('--port', default=str(ROOT.parent / 'extermination-recomp'), help='the port checkout (built)')
     ap.add_argument('--out', default=str(YT / 'port_native'))
     ap.add_argument('--log-dir', default=str(YT / 'port_log'))
     ap.add_argument('--codec', choices=('x264rgb', 'ffv1'), default='x264rgb')

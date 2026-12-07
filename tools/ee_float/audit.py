@@ -8,7 +8,7 @@ nothing in the port is modified."""
 import ctypes as C, math, random, struct, subprocess, sys, json
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]  # decomp repo root
-PORT = REPO.parent / 'extermination-port'
+PORT = REPO.parent / 'extermination-recomp'
 sys.path.insert(0, str(PORT / 'tools'))
 import ee_float_model as m
 

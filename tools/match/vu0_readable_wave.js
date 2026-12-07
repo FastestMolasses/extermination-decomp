@@ -4,7 +4,7 @@ export const meta = {
   phases: [{ title: 'Decode', detail: 'batches of stubs -> readable C + semantics' }],
 }
 
-const DECOMP = '/Users/abe/Documents/Extermination.nosync/Extermination'
+const DECOMP = '/Users/abe/Developer/Extermination/extermination-decomp'
 
 const BACKGROUND = [
   'PROJECT: matching decompilation of Extermination (PS2, SCUS-97112). Repo: ' + DECOMP + '.',

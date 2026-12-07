@@ -50,7 +50,7 @@ Start: HANDOFF.md (current state; 11 KB, ~3k tokens after the 2026-12-05 trim; k
 - 16791-17520: NEARMISS body corrections, linked-from-C promotions, AREA11 details, cut-content census.
 - 17455-end: decomp C corrections (rounds 7, 8, decomp2), camera aim actions.
 
-## Port repo ../extermination-port/docs
+## Port repo ../extermination-recomp/docs
 - FIRST_LEVEL_AUDIT.md: first-level work items (H, WP) and status. FIRST_LEVEL_CENSUS.md: live-function census. WHOLE_GAME_CENSUS.md (port; tools/game_census.py): every reachable function, recorded or not, and its port status; list (B) = hidden gaps.
 - SECOND_HALF_AREAS.md: plan and state of the later areas.
 - *_LEVEL_ROUTE.md (FIRST..EIGHTEENTH): original route, captures, phases per level.

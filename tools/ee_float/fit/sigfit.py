@@ -2,7 +2,7 @@ import sys, json, itertools
 from collections import defaultdict, Counter
 from pathlib import Path
 REPO = Path(__file__).resolve().parents[3]  # decomp repo root
-sys.path.insert(0, str(REPO.parent / 'extermination-port/tools'))
+sys.path.insert(0, str(REPO.parent / 'extermination-recomp/tools'))
 import ee_float_model as m
 exec(open(Path(__file__).resolve().parent / 'vufit.py').read().split("def variants")[0].split("import ee_float_model as m")[1])
 recs = [json.loads(l) for l in open(REPO / 'build/startup-reference/ee_float/vectors/vu_signatures.jsonl')]

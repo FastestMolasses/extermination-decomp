@@ -10,7 +10,7 @@
 # The settings are the ones tools/pcsx2_session.py uses (docs/PCSX2_FORK.md "Settings").
 set -eu
 DECOMP=$(cd "$(dirname "$0")/.." && pwd)
-PORT=$(cd "$DECOMP/../extermination-port" 2>/dev/null && pwd || true)
+PORT=$(cd "$DECOMP/../extermination-recomp" 2>/dev/null && pwd || true)
 FORK=${PCSX2_AGENT_REPO:-$HOME/Developer/pcsx2-agent}
 BRIDGE=$FORK/agent/mcp-server/pcsx2_agent_mcp.py
 PY=${PCSX2_AGENT_PYTHON:-$(command -v python3)}

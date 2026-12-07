@@ -21,7 +21,7 @@ for (let i = 0; i < cands.length; i += BATCH) batches.push(cands.slice(i, i + BA
 const PROTO = (id, funcs) => `Matching-decomp subagent for PS2 game Extermination, ee-gcc/SDK lane. These funcs are Sony PS2 SDK / crt0 / libkernel / libc code built with **ee-gcc 2.9-991111-01**, NOT CodeWarrior — tell-tales: 64-bit sd/ld saves of the return address, register copies done as a 64-bit add of zero, unfilled call delay slots, frame pointers kept in s8. mwcc CANNOT match them; you MUST use ee-gcc. Produce TRUE objdiff 100.0 byte-identical READABLE C. NEVER fake a match.
 
 READ FIRST: docs/fanout/EEGCC_GUIDE.md (full workflow + ee-gcc codegen notes).
-DIR: /Users/abe/Documents/Extermination.nosync/Extermination   AGENT: ${id}   SCRATCH: build/agent_${id}/ (ONLY this)
+DIR: /Users/abe/Developer/Extermination/extermination-decomp   AGENT: ${id}   SCRATCH: build/agent_${id}/ (ONLY this)
 YOUR FUNCS: ${funcs.map(f => (typeof f === 'string' ? f : `${f.func}${f.pct != null ? ` (currently ${f.pct}%` + (f.cflags ? `, CFLAGS ${f.cflags}` : '') + ')' : ''}`)).join('  ')}
 
 PER-FUNCTION LOOP:

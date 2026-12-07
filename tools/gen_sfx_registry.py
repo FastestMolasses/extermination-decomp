@@ -41,7 +41,7 @@ line the port's em_door consumes.
 
 Usage (macOS arm64, plain python3 — no deps):
   tools/gen_sfx_registry.py --scene office \
-      -o ../extermination-port/assets/sfx/sfx.txt
+      -o ../extermination-recomp/assets/sfx/sfx.txt
   tools/gen_sfx_registry.py 0x162 0x7D8 --area 2.1   # ad-hoc id list
 
 Everything read here is the user's own locally-extracted material; the

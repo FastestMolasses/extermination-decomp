@@ -22,7 +22,7 @@ const PROTO = (id, items) => `Matching-decomp subagent for PS2 game Exterminatio
 
 CRITICAL MINDSET: the prior "wall" note for each func (below) was written by an earlier agent who PARKED it — its "genuine, cannot fix" judgement is OFTEN WRONG. Re-derive the residual yourself from the per-instruction objdiff and try the matching lever before believing it is genuine.
 
-DIR: /Users/abe/Documents/Extermination.nosync/Extermination   AGENT: ${id}   SCRATCH: build/agent_${id}/ (ONLY this)
+DIR: /Users/abe/Developer/Extermination/extermination-decomp   AGENT: ${id}   SCRATCH: build/agent_${id}/ (ONLY this)
 
 YOUR FUNCS (with their prior measured pct + prior park note):
 ${items.map(o => `  ### ${o.func}  (prior: 233=${o.pct}%)\n  PRIOR NOTE: ${o.wall}`).join('\n')}

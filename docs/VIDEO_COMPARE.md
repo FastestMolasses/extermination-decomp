@@ -21,7 +21,7 @@ tool and this document.
 
 | Piece | Where it runs |
 |---|---|
-| Native port (records and replays) | native arm64 macOS, `../extermination-port` |
+| Native port (records and replays) | native arm64 macOS, `../extermination-recomp` |
 | PCSX2 playback | the agent-debug fork (`pcsx2-agent`, `~/Developer/pcsx2-agent`, x86_64, Rosetta; before 2026-12-06 its predecessor `../pcsx2-fork`), hidden, through its `pcsx2dbg` launcher (`--emulator fork`), default since 2026-10-09. The former v2.6.3 app at `build/startup-reference/PCSX2.app` was removed 2026-10-10; the legacy emulator option is retired (see `PCSX2_FORK.md`). |
 | `tools/video_compare/*.py` | native arm64 Python 3; the PCSX2 stage uses the decomp `.venv` (it needs `zstandard`), the compose stage a `python3` with Pillow and numpy. `video_compare.py` picks the interpreter for each stage itself |
 | ffmpeg / ffprobe | Homebrew arm64 (`/opt/homebrew/bin`) |
@@ -33,7 +33,7 @@ Nothing else needs Rosetta, and nothing needs the Linux container.
 1. The port's input recording and playback (`src/game/em_replay.c`, the
    input filter in `src/em_input.c`, the offline audio output in
    `src/game/em_bgm.c`) are on the port's main since 5e68edf / b676245.
-   Build it: `make -C ../extermination-port all`.
+   Build it: `make -C ../extermination-recomp all`.
 2. The decomp `.venv` (already used by `pcsx2_session.py`) and a `python3`
    with Pillow and numpy (the python.org 3.13 install has both). Check with
    `python3 -c "import PIL, numpy"`.
@@ -47,8 +47,8 @@ binary path is relative to the port. Other runs with matching leaf names are
 not replacements for a missing recording.
 
 ```sh
-cd ../extermination-port
-EM_INPUT_RECORD=../Extermination/build/video_compare/my_run.rec \
+cd ../extermination-recomp
+EM_INPUT_RECORD=../extermination-decomp/build/video_compare/my_run.rec \
 EM_PS2_DISC_DRIVE_TIMING=1 \
 build/extermination
 ```
@@ -75,7 +75,7 @@ lists the recording's segments.
 ## 2. Make the video (one command)
 
 ```sh
-cd ../Extermination
+cd ../extermination-decomp
 python3 tools/video_compare/video_compare.py all build/video_compare/my_run.rec \
     --name my_run --speed 2 \
     --title "Extermination (PS2) - original vs native port" \
@@ -807,7 +807,7 @@ recorded, 111.5 s), and both videos recomposed from it and the same
   2.70 -> 2.70, others as at f1e589c (4 5.68, 5 3.89, 6 8.59, 8 3.75, 9
   2.96, 11 2.23, 16 2.72, loads 0.00). Segments 10, 12 and 15 are back at
   (or just under) their 0fba64a values.
-- Port captures of the fix (ignored, `../extermination-port/build/overlay_line/`): a
+- Port captures of the fix (ignored, `../extermination-recomp/build/overlay_line/`): a
   letterbox frame and a subtitle frame of the opening on each field line
   (level smoke ticks 406 / 429, 544 / 567); `check_present_capture.py
   --overlay-ok --bands=32` passes on all four (overlay viewport with the

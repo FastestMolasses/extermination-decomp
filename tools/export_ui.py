@@ -55,7 +55,7 @@ this sentinel existed simply have no backdrop record - the port keeps its
 translucent scene-dim fallback.
 
 OUTPUT FORMAT .emui v1 (little-endian) - keep in sync with the port loader
-(extermination-port/src/game/em_hud.c, ui_parse):
+(extermination-recomp/src/game/em_hud.c, ui_parse):
 
   off  size
   0    4    magic "EMUI"
@@ -151,7 +151,7 @@ lines are the empty terminal-record lines. The port's em_hud_radio
 resolves group 9 line N.
 
 OUTPUT FORMAT .emsg v1 (little-endian) - keep in sync with the port
-loader (extermination-port/src/game/em_hud.c, msg_parse):
+loader (extermination-recomp/src/game/em_hud.c, msg_parse):
 
   off  size
   0    4    magic "EMSG"
@@ -168,11 +168,11 @@ loader (extermination-port/src/game/em_hud.c, msg_parse):
 USAGE (macOS arm64, repo root)
     python3 tools/parse_pcsx2_state.py <state.p2s> --out scratch/state01
     python3 tools/export_ui.py --gs scratch/state01/gs.bin \
-        --out ../extermination-port/assets/ui.emui
+        --out ../extermination-recomp/assets/ui.emui
     python3 tools/export_ui.py --page all \
-        --out-dir ../extermination-port/assets [--png scratch/ui_pages]
+        --out-dir ../extermination-recomp/assets [--png scratch/ui_pages]
     python3 tools/export_ui.py --messages \
-        --out-dir ../extermination-port/assets
+        --out-dir ../extermination-recomp/assets
 """
 from __future__ import annotations
 
@@ -672,9 +672,9 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--extract", default="extract",
                     help="extract/ root with the chunk dirs "
                          "(default: extract)")
-    ap.add_argument("--out-dir", default="../extermination-port/assets",
+    ap.add_argument("--out-dir", default="../extermination-recomp/assets",
                     help="page-mode output dir "
-                         "(default: ../extermination-port/assets)")
+                         "(default: ../extermination-recomp/assets)")
     args = ap.parse_args(argv)
 
     if args.messages:

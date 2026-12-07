@@ -183,7 +183,7 @@ def main() -> int:
     p.add_argument("--name", default="run", help="run folder under build/video_compare/")
     p.add_argument("--out", help="output video (default build/video_compare/<name>/<name>.mp4, or .mkv with "
                                  "--lossless)")
-    p.add_argument("--port", default=str(ROOT.parent / "extermination-port"))
+    p.add_argument("--port", default=str(ROOT.parent / "extermination-recomp"))
     p.add_argument("--speed", type=float, default=2.0)
     p.add_argument("--fps", type=float, default=30.0)
     p.add_argument("--stride", type=int, default=None, help="capture stride (default from --speed/--fps)")

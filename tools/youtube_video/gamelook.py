@@ -29,7 +29,7 @@ import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-ASSETS = HERE.parents[1].parent / 'extermination-port/assets'
+ASSETS = HERE.parents[1].parent / 'extermination-recomp/assets'
 
 OUTLINE_WORD = 0x100505          # 001CC3B0's outline RGB (0x00BBGGRR)
 NAME_BLUE = (17, 180, 255)       # the status screen's name line

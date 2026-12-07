@@ -41,7 +41,7 @@ fills that directory:
 python3 tools/export_opening_actors.py \
   --gs build/startup-reference/opening_gs.bin \
   --reference-ee build/startup-reference/opening_ee.bin \
-  --out ../extermination-port/assets/scene_snow/opening \
+  --out ../extermination-recomp/assets/scene_snow/opening \
   --report build/area11_original/opening_export.json
 ```
 
@@ -137,7 +137,7 @@ retained receipt. Other exporters' similarly named reports are not substitutes.
 python3 tools/export_opening_faces.py \
   --gs build/startup-reference/opening_gs.bin \
   --reference-ee build/startup-reference/opening_ee.bin \
-  --out ../extermination-port/assets/scene_snow/opening \
+  --out ../extermination-recomp/assets/scene_snow/opening \
   --report build/opening_face/export.json
 ```
 
@@ -167,7 +167,7 @@ The port translates 001D0720 as `em_opening_face_tick` in
 
 ```sh
 python3 tools/test_opening_face_reference.py \
-  --reference-ee ../Extermination/build/startup-reference/opening_ee.bin
+  --reference-ee ../extermination-decomp/build/startup-reference/opening_ee.bin
 ```
 
 executes the original instructions of 001D0720 and passes 11,552 full-state

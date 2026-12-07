@@ -21,7 +21,7 @@ import time
 
 from .archive import ROOT, safe_output, sha256_file
 
-MAIN_ROOT = ROOT.parent / "Extermination"
+MAIN_ROOT = ROOT.parent / "extermination-decomp"
 BUILD_LOCK = MAIN_ROOT / "build" / ".decomp_build.lock"
 IMAGE = "exterm-permuter"
 OVERLAYS = ("AREA00", "AREA01", "AREA02", "AREA03", "AREA04", "AREA06", "AREA07", "AREA08",

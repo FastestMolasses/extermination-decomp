@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT.parent / 'extermination-port/tools'))
+sys.path.insert(0, str(ROOT.parent / 'extermination-recomp/tools'))
 from test_door_original_reference import DoorOracle, ACTOR  # noqa: E402
 from test_interaction_scan_reference import ELF_SHA  # noqa: E402
 

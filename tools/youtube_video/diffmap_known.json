@@ -1,6 +1,6 @@
 {
  "format": "diffmap-known/1",
- "note": "Project facts: the port's documented residuals (extermination-port docs/FINISH_LINE.md rows L09, L10, section 32) as places in the run. where.type: exact (take + original vsync range; row == vsync where the take's ticks equal its vsyncs, true for g42 and g73), area (every stretch of the guided run where that area / sub is the location, from build/guided_play/<take>/timeline.json; approximate: the effect is on screen only part of it), takes (whole named takes), gpu_pages (the port's GPU-drawn frame runs, from native.json), global (no single place). size is as measured by the evidence doc, null when unmeasured. Nothing here is derived from the disc.",
+ "note": "Project facts: the port's documented residuals (extermination-recomp docs/FINISH_LINE.md rows L09, L10, section 32) as places in the run. where.type: exact (take + original vsync range; row == vsync where the take's ticks equal its vsyncs, true for g42 and g73), area (every stretch of the guided run where that area / sub is the location, from build/guided_play/<take>/timeline.json; approximate: the effect is on screen only part of it), takes (whole named takes), gpu_pages (the port's GPU-drawn frame runs, from native.json), global (no single place). size is as measured by the evidence doc, null when unmeasured. Nothing here is derived from the disc.",
  "spots": [
   {
    "id": "L10-g73-3500",

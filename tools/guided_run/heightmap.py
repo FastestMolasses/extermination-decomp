@@ -2,7 +2,7 @@
 """heightmap.py - floor heights of a port EMCL (tools/export_collision.py's container) for
 route scouting: every polygon facing up (normal y > 0.5) rasterised on an x/z grid.
 
-  python3 tools/guided_run/heightmap.py ../extermination-port/assets/area02/sub0/area02.emcl \
+  python3 tools/guided_run/heightmap.py ../extermination-recomp/assets/area02/sub0/area02.emcl \
       --box 280,20,440,110 --step 4 [--below 30]   # ASCII map: the highest floor per cell
   python3 tools/guided_run/heightmap.py EMCL --at 316,96.4      # every floor over a point
 
