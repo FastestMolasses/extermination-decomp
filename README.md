@@ -1,99 +1,144 @@
-# Extermination (PS2): matching decompilation
+# Extermination (PS2) decompilation
 
-A matching decompilation of the PlayStation 2 game Extermination (USA, `SCUS-97112`),
-with the native port in the sibling repo `../extermination-recomp`. You supply your own
-legal copy of the game. This repository holds only original code, build scripts and
-tooling; the disc, its code and its assets are never committed.
+[![Boot ELF: byte-identical](https://img.shields.io/badge/boot_ELF-byte--identical-brightgreen)](#status)
+[![Overlays: 19/19 byte-identical](https://img.shields.io/badge/overlays-19%2F19_byte--identical-brightgreen)](#status)
+[![Matching C: 92%](https://img.shields.io/badge/matching_C-92%25_of_functions-blue)](docs/FUNCTIONS.csv)
+[![Platform: PS2](https://img.shields.io/badge/platform-PS2-lightgrey)](#status)
 
-Start with `CLAUDE.md` (the rules and the toolkit) and `docs/HANDOFF.md` (current
-state). `tools/verify_all.py` is the gate that proves the build is byte-identical.
+A matching decompilation of **Extermination** (Deep Space / Sony, 2001) for the
+PlayStation 2, USA release `SCUS-97112`. The C in `src/` compiles with the original
+compilers back into a boot ELF and 19 level overlays that are byte-identical to the
+ones on the disc.
 
-## Recording your own gameplay
+The native PC port built on this work lives in a separate repository:
+[extermination-recomp](https://github.com/FastestMolasses/extermination-recomp).
 
-`tools/record_original_play.py` records you playing the original game. The take then
-becomes a test for the port: the port replays your exact pad input and every tick is
-compared with what the original did. Real play reaches paths, fights and menus that
-scripted routes miss.
+> **No game data here.** This repository contains only original code, configuration
+> and tools. You need your own legally dumped copy of the game; everything derived
+> from it (the ELF, disassembly, extracted assets) stays on your machine and is
+> git-ignored.
 
-Everything below runs natively on the Mac. The game window is the debugging fork of
-PCSX2 (`pcsx2-agent`, checkout `~/Developer/pcsx2-agent`, x86_64 under Rosetta). Use this repository's `.venv` Python.
+## Status
 
-### Record
+| | |
+|---|---|
+| Boot ELF | rebuilds byte-identical |
+| Level overlays | 19 of 19 rebuild byte-identical |
+| Boot ELF functions | 2,957 |
+| Matching, readable C | 2,731 (92%) |
+| Readable C, not yet byte-identical ("near-miss", linked from assembly) | 127 |
+| Still assembly | 91 |
+| Other (merged split functions, C with unpinned local data) | 8 |
 
-Start a run from the title screen:
+Per-function status: [`docs/FUNCTIONS.csv`](docs/FUNCTIONS.csv). Near-miss details:
+[`docs/NEARMISS.md`](docs/NEARMISS.md).
 
-```bash
-.venv/bin/python tools/record_original_play.py play run1
-```
+## Compilers
 
-Continue from where an earlier take ended (the port stitches them into one run):
+The game was built with Metrowerks CodeWarrior for PS2 (the ELF's `.comment` reads
+`MW MIPS C Compiler (2.3.1.01)`), and Sony's SDK libraries inside it with ee-gcc.
+Each source file names its compiler on its first line (`// COMPILER: ...`):
 
-```bash
-.venv/bin/python tools/record_original_play.py play run2 --after run1
-```
+| Code | Compiler | Directive |
+|---|---|---|
+| Game code (most files) | CodeWarrior `mwccps2` 2.3.3 | `mwcc233` |
+| Game code (default) | CodeWarrior `mwccmips` 2.3 (build 991202) | none |
+| Game code (two files) | CodeWarrior `mwccps2` 2.4 | `mwcc24` |
+| Sony SDK and low-memory code | `ee-gcc` 2.9-991111 | `eegcc` |
 
-Or start where a recorded route beat ended, to play on from a place the scripted
-route recordings reached (for example `a07b_07`, the lift from AREA07 back into
-"STORAGE / Lvl 1 LAB - SECURITY", where the scripted route is stuck). Such a take
-starts from that beat's machine, not the title, so the port does not stitch it with
-`run1`:
+Game code uses `-O4,p`. The compilers are not included; see Setup.
 
-```bash
-.venv/bin/python tools/record_original_play.py play hall1 --beat a07b_07
-```
+## Requirements
 
-Play in the window that opens, with the keyboard or a controller (a controller is
-not tested yet). **Press Enter in the terminal to end the take.** Do not close the
-game window: that loses the end state. Keep each take under an hour or so; a
-long playthrough goes in several takes.
+Tested on **Apple Silicon macOS**. The compilers are 32-bit Windows programs, so they
+run inside a Linux container under QEMU (`wibo32` + `qemu-i386`); everything else
+runs natively.
 
-If a check is using the emulator, `play` waits for it and says so.
+- Apple's [`container`](https://github.com/apple/container) CLI
+- Python 3.10+
+- The compiler binaries above (not distributed here)
+- Optional: [objdiff](https://github.com/encounter/objdiff) for per-function diffs
 
-### What happens after a take
+## Setup
 
-The take is replayed hidden from the same start, at about 3.5 times normal speed, and
-the whole machine is compared at the last vsync. `exact` means the pad input alone
-reproduces your take, so it can be used as a test. Ctrl+C skips this check; you can
-run it later:
-
-```bash
-.venv/bin/python tools/record_original_play.py verify run1
-```
-
-```bash
-.venv/bin/python tools/record_original_play.py list
-```
-
-`passing difference, gone by the end` is normal. About once per replay a held key
-reads as released for one tick, and it usually changes nothing. If it does change
-play, the check retries, up to three times.
-
-### Memory cards
-
-Each take has its own formatted card, carried from take to take, so saving in a take
-really saves. `run1` and `test1` predate this: they played on an unformatted card and
-their saves failed in the original too. The port reproduces that failure when it
-plays them. Your own memory cards and PCSX2 settings are never touched.
-
-### Watch it in the port
-
-From `../extermination-recomp`, after `make`:
+**1. Your game files.** Mount your `SCUS-97112` disc image and copy two things from
+it:
 
 ```bash
-python3 tools/watch_takes.py
+cp /Volumes/<disc>/SCUS_971.12 config/SCUS_971.12
+mkdir -p extract && cp -R /Volumes/<disc>/OVERLAY extract/OVERLAY
+shasum config/SCUS_971.12   # 2cca045edce7db2af2c865bd80b46f79661608f0
 ```
 
-See that repository's README, "Watching your own recorded takes".
+**2. Compilers.** Put them where the build looks for them:
 
-### The files
+| Folder | Contents |
+|---|---|
+| `tools/mwccps2/` | `mwccmips.exe`, `mwldmips.exe`, `asm_r5900_elf.exe`, `LMGR326B.dll` |
+| `tools/mwccps2-233/` | `mwccps2.exe` and its DLL (2.3.3) |
+| `tools/mwccps2-24/` | `mwccps2.exe`, `mwldps2.exe` and its DLL (2.4) |
+| `tools/eegcc/ee-gcc2.9-991111-01/` | the extracted ee-gcc 2.9 toolchain |
 
-A take is in `build/human_play/<take>/`, derived from your disc and never committed.
-**Never delete these.** `input.log` is the pad per vsync, `take.rec` the take as a port
-recording (one row per game tick), `start.json`, `end.json` and `end.p2s` the two ends,
-`card_start.ps2` and `card_end.ps2` the card, and `verify.json` the check's result.
-`trace <take>` rebuilds `take.rec`; `run1` and `test1` need it because they predate the
-columns a take now records for itself. A take recorded from 2026-11-02 on also carries
-the world clock; for `run1` and `test1` the port's `tools/take_clock.py` reads it once
-from a hidden replay (about a third of the take's length).
+**3. Python environment.**
 
-Details: `docs/PCSX2_FORK.md`, "A person's play recorded on the original".
+```bash
+python3 -m venv .venv
+.venv/bin/pip install "splat64[mips]==0.40.1" pygltflib numpy
+```
+
+**4. Toolchain container.**
+
+```bash
+container system start
+container build -t exterm-toolchain -f docker/Dockerfile docker
+container build -t exterm-permuter -f docker/permuter.Containerfile docker
+docker/build-wibo.sh
+```
+
+`exterm-toolchain` holds the MIPS binutils and QEMU; `exterm-permuter`, the image the
+build runs in, adds the i386 C library ee-gcc needs and the
+[decomp-permuter](https://github.com/simonlindholm/decomp-permuter) dependencies.
+`build-wibo.sh` builds the 32-bit `wibo` that runs the Windows compilers.
+
+## Build and verify
+
+```bash
+.venv/bin/python tools/decomp/build.py setup   # split the ELF with splat, write objdiff.json
+.venv/bin/python tools/decomp/build.py build   # compile src/ and the expected objects
+.venv/bin/python tools/verify_all.py           # the gate
+```
+
+`verify_all.py` links the boot ELF and the overlays and checks that they are
+byte-identical, then reports the objdiff match rate. `--no-container` runs only the
+fast host-side checks. To work on a single function, open the repository in objdiff
+(`objdiff.json` is generated by `setup`).
+
+## Repository layout
+
+| Path | What it is |
+|---|---|
+| `src/` | one C file per function; `src/overlays/AREAnn/` for the level overlays |
+| `config/` | splat config, symbol addresses, linker scripts (boot ELF and overlays) |
+| `tools/decomp/`, `tools/overlay/` | build, link and matching tools |
+| `tools/repack/` | unpack and rebuild the disc's archives and ISO |
+| `tools/match/` | matching helpers |
+| `docs/` | findings and project notes ([`docs/INDEX.md`](docs/INDEX.md)) |
+
+## Documentation
+
+- [`docs/PROGRESS.md`](docs/PROGRESS.md): history and roadmap
+- [`docs/FINDINGS.md`](docs/FINDINGS.md): file formats and engine behaviour
+- [`docs/OVERLAYS.md`](docs/OVERLAYS.md), [`docs/LINKER.md`](docs/LINKER.md): how the
+  overlays and the link are rebuilt
+- [`docs/MODDING.md`](docs/MODDING.md), [`docs/REPACK.md`](docs/REPACK.md): editing
+  assets and rebuilding your disc
+- [`docs/CURIOSITIES.md`](docs/CURIOSITIES.md): cut and unused content
+
+`CLAUDE.md` holds the project rules followed by the AI agents that do much of the
+work here.
+
+## Legal
+
+This project is not affiliated with Sony Interactive Entertainment or Deep Space.
+It contains no copyrighted game code, data or disassembly. It is meant to be used
+only with a copy of the game you own.

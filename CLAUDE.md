@@ -138,7 +138,7 @@ port, the emulator-fork firewall, and public walkthroughs as leads only.
   via `// COMPILER:` (3.0 / 3.0.1 were tried and are not installed; no file uses them).
   SDK/low-memory code is ee-gcc 2.9-991111 (`// COMPILER: eegcc`; its 2.96 assembler is a
   per-file option). Both run via wibo/qemu inside the Apple `container` image
-  `exterm-permuter`, which is an **arm64** Linux image running the x86 tools under qemu
+  `exterm-permuter` (`docker/permuter.Containerfile`), which is an **arm64** Linux image running the x86 tools under qemu
   user mode (not an x86_64 image; corrected 2026-12-05); `tools/decomp/build.py` drives it.
 - **PCSX2** (the debugging fork `pcsx2-agent`, checkout `~/Developer/pcsx2-agent`, x86_64
   under Rosetta) runs the original for captures and lockstep comparisons (see

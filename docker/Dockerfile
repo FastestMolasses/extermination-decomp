@@ -1,8 +1,7 @@
 # Toolchain container for the Extermination matching decompilation (base image,
 # `exterm-toolchain`). The image the build and the gate use is `exterm-permuter`
-# (the Containerfile in the local, untracked decomp-permuter checkout
-# tools/permuter/: this image plus the i386 C library ee-gcc needs and the
-# decomp-permuter dependencies).
+# (docker/permuter.Containerfile: this image plus the i386 C library ee-gcc needs
+# and the decomp-permuter dependencies).
 #
 # The period-correct compiler is Metrowerks CodeWarrior `mwccmips.exe`
 # (2.3.1.01) — a *32-bit* Windows PE. It runs on Linux under `wibo`, a minimal
