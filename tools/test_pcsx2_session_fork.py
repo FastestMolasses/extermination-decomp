@@ -162,9 +162,16 @@ def boot(out_dir: Path, ticks: int, report: dict) -> list[tuple[str, bool]]:
         report["boot"]["keep_dir"] = str(keep_dir)
     out.append(("no emulator left running", not ps.emulator_running() and not ps.RUN_LOCK.exists()))
     report["boot"]["keep_dir_left"] = keep_dir.exists()
-    # a state of another save version: refused before a launch (the build's version is now known)
+    # a state of another save version: refused before a launch (the build's version is now known).
+    # slot01_title was adopted in the new format (tools/adopt_regenerated.py), so the check uses
+    # a state that has no regenerated copy and keeps the old base's save version.
+    old_ver = ps.ROOT / "build/startup-reference/fork-states/beats/s87/route/00_panel_no_battery/state.p2s"
+    if ps.state_info_version(old_ver) == snap.get("save_version"):
+        out.append((f"{old_ver.name}: an old-version state to test with", False))
+        return out
     try:
-        ps.ForkSession(ps.fork_state("slot01_title"), log_dir=out_dir / "refuse").__enter__()
+        with ps.ForkSession(old_ver, log_dir=out_dir / "refuse"):
+            pass  # launched: the check fails, and the session is closed again
         out.append(("an old-version state is refused before the launch", False))
     except RuntimeError as e:
         report["refusal"] = str(e)

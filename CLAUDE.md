@@ -269,11 +269,12 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   location lives (settings `PCSX2_AGENT_*`, table in `docs/PCSX2_FORK.md`); every
   other tool in both repositories takes it from there. Owned sessions only, under
   the run lock `build/.pcsx2.lock` (`owner.json`); never stop what you did not
-  start. Save states: the new build's in `build/startup-reference/agent-states/`;
-  the old base's in `build/startup-reference/fork-states/` (`manifest.json`), which
-  the new build cannot load. The registered MCP server is `pcsx2-agent` (the fork's
+  start. Save states: `build/startup-reference/fork-states/` (`manifest.json`) and the
+  recordings' own folders; the adopted ones are in the new build's format, the rest keep
+  the old base's, which the new build cannot load. The registered MCP server is `pcsx2-agent` (the fork's
   bridge, local scope, registered by `tools/register_pcsx2_agent_mcp.sh`; run that
-  again after the repositories move); it loads its tools in new sessions.
+  again after the repositories move; done for `~/Developer/Extermination/` on 2026-12-06);
+  it loads its tools in new sessions.
 - **PCSX2 v2.6.3 is retired** (user decision 2026-10-09; done 2026-10-10): its
   app and the 12 user slots are in the macOS Trash, and the legacy paths
   (`--emulator legacy`, `EXTERMINATION_PCSX2=legacy`) no longer work. Its
@@ -296,15 +297,19 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   by replay into new folders beside the old ones (`build/guided_play_agent/`,
   `build/drive_replay_guided_agent/`, `build/fork_refs_agent/`,
   `build/startup-reference/agent-states/`); what came out identical and what did not is
-  the table in `docs/PCSX2_FORK.md` "What was regenerated". The end state is one copy under
-  the old names: `tools/adopt_regenerated.py` (report, then `apply --yes` on the user's word
-  only) puts each proven regenerated state in its old file's place and the twin trees go
-  away (`docs/PCSX2_FORK.md` "One copy"); until then old names load their twins through
-  `pcsx2_session`. A recording's other files are never deleted. Old-format states load
-  only in an old-base build (the fork's `build-x64-base-v2.9.114/`, or its branch
-  `base/v2.9.114` rebuilt); no tool needs one.
-- The former checkout `../pcsx2-fork` (branch `extermination-mcp`, v2.9.114) is named by
-  no tool since 2026-12-06; it stays on disk until the user says to retire it.
+  the table in `docs/PCSX2_FORK.md` "What was regenerated". **One copy, done 2026-12-06:**
+  `tools/adopt_regenerated.py apply --yes` put the 362 proven regenerated states in their
+  old files' places (`build/adopted_regenerated.json`) and the four twin trees were removed
+  (`docs/PCSX2_FORK.md` "One copy"). A recording's other files are never deleted. About
+  350 old-format states with no regenerated copy stay as data (tests read memory out of
+  them); no build on disk loads them (the old-base build was deleted; the fork's branch
+  `base/v2.9.114` rebuilt would), and no tool needs one.
+- The former checkout `../pcsx2-fork` and the `PCSX2-MCP` bridge were deleted on
+  2026-12-06 (user: "Just permanently delete the old forks"); nothing names them.
+- **Location (2026-12-06):** both repositories live in `~/Developer/Extermination/`, as
+  `extermination-decomp` (this one) and `extermination-recomp` (the port; GitHub repos keep
+  their names `Extermination` / `extermination-port`). Tools find each other as siblings
+  by those folder names.
 
 ## Tests
 

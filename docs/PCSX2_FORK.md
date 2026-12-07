@@ -146,8 +146,9 @@ with IOP differences. `apply --yes` replaces each proven old file (atomic rename
 its other names, moves the sidecars beside it and moves the table files only the
 regenerated drive-table tree holds; it is run on the user's word only, because the
 old-format files are gone afterwards. The four twin trees then hold only regenerated
-duplicates of the recordings' other files and are removed. Until then, and for anything
-not adopted:
+duplicates of the recordings' other files and are removed. **Done 2026-12-06** on the
+user's word: 362 states adopted (`build/adopted_regenerated.json`), the twin trees removed,
+the port's quick sweep 407/407 on the adopted states. For anything not adopted:
 
 **Old names still work.** `ForkSession` loads a state's regenerated twin when the state was
 saved by another base and an identical twin exists (`pcsx2_session.state_for_build`: the same
@@ -244,8 +245,8 @@ were not measured.
 `~/Developer/pcsx2-agent/build-x64-base-v2.9.114/` (the general fork's layer on the old
 upstream base) loads the old-format states (save version 0x9A59), as `../pcsx2-fork`'s own
 build does. It was the control in both findings above. By the user's decision of
-2026-12-06 no old version is kept: once it and `../pcsx2-fork` are removed, **nothing
-loads an old-format state**. What that costs, all of it accepted:
+2026-12-06 no old version is kept: it, `../pcsx2-fork` and `PCSX2-MCP` were deleted that
+day, so **nothing on disk loads an old-format state**. What that costs, all of it accepted:
 
 - every state without an adopted twin can no longer be continued from: the user's takes'
   end states, the 2 differing route beats and the 36 behind them, the 5 `c10` beats with
