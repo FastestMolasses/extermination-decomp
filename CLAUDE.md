@@ -308,8 +308,8 @@ logic. Its cut-content items come from this repo's `docs/CURIOSITIES.md`.
   2026-12-06 (user: "Just permanently delete the old forks"); nothing names them.
 - **Location (2026-12-06):** both repositories live in `~/Developer/Extermination/`, as
   `extermination-decomp` (this one) and `extermination-recomp` (the port; on GitHub
-  `FastestMolasses/Extermination` and `FastestMolasses/extermination-recomp`, renamed from
-  `extermination-port`, which still redirects). Tools find each other as siblings
+  `FastestMolasses/extermination-decomp` and `FastestMolasses/extermination-recomp`,
+  renamed from `Extermination` and `extermination-port`; the old addresses redirect). Tools find each other as siblings
   by those folder names.
 
 ## Tests
