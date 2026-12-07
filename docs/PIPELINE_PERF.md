@@ -204,7 +204,10 @@ local quick check, not for the gate.
   whose cases are short (level10/13/14) cap their own jobs (no wall loss,
   -2 to -4 GB); `reference_mode` caps jobs by `os.getloadavg()` (a later
   change in a lane that owns the oracle harness; results do not depend on the
-  job count, they come back in case order).
+  job count, they come back in case order). **Done 2026-12-07** (port lane
+  macos-complete-2, merged in port main): `reference_mode.default_jobs()` caps
+  the default by the idle cores from `os.getloadavg()`, never below 2;
+  `EM_TEST_JOBS` still overrides.
 - **Per-case images.** level10's `Images` keeps four 32 MiB images per worker
   and its parent holds every captured beat (1.1 GB in one process). An mmap
   of the capture files (read-only, copy-on-write) would share them between
