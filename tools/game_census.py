@@ -533,8 +533,11 @@ def _slots_no_host_fills(port: Path) -> set:
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     s = mod.scan(os.cpu_count() or 8)
-    filled = {k.split("|w_")[1].upper() for k in s["fills"]}
-    return {k.split("|w_")[1].upper() for k in s["reads"] if k not in s["fills"]} - filled
+    # the scan also reports slots other than w_<address> (since the port's 31191fda); keep those only
+    fills = {k for k in s["fills"] if "|w_" in k}
+    reads = {k for k in s["reads"] if "|w_" in k}
+    filled = {k.split("|w_")[1].upper() for k in fills}
+    return {k.split("|w_")[1].upper() for k in reads if k not in fills} - filled
 
 
 def _strip_slot_calls(code: str, unfilled: set) -> str:
