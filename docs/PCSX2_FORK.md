@@ -643,7 +643,7 @@ The tools and probes that launch the v2.6.3 app or read its slots and states
 | `tools/c7cap_partb.py` | fb, h7 and fb2 sessions (fb2 needed the ini switched to Renderer 13 by hand) | `s87/c7cap/{fb,h7,fb2}` | fork by default (always software renderer, no ini switch); points from the fork chain; GS register page found at the fork state's offset (1,290 bytes after the tag against 1,246); `build/fork_refs/s87/c7cap`; not run yet |
 | `tools/load_wait_probe.py` | `ProbeSession` (breakpoints) from beats 01 and 03 | `build/s87/loadwait` | fork by default, with the recorded lead-in; `build/fork_refs/s87/loadwait`; beat 01 breakpoints mode run (same loader events as v2.6.3) |
 | `tools/gs_conformance.py` | slot 04 session, GS kick through `set_pc` (Renderer 13 by hand) | `build/b16/gscap` | fork by default from fork slot 04 (always software); `build/fork_refs/b16/gscap` (planned output, not a retained receipt); not run yet |
-| `tools/ee_float/harness.py` (`battery.py`, `blockcheck.py`, `vusig.py`) | `OriginalSession` on slot 04, v1 `step` | `build/startup-reference/ee_float` | `open_original("04")`: fork by default; not run yet |
+| `tools/ee_float/harness.py` (`battery.py`, `blockcheck.py`, `vusig.py`) | `OriginalSession` on slot 04, v1 `step` | `build/startup-reference/ee_float` | `open_original("04")`: fork by default; the recorded vectors were replayed on the fork 2026-12-07 (port `tools/ee_float_fork_replay.py`, 33,800 records identical in every written lane; port `docs/EE_FLOAT_MODEL.md` §1) |
 | `tools/video_compare/ps2.py` (+ `ps2_fork.py`) | slot 01 and Media Capture | `build/video_compare/<rec>/ps2` | fork by default (`ps2_fork.py`, a cold boot); every row records the frame index and field, and each captured row the XYOFFSET_1 its field was drawn with (`frame.drawn`: OFY, half line, slot; docs/VIDEO_COMPARE.md "The field phase"); `--fork-title-delay N` (default 0) or `auto` (scans delays until the New Game movie is entered on the port's frame index; `title_delay_scan.json`); run on 2026-10-09 (demo_level), the field-phase test on 2026-10-16 |
 | `tools/repack/proof.py` | a private copy of the app, cold boot of a rebuilt image | `build/repack/...` | fork by default (`ForkColdDisc`: no `-elf`, memory cards off); unit tests pass (15); not run live yet |
 | `tools/fork_states.py` | reads slots 01..15 and `build/s87/route` offline (match targets) | `fork-states/` | fork only; the slots' phases are cached in `build/fork_refs/legacy_refs.json` |
@@ -1562,9 +1562,12 @@ reviewer; receipts are in `build/fork_diverge_a04/`: `chain2.out` for beat
   `docs/IOP_STREAM.md`, sections "Host speed and the PS2 disc-drive timing
   switch" and "Drive model": the C7 stream capture, and the 17-field first
   read after a module-loader read. The fork's drive gives other completion
-  frames at loads. A re-measurement on the fork should therefore re-derive
-  the seek classes and the 17-field rule before comparing. The port's
-  behaviour is unchanged; this note only records the lead.
+  frames at loads. **Re-measured 2026-12-07** (port lane macos-complete-3,
+  `tools/drive_model_fork_check.py`, from the 79 guided takes' per-read
+  tables in `build/drive_replay_guided`, no new run): the model agrees with
+  the fork on 14,824 of 14,957 reads (99.11%); the divergences (very long
+  seeks give 7 more often than 6, small and never-captured distances) are in
+  the port's `docs/IOP_STREAM.md` "Drive model". The measured model is kept.
 
 ### What still needs v2.6.3 (2026-10-10)
 
@@ -1588,8 +1591,7 @@ reviewer; receipts are in `build/fork_diverge_a04/`: `chain2.out` for beat
 - **Fork runs not made yet** (fork re-recordings, not v2.6.3 needs; plan
   below): `sfx_request_probe`, `c7cap_capture` (stream, rng, lane3 from the
   title), `c7cap_partb` fb and h7, the full census (`route_census.py run
-  --segments all`), `load_wait_probe` beat 03 and the boundary mode, the EE
-  float vectors, the repack proof live, and the level chain from `a04b_00` on (blocked; "Results,
+  --segments all`), `load_wait_probe` beat 03 and the boundary mode, the repack proof live, and the level chain from `a04b_00` on (blocked; "Results,
   level groups").
   Run on the fork so far: `pcsx2_session`, `route_capture` / `route_lanes`
   (every first-level group, 78 level beats), `fork_states`, `ps2_fork`,
