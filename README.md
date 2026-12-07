@@ -137,6 +137,13 @@ fast host-side checks. To work on a single function, open the repository in objd
 `CLAUDE.md` holds the project rules followed by the AI agents that do much of the
 work here.
 
+## License
+
+The project's own work (its code, tools and documents) is released under the
+[MIT No Attribution](LICENSE) license: use it for anything, with no conditions,
+not even credit. That covers only what this project wrote; it gives no rights in
+the game itself, its code, data, art, music or names, which belong to their owners.
+
 ## Legal
 
 This project is not affiliated with Sony Interactive Entertainment or Deep Space.
