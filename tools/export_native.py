@@ -279,9 +279,17 @@ def tex0_fields(q: int) -> dict:
 TEX0_KEY_MASK = ~(7 << 61) & (2 ** 64 - 1)
 
 
-def load_mesh_sections(mesh_path: Path, segment: int = 0):
+def load_mesh_sections(mesh_path: Path, segment: int = 0, strip_order: bool = False):
     """Decode the skinned mesh into one section with PER-VERTEX bones,
     UVs and texture ids.
+
+    strip_order: every triangle as the strip kicks it (the last three
+    vertices, oldest first) instead of the winding normalisation that
+    swaps the first two on odd strip positions. The shadow proxies use it
+    (export_shadow_proxy.py): the port draws their triangles one GS PRIM
+    each, and the original kicks the strip, so the triangle list then
+    equals the original's GS list vertex for vertex (port FINISH_LINE.md
+    L15, sections 59 and 65).
 
     Returns (sections, max_slot, tex_table) with sections = [(pos, nrm,
     tris, bones, uvs, texids)]; positions/normals bone-local, bone =
@@ -371,8 +379,8 @@ def load_mesh_sections(mesh_path: Path, segment: int = 0):
             if k >= 3 and not restart:
                 a, b, c = run[k - 3][0], run[k - 2][0], run[k - 1][0]
                 if a != b and b != c and a != c:
-                    # alternate winding by strip parity
-                    if (k & 1) == 0:
+                    # alternate winding by strip parity (strip_order: as kicked)
+                    if strip_order or (k & 1) == 0:
                         tris.extend((a, b, c))
                     else:
                         tris.extend((b, a, c))
@@ -919,6 +927,10 @@ def main(argv):
                     "first_level_gs.bin, tools/export_disc_textures.py); "
                     "the model's TEX0 keys must be resident in that "
                     "VRAM; see build_texture_blob. Also with --attach")
+    ap.add_argument("--strip-order", action="store_true",
+                    help="keep every strip triangle in the order the strip "
+                    "kicks it (no winding normalisation; the shadow "
+                    "proxies: export_shadow_proxy.py)")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
 
@@ -939,7 +951,8 @@ def main(argv):
         tex_entries, tex_blob = props.finish_textures(args, tex_table)
     else:
         sections, max_slot, tex_table = load_mesh_sections(Path(args.mesh),
-                                                           args.segment)
+                                                           args.segment,
+                                                           args.strip_order)
         nverts = sum(len(s[0]) for s in sections)
         ntris = sum(len(s[2]) for s in sections) // 3
         print(f"mesh: {nverts} verts, {ntris} tris, max node slot {max_slot},"

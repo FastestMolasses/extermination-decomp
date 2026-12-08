@@ -9,7 +9,11 @@ the table slot is the chunk03 file id 0x28, extract/chunk03/f32_id28.bin: a
 untextured with one flat RGBAQ. This tool exports that file's geometry through
 export_native.py with the SAME clip list as the port's player.emdl (same
 palette slots, frame count and clip table; checked), so the port can draw it
-with the player's live palette, as the original does.
+with the player's live palette, as the original does. The triangles keep
+the strip's order (export_native.py --strip-order): the original kicks the
+proxy as one strip, each triangle its last three vertices, and the port
+draws the list one GS PRIM per triangle, so the two GS lists are equal
+vertex for vertex (port FINISH_LINE.md L15).
 
 Output is disc-derived: write it only into git-ignored locations (the port's
 assets/). Runs natively on arm64 macOS (pure Python).
@@ -97,7 +101,8 @@ def main(argv=None) -> int:
     if not ids:
         raise SystemExit("player.emdl has no clip table")
     subprocess.run([sys.executable, str(ROOT / "tools/export_native.py"), "--mesh", args.mesh,
-                    "--anim", args.anim, "--clips", ",".join(map(str, ids)), "--out", args.out],
+                    "--anim", args.anim, "--clips", ",".join(map(str, ids)), "--strip-order",
+                    "--out", args.out],
                    cwd=ROOT, check=True)
     out = Path(args.out) if Path(args.out).is_absolute() else ROOT / args.out
     shadow = out.read_bytes()
