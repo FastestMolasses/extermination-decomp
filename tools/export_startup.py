@@ -150,6 +150,32 @@ def compose(local: bytes, covered: set[int], background: tuple[int, ...],
     return bytes(canvas)
 
 
+def write_screen_modules(path: Path, modules: dict) -> None:
+    """The GS blocks each screen module's upload writes (EMSB v1), for the
+    port's GS model: '<4sII' magic, version, module count; per module
+    '<II' id and run count, per run '<II' first block and block count, then
+    the blocks' 256-byte images in GS local memory order. The upload must
+    write every byte of each block it touches (refused otherwise), so the
+    blocks stand for the transfer exactly."""
+    out = bytearray(struct.pack('<4sII', b'EMSB', 1, len(modules)))
+    for number in sorted(modules):
+        local, covered, written = modules[number]
+        if written != len(covered) * 256:
+            raise ValueError(f'module {number}: the upload writes part of a block')
+        blocks = sorted(covered)
+        runs = []
+        for b in blocks:
+            if runs and runs[-1][0] + runs[-1][1] == b:
+                runs[-1][1] += 1
+            else:
+                runs.append([b, 1])
+        out += struct.pack('<II', number, len(runs))
+        for first, count in runs:
+            out += struct.pack('<II', first, count)
+            out += local[first * 256:(first + count) * 256]
+    path.write_bytes(bytes(out))
+
+
 def write_emui(path: Path, pixels: bytes) -> None:
     header = struct.pack('<4s4I8H', b'EMUI', 1, WIDTH, HEIGHT, 1,
                          0, 0, WIDTH, HEIGHT, 0, 0, WIDTH, HEIGHT)
@@ -165,11 +191,14 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     sources = {}
     modules = {}
+    written = {}
     for number in (1, 40, 41):
         paths = sorted((args.extract / f'chunk{number:02d}').glob('*.bin'))
         if len(paths) != 1:
             parser.error(f'expected one section in chunk{number:02d}; got {len(paths)}')
         modules[number] = upload_module(paths[0])
+        shape = first_trxreg(paths[0].read_bytes(), 0)
+        written[number] = shape[0] * shape[1] * 4
         sources[str(number)] = {'path': str(paths[0]),
                                'sha256': hashlib.sha256(paths[0].read_bytes()).hexdigest()}
     screens = {f'logo_{i}': compose(*modules[module], tex0s)
@@ -180,6 +209,11 @@ def main() -> None:
         if args.png:
             write_png_rgba(args.out / f'{name}.png', WIDTH, HEIGHT, pixels)
         print(f'{name}: {WIDTH}x{HEIGHT}')
+    # The uploads themselves: the port's Original profile draws the title
+    # through its GS model (001AC7F0's sprites over this local memory).
+    write_screen_modules(args.out / 'screen_modules.emsb',
+                         {n: (*modules[n], written[n]) for n in modules})
+    print('screen_modules: ' + ', '.join(f'{n}: {len(modules[n][1])} blocks' for n in sorted(modules)))
     (args.out / 'manifest.json').write_text(json.dumps({'sources': sources,
         'screens': list(screens), 'canvas': [WIDTH, HEIGHT]}, indent=2) + '\n')
 
